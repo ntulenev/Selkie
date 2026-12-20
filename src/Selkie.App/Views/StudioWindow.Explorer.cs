@@ -38,7 +38,8 @@ public partial class StudioWindow
         var version = ++_scan;
         try
         {
-            var files = await Task.Run(() => CheckoutFiles.Files(root).Order(StringComparer.OrdinalIgnoreCase).ToArray());
+            var files = await Task.Run(() => CheckoutFiles.Files(root)
+                .Order(StringComparer.OrdinalIgnoreCase).ToArray());
             if (version != _scan || root != _root || _closed) return;
             _files = files;
             BuildTree();
@@ -76,7 +77,8 @@ public partial class StudioWindow
                 parent = item.Items;
             }
         }
-        Notice.Text = $"{Math.Min(paths.Length, DISPLAY_LIMIT)} of {paths.Length} files · Filter by path to narrow results";
+        var shown = Math.Min(paths.Length, DISPLAY_LIMIT);
+        Notice.Text = $"{shown} of {paths.Length} files · Filter by path to narrow results";
     }
 
     internal static string ReadSource(string root, string relative)

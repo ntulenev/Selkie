@@ -136,6 +136,11 @@ public partial class StudioWindow
                 follow && (!_board.CanContinue || _task?.Id != _board.Selected?.Id))
                 throw new InvalidOperationException("Reopen the workspace for the selected task.");
             var image = Encode();
+            if (image?.Length > Selkie.Models.Board.TaskAttachment.MAX_BYTES)
+                throw new InvalidOperationException("Capture a smaller image for this task.");
+            if (!follow && _board.Workspace.Drafts.ContainsKey($"new-{_project.Id.Value}") &&
+                MessageBox.Show(this, "Append to your existing task draft?", "New task",
+                    MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             if (!follow) _board.EditCommand.Execute("New");
             if (image != null) _board.PasteScreenshot(image, follow);
             if (follow) _board.Feedback = (_board.Feedback + "\n\n" + Message.Text).Trim();

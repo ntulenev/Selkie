@@ -78,6 +78,7 @@ internal sealed class LocalRun
             lock (_log)
             {
                 _log.Append(buffer, 0, count);
+                _snapshot = null;
                 if (_log.Length > LIMIT) _log.Remove(0, _log.Length - LIMIT);
                 if (Url.Length == 0)
                 {
@@ -110,7 +111,7 @@ internal sealed class LocalRun
         if (stop.ExitCode != 0) throw new IOException("Stop command failed. Check the service manually.");
     }
 
-    internal string Output { get { lock (_log) return _log.ToString(); } }
+    internal string Output { get { lock (_log) return _snapshot ??= _log.ToString(); } }
     internal DateTime Started { get; private set; }
     internal string Root { get; }
     internal LaunchProfile Profile { get; }
@@ -129,5 +130,6 @@ internal sealed class LocalRun
     private readonly ProcessStartInfo _start;
     private readonly StringBuilder _log = new();
     private volatile string _url = "";
+    private string? _snapshot;
     private Process? _process;
 }

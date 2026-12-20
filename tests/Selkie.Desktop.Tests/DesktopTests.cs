@@ -615,14 +615,14 @@ public sealed class DesktopTests
             window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             palette.Query.Text = "regression test";
             palette.FindAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Pump(() => !screen.SearchCommand.IsRunning);
-            Assert.Single(screen.Matches);
+            Pump(() => !screen.Search.FindCommand.IsRunning);
+            Assert.Single(screen.Search.Matches);
             Press(palette, Key.Enter);
             Assert.False(palette.IsVisible);
             Assert.True(screen.ShowArchived);
             Assert.Equal(accepted.Id, screen.Selected!.Id);
             screen.ArchiveCommand.Execute(null);
-            screen.Query = "";
+            screen.Search.Query = "";
             screen.SelectCommand.Execute(accepted);
             CheckPlanning(window, screen, board, project);
             screen.SelectCommand.Execute(accepted);

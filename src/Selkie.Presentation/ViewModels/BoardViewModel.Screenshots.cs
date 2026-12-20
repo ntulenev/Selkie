@@ -31,7 +31,7 @@ public sealed partial class BoardViewModel
         _library.Data.Screenshots.Add(id, file.Digest);
         files.Add(file);
         if (feedback) _library.Save();
-        else SaveDraft(true);
+        else _drafts.Save(true);
     }
 
     [RelayCommand]
@@ -41,23 +41,40 @@ public sealed partial class BoardViewModel
         CollectScreenshots();
     }
 
-    private void CollectScreenshots()
+    private void CollectScreenshots() => _ = CollectScreenshotsAsync();
+
+    private async Task CollectScreenshotsAsync()
     {
-        var registered = _library.Data.Screenshots;
-        if (registered.Count == 0) return;
+        try
+        {
+            var registered = _library.Data.Screenshots;
+            if (registered.Count == 0) return;
+            var keep = CurrentFiles();
+            var pending = registered.Keys.Where(id => !keep.Contains(_library.Attachments.PathFor(id))).ToArray();
+            if (pending.Length == 0) return;
+            var discussions = await _worker.RunAsync(() => AttachmentReferences.IdeaFiles(
+                _board.Projects().SelectMany(project => _board.Ideas(project.Id))).ToArray());
+            // Selection, draft or feedback can change during the read.
+            keep = CurrentFiles();
+            keep.UnionWith(discussions.Select(file => file.Path));
+            var changed = false;
+            foreach (var id in pending)
+            {
+                if (keep.Contains(_library.Attachments.PathFor(id)) || !registered.TryGetValue(id, out var digest))
+                    continue;
+                if (_library.Attachments.TryRemove(id, digest)) changed |= registered.Remove(id);
+            }
+            if (changed) await _library.SaveAsync();
+        }
+        catch (Exception error) { _desktop.ReportError(error.GetBaseException().Message); }
+    }
+
+    private HashSet<string> CurrentFiles()
+    {
         var keep = AttachmentReferences.Paths(_library.Data, _board.Snapshot(), []);
         keep.UnionWith(FeedbackFiles.Select(file => file.Path));
-        var pending = registered.Keys.Where(id => !keep.Contains(_library.Attachments.PathFor(id))).ToArray();
-        if (pending.Length == 0) return;
-        var ideas = _board.Projects().SelectMany(project => _board.Ideas(project.Id));
-        keep.UnionWith(AttachmentReferences.IdeaFiles(ideas).Select(file => file.Path));
-        var changed = false;
-        foreach (var id in pending)
-        {
-            if (keep.Contains(_library.Attachments.PathFor(id))) continue;
-            if (_library.Attachments.TryRemove(id, registered[id])) changed |= registered.Remove(id);
-        }
-        if (changed) Guard(_library.Save);
+        if (Editing && Editor.EditingTask) keep.UnionWith(Editor.Attachments.Select(file => file.Path));
+        return keep;
     }
 
     public ObservableCollection<TaskAttachment> FeedbackFiles { get; } = [];

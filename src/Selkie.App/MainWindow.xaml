@@ -55,7 +55,10 @@
                                    Source="/Selkie.App;component/Assets/selkie.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock Text="Selkie" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Selkie" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="VersionLabel" FontSize="11" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource Line}" Width="1" Height="22" Margin="16,0,8,0"/>

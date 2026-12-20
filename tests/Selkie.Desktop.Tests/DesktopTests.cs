@@ -169,6 +169,8 @@ public sealed class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            var version = typeof(MainWindow).Assembly.GetName().Version!;
+            Assert.Equal($"v{version.Major}.{version.Minor}.{version.Build}", window.VersionLabel.Text);
             Render(window, "welcome");
             using var journal = new DiagnosticJournal(settings);
             journal.Record("App", "Starting");

@@ -56,9 +56,17 @@ The host resolves the SQLite-backed board off the dispatcher. The presentation l
 
 History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
 
-SQLite `user_version` marks the legacy baseline (1) and log indexes (2). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+SQLite `user_version` marks the legacy baseline (1), log indexes (2) and project execution policy (3). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
 
 The diagnostic journal records startup, shutdown, warnings and exception metadata. Application-domain, dispatcher and unobserved task events share the local journal. No crash upload service is configured.
+
+## Local execution and delivery in 2.0
+
+- Desktop composition injects `IEnvironmentProbe` into the scheduler. Missing required tools block the attempt before a Codex turn. The probe runs a fixed sandbox command and discards raw command output. Custom board hosts can supply their own probe.
+- `ExecutionPolicy` is an immutable JSON value on each project. Project and role restrictions limit access independently of the task grant. New options use conservative defaults when absent. Existing templates retain their own correction budgets.
+- `ProjectContext` ranks tracked file names against the task or plan. The preview uses the base checkout and execution uses the linked checkout when applicable. File content and secrets are outside the index.
+- `IBoard` and `IGitWorkspace` now include local release operations. Release previews are compared against a fresh snapshot at confirmation. Project Git operations exclude concurrent scheduler dispatch for that project. A merge and a SQLite acceptance are separate writes. If acceptance fails after merging, inspect Git before retrying.
+- The Windows credential adapter uses a separate per-connection key. Tokens are outside the SQLite store, workspace file and backups. No issue tracker is registered. Existing remote operations remain explicit.
 
 ## Desktop verification
 

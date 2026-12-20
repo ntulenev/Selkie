@@ -1,5 +1,7 @@
 # Build an ASP.NET Core currency tool with Selkie
 
+The original four-card run and its screenshots use Selkie 1.5.0. The [2.0 follow-up](#7-use-the-local-delivery-controls-in-20) covers project tools and local delivery. The tutorial does not require an external issue tracker or CI service.
+
 Start with an empty Git repository and finish with a working MCP tool. You will run four dependent tasks, review each change and check the result against the [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). The tool answers “How many GBP is one USD worth?” from the last successful refresh. Reference rates are for information. The publication date can precede today's date, especially at weekends.
 
 [Setup](#1-create-the-project) · [Queue](#3-build-the-queue) · [Review](#4-run-and-review) · [Live check](#5-call-the-tool) · [Automation](#6-automate-the-repeatable-work)
@@ -13,7 +15,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v1.5.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v2.0.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -209,3 +211,19 @@ Make each task depend on the previous one. Preserve get_rate and do not call the
 [![Workflow designer showing a parallel review example](../assets/designer.png)](../assets/designer.png)
 
 Before a larger run, create a private ZIP under **App settings → Data & diagnostics**. Keep the Git repository separately. See [backup and recovery](release.md#restore-a-workspace-zip) for the restore procedure.
+
+## 7. Use the local delivery controls in 2.0
+
+Try this on a clean branch after completing the original four cards. Start with **Project tools → Run checks**. A failed sandbox check indicates the local CLI could not run the test command. Test the displayed command from a terminal and check the installation before running longer tasks. If sandbox operation is required, enable **Require a working sandbox**. Diagnostics never grant extra permissions.
+
+![Example environment report in the 2.0 desktop](../assets/tools.png)
+
+1. Under **Project settings**, enable isolated worktrees, one worker, both .NET checks and **Wait for review before the next task**. Set the required merge branch to `main`. Keep **Workspace with approvals** as the maximum access for this exercise.
+2. Save the project memory below. Enable relevant tracked paths and check **Project tools → Project context preview** with a card selected.
+
+   > Rates are units per EUR. Preserve decimal precision, keep the last good date and quote together, use deterministic fixtures, and keep the MCP tool cache-only.
+
+3. For a standard task, allow one automatic fix. If a local check fails, the same thread can receive a bounded excerpt from the failed command and make one correction. This consumes another turn and shares the excerpt with Codex. Leave it off if build logs contain sensitive information. Graph-based tasks use their workflow budgets.
+4. Choose **Auto-commit tracked source edits** only when you trust the checkout and its Git hooks. Ask for a small change to an existing test, such as a case for two equal currency codes. Add a second dependent card to review the result. Start scheduling.
+5. On the first review, inspect the diff. If Selkie skipped auto-commit, review and commit the pending files manually. Choose **Check merge**, then **Merge & mark done**. Confirm the branch and commit. The dependent card can now start against the merged source. Resolve conflicts and repeat review if merging stops. A review-only card that produces no change can be marked done directly.
+6. Finish reviews and pause the project. Open **Project tools → Local release**, choose **Minor** and **Preview**. With no existing stable tags, the proposed version is `v0.1.0`. Verify the branch, revision and first-parent commit summaries. Confirm **Create local tag** only if you intend to tag the checkout. Run `git show --no-patch v0.1.0` to inspect it. Pushes, package publication and editing version files remain separate decisions.

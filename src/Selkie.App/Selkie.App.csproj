@@ -5,6 +5,7 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="../../assets/selkie.png" Link="Assets/selkie.png" />
     <ProjectReference Include="../Selkie.Core/Selkie.Core.csproj" />
     <ProjectReference Include="../Selkie.Persistence/Selkie.Persistence.csproj" />
     <ProjectReference Include="../Selkie.Codex/Selkie.Codex.csproj" />
@@ -13,3 +14,4 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
 </Project>
+

@@ -56,7 +56,15 @@ The host resolves the SQLite-backed board off the dispatcher. The presentation l
 
 History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
 
-SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3), roadmap paths (4) and project ideas (5). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3), roadmap paths (4), project ideas (5) and task memory overrides (6). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+
+## Project memory
+
+Project policy stores architecture, dated decisions and summary sharing alongside the existing stack, conventions and notes. The editor works on a draft. The board rejects changed policy or task snapshots, preserves the current queue state and saves the policy and edited task overrides in a single transaction.
+
+A null override derives a local summary from the accepted result. Empty text excludes the task. Reopening removes the task from eligible context. A new attempt clears a custom summary while preserving a deliberate exclusion. Deleting a task deletes its override. These summaries are independent of log retention and the separate follow-up feedback option.
+
+The context builder ranks active decisions by title and reason, and accepted tasks by title, roadmap and summary. It treats previous answers as untrusted reference data. Preview runs the same selection against draft values without an agent call. Future tasks and planning turns use saved values.
 
 ## Project ideas
 
@@ -92,4 +100,4 @@ The history reader asks Git for topologically ordered, NUL-delimited metadata. I
 
 Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
 
-The optional Node bridge reads schemas 4 and 5 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.
+The optional Node bridge reads schemas 4, 5 and 6 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.

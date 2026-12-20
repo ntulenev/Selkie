@@ -23,6 +23,7 @@ public sealed class WorkspaceData
     public double SidebarWidth { get; set; } = 212;
     public double InspectorHeight { get; set; } = 306;
     public double DetailsShare { get; set; } = 11d / 21;
+    public bool LogPinned { get; set; }
     public bool SidebarHidden { get; set; }
     public List<ReviewNote> ReviewNotes { get; set; } = [];
     public string EditorPath { get; set; } = "";

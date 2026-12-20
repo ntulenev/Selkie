@@ -257,6 +257,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Welcome = Projects.Count == 0;
         Overview = !Welcome && !HasProject;
         Connected = !Welcome;
+        HasFlow = selected?.Workflow?.Graph != null;
         HasTask = selected != null;
         Queued = selected?.Stage == Stage.Todo;
         Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
@@ -923,6 +924,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial Lane[] Lanes { get; set; } = [];
     [ObservableProperty] public partial bool HasProject { get; set; }
     [ObservableProperty] public partial bool Welcome { get; set; }
+    [ObservableProperty] public partial bool HasFlow { get; set; }
     [ObservableProperty] public partial bool HasTask { get; set; }
     [ObservableProperty] public partial bool Planning { get; set; }
     [ObservableProperty] public partial string Goal { get; set; } = "";

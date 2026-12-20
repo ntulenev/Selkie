@@ -485,8 +485,27 @@ public sealed class DesktopTests
                 m => m.SourceText.Contains(screen.Selected!.Description));
             Render(workspace, "workspace");
             workspace.Close();
+            var inspector = window.Inspector;
+            Assert.True(inspector.SummaryPanel.IsVisible);
+            Assert.False(inspector.LogPanel.IsVisible);
+            inspector.ConversationTab.IsChecked = true;
+            window.UpdateLayout();
+            Assert.False(inspector.SummaryPanel.IsVisible);
+            inspector.LogTab.IsChecked = true;
+            window.UpdateLayout();
+            Assert.True(inspector.LogPanel.IsVisible);
+            Assert.False(inspector.Details.IsVisible);
+            Click(window, "Pin log");
+            Render(window, "pinned-log");
+            Assert.True(new WorkspaceLibrary(settings).Data.LogPinned);
+            Assert.True(inspector.SummaryPanel.IsVisible);
+            Assert.True(inspector.LogPanel.IsVisible);
             CheckReaders(window, screen);
             CheckScaledLayout(window);
+            Click(window, "Unpin log");
+            window.UpdateLayout();
+            Assert.False(inspector.LogPanel.IsVisible);
+            Assert.False(new WorkspaceLibrary(settings).Data.LogPinned);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
             Click(window, "Reopen");
@@ -754,9 +773,8 @@ public sealed class DesktopTests
             var board = Assert.Single(Descendants(window).OfType<ItemsControl>(),
                 control => ReferenceEquals(control.ItemsSource, screen.Lanes));
             var inspector = Assert.Single(Descendants(window).OfType<TaskInspector>());
-            FrameworkElement bottom = screen.HasTask
-                ? Assert.Single(Descendants(inspector).OfType<TextBox>(), box => box.IsReadOnly && box.IsVisible)
-                : board;
+            FrameworkElement bottom = screen.HasTask ? inspector.SummaryPanel : board;
+            Assert.True(bottom.IsVisible);
             var edge = bottom.TranslatePoint(new Point(0, bottom.ActualHeight), window).Y;
             var space = window.ActualHeight - edge;
             Assert.InRange(space, 19, 21);

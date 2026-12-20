@@ -1,26 +1,209 @@
+using Selkie.Models.Projects;
+
 namespace Selkie.Models.Board;
 
 /// <summary>
-/// Persistent task snapshot with optional per-task execution overrides.
+/// Immutable task whose transitions protect ownership, prompt state and review history.
 /// </summary>
 public sealed record WorkItem
 {
-    public Guid Id { get; init; } = Guid.NewGuid();
-    public required Guid ProjectId { get; init; }
-    public required string Title { get; init; }
-    public string Description { get; init; } = "";
-    public Priority Priority { get; init; } = Priority.Normal;
-    public long Position { get; init; }
-    public Stage Stage { get; init; }
-    public string Model { get; init; } = "";
-    public string Effort { get; init; } = "";
-    public string Instructions { get; init; } = "";
-    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
-    public DateTime? StartedAt { get; init; }
-    public DateTime? CompletedAt { get; init; }
-    public string? ThreadId { get; init; }
-    public string? Result { get; init; }
-    public Block Block { get; init; }
-    public string? Reason { get; init; }
-    public int Attempt { get; init; }
+    /// <summary>
+    /// Creates a new task for a single repository.
+    /// </summary>
+    /// <param name="projectId">
+    /// Owning project.
+    /// </param>
+    /// <param name="title">
+    /// Short task description.
+    /// </param>
+    public WorkItem(ProjectId projectId, string title)
+    {
+        ArgumentNullException.ThrowIfNull(projectId);
+        ProjectId = projectId;
+        Title = CleanTitle(title);
+    }
+
+    /// <summary>
+    /// Changes editable values without replacing identity, session or history.
+    /// </summary>
+    /// <param name="title">
+    /// Task title.
+    /// </param>
+    /// <param name="description">
+    /// Goal and acceptance criteria.
+    /// </param>
+    /// <param name="priority">
+    /// Scheduling priority.
+    /// </param>
+    /// <param name="model">
+    /// Optional model override.
+    /// </param>
+    /// <param name="effort">
+    /// Optional provider effort setting.
+    /// </param>
+    /// <param name="instructions">
+    /// Extra instructions for this task.
+    /// </param>
+    public WorkItem Edit(string title, string description, Priority priority, string model = "",
+        string effort = "", string instructions = "")
+    {
+        RequireRunnable();
+        if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(effort);
+        ArgumentNullException.ThrowIfNull(instructions);
+        return this with
+        {
+            Title = CleanTitle(title), Description = description, Priority = priority,
+            Model = model.Trim(), Effort = effort.Trim(), Instructions = instructions
+        };
+    }
+
+    /// <summary>
+    /// Assigns the ordering key within a queue.
+    /// </summary>
+    /// <param name="position">
+    /// Positive sequence number.
+    /// </param>
+    public WorkItem Place(long position)
+    {
+        Require(Stage.Todo);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(position);
+        return this with { Position = position };
+    }
+
+    /// <summary>
+    /// Starts a new attempt, optionally discarding the previous session.
+    /// </summary>
+    /// <param name="fresh">
+    /// Whether to discard a saved thread.
+    /// </param>
+    public WorkItem Start(bool fresh = false)
+    {
+        RequireRunnable();
+        return this with
+        {
+            Stage = Stage.InProgress, Attempt = checked(Attempt + 1), StartedAt = DateTime.UtcNow,
+            CompletedAt = null, Result = null, Reason = null, Block = Block.None, ThreadId = fresh ? null : ThreadId
+        };
+    }
+
+    /// <summary>
+    /// Associates a live session with this attempt.
+    /// </summary>
+    /// <param name="thread">
+    /// Provider thread identifier.
+    /// </param>
+    public WorkItem Attach(string thread)
+    {
+        Require(Stage.InProgress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(thread);
+        if (ThreadId != null && ThreadId != thread)
+            throw new InvalidOperationException("The resumed thread does not match the saved session.");
+        return this with { ThreadId = thread };
+    }
+
+    /// <summary>
+    /// Suspends a running attempt until a person responds.
+    /// </summary>
+    /// <param name="kind">
+    /// Question or approval.
+    /// </param>
+    /// <param name="message">
+    /// Request to display.
+    /// </param>
+    public WorkItem Wait(Block kind, string message)
+    {
+        Require(Stage.InProgress);
+        if (kind is not (Block.Approval or Block.Question)) throw new ArgumentOutOfRangeException(nameof(kind));
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        return this with { Stage = Stage.Blocked, Block = kind, Reason = message };
+    }
+
+    /// <summary>
+    /// Continues a suspended attempt without starting another one.
+    /// </summary>
+    public WorkItem Resume()
+    {
+        if (!AwaitingInput) throw new InvalidOperationException("No outstanding request.");
+        return this with { Stage = Stage.InProgress, Reason = null, Block = Block.None };
+    }
+
+    /// <summary>
+    /// Records an unsuccessful attempt, including an abandoned request.
+    /// </summary>
+    /// <param name="kind">
+    /// Terminal reason category.
+    /// </param>
+    /// <param name="reason">
+    /// Diagnostic for the next operator.
+    /// </param>
+    public WorkItem Fail(Block kind, string reason)
+    {
+        if (!AwaitingInput) Require(Stage.InProgress);
+        if (kind is not (Block.Failure or Block.Technical or Block.Interrupted))
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        return this with { Stage = Stage.Blocked, Block = kind, Reason = reason, CompletedAt = DateTime.UtcNow };
+    }
+
+    /// <summary>
+    /// Submits the result of a running attempt for human review.
+    /// </summary>
+    /// <param name="result">
+    /// Final response.
+    /// </param>
+    public WorkItem Complete(string result)
+    {
+        Require(Stage.InProgress);
+        ArgumentNullException.ThrowIfNull(result);
+        return this with { Stage = Stage.Review, CompletedAt = DateTime.UtcNow, Result = result };
+    }
+
+    /// <summary>
+    /// Records acceptance of reviewed work.
+    /// </summary>
+    public WorkItem Accept()
+    {
+        Require(Stage.Review);
+        return this with { Stage = Stage.Done };
+    }
+
+    private static string CleanTitle(string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        return title.Trim();
+    }
+
+    private void RequireRunnable()
+    {
+        if (!CanRun) throw new InvalidOperationException("Only queued or stopped tasks can be edited or started.");
+    }
+
+    private void Require(Stage expected)
+    {
+        if (Stage != expected) throw new InvalidOperationException($"Expected {expected}, found {Stage}.");
+    }
+
+    public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
+    public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;
+    public WorkItemId Id { get; private init; } = WorkItemId.New();
+    public ProjectId ProjectId { get; private init; }
+    public string Title { get; private init; }
+    public string Description { get; private init; } = "";
+    public Priority Priority { get; private init; } = Priority.Normal;
+    public long Position { get; private init; }
+    public Stage Stage { get; private init; }
+    public string Model { get; private init; } = "";
+    public string Effort { get; private init; } = "";
+    public string Instructions { get; private init; } = "";
+    public DateTime CreatedAt { get; private init; } = DateTime.UtcNow;
+    public DateTime? StartedAt { get; private init; }
+    public DateTime? CompletedAt { get; private init; }
+    public string? ThreadId { get; private init; }
+    public string? Result { get; private init; }
+    public Block Block { get; private init; }
+    public string? Reason { get; private init; }
+    public int Attempt { get; private init; }
 }

@@ -33,7 +33,7 @@ public sealed class CodexAgent : ICodingAgent
         var utf8 = new UTF8Encoding(false);
         var start = new ProcessStartInfo(executable, "app-server --listen stdio://")
         {
-            WorkingDirectory = attempt.Project.Path, UseShellExecute = false, CreateNoWindow = true,
+            WorkingDirectory = attempt.Project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8
         };

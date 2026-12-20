@@ -22,23 +22,21 @@ public sealed class CodexSmokeTests
             await git!.WaitForExitAsync();
             Assert.Equal(0, git.ExitCode);
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Program.cs"), "Console.WriteLine(12345);");
-            var project = new Project { Name = "Smoke", Path = folder.FullName };
+            var project = new Project("Smoke", new RepositoryPath(folder.FullName));
             using var logs = new LoggerFactory();
             var agent = new CodexAgent(Options.Create(new CodexOptions()), logs.CreateLogger<CodexAgent>());
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             string? thread = null;
-            var task = new WorkItem
-            {
-                ProjectId = project.Id,
-                Title = "Use no tools. Reply with only the number printed by this C# source.",
-                Description = await File.ReadAllTextAsync(Path.Combine(folder.FullName, "Program.cs"))
-            };
+            const string title = "Use no tools. Reply with only the number printed by this C# source.";
+            var task = new WorkItem(project.Id, title).Edit(title,
+                await File.ReadAllTextAsync(Path.Combine(folder.FullName, "Program.cs")), Priority.Normal).Start();
             var attempt = new Attempt(project, task, id => thread = id, (_, _) => { },
                 (_, _) => throw new InvalidOperationException("Unexpected prompt. No approval granted."));
             Assert.Contains("12345", await agent.ExecuteAsync(attempt, timeout.Token));
             Assert.False(string.IsNullOrWhiteSpace(thread));
             var original = thread;
-            var resumed = task with { ThreadId = thread, Title = "Repeat your last answer. Do not use any tools." };
+            var resumed = task.Attach(thread!).Fail(Block.Interrupted, "Reconnect")
+                .Edit("Repeat your last answer. Do not use any tools.", "", Priority.Normal).Start();
             Assert.Contains("12345", await agent.ExecuteAsync(attempt with { Item = resumed }, timeout.Token));
             Assert.Equal(original, thread);
         }

@@ -14,7 +14,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     public Task InitializeAsync()
     {
         folder.CreateSubdirectory(".git");
-        project = new Project { Name = "Local", Path = folder.FullName };
+        project = new Project("Local", new RepositoryPath(folder.FullName));
         store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "db") }));
         board = new Board(store, agent, logs.CreateLogger<Board>());
         board.Save(project);
@@ -45,7 +45,7 @@ public sealed class SchedulerTests : IAsyncLifetime
             return "Ready";
         };
         for (var i = 0; i < 5; i++)
-            board.Save(NewTask(i.ToString()) with { Priority = i == 4 ? Priority.High : Priority.Normal });
+            board.Save(NewTask(i.ToString()).Edit(i.ToString(), "", i == 4 ? Priority.High : Priority.Normal));
         board.Move(Items()[2].Id, true);
         board.Schedule(true);
         var prompt = await WaitFor(t => t.Block == Block.Question);
@@ -92,7 +92,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     [Fact]
     public async Task RestoresInterruptedTasksAndDistinguishesFailures()
     {
-        store.Save([NewTask("crash") with { Stage = Stage.InProgress, ThreadId = "persisted" }]);
+        store.Save([NewTask("crash").Start().Attach("persisted")]);
         await board.DisposeAsync();
         board = new Board(store, agent, logs.CreateLogger<Board>());
         var recovered = Assert.Single(Items());
@@ -110,11 +110,11 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         var other = folder.CreateSubdirectory("other");
         other.CreateSubdirectory(".git");
-        var second = new Project { Name = "Other", Path = other.FullName };
+        var second = new Project("Other", new RepositoryPath(other.FullName));
         board.Save(second);
         agent.Run = (a, _) => a.Ask(Block.Approval, "Allow command?");
         board.Save(NewTask("Waiting"));
-        board.Save(NewTask("Other repo") with { ProjectId = second.Id });
+        board.Save(new WorkItem(second.Id, "Other repo"));
         board.Schedule(true);
         var prompt = await WaitFor(t => t.Block == Block.Approval);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -134,17 +134,17 @@ public sealed class SchedulerTests : IAsyncLifetime
     public void ValidatesProjectsAndEditsTasks()
     {
         Assert.Throws<ArgumentException>(() => board.Save(project with { MaxConcurrency = 2 }));
-        Assert.Throws<ArgumentException>(() => board.Save(project with { Path = "missing" }));
-        Assert.Throws<InvalidOperationException>(() => board.Save(project with { Id = Guid.NewGuid() }));
+        Assert.Throws<ArgumentException>(() => board.Save(project with { Path = new RepositoryPath("missing") }));
+        Assert.Throws<InvalidOperationException>(() => board.Save(new Project("Duplicate", project.Path)));
         var task = NewTask("Draft");
         board.Save(task);
-        board.Save(task with { Title = "Edited", Priority = Priority.High });
+        board.Save(task.Edit("Edited", "", Priority.High));
         Assert.Equal("Edited", Assert.Single(Items()).Title);
         board.Delete(task.Id);
         Assert.Empty(Items());
     }
 
-    private WorkItem NewTask(string title) => new() { Title = title, ProjectId = project.Id };
+    private WorkItem NewTask(string title) => new(project.Id, title);
     private WorkItem[] Items() => board.Tasks(project.Id);
 
     private async Task<WorkItem> WaitFor(Func<WorkItem, bool> condition)

@@ -26,8 +26,8 @@ public sealed class ProtocolTests
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
             """);
         var output = new StringWriter();
-        var project = new Project { Name = "Project", Path = "repo" };
-        var task = new WorkItem { ProjectId = project.Id, Title = "Test", ThreadId = "a" };
+        var project = new Project("Project", new RepositoryPath(Path.GetTempPath()));
+        var task = new WorkItem(project.Id, "Test").Start().Attach("a");
         var log = new List<string>();
         var requests = new List<Block>();
         var attempt = new Attempt(project, task, id => Assert.Equal("a", id), (_, text) => log.Add(text),

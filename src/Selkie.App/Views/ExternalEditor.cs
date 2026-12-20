@@ -38,7 +38,7 @@ internal static class ExternalEditor
     {
         if (!Path.IsPathFullyQualified(executable) || executable.StartsWith(@"\\", StringComparison.Ordinal) ||
             !_editors.Contains(Path.GetFileName(executable)) || !File.Exists(executable))
-            throw new InvalidOperationException("Choose the local executable for Zed, Rider, Visual Studio or VS Code.");
+            throw new InvalidOperationException("Choose Zed, Rider, Visual Studio or VS Code on this computer.");
     }
 
     private static readonly HashSet<string> _editors = new(StringComparer.OrdinalIgnoreCase)

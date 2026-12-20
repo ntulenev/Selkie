@@ -253,17 +253,26 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var snapshot = await _board.GitAsync(item, action, expected, token);
             if (!ReferenceEquals(item, Selected)) return;
             Changes = snapshot;
+            var message = action switch
+            {
+                GitAction.Push => "Pushed   ·   ",
+                GitAction.Commit or GitAction.CommitSelected => "Committed   ·   ",
+                GitAction.Merge when !snapshot.HasConflicts => "Merged   ·   ",
+                _ => ""
+            };
             GitStatus = snapshot.Removed ? $"Merged worktree removed   ·   branch retained   ·   {snapshot.Branch}" :
                 snapshot.HasConflicts ? $"Merge stopped   ·   conflicts with {snapshot.Target}" :
-                action == GitAction.CheckMerge ? $"No conflicts with {snapshot.Target} at {snapshot.TargetCommit[..SHORT_SHA]}" :
+                action == GitAction.CheckMerge ?
+                    $"No conflicts with {snapshot.Target} at {snapshot.TargetCommit[..SHORT_SHA]}" :
                 item.Isolated
-                ? $"{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit[..SHORT_SHA]}"
+                ? $"{message}{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit[..SHORT_SHA]}"
                 : $"Shared checkout   ·   {snapshot.Branch}   ·   All local changes since HEAD";
         }
         catch (Exception error)
         {
             if (!ReferenceEquals(item, Selected)) return;
-            if (operation is not (nameof(GitAction.PullStatus) or nameof(GitAction.CreatePull))) Changes = null;
+            if (operation is not (nameof(GitAction.PullStatus) or nameof(GitAction.CreatePull)))
+                Changes = null;
             GitStatus = error.GetBaseException().Message;
         }
     }

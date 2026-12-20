@@ -4,7 +4,7 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-Version 4.1 keeps schema 6. The optional log pin is saved in the workspace file. Back up the workspace file as well as the database. Profiles, environment values, templates and scenarios are stored locally in plain text. Review these settings after restoring a backup. Automatic launch approvals expire when Selkie exits. Stop managed services before switching builds.
+Version 4.2 keeps schema 6 and the existing GUID encoding. Missing preferences from earlier releases use defaults. An invalid workspace in a ZIP prevents the restore from being staged or applied. Back up the workspace file as well as the database. Profiles, environment values, templates and scenarios are stored locally in plain text. Review these settings after restoring a backup. Automatic launch approvals expire when Selkie exits. Stop managed services before switching builds.
 
 Version 3.4 upgrades the board to SQLite schema 6. The migration adds an optional summary override to each task and keeps existing notes and final results. The complete workspace backup includes architecture, decisions and annotations. To roll back to 3.3, exit Selkie and restore the matching pre-upgrade backup. A 3.3 build cannot read schema 6. Summary sharing starts off.
 
@@ -17,6 +17,8 @@ From v1.7.0 the database uses schema version 3 for project execution policies. A
 Version 1.3.0 adds a nullable workflow column to the board. Old tasks continue as standard tasks. Keep the workspace JSON in your backup because it holds the shared profile library and workflow templates. Queued tasks retain their own copy of the selected roles.
 
 ## Restore a workspace ZIP
+
+Save open task and idea drafts first. New backups include managed clipboard images referenced by the saved workspace, tasks and idea history. A removed image can still be present when another saved message refers to it. Earlier archives retain their original contents.
 
 1. In **App settings → Data & diagnostics**, choose **Create backup**. Use a new filename and store the ZIP privately. The archive is unencrypted and can contain source text, prompts, attachments and approval history. Back up repositories, worktrees, external files and the Codex session store separately.
 2. Pause scheduling and finish or stop active work. Choose **Restore on next launch** and select a trusted Selkie backup for the same Windows profile and storage paths. Confirm only if replacing current settings and board history is acceptable. **Cancel restore** removes the pending copy before exit.

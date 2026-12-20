@@ -21,6 +21,7 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
 
     public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
+        if (attempt.RequireVerdict) return """{"passed":true,"summary":"Checks passed"}""";
         if (attempt.ReadOnly)
             return """
                 [

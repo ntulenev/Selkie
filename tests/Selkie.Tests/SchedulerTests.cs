@@ -437,6 +437,43 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(2, calls);
     }
 
+    [Fact]
+    public async Task AggregatesLatestCountersAcrossRolesAndDeveloperResumes()
+    {
+        var role = new AgentProfile { Name = "Dev", Instructions = "Implement", Access = ProfileAccess.Workspace };
+        var task = NewTask("Counters").WithWorkflow(new Workflow
+        {
+            Name = "Delivery", Developer = role, Reviewer = role with { Name = "Review", Access = ProfileAccess.ReadOnly }
+        });
+        _board.Save(task);
+        var turn = 0;
+        _agent.Run = (stage, _) =>
+        {
+            turn++;
+            var thread = stage.ReadOnly ? $"review-{turn}" : "main";
+            stage.Thread(thread);
+            stage.Progress!("Usage", "counts", new EventContext
+            {
+                Kind = EventKind.Usage, ThreadId = thread, TurnId = turn.ToString(), Resumed = stage.Conversation != null,
+                Total = new TokenCounts { Total = turn * 10 }
+            });
+            return Task.FromResult(turn == 2 ? """{"passed":false,"summary":"Fix"}"""
+                : """{"passed":true,"summary":"Good"}""");
+        };
+        _board.Start(task.Id);
+        var reviewed = await WaitFor(t => t.Stage == Stage.Review);
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        screen.ChooseCommand.Execute(_project);
+        screen.SelectCommand.Execute(reviewed);
+        Assert.Contains("90 tokens", screen.Attempts.Usage.TaskUsage);
+        Assert.Contains(screen.Attempts.Selected!.Messages, e => e.Source == "Workflow");
+        _board.RequestChanges(reviewed, "Another turn");
+        await WaitFor(t => t.Stage == Stage.Review);
+        screen.RefreshIfChanged();
+        Assert.Contains("170 tokens", screen.Attempts.Usage.TaskUsage);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Presentation.ViewModels;
 
@@ -35,6 +36,9 @@ public sealed partial class BoardEditor : ObservableObject
             _draftProject?.Effort ?? _draftTask?.Effort ?? "");
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
+        Workflows = new(WorkflowChoice.From(data.Agents));
+        _workflow = Workflows.First();
+        SelectWorkflow(mode == "Duplicate" ? selected?.Workflow : _draftTask?.Workflow);
         FullAccess = _draftTask?.FullAccess ?? false;
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
@@ -71,7 +75,30 @@ public sealed partial class BoardEditor : ObservableObject
     internal WorkItem TaskDraft(ProjectId project) =>
         (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions)
-            .WithFullAccess(FullAccess).WithAttachments(Attachments).WithDependencies(RequiredIds());
+            .WithFullAccess(FullAccess && Workflow.CanGrant).WithWorkflow(Workflow.Plan)
+            .WithAttachments(Attachments).WithDependencies(RequiredIds());
+
+    private void SelectWorkflow(Workflow? plan)
+    {
+        var option = Workflows.FirstOrDefault(w => w.Plan == plan);
+        if (option == null)
+        {
+            option = new WorkflowChoice($"{plan!.Name} (saved)", plan);
+            Workflows.Add(option);
+        }
+        Workflow = option;
+    }
+
+    public System.Collections.ObjectModel.ObservableCollection<WorkflowChoice> Workflows { get; }
+
+    public WorkflowChoice Workflow
+    {
+        get => _workflow;
+        set
+        {
+            if (value != null && SetProperty(ref _workflow, value)) FullAccess = false;
+        }
+    }
 
     private Guid[] RequiredIds() => Candidates.Where(p => p.Required).Select(p => p.Item.Id.Value).ToArray();
 
@@ -79,12 +106,13 @@ public sealed partial class BoardEditor : ObservableObject
 
     internal TaskPreset Snapshot(bool template = false) => new(Title, Description, Instructions, Priority,
         Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray(),
-        template ? null : RequiredIds());
+        template ? null : RequiredIds(), Workflow.Plan);
 
     internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
     {
         if (preset.Dependencies != null)
             foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id.Value);
+        SelectWorkflow(preset.Workflow);
         Title = preset.Title;
         Description = preset.Description;
         Instructions = preset.Instructions;
@@ -129,6 +157,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Error { get; set; } = "";
     public Priority[] Priorities { get; } = Enum.GetValues<Priority>();
 
+    private WorkflowChoice _workflow;
     private readonly Project? _draftProject;
     private readonly WorkItem? _draftTask;
 }

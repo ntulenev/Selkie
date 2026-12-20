@@ -141,6 +141,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             var model = Default(selected.Model, Project.Model, "Codex default");
             var effort = Default(selected.Effort, Project.Effort, "default effort");
+            if (selected.Workflow is { } plan)
+            {
+                if (plan.Developer.Model.Length != 0) model = plan.Developer.Model;
+                if (plan.Developer.Effort.Length != 0) effort = plan.Developer.Effort;
+                model = $"{plan.Name}   /   {model}";
+            }
             Execution = $"{model}   /   {effort}   /   {selected.Priority} priority";
             if (selected.FullAccess) Execution += "   /   Full access";
         }

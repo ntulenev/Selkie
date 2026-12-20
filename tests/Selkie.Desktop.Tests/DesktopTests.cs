@@ -127,7 +127,7 @@ public sealed class DesktopTests
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
-            var pickers = Descendants(window).OfType<ComboBox>().ToList();
+            var pickers = Descendants(window).OfType<ComboBox>().Where(c => c.IsVisible).ToList();
             Assert.Equal(2, pickers.Count);
             pickers[0].IsDropDownOpen = true;
             window.UpdateLayout();
@@ -174,6 +174,7 @@ public sealed class DesktopTests
             Add("Test discount rules");
             Add("Update local fixtures", Priority.Low);
             screen.EditCommand.Execute("New");
+            screen.Editor.Workflow = screen.Editor.Workflows[1];
             screen.Editor.Title = "Draft text";
             screen.Editor.FullAccess = true;
             screen.Editor.TemplateName = "Sample";
@@ -183,10 +184,13 @@ public sealed class DesktopTests
             Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
             screen.KeepDraftCommand.Execute(null);
             screen.EditCommand.Execute("New");
+            Assert.Equal("Feature delivery", screen.Editor.Workflow.Plan?.Name);
             Assert.Equal("Draft text", screen.Editor.Title);
             Assert.False(screen.Editor.FullAccess);
+            screen.Editor.Workflow = screen.Editor.Workflows[0];
             screen.Editor.Title = "Unrelated";
             screen.UseTemplateCommand.Execute("Sample");
+            Assert.Equal("Feature delivery", screen.Editor.Workflow.Plan?.Name);
             Assert.Equal("Draft text", screen.Editor.Title);
             screen.Editor.Title = SampleWorkspace.Migration;
             screen.Editor.Description = "Speed up customer searches by email. The lookup scans the entire table " +
@@ -205,6 +209,7 @@ public sealed class DesktopTests
             Render(window, "editor");
             Assert.NotNull(Assert.Single(Descendants(window).OfType<AttachmentPreview>()).Source);
             screen.RemoveFileCommand.Execute(Assert.Single(screen.Editor.Attachments));
+            screen.Editor.Workflow = screen.Editor.Workflows[0];
             CheckWritingSpace(window);
             var access = Assert.Single(Descendants(window).OfType<CheckBox>(),
                 b => b.IsVisible && Equals(b.Content, "Full access for this task"));

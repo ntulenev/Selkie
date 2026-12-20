@@ -128,6 +128,13 @@
                                     </ListBox.ItemContainerStyle>
                                 </ListBox>
                             </StackPanel>
+                            <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                                <TextBlock Text="Workflow or agent" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
+                                <ComboBox ItemsSource="{Binding Workflows}" SelectedItem="{Binding Workflow}"
+                                          AutomationProperties.Name="Workflow or agent"/>
+                                <TextBlock Text="{Binding Workflow.Summary}" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{StaticResource Accent}" Margin="0,4,0,0"/>
+                            </StackPanel>
                             <TextBlock Text="Model" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                             <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"
                                       AutomationProperties.Name="Model"/>
@@ -159,9 +166,10 @@
                                     CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
                                 <StackPanel>
                                     <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
+                                              IsEnabled="{Binding Workflow.CanGrant}"
                                               Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                     <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                               Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries.">
+                                               Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries and only to roles that allow task full access.">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{StaticResource Muted}"/>

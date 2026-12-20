@@ -12,33 +12,41 @@ public sealed partial class UsageViewModel : ObservableObject
     {
         if (attempts.Count == 0) return;
         var current = attempts[0];
-        if (current.Checkpoint is { Total: { } total } checkpoint)
+        if (current.Checkpoints.Count > 0)
         {
-            var previous = attempts.ElementAtOrDefault(1)?.Checkpoint;
-            var baseline = !checkpoint.Resumed ? new TokenCounts() :
-                previous?.ThreadId == checkpoint.ThreadId && attempts[1].Number == current.Number - 1
-                    ? previous.Total : null;
-            if (baseline != null && total.Total >= baseline.Total && total.Input >= baseline.Input &&
-                total.Output >= baseline.Output && total.Cached >= baseline.Cached &&
-                total.Reasoning >= baseline.Reasoning)
+            var previous = attempts.ElementAtOrDefault(1);
+            var deltas = current.Checkpoints.Values.Select(checkpoint =>
             {
-                current.Counts = new TokenCounts
-                {
-                    Input = total.Input - baseline.Input, Cached = total.Cached - baseline.Cached,
-                    Output = total.Output - baseline.Output, Reasoning = total.Reasoning - baseline.Reasoning,
-                    Total = total.Total - baseline.Total
-                };
-            }
-            else current.Counts = null;
+                var prior = previous?.Number == current.Number - 1
+                    ? previous.Checkpoints.GetValueOrDefault(checkpoint.ThreadId)?.Total : null;
+                return Difference(checkpoint.Total!, checkpoint.Resumed ? prior : new TokenCounts());
+            }).ToArray();
+            current.Counts = deltas.Any(t => t == null) ? null : Sum(deltas.OfType<TokenCounts>().ToArray());
             current.Usage = current.Counts == null ? UNAVAILABLE : Describe(current.Counts);
         }
         var known = attempts.Select(a => a.Counts).OfType<TokenCounts>().ToArray();
-        TaskUsage = known.Length == 0 ? UNAVAILABLE : Describe(new TokenCounts
-        {
-            Input = known.Sum(t => t.Input), Cached = known.Sum(t => t.Cached), Output = known.Sum(t => t.Output),
-            Reasoning = known.Sum(t => t.Reasoning), Total = known.Sum(t => t.Total)
-        }) + (known.Length < attempts.Count ? "   ·   partial" : "");
+        TaskUsage = known.Length == 0 ? UNAVAILABLE : Describe(Sum(known))
+            + (known.Length < attempts.Count ? "   ·   partial" : "");
     }
+
+    private static TokenCounts? Difference(TokenCounts total, TokenCounts? baseline)
+    {
+        if (baseline == null || total.Total < baseline.Total || total.Input < baseline.Input ||
+            total.Output < baseline.Output || total.Cached < baseline.Cached || total.Reasoning < baseline.Reasoning)
+            return null;
+        return new TokenCounts
+        {
+            Input = total.Input - baseline.Input, Cached = total.Cached - baseline.Cached,
+            Output = total.Output - baseline.Output, Reasoning = total.Reasoning - baseline.Reasoning,
+            Total = total.Total - baseline.Total
+        };
+    }
+
+    private static TokenCounts Sum(TokenCounts[] known) => new()
+    {
+        Input = known.Sum(t => t.Input), Cached = known.Sum(t => t.Cached), Output = known.Sum(t => t.Output),
+        Reasoning = known.Sum(t => t.Reasoning), Total = known.Sum(t => t.Total)
+    };
 
     internal static string DescribeLimits(IReadOnlyList<RateWindow> windows) =>
         windows.Count == 0 ? "Account limits unavailable" : string.Join("     /     ", windows.Select(w =>

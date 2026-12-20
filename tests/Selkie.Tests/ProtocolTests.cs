@@ -54,6 +54,27 @@ public sealed class ProtocolTests
         Assert.Equal("blue", lines[5]["result"]!["answers"]!["c"]!["answers"]![0]!.ToString());
     }
 
+    [Fact]
+    public async Task FollowUpSendsOnlyTheNewGoalToTheResumedThread()
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var task = new WorkItem(project.Id, "Initial goal").Start().Attach("a").Complete("ok")
+            .RequestChanges("Add tests");
+        var input = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"a"}}}
+            {"id":3,"result":{"turn":{"id":"b"}}}
+            {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
+            """);
+        var writer = new StringWriter();
+        var attempt = new Attempt(project, task, _ => { }, (_, _) => { },
+            (_, _) => throw new InvalidOperationException());
+        await new Protocol(attempt, input, writer).RunAsync(CancellationToken.None);
+        Assert.Contains("thread/resume", writer.ToString());
+        Assert.Contains("Add tests", writer.ToString());
+        Assert.DoesNotContain("Initial goal", writer.ToString());
+    }
+
     [Theory]
     [InlineData("other", "b")]
     [InlineData("a", "old")]

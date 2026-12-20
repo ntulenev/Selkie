@@ -79,6 +79,25 @@ public interface IBoard
     void Accept(WorkItemId id);
 
     /// <summary>
+    /// Returns an accepted task to review for further work.
+    /// </summary>
+    /// <param name="id">
+    /// Accepted task.
+    /// </param>
+    void Reopen(WorkItemId id);
+
+    /// <summary>
+    /// Sends feedback to the reviewed thread if the project is idle.
+    /// </summary>
+    /// <param name="review">
+    /// Snapshot containing the result seen by the reviewer.
+    /// </param>
+    /// <param name="message">
+    /// New instructions for this turn.
+    /// </param>
+    void RequestChanges(WorkItem review, string message);
+
+    /// <summary>
     /// Controls automatic dispatch without interrupting existing work.
     /// </summary>
     /// <param name="enabled">

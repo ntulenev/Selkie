@@ -144,6 +144,27 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
+    public void Reopen(WorkItemId id)
+    {
+        lock (_gate) Commit(_items[id].Reopen(), "Reopened for review");
+    }
+
+    /// <inheritdoc/>
+    public void RequestChanges(WorkItem review, string message)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        lock (_gate)
+        {
+            if (!ReferenceEquals(_items[review.Id], review))
+                throw new InvalidOperationException("The reviewed result has changed.");
+            if (_closing || Busy(review.ProjectId))
+                throw new InvalidOperationException("Wait for the running task in this project to finish.");
+            var started = review.RequestChanges(message);
+            BeginAttempt(started, started.FollowUp!, "Follow-up");
+        }
+    }
+
+    /// <inheritdoc/>
     public void Schedule(bool enabled)
     {
         lock (_gate)
@@ -215,13 +236,14 @@ public sealed class Board : IBoard, IAsyncDisposable
                 Launch(next);
     }
 
-    private void Launch(WorkItem item, bool fresh = false)
+    private void Launch(WorkItem item, bool fresh = false) => BeginAttempt(item.Start(fresh), "Started", "Board");
+
+    private void BeginAttempt(WorkItem started, string message, string source)
     {
-        var project = _projects[item.ProjectId];
-        var started = item.Start(fresh);
-        Commit(started, "Started");
+        var project = _projects[started.ProjectId];
+        Commit(started, message, source);
         var session = new Session();
-        _active.Add(item.Id, session);
+        _active.Add(started.Id, session);
         session.Worker = Task.Run(() => ExecuteAsync(project, started, session));
     }
 
@@ -248,6 +270,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                 {
                     RequireCurrent(id, session);
                     _store.Save([], Event(_items[id], source, text));
+                    if (source == "Agent") session.LastMessage = text;
                     _revision++;
                 }
             }, (kind, message) =>
@@ -281,7 +304,8 @@ public sealed class Board : IBoard, IAsyncDisposable
                 var detail = string.IsNullOrWhiteSpace(failure.Message) ? failure.GetType().Name : failure.Message;
                 Fail(_items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, detail);
             }
-            else Commit(_items[id].Complete(result!), "Ready for review");
+            else if (session.LastMessage == result) Commit(_items[id].Complete(result!), "Ready for review");
+            else Commit(_items[id].Complete(result!), result!, "Agent");
             Dispatch();
         }
     }

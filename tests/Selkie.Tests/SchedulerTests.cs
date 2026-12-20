@@ -146,6 +146,39 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Empty(Items());
     }
 
+    [Fact]
+    public async Task FeedbackResumesTheReviewedThreadAndSurvivesAnInterruptedAttempt()
+    {
+        var item = NewTask("First pass").WithFullAccess(true);
+        _board.Save(item);
+        _agent.Run = (a, _) =>
+        {
+            a.Thread("thread");
+            return Task.FromResult("First answer");
+        };
+        _board.Start(item.Id);
+        var review = await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Throws<ArgumentException>(() => _board.RequestChanges(review, " "));
+        _board.Accept(item.Id);
+        Assert.Throws<InvalidOperationException>(() => _board.RequestChanges(review, "stale"));
+        _board.Reopen(item.Id);
+        var reopened = Assert.Single(Items());
+        Assert.Equal("First answer", reopened.Result);
+        _agent.Run = (_, _) => throw new IOException("offline");
+        _board.RequestChanges(reopened, "Add tests");
+        var failed = await WaitFor(t => t.Block == Block.Technical);
+        Assert.Equal("Add tests", Assert.Single(_store.Tasks()).FollowUp);
+        Assert.True(failed.FullAccess);
+        _agent.Run = (a, _) => Task.FromResult($"{a.Item.ThreadId} {a.Item.FollowUp}");
+        _board.Start(failed.Id);
+        var updated = await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Equal("thread Add tests", updated.Result);
+        Assert.Equal(3, updated.Attempt);
+        var entries = _board.History(item.Id);
+        Assert.Equal("Add tests", Assert.Single(entries, e => e.Source == "Follow-up").Text);
+        Assert.Contains(entries, e => e.Source == "Agent" && e.Text == "First answer");
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

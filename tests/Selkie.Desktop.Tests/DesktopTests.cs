@@ -142,6 +142,29 @@ public sealed class DesktopTests
             CheckReaders(window, screen);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
+            Click(window, "Reopen");
+            window.UpdateLayout();
+            Assert.True(screen.CanContinue);
+            var chat = new TaskReader(window, false)
+            {
+                WindowState = WindowState.Normal, WindowStartupLocation = WindowStartupLocation.Manual,
+                Top = window.Top, Left = window.Left, Width = window.Width, Height = window.Height,
+                ShowActivated = false
+            };
+            chat.Show();
+            chat.UpdateLayout();
+            var chatTab = Descendants(chat).OfType<RadioButton>().Single(b => Equals(b.Content, "Conversation"));
+            chatTab.IsChecked = true;
+            chat.UpdateLayout();
+            screen.Feedback = "Add a regression test for duplicate addresses.";
+            Click(chat, "Send changes");
+            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
+            screen.RefreshIfChanged();
+            Render(chat, "conversation");
+            Assert.Contains(screen.Conversation, e => e.Source == "Follow-up");
+            Assert.Contains(Descendants(chat).OfType<MarkdownText>(), b => b.SourceText.Contains("**regression"));
+            chat.Close();
+            Click(window, "Mark done");
             CheckBoardEdges(window, screen);
         }
         finally

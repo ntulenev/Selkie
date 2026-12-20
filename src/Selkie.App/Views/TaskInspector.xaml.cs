@@ -13,6 +13,13 @@ public partial class TaskInspector : UserControl
     /// </summary>
     public TaskInspector() => InitializeComponent();
 
+    private void OpenConversation(object sender, RoutedEventArgs e)
+    {
+        var reader = new TaskReader(Window.GetWindow(this), showLog: false);
+        reader.ChatTab.IsChecked = true;
+        reader.ShowDialog();
+    }
+
     private void ExpandDetails(object sender, RoutedEventArgs e) =>
         new TaskReader(Window.GetWindow(this), showLog: false).ShowDialog();
 

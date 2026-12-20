@@ -14,7 +14,7 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow
 {
-    private async Task Navigate()
+    private async Task Navigate(bool waitForPage = false)
     {
         try
         {
@@ -45,9 +45,23 @@ public partial class StudioWindow
                 browser.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
                 browser.SourceChanged += (_, _) => Address.Text = browser.Source;
             }
-            web.CoreWebView2.Navigate(address);
+            var core = web.CoreWebView2;
+            if (!waitForPage) { core.Navigate(address); return; }
+            var navigation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Finished(object? sender, CoreWebView2NavigationCompletedEventArgs args) =>
+                navigation.TrySetResult(args.IsSuccess && args.HttpStatusCode < HTTP_ERROR);
+            core.NavigationCompleted += Finished;
+            try
+            {
+                core.Navigate(address);
+                if (!await navigation.Task.WaitAsync(_pageTimeout) ||
+                    new Uri(core.Source).GetLeftPart(UriPartial.Authority) !=
+                    new Uri(address).GetLeftPart(UriPartial.Authority))
+                    throw new InvalidOperationException("The selected local application did not load at this origin.");
+            }
+            finally { core.NavigationCompleted -= Finished; }
         }
-        catch (Exception ex) { Notice.Text = ex.Message; }
+        catch (Exception ex) when (!waitForPage) { Notice.Text = ex.Message; }
     }
 
     private async void Go(object sender, RoutedEventArgs e) => await Navigate();
@@ -102,6 +116,8 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
+    private const int HTTP_ERROR = 400;
+    private static readonly TimeSpan _pageTimeout = TimeSpan.FromSeconds(30);
     private const int PHONE = 390;
     private const int TABLET = 768;
     private WindowState _prior;

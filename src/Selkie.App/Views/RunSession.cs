@@ -11,7 +11,13 @@ namespace Selkie.App.Views;
 internal sealed class RunSession
 {
     internal LocalRun? Find(string root, string name) => _runs.GetValueOrDefault((root, name));
-    internal bool Armed(string root, LaunchProfile profile) => _armed.GetValueOrDefault((root, profile.Name)) == profile;
+    internal bool Armed(string root, LaunchProfile profile) => _armed.ContainsKey((root, profile.Name));
+
+    internal IEnumerable<LaunchProfile> Profiles(string root) =>
+        _armed.Where(pair => pair.Key.Root == root).Select(pair => pair.Value)
+            .Concat(_runs.Values.Where(r => r.Root == root && r.Running).Select(r => r.Profile));
+
+    internal void DisarmAll() => _armed.Clear();
 
     internal void Arm(string root, LaunchProfile profile, bool enabled)
     {
@@ -36,21 +42,27 @@ internal sealed class RunSession
 
     internal async void Observe(IReadOnlyList<Project> projects, WorkItem[] items)
     {
+        if (Closing) return;
         var previous = _states;
         _states = items.ToDictionary(i => i.Id.Value, i => (i.Stage, i.Attempt));
-        if (_armed.Count == 0 || Closing) return;
+        if (_armed.Count == 0) return;
         try
         {
             var owners = projects.ToDictionary(p => p.Id);
             var changes = items.Where(i => i.Stage is Stage.InProgress or Stage.Review or Stage.Done &&
                 previous.GetValueOrDefault(i.Id.Value) != (i.Stage, i.Attempt) &&
+                (i.Stage == Stage.InProgress || previous.GetValueOrDefault(i.Id.Value).Stage == Stage.InProgress ||
+                    previous.GetValueOrDefault(i.Id.Value).Attempt < i.Attempt) &&
                 !(i.Stage == Stage.Done && previous.GetValueOrDefault(i.Id.Value).Stage == Stage.Review));
             foreach (var task in changes)
             {
                 var root = GitWorkspace.Location(owners[task.ProjectId], task);
                 foreach (var (key, profile) in _armed.ToArray())
                 {
-                    if (key.Root != root || !Armed(root, profile)) continue;
+                    if (key.Root != root || _armed.GetValueOrDefault(key) != profile) continue;
+                    while (_busy.Contains(key) && !Closing) await Task.Delay(_poll);
+                    if (Closing || _armed.GetValueOrDefault(key) != profile ||
+                        _states.GetValueOrDefault(task.Id.Value) != (task.Stage, task.Attempt)) continue;
                     await Change(root, profile, task.Stage != Stage.InProgress);
                     Notice = $"{profile.Name} · {(task.Stage == Stage.InProgress ? "Stopped" : "Started")}";
                 }
@@ -68,6 +80,8 @@ internal sealed class RunSession
     }
 
     internal string Notice { get; set; } = "";
+    internal int ArmedCount => _armed.Count;
+    internal bool Busy => _busy.Count > 0;
     internal bool Closing { get; private set; }
     internal int Running => _runs.Values.Count(r => r.Running);
     internal IEnumerable<LocalRun> Services => _runs.Values;

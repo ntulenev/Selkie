@@ -21,7 +21,7 @@
         <DockPanel x:Name="Footer" DockPanel.Dock="Bottom" Background="{DynamicResource Sidebar}" LastChildFill="True">
             <Button DockPanel.Dock="Right" Content="Request changes" Click="Draft" x:Name="ContinueTask" Margin="6,10,16,10"/>
             <Button DockPanel.Dock="Right" Content="New task" Click="Draft" Margin="0,10"/>
-            <TextBlock x:Name="Notice" VerticalAlignment="Center" Margin="18,0" TextWrapping="Wrap" MaxHeight="48"
+            <TextBlock x:Name="Notice" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Margin="18,0" TextWrapping="Wrap" MaxHeight="48"
                        Foreground="{DynamicResource Accent}" Text="Commands run on this computer. Only run trusted projects."/>
         </DockPanel>
         <TabControl x:Name="Pages" Margin="18,10,18,14" Padding="0,14,0,0" BorderThickness="0"
@@ -62,8 +62,10 @@
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                             <Button Content="▷  Run" Click="Run" Style="{StaticResource Primary}" x:Name="StartButton"/>
                             <Button Content="Restart" Click="Run" Margin="6,0"/>
+                            <Button Content="Run + check" Click="RunChecked" x:Name="Combined" Margin="0,0,6,0"
+                                    ToolTip="Restart with an explicit URL, then run the reviewed scenario"/>
                             <Button Content="Stop" Click="Stop"/>
-                            <TextBlock x:Name="State" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}"/>
+                            <TextBlock x:Name="State" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}"/>
                         </DockPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                             <Button Content="Explain error" Click="Diagnose"/>

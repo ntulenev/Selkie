@@ -102,9 +102,7 @@ public partial class StudioWindow
             "Return up to 30 lines using only text Expected text, exists CSS, click CSS or fill CSS|value.\n" +
             _task?.Title);
 
-    internal Task LoadPreview() => Navigate();
     internal bool EvidenceReady => _evidence != null;
-    internal string? BrowserSource => _web?.CoreWebView2?.Source;
 
     private const int RETRIES = 20;
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(200);

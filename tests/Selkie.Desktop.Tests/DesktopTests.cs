@@ -512,7 +512,8 @@ public sealed class DesktopTests
             var originalProject = screen.Project!;
             screen.Project = originalProject with { Path = new RepositoryPath(directory.FullName) };
             File.WriteAllText(Path.Combine(directory.FullName, "Program.cs"), "Console.WriteLine(\"Northwind\");");
-            var studio = new StudioWindow(window, screen, new RunSession()) { ShowActivated = false };
+            var serviceRuns = new RunSession();
+            var studio = new StudioWindow(window, screen, serviceRuns) { ShowActivated = false };
             studio.Show();
             studio.Label.Text = "Northwind API";
             studio.Command.Text = "dotnet run --project src/Northwind.Api";
@@ -524,6 +525,11 @@ public sealed class DesktopTests
             Assert.True(studio.Message.IsVisible);
             studio.ExplorerTab.IsSelected = true;
             studio.FilterPath.Text = "Program.cs";
+            Pump(() => studio.Files.Items.Count == 1);
+            ((TreeViewItem)studio.Files.Items[0]).IsSelected = true;
+            Pump(() => studio.SourceCode.Text.Contains("Northwind"));
+            studio.SourceCode.SelectAll();
+            studio.SourceCode.Focus();
             Render(studio, "explorer");
             Assert.True(studio.SourceCode.IsVisible);
             studio.TemplatesTab.IsSelected = true;
@@ -533,7 +539,7 @@ public sealed class DesktopTests
             studio.Notes.Text = "Northwind API\n\n## Run\n\nExtract the ZIP and launch Northwind.Api.exe.";
             Render(studio, "delivery");
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
-                ExerciseBrowser(studio);
+                ExerciseBrowser(studio, serviceRuns, directory.FullName);
             studio.Close();
             screen.Project = originalProject;
             try { CheckMemory(window, screen); }
@@ -987,52 +993,49 @@ public sealed class DesktopTests
         Assert.True(SpinWait.SpinUntil(ready, TimeSpan.FromSeconds(10)));
     }
 
-    private static void ExerciseBrowser(StudioWindow studio)
+    private static void ExerciseBrowser(StudioWindow studio, RunSession services, string root)
     {
-        using var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        server.Start();
-        var port = ((System.Net.IPEndPoint)server.LocalEndpoint).Port;
+        using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
         var page = """
-            <main><input id="name"><button onclick="document.querySelector('p').textContent =
+            <!doctype html>
+            <title>Northwind</title>
+            <style>body{background:#101827;color:#54dbe5;font:1rem system-ui;margin:6vw}</style>
+            <main><h1>Customer lookup</h1><input id="name"><button onclick="document.querySelector('p').textContent =
              document.querySelector('input').value">Show</button><p></p></main>
             """;
-        var response = System.Text.Encoding.UTF8.GetBytes(
-            $"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {page.Length}\r\nConnection: close\r\n\r\n{page}");
-        using var stop = new CancellationTokenSource();
-        var serve = Task.Run(async () =>
+        var site = Directory.CreateDirectory(Path.Combine(root, "website"));
+        File.WriteAllText(Path.Combine(site.FullName, "index.html"), page);
+        var profile = new Selkie.Presentation.LaunchProfile
         {
-            try
-            {
-                while (!stop.IsCancellationRequested)
-                {
-                    using var socket = await server.AcceptTcpClientAsync(stop.Token);
-                    using var stream = socket.GetStream();
-                    using var reader = new StreamReader(stream, leaveOpen: true);
-                    while (await reader.ReadLineAsync(stop.Token) is { Length: > 0 }) { }
-                    await stream.WriteAsync(response, stop.Token);
-                }
-            }
-            catch (OperationCanceledException) { }
-        });
+            Name = "Web", Folder = "website", Command = $"python -m http.server {port} --bind 127.0.0.1",
+            Url = $"http://127.0.0.1:{port}/"
+        };
         try
         {
-            studio.Address.Text = $"http://127.0.0.1:{port}/";
-            var loaded = studio.LoadPreview();
-            PumpPreview(() => loaded.IsCompleted);
-            loaded.GetAwaiter().GetResult();
-            PumpPreview(() => studio.BrowserSource == studio.Address.Text && studio.BrowserSource != null);
             studio.Scenario.Text = "exists main\nfill #name|Selkie\nclick button\ntext Selkie";
-            var checks = studio.RunChecks();
+            var checks = studio.LaunchAndCheck(profile);
             PumpPreview(() => checks.IsCompleted);
             checks.GetAwaiter().GetResult();
             Assert.Contains("PASS   text Selkie", studio.Results.Text);
             Assert.True(studio.EvidenceReady, studio.Results.Text);
             Render(studio, "checks");
+            studio.Scenario.Text = "text Missing value\nclick button";
+            var fail = studio.RunChecks();
+            PumpPreview(() => fail.IsCompleted);
+            fail.GetAwaiter().GetResult();
+            Assert.Contains("FAIL   text Missing value", studio.Results.Text);
+            Assert.DoesNotContain("click button", studio.Results.Text);
+            Assert.True(studio.EvidenceReady);
         }
         finally
         {
-            stop.Cancel();
-            serve.Wait(TimeSpan.FromSeconds(2));
+            var shutdown = services.Shutdown();
+            PumpPreview(() => shutdown.IsCompleted);
+            shutdown.GetAwaiter().GetResult();
+            Assert.Equal(0, services.Running);
         }
     }
 

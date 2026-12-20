@@ -1,4 +1,7 @@
 using System.IO;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Presentation;
 using Selkie.App.Views;
 using Xunit;
 
@@ -6,6 +9,40 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class RunProfileTests
 {
+    [Fact]
+    public async Task StartsOnlyForNewReviewedAttemptsOnTheArmedCheckout()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        var session = new RunSession();
+        try
+        {
+            var project = new Project("Demo", new RepositoryPath(root.FullName));
+            var item = new WorkItem(project.Id, "One").Start();
+            var profile = new LaunchProfile { Command = "'approved'" };
+            session.Observe([project], [item]);
+            var reviewed = item.Complete("done");
+            session.Observe([project], [reviewed]);
+            Assert.Empty(session.Services);
+            session.Arm(root.FullName, profile, true);
+            session.Observe([project], [reviewed.Accept()]);
+            session.Observe([project], [reviewed]);
+            Assert.Empty(session.Services);
+            var next = new WorkItem(project.Id, "Two").Start();
+            session.Observe([project], [reviewed, next]);
+            session.Observe([project], [reviewed, next.Complete("OK")]);
+            var service = Assert.Single(session.Services);
+            await service.Completion.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Contains("approved", service.Output);
+            session.DisarmAll();
+            Assert.Equal(0, session.ArmedCount);
+        }
+        finally
+        {
+            await session.Shutdown();
+            root.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task DetectLaunchAndStop()
     {
@@ -30,7 +67,8 @@ public sealed class RunProfileTests
             finally { await run.Stop(); }
             Assert.False(run.Running);
             Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, profile with { Folder = ".." }));
-            Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, profile with { Url = "https://example.com" }));
+            var external = profile with { Url = "https://example.com" };
+            Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, external));
         }
         finally { root.Delete(true); }
     }

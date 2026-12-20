@@ -68,7 +68,7 @@ public partial class StudioWindow : Window
             var profiles = await Task.Run(() => CheckoutFiles.Detect(root).Take(MAX_PROFILES).ToList());
             if (_closed || _root != root) return;
             _detected = profiles;
-            if (Current() == Profiles.SelectedItem as LaunchProfile) Populate();
+            if (Current() == Profiles.SelectedItem as LaunchProfile && !_combined) Populate();
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
@@ -77,7 +77,8 @@ public partial class StudioWindow : Window
 
     private void Populate(string? name = null)
     {
-        var choices = _saved.Concat(_detected).Append(new LaunchProfile()).DistinctBy(p => p.Name).ToList();
+        var choices = _services.Profiles(_root).Concat(_saved).Concat(_detected)
+            .Append(new LaunchProfile()).DistinctBy(p => p.Name).ToList();
         Profiles.ItemsSource = choices;
         Profiles.SelectedItem = choices.FirstOrDefault(p => p.Name == name) ?? choices[0];
     }
@@ -108,6 +109,7 @@ public partial class StudioWindow : Window
         {
             var profile = Current();
             _ = new LocalRun(_root, profile);
+            _services.Arm(_root, profile, false);
             _saved.RemoveAll(p => p.Name == profile.Name);
             _saved.Insert(0, profile);
             _board.Workspace.Launches[_project.Id.Value] = _saved;
@@ -154,6 +156,7 @@ public partial class StudioWindow : Window
         try
         {
             await _services.Change(_root, profile, true);
+            Populate(profile.Name);
             RefreshRun();
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
@@ -174,24 +177,30 @@ public partial class StudioWindow : Window
         Automatic.IsChecked = _services.Armed(_root, profile);
         var run = _services.Find(_root, profile.Name);
         StartButton.IsEnabled = run?.Running != true;
-        if (run == null) { State.Text = "Idle"; return; }
-        State.Text = run.Running ? $"Running  ·  {DateTime.UtcNow - run.Started:hh\\:mm\\:ss}" : run.Status;
-        if (Output.Text != run.Output)
+        if (run == null)
         {
-            Output.Text = run.Output;
+            State.Text = "Idle";
+            if (Output.Text.Length > 0) Output.Clear();
+            return;
+        }
+        State.Text = run.Running ? $"Running  ·  {DateTime.UtcNow - run.Started:hh\\:mm\\:ss}" : run.Status;
+        var output = run.Output;
+        if (Output.Text != output)
+        {
+            Output.Text = output;
             Output.ScrollToEnd();
         }
-        if (!run.Running || run.Url.Length == 0 || _previewed == run) return;
+        if (_combined || _check != null || !run.Running || run.Url.Length == 0 || _previewed == run) return;
         _previewed = run;
         Address.Text = run.Url;
-        if (!run.Profile.Preview) return;
+        if (!run.Profile.Preview || _package != null) return;
         var url = new Uri(run.Url);
         for (var attempt = 0; attempt < READY_TRIES && run.Running && !_closed && _previewed == run; attempt++)
         {
             try
             {
                 using var client = new System.Net.Sockets.TcpClient();
-                await client.ConnectAsync(url.Host, url.Port).WaitAsync(_delay);
+                await client.ConnectAsync(url.DnsSafeHost, url.Port).WaitAsync(_delay);
                 if (!_closed && run.Running && _services.Find(_root, Current().Name) == run)
                 {
                     Notice.Text = $"{profile.Name} is ready";
@@ -203,6 +212,62 @@ public partial class StudioWindow : Window
             {
                 await Task.Delay(_delay);
             }
+        }
+        if (run.Running && _previewed == run) Notice.Text = "Preview unavailable. Verify the URL and retry in Preview.";
+    }
+
+    private async void RunChecked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var profile = Current();
+            _ = BrowserChecks.Parse(Scenario.Text);
+            _ = new LocalRun(_root, profile);
+            if (profile.Url.Length == 0) throw new ArgumentException("Enter the expected loopback URL first.");
+            var prompt = $"Restart {profile.Name} in {_root}\\{profile.Folder} on Windows?\n{profile.Command}\n" +
+                $"Stop command: {profile.StopCommand}\n\nRun against {profile.Url}:\n{Scenario.Text}";
+            if (MessageBox.Show(this, prompt, "Run and check", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes) await LaunchAndCheck(profile);
+        }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
+    internal async Task LaunchAndCheck(LaunchProfile profile)
+    {
+        if (_combined || _check != null || _package != null) return;
+        _combined = true;
+        Pages.IsEnabled = Checkout.IsEnabled = false;
+        try
+        {
+            Notice.Text = "Starting and waiting for the local application…";
+            await _services.Change(_root, profile, true);
+            var run = _services.Find(_root, profile.Name)!;
+            _previewed = run;
+            var url = new Uri(profile.Url);
+            for (var attempt = 0; attempt < READY_TRIES && !_closed; attempt++)
+            {
+                if (!run.Running) throw new InvalidOperationException($"Service stopped · {run.Status}");
+                using var client = new System.Net.Sockets.TcpClient();
+                try { await client.ConnectAsync(url.DnsSafeHost, url.Port).WaitAsync(_delay); }
+                catch (Exception ex) when (ex is System.Net.Sockets.SocketException or TimeoutException)
+                {
+                    await Task.Delay(_delay);
+                    continue;
+                }
+                if (_closed) return;
+                Address.Text = profile.Url;
+                await Navigate(true);
+                if (_closed || !run.Running) return;
+                Notice.Text = "Running browser checks…";
+                await RunChecks();
+                return;
+            }
+            throw new TimeoutException("Service did not become ready. See the run output.");
+        }
+        finally
+        {
+            _combined = false;
+            Pages.IsEnabled = Checkout.IsEnabled = true;
         }
     }
 
@@ -238,5 +303,6 @@ public partial class StudioWindow : Window
     private List<LaunchProfile> _detected = [];
     private string _root = "";
     private LocalRun? _previewed;
+    private bool _combined;
     private bool _closed;
 }

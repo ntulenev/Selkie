@@ -38,6 +38,20 @@ The desktop composes a single board per application instance. All views share th
 
 A nullable graph inside the existing workflow snapshot selects the graph interpreter. Legacy workflows retain ordered execution. Validation requires a connected graph with one entry, primary implementation and finish. Only bounded failure routes may introduce cycles. Parallel groups admit read-only single-turn branches sharing one Join. Each branch uses an independent session and the board serializes event writes. Node state transitions live in the event context for replay.
 
+## Desktop and storage boundaries in 4.2
+
+The board holds the writer lock through persistence, then publishes immutable project and task collections with a state revision. The dispatcher reads the most recent committed collections. Log-only changes update the refresh counter without copying the entire board. A concurrent reader can see the previous state until the write succeeds.
+
+The editor delegates draft recovery, template application and autosave to `TaskDraftSession`. The desktop captures a serialized snapshot before scheduling a file write. A single worker replaces the workspace file atomically and combines pending snapshots. Explicit saves wait for the ordered writer. `BoardSearch` owns asynchronous search results. The window handles focus, navigation and command selection.
+
+`IAttachmentStore` owns bounded file reads, clipboard writes and digest-checked deletion. Backups enumerate references in the captured database and settings, including idea messages. Unregistered legacy files are left on disk. A restore validates the extracted copy before changing the local workspace. Startup can quarantine invalid local settings separately.
+
+`IRunSession` owns the lifecycle of the approved processes and loopback readiness probes. Closing the studio cancels polling. Approved services continue until explicitly stopped or the application exits.
+
+The C# model uses `WorkItemId` for dependencies and review notes, `ProjectId` for checkout preferences and `IdeaId` for discussions. EF conversions and JSON key converters preserve existing stored values. Code building against the source should pass the typed identifiers directly.
+
+Run `build/Verify-Rules.ps1` after changing the analyzers. The control builds include valid and invalid constructor delegation, a misleading configuration helper name and direct file access through an alias. SEL007 keeps file, process and network operations out of the presentation assembly.
+
 ## Storage and upgrade
 
 The public C# contracts changed in 0.2.0. Project and task keys now use separate value types, task state changes go through domain methods, and the screen consumes the board interface. EF converters keep the 0.1.0 GUID and path representation. Version 0.3.0 adds one SQLite column for task-level Full access. The startup upgrade checks the existing columns in a transaction and initializes every old task with the override disabled. [LegacyDatabaseTests](../tests/Selkie.Tests/LegacyDatabaseTests.cs) exercise a pre-existing SQLite fixture and update its history.

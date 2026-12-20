@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v4.1.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v4.2.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,9 +14,9 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.1.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.2.0`.
 
-[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.1 keeps SQLite schema 6. The local workspace remembers whether the log is pinned. Existing workspaces start with it unpinned.
+[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.2 keeps SQLite schema 6 and reads existing workspace files. It checks workspace settings before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -316,7 +316,7 @@ Find the running version under the Selkie name. Open **App settings → Data & d
 
 [![Workspace backup and restore, log retention and diagnostics](assets/data.png)](assets/data.png)
 
-The backup includes the board, settings, templates and pasted screenshots. Keep your Git checkouts, linked worktrees, external attachments and Codex session store separately. [Read the recovery steps](docs/release.md#restore-a-workspace-zip) before replacing data.
+The backup includes the board, settings, templates and pasted screenshots still referenced by saved tasks, drafts, follow-ups and idea conversations. Save open edits before creating the backup. Existing ZIPs are unchanged. Keep your Git checkouts, linked worktrees, external attachments and Codex session store separately. [Read the recovery steps](docs/release.md#restore-a-workspace-zip) before replacing data.
 
 Long execution logs show up to 256 events at a time. Use **Older**, **Newer** and **Latest** in the fullscreen reader. Attempt lists and usage totals reflect the current page. By default Selkie keeps all execution history. Optional cleanup removes older commands, command output, verification traces and streamed fragments from Done tasks on startup and daily. Local crash and warning records expire after 14 days. Selkie sends no automatic crash report.
 

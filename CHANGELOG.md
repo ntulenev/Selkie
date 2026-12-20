@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.2.0](https://github.com/ntulenev/Selkie/tree/v4.2.0)
+
+- Keep removed clipboard images out of new backups. Preserve images referenced by tasks, follow-ups, saved drafts and idea conversations.
+- Validate profiles, scenarios, templates and workspace collections on startup and before scheduling or applying a restore. Older files can omit newer settings.
+- Let the board display its last committed state while storage is busy. Draft autosaves now share an ordered background writer that combines pending changes.
+- Separate draft editing, command search and prototype service control from WPF coordination. Cancel local readiness checks when the studio closes.
+- Keep task, project and discussion identifiers distinct through scheduling and persistence. SQLite remains at schema 6 and existing GUID strings are unchanged.
+- Enforce logger forwarding, configuration boundaries and presentation I/O rules with compiler checks.
+
 ## [4.1.0](https://github.com/ntulenev/Selkie/tree/v4.1.0)
 
 - Give maximized windows more breathing room. Keep the original seal artwork in the title bar and the new icon on the Windows executable and tray.

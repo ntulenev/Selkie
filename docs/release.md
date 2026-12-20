@@ -4,7 +4,7 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-Version 4.0 keeps schema 6. Back up the workspace file as well as the database. Profiles, environment values, templates and scenarios are stored locally in plain text. Review these settings after restoring a backup. Automatic launch approvals expire when Selkie exits. Stop managed services before switching builds.
+Version 4.1 keeps schema 6. The optional log pin is saved in the workspace file. Back up the workspace file as well as the database. Profiles, environment values, templates and scenarios are stored locally in plain text. Review these settings after restoring a backup. Automatic launch approvals expire when Selkie exits. Stop managed services before switching builds.
 
 Version 3.4 upgrades the board to SQLite schema 6. The migration adds an optional summary override to each task and keeps existing notes and final results. The complete workspace backup includes architecture, decisions and annotations. To roll back to 3.3, exit Selkie and restore the matching pre-upgrade backup. A 3.3 build cannot read schema 6. Summary sharing starts off.
 

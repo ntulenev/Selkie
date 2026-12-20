@@ -1,5 +1,7 @@
 # Build an ASP.NET Core currency tool with Selkie
 
+**Using Selkie 4.1** · The currency screenshots show the original run. On the [current board](../README.md#find-your-way-around-the-board), use **•••** beside the project name for project settings, tools and pause. Use **Settings** in the sidebar for app preferences and workflows. The arrow beside **New task** opens **New idea** and **Plan with Codex**. Use **Ctrl+K** to find a command by name.
+
 In 3.2 you can also [start a project from an idea](../README.md#start-a-project). For the currency example, use **Ctrl+Shift+N → From idea**, select a parent folder and enter `CurrencyRatesMcp` as the project name. Use `.NET 10, ASP.NET Core, xUnit` for the stack. Ask for a solution with a web host and a test project followed by the four features below. Choose **Create and discuss** to review your draft. This is an alternative exercise. The recorded walkthrough below uses a script that includes scaffolding and build analyzers. Follow it in a separate, fresh folder to reproduce the original run.
 
 Try [New idea in 3.1](#9-plan-a-prototype-with-new-idea-in-31) to turn a conversation into the next batch of tasks.
@@ -19,7 +21,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v3.4.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v4.1.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -64,7 +66,7 @@ Keep final answer short with test results, no local paths or personal data.
 
 ## 3. Build the queue
 
-Open **Workflow designer → Import** and select [rates-workflow.json](examples/rates-workflow.json) from this checkout. Inspect the Developer profile and choose **Save**. This is the recorded graph, renamed **Rates lab** to keep your built-in template intact. To build it yourself, copy **Simple implementation** and set one turn, zero retries and 20 minutes. The graph takes task input, runs a developer and returns the result for human review. The project settings run build and test before the card reaches Review.
+Open **Settings → Workflow designer → Import** and select [rates-workflow.json](examples/rates-workflow.json) from this checkout. Inspect the Developer profile and choose **Save**. This is the recorded graph, renamed **Rates lab** to keep your built-in template intact. To build it yourself, copy **Simple implementation** and set one turn, zero retries and 20 minutes. The graph takes task input, runs a developer and returns the result for human review. The project settings run build and test before the card reaches Review.
 
 Create four **New task** cards in the order below. Use each heading as the title and copy its text block into **Description**. Select your graph under **Workflow or agent**, keep **Normal** priority and leave **Full access for this task** off. Use the right-hand scrollbar to expand **Prerequisite tasks**, tick the previous card and choose **Save**. Leave card 1 without dependencies.
 
@@ -108,11 +110,11 @@ Use a deterministic feed for the integration test. Confirm that two tool calls c
 
 ## 4. Run and review
 
-Choose **Start scheduler**. This affects all eligible projects, so pause unrelated projects first. Only the first card is eligible here. Select it to see activity. Expand the execution log to follow commands. **Older** pauses following on long runs. **Latest** returns to the live page.
+Choose **Start scheduler**. This affects all eligible projects, so pause unrelated projects first. Only the first card is eligible here. Select it to see activity. Choose **Log** to follow commands or **Pin log** to keep them beside the task. Use the diagonal arrow to expand the log. **Older** pauses following on long runs. **Latest** returns to the live page.
 
 If a card enters **Blocked**, read the reason before acting. In this run the nested CLI could not start its command sandbox and asked for several individual approvals. Inspect the command, working directory and files before approving. Decline anything unexpected. A failed build also blocks the queue. Read the first error, correct it and choose **Retry**. A retry can reuse the conversation and keeps existing file edits.
 
-When the card reaches **Review**, pause the scheduler. Read **Result**, inspect **Current changes** and verify that the expected tests ran. Use **Request changes** for a correction. For example, ask for a failing test that proves the last good date survives a timeout. Wait for checks to pass again.
+When the card reaches **Review**, pause the scheduler. Read the **Summary**, open **Changes → Review diff** and verify that the expected tests ran. Use **Request changes** for a correction. For example, ask for a failing test that proves the last good date survives a timeout. Wait for checks to pass again.
 
 ### Accept one change at a time
 
@@ -238,7 +240,7 @@ This exercise builds on the currency server above. The screenshots in this secti
 
 1. Make a backup, commit the working server and create a local branch called `lab/rates`. Verify that `dotnet build` and `dotnet test` both work at the repository root. Start with **Pause scheduler** and **Project tools → Run checks**. Resolve sandbox warnings before attempting unattended work.
 2. In **Project settings**, use one isolated worker. Set maximum access to **Workspace with approvals**. Enable both .NET checks and **Block verification when no executed tests are reported**. Keep Full access off. Set a token limit appropriate to your account. Slow or missing provider updates can let the attempt exceed it.
-3. Save a short project decision in **Project memory**, such as “Keep the last known good rates after a feed timeout.” Enable symbol context if you are comfortable sharing names. Check **Project context preview** against a selected card before dispatch.
+3. Save a short project decision in **Memory**, such as “Keep the last known good rates after a feed timeout.” Enable symbol context if you are comfortable sharing names. Check **Project context preview** against a selected card before dispatch.
 4. Save the following text as `rates-next.md` outside the repository. Open **Plan with Codex → Import Markdown**. Review the text and generate a proposal.
 
 ```markdown

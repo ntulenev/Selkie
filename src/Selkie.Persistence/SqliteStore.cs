@@ -92,4 +92,3 @@ public sealed class SqliteStore : IBoardStore
 
     private readonly DbContextOptions<BoardContext> settings;
 }
-

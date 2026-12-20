@@ -106,6 +106,31 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IsolatesRepositoriesAndRecoversAbandonedApprovals()
+    {
+        var other = folder.CreateSubdirectory("other");
+        other.CreateSubdirectory(".git");
+        var second = new Project { Name = "Other", Path = other.FullName };
+        board.Save(second);
+        agent.Run = (a, _) => a.Ask(Block.Approval, "Allow command?");
+        board.Save(NewTask("Waiting"));
+        board.Save(NewTask("Other repo") with { ProjectId = second.Id });
+        board.Schedule(true);
+        var prompt = await WaitFor(t => t.Block == Block.Approval);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (board.Tasks(second.Id).Single().Block != Block.Approval)
+            await Task.Delay(10, timeout.Token);
+        await board.DisposeAsync();
+        Assert.All(store.Tasks(), item => Assert.Equal(Block.Interrupted, item.Block));
+
+        // Simulate a process crash after a request was persisted but before a response.
+        store.Save([prompt]);
+        board = new Board(store, agent, logs.CreateLogger<Board>());
+        Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
+        Assert.Throws<InvalidOperationException>(() => board.Respond(prompt, Board.Approve));
+    }
+
+    [Fact]
     public void ValidatesProjectsAndEditsTasks()
     {
         Assert.Throws<ArgumentException>(() => board.Save(project with { MaxConcurrency = 2 }));

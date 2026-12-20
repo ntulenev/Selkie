@@ -91,6 +91,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             Report(context, Documentation, "Invalid XML documentation.");
             return;
         }
+        if (xml.Element("inheritdoc") != null && symbol is INamedTypeSymbol inherited &&
+            (inherited.Interfaces.Length > 0 || inherited.BaseType?.SpecialType == SpecialType.None)) return;
         if (xml.Element("inheritdoc") != null && symbol is IMethodSymbol method &&
             (method.IsOverride || method.ExplicitInterfaceImplementations.Length > 0 ||
              method.ContainingType.AllInterfaces.SelectMany(i => i.GetMembers(method.Name))
@@ -115,16 +117,23 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             parameter.Type.ContainingNamespace.ToDisplayString() != "Microsoft.Extensions.Logging") return;
         if (parameter.NullableAnnotation == NullableAnnotation.Annotated || parameter.IsOptional)
             Report(context, Logging, "Require a non-nullable logger.");
+        if (p.Parent?.Parent is TypeDeclarationSyntax)
+            Report(context, Logging, "Use an explicit constructor to guard the logger before initialization.");
         if (p.Parent?.Parent is ConstructorDeclarationSyntax { Initializer: { } initializer } &&
             initializer.ArgumentList.Arguments.Any(a => a.Expression.ToString() == parameter.Name)) return;
         if (p.Parent?.Parent is not BaseMethodDeclarationSyntax method || method.SemicolonToken != default &&
             method.ExpressionBody is null) return;
-        var first = method.DescendantNodes().OfType<IdentifierNameSyntax>()
-            .FirstOrDefault(n => n.Identifier.ValueText == parameter.Name && n.SpanStart > p.Span.End);
-        if (first?.Parent?.Parent?.Parent is not InvocationExpressionSyntax call ||
-            context.SemanticModel.GetSymbolInfo(call).Symbol is not IMethodSymbol
-                { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" })
-            Report(context, Logging, "Check the logger with ArgumentNullException.ThrowIfNull before use.");
+        if (method.Body != null)
+            foreach (var statement in method.Body.Statements)
+            {
+                if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call } ||
+                    context.SemanticModel.GetSymbolInfo(call).Symbol is not IMethodSymbol
+                        { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" }) break;
+                var argument = call.ArgumentList.Arguments.FirstOrDefault()?.Expression;
+                if (argument != null && parameter.Equals(context.SemanticModel.GetSymbolInfo(argument).Symbol,
+                    SymbolEqualityComparer.Default)) return;
+            }
+        Report(context, Logging, "Check the logger with ArgumentNullException.ThrowIfNull before use.");
     }
 
     private static void Dependencies(SyntaxNodeAnalysisContext context, bool tests)
@@ -133,6 +142,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         if (name is "NullLogger" or "NullLoggerFactory")
             Report(context, Logging, "Use a configured logger or an explicit test logger.");
         if (tests || name is not ("IConfiguration" or "IConfigurationSection" or "IConfigurationRoot" or
+            "IConfigurationBuilder" or "GetConnectionString" or "GetChildren" or "AsEnumerable" or
             "ConfigurationManager" or "ConfigurationBuilder" or "ConfigurationBinder" or "GetSection" or
             "GetRequiredSection" or "GetValue" or "Bind" or "Get" or "Configuration")) return;
         var symbol = context.SemanticModel.GetSymbolInfo(context.Node).Symbol;
@@ -147,7 +157,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static void Number(SyntaxNodeAnalysisContext context)
     {
         if (context.Node.ToString() is "0" or "1" || context.Node.Ancestors().Any(n =>
-            n is EqualsValueClauseSyntax or AttributeSyntax or EnumMemberDeclarationSyntax)) return;
+            n is AttributeSyntax or EnumMemberDeclarationSyntax or ParameterSyntax or LocalDeclarationStatementSyntax
+                or PropertyDeclarationSyntax { Initializer: not null } ||
+            n is FieldDeclarationSyntax field &&
+            (field.Modifiers.Any(SyntaxKind.ConstKeyword) || field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)))) return;
         Report(context, Literal, "Give the numeric value a descriptive name.");
     }
 

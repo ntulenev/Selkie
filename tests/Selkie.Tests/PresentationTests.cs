@@ -32,7 +32,8 @@ public sealed class PresentationTests
             {
                 FilePath = Path.Combine(folder.FullName, "board.db")
             }));
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace());
             var screen = new BoardViewModel(board, desktop, desktop, desktop);
             Assert.True(screen.Welcome);
             screen.EditCommand.Execute("Add");

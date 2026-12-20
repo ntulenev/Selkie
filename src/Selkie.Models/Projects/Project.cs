@@ -38,12 +38,17 @@ public sealed record Project
     public string Instructions { get; init; } = "";
     public bool QueuePaused { get; init; }
     public bool WaitForReview { get; init; }
-    public int MaxConcurrency
+    /// <summary>
+    /// Ensures parallel dispatch is restricted to isolated checkouts.
+    /// </summary>
+    public void ValidateScheduling()
     {
-        get => 1;
-        init
-        {
-            if (value != 1) throw new ArgumentException("Only one active task per repository is supported.");
-        }
+        if (MaxConcurrency < 1 || MaxConcurrency > MAX_WORKERS || MaxConcurrency > 1 && !UseWorktrees)
+            throw new ArgumentException($"Choose 1 to {MAX_WORKERS} workers. Parallel tasks require worktrees.");
     }
+
+    public bool UseWorktrees { get; init; }
+    public int MaxConcurrency { get; init; } = 1;
+
+    private const int MAX_WORKERS = 8;
 }

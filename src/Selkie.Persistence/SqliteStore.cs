@@ -47,6 +47,16 @@ public sealed class SqliteStore : IBoardStore
         const string inputs = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Attachments'";
         if (db.Database.SqlQueryRaw<int>(inputs).Single() == 0)
             db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Attachments TEXT NOT NULL DEFAULT '[]'");
+        const string trees = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'UseWorktrees'";
+        if (db.Database.SqlQueryRaw<int>(trees).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN UseWorktrees INTEGER NOT NULL DEFAULT 0");
+        const string tree = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Isolated'";
+        if (db.Database.SqlQueryRaw<int>(tree).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Isolated INTEGER NOT NULL DEFAULT 0");
+        const string revision =
+            "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'BaseRevision'";
+        if (db.Database.SqlQueryRaw<int>(revision).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
         transaction.Commit();
     }
 

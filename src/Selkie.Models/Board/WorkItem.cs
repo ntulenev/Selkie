@@ -92,11 +92,15 @@ public sealed record WorkItem
     /// <param name="fresh">
     /// Whether to discard a saved thread.
     /// </param>
-    public WorkItem Start(bool fresh = false)
+    /// <param name="isolated">
+    /// Whether the first attempt should create a separate Git working tree.
+    /// </param>
+    public WorkItem Start(bool fresh = false, bool isolated = false)
     {
         RequireRunnable();
         return this with
         {
+            Isolated = Attempt == 0 ? isolated : Isolated,
             Stage = Stage.InProgress, Attempt = checked(Attempt + 1), StartedAt = DateTime.UtcNow,
             CompletedAt = null, Result = null, Reason = null, Block = Block.None, ThreadId = fresh ? null : ThreadId
         };
@@ -225,6 +229,21 @@ public sealed record WorkItem
         return this with { Attachments = inputs };
     }
 
+    /// <summary>
+    /// Records the original commit of an isolated working tree once.
+    /// </summary>
+    /// <param name="revision">
+    /// Full Git commit identifier.
+    /// </param>
+    public WorkItem RecordBase(string revision)
+    {
+        Require(Stage.InProgress);
+        if (!Isolated || BaseRevision != null) throw new InvalidOperationException("Unexpected workspace revision.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(revision);
+        if (!revision.All(Uri.IsHexDigit)) throw new ArgumentException("Invalid Git revision.");
+        return this with { BaseRevision = revision };
+    }
+
     private static string CleanTitle(string title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -242,6 +261,9 @@ public sealed record WorkItem
     }
 
     public ImmutableArray<TaskAttachment> Attachments { get; private init; } = [];
+    public bool Isolated { get; private init; }
+    public string? BaseRevision { get; private init; }
+    public string Branch => $"feature/selkie-{Id.Value:N}";
     public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;

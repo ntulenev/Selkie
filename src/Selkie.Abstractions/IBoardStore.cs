@@ -55,4 +55,12 @@ public interface IBoardStore
     /// Inactive task.
     /// </param>
     void Delete(WorkItem item);
+
+    /// <summary>
+    /// Returns task identities whose stored transcript contains the search text.
+    /// </summary>
+    /// <param name="text">
+    /// Search phrase.
+    /// </param>
+    IReadOnlySet<WorkItemId> SearchHistory(string text);
 }

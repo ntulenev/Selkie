@@ -92,7 +92,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         _revision = _board.Revision;
         RefreshAlerts();
-        var tasks = Project == null ? [] : _board.Tasks(Project.Id);
+        var tasks = Project == null ? [] : _board.Tasks(Project.Id)
+            .Where(t => ShowArchived || !IsArchived(t)).ToArray();
         var selected = tasks.FirstOrDefault(t => t.Id == _selection);
         if (!ReferenceEquals(selected, Selected)) Answer = "";
         Selected = selected;
@@ -125,6 +126,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Retryable = Blocked && !Active;
         Review = selected?.Stage == Stage.Review;
         Accepted = selected?.Stage == Stage.Done;
+        ArchiveAction = selected != null && IsArchived(selected) ? "Restore" : "Archive";
         CanContinue = Review && selected?.ThreadId != null;
         if (_feedbackTask != selected?.Id)
         {
@@ -136,8 +138,54 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         ProjectAction = Project?.QueuePaused == true ? "Resume project" : "Pause project";
         QueueStatus = Project?.QueuePaused == true ? "Project paused" :
             Project?.WaitForReview == true && tasks.Any(t => t.Stage == Stage.Review) ? "Waiting for review" : "";
-        Summary = $"{tasks.Count} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
+        Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
+
+    private bool IsArchived(WorkItem item) =>
+        item.Stage == Stage.Done && _library.Data.Archived.Contains(item.Id.Value);
+
+    [RelayCommand]
+    private void Archive() => Apply(item =>
+    {
+        if (item.Stage != Stage.Done) return;
+        if (!_library.Data.Archived.Remove(item.Id.Value)) _library.Data.Archived.Add(item.Id.Value);
+        _library.Save();
+        _selection = null;
+    });
+
+    [RelayCommand]
+    private void Search() => Guard(() =>
+    {
+        Matches = string.IsNullOrWhiteSpace(Query) ? [] : _board.Search(Query)
+            .Select(t => new TaskAlert(Projects.Single(p => p.Id == t.ProjectId), t)).ToArray();
+        SearchStatus = string.IsNullOrWhiteSpace(Query) ? "" : $"{Matches.Length} matches";
+    });
+
+    [RelayCommand]
+    private void PickMatch(TaskAlert alert)
+    {
+        if (IsArchived(alert.Item)) ShowArchived = true;
+        OpenAlert(alert);
+        Matches = [];
+        SearchStatus = "";
+    }
+
+    partial void OnShowArchivedChanged(bool value) => Refresh();
+
+    /// <summary>
+    /// Moves a queued task to a drop target after validating both snapshots on the board.
+    /// </summary>
+    /// <param name="source">
+    /// Dragged card.
+    /// </param>
+    /// <param name="target">
+    /// Destination card.
+    /// </param>
+    public void DropCard(WorkItem source, WorkItem target) => Guard(() =>
+    {
+        _board.MoveTo(source.Id, target.Id);
+        Refresh();
+    });
 
     private void UpdateActivity()
     {
@@ -220,7 +268,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Decline() => Apply(item => _board.Respond(item, HumanReply.Decide(false)));
 
     [RelayCommand]
-    private void Reopen() => Apply(item => _board.Reopen(item.Id));
+    private void Reopen() => Apply(item =>
+    {
+        _board.Reopen(item.Id);
+        if (_library.Data.Archived.Remove(item.Id.Value)) _library.Save();
+    });
 
     [RelayCommand]
     private void RequestChanges() => Apply(item =>
@@ -440,6 +492,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool Editable { get; set; }
     [ObservableProperty] public partial bool Deletable { get; set; }
     [ObservableProperty] public partial bool Retryable { get; set; }
+    [ObservableProperty] public partial string Query { get; set; } = "";
+    [ObservableProperty] public partial string SearchStatus { get; set; } = "";
+    [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];
+    [ObservableProperty] public partial bool ShowArchived { get; set; }
+    [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     public IEnumerable<Entry> Conversation => _transcript.Conversation;
     [ObservableProperty] public partial bool CanContinue { get; set; }
     [ObservableProperty] public partial bool Accepted { get; set; }

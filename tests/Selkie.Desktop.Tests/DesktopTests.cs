@@ -133,7 +133,8 @@ public sealed class DesktopTests
                 "Run the customer lookup tests and include the query plan in the execution log.";
             Render(window, "editor");
             CheckWritingSpace(window);
-            var access = Assert.Single(Descendants(window).OfType<CheckBox>(), b => b.IsVisible);
+            var access = Assert.Single(Descendants(window).OfType<CheckBox>(),
+                b => b.IsVisible && Equals(b.Content, "Full access for this task"));
             Assert.False(access.IsChecked);
             access.IsChecked = true;
             Assert.True(screen.Editor.FullAccess);
@@ -190,6 +191,16 @@ public sealed class DesktopTests
             screen.Editor.LargeText = true;
             screen.SaveCommand.Execute(null);
             Assert.True(new WorkspaceLibrary(settings).Data.LargeText);
+            var accepted = screen.Selected!;
+            screen.ArchiveCommand.Execute(null);
+            Assert.False(screen.HasTask);
+            screen.Query = "regression test";
+            screen.SearchCommand.Execute(null);
+            screen.PickMatchCommand.Execute(Assert.Single(screen.Matches));
+            Assert.Equal(accepted.Id, screen.Selected!.Id);
+            screen.ArchiveCommand.Execute(null);
+            screen.Query = "";
+            screen.SelectCommand.Execute(accepted);
             CheckBoardEdges(window, screen);
         }
         finally

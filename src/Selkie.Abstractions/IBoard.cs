@@ -63,6 +63,25 @@ public interface IBoard
     void Move(WorkItemId id, bool up);
 
     /// <summary>
+    /// Reorders a queued card within its priority band.
+    /// </summary>
+    /// <param name="id">
+    /// Dragged card.
+    /// </param>
+    /// <param name="target">
+    /// Destination card.
+    /// </param>
+    void MoveTo(WorkItemId id, WorkItemId target);
+
+    /// <summary>
+    /// Finds tasks by project, text, status, priority or saved transcript.
+    /// </summary>
+    /// <param name="text">
+    /// User search phrase.
+    /// </param>
+    IReadOnlyList<WorkItem> Search(string text);
+
+    /// <summary>
     /// Deletes an inactive task and its transcript.
     /// </summary>
     /// <param name="id">

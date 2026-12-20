@@ -9,6 +9,7 @@ public sealed class WorkspaceData
     public Dictionary<string, TaskPreset> Templates { get; set; } = [];
     public string DefaultModel { get; set; } = "";
     public string DefaultEffort { get; set; } = "";
+    public HashSet<Guid> Archived { get; set; } = [];
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool Chime { get; set; }

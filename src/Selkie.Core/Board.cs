@@ -113,14 +113,44 @@ public sealed class Board : IBoard, IAsyncDisposable
             var band = Tasks(item.ProjectId).Where(t => t.Stage == Stage.Todo && t.Priority == item.Priority).ToArray();
             var index = Array.IndexOf(band, item) + (up ? -1 : 1);
             if (index < 0 || index >= band.Length) return;
-            var neighbor = band[index];
-            var moved = item.Place(neighbor.Position);
-            var swapped = neighbor.Place(item.Position);
-            _store.Save([moved, swapped]);
-            _items[id] = moved;
-            _items[neighbor.Id] = swapped;
+            MoveTo(id, band[index].Id);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void MoveTo(WorkItemId id, WorkItemId target)
+    {
+        lock (_gate)
+        {
+            var item = _items[id];
+            var destination = _items[target];
+            if (item.ProjectId != destination.ProjectId || item.Priority != destination.Priority ||
+                item.Stage != Stage.Todo || destination.Stage != Stage.Todo)
+                throw new InvalidOperationException("Move cards within the same project and TODO priority.");
+            if (id == target) return;
+            var band = Tasks(item.ProjectId).Where(t => t.Stage == Stage.Todo && t.Priority == item.Priority).ToList();
+            var positions = band.Select(t => t.Position).ToArray();
+            var index = band.IndexOf(destination);
+            band.Remove(item);
+            band.Insert(index, item);
+            var changes = band.Select((t, i) => t.Place(positions[i])).Where(t => t != _items[t.Id]).ToArray();
+            _store.Save(changes);
+            foreach (var task in changes) _items[task.Id] = task;
             _revision++;
         }
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<WorkItem> Search(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        var phrase = text.Trim();
+        var history = _store.SearchHistory(phrase);
+        lock (_gate)
+            return _items.Values.Where(t => history.Contains(t.Id) ||
+                string.Join(" ", _projects[t.ProjectId].Name, t.Title, t.Description, t.Instructions, t.Result,
+                    t.Priority, t.Stage, t.Block).Contains(phrase, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(t => t.CreatedAt).ToArray();
     }
 
     /// <inheritdoc/>

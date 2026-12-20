@@ -15,7 +15,7 @@ public partial class StudioWindow
         try
         {
             _ = BrowserChecks.Parse(Scenario.Text);
-            _board.Workspace.Scenarios[_project.Id.Value] = Scenario.Text;
+            _board.Workspace.Scenarios[_project.Id] = Scenario.Text;
             _board.SaveLayout();
             Notice.Text = "Scenario saved for this project.";
         }

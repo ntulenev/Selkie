@@ -291,12 +291,12 @@ public sealed record WorkItem
     /// <param name="tasks">
     /// Identifiers required before dispatch.
     /// </param>
-    public WorkItem WithDependencies(IEnumerable<Guid> tasks)
+    public WorkItem WithDependencies(IEnumerable<WorkItemId> tasks)
     {
         RequireRunnable();
         ArgumentNullException.ThrowIfNull(tasks);
         var ids = tasks.Distinct().ToImmutableArray();
-        if (ids.Contains(Id.Value) || ids.Contains(Guid.Empty))
+        if (ids.Contains(Id) || ids.Any(id => id == null))
             throw new ArgumentException("Choose another task as the prerequisite.");
         return this with { Dependencies = ids };
     }
@@ -333,7 +333,7 @@ public sealed record WorkItem
 
     public ImmutableArray<TaskAttachment> FollowUpFiles { get; private init; } = [];
     public ImmutableArray<TaskAttachment> Attachments { get; private init; } = [];
-    public ImmutableArray<Guid> Dependencies { get; private init; } = [];
+    public ImmutableArray<WorkItemId> Dependencies { get; private init; } = [];
     public bool Isolated { get; private init; }
     public string? BaseRevision { get; private init; }
     public string? BranchName { get; private init; }

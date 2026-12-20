@@ -48,6 +48,10 @@ public sealed class ProjectBoundaryTests
             typeof(IBoard).GetMethod(nameof(IBoard.Tasks))!.GetParameters()[0].ParameterType);
         Assert.Equal(typeof(WorkItemId),
             typeof(IBoard).GetMethod(nameof(IBoard.Accept))!.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(IEnumerable<WorkItemId>),
+            typeof(WorkItem).GetMethod(nameof(WorkItem.WithDependencies))!.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(WorkItemId), typeof(WorkItem).GetProperty(nameof(WorkItem.Dependencies))!
+            .PropertyType.GetGenericArguments().Single());
         Assert.DoesNotContain(typeof(WorkItem).GetProperties(), property => property.SetMethod?.IsPublic == true);
     }
 }

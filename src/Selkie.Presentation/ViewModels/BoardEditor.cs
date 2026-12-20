@@ -181,7 +181,7 @@ public sealed partial class BoardEditor : ObservableObject
         }
     }
 
-    private Guid[] RequiredIds() => Candidates.Where(p => p.Required).Select(p => p.Item.Id.Value).ToArray();
+    private WorkItemId[] RequiredIds() => Candidates.Where(p => p.Required).Select(p => p.Item.Id).ToArray();
 
     public Prerequisite[] Candidates { get; internal set; } = [];
 
@@ -192,7 +192,7 @@ public sealed partial class BoardEditor : ObservableObject
     internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
     {
         if (preset.Dependencies != null)
-            foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id.Value);
+            foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id);
         SelectWorkflow(preset.Workflow);
         Title = preset.Title;
         Description = preset.Description;

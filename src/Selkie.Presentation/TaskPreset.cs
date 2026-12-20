@@ -34,4 +34,4 @@ namespace Selkie.Presentation;
 /// Optional snapshot of the selected agent roles and budgets.
 /// </param>
 public sealed record TaskPreset(string Title, string Description, string Instructions, Priority Priority,
-    string Model, string Effort, TaskAttachment[] Files, Guid[]? Dependencies = null, Workflow? Workflow = null);
+    string Model, string Effort, TaskAttachment[] Files, WorkItemId[]? Dependencies = null, Workflow? Workflow = null);

@@ -66,7 +66,7 @@ public sealed partial class BoardViewModel
         var line = before ? SelectedLine.Left : SelectedLine.Right;
         if (line == null) throw new InvalidOperationException("Select a numbered line on this side.");
         ArgumentException.ThrowIfNullOrWhiteSpace(NoteText);
-        var note = new ReviewNote(Selected.Id.Value, CurrentFile.File.Path, Changes.Commit, NoteSide, line.Value,
+        var note = new ReviewNote(Selected.Id, CurrentFile.File.Path, Changes.Commit, NoteSide, line.Value,
             before ? SelectedLine.Before : SelectedLine.After, NoteText.Trim());
         Workspace.ReviewNotes.Add(note);
         _library.Save();
@@ -88,7 +88,7 @@ public sealed partial class BoardViewModel
         OnPropertyChanged(nameof(Notes));
     }
 
-    public ReviewNote[] Notes => Workspace.ReviewNotes.Where(n => n.TaskId == Selected?.Id.Value).ToArray();
+    public ReviewNote[] Notes => Workspace.ReviewNotes.Where(n => n.TaskId == Selected?.Id).ToArray();
     public Choice[] Sides { get; } = [new("After", "After"), new("Before", "Before")];
     [ObservableProperty] public partial string NoteSide { get; set; } = "After";
     [ObservableProperty] public partial string NoteText { get; set; } = "";

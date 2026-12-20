@@ -22,7 +22,7 @@ internal sealed class TaskDraftSession
         if (editor.EditingTask && project != null)
             editor.Candidates = _board.Tasks(project.Id).Where(t => mode != "Edit" || t.Id != selected?.Id)
                 .Select(t => new Prerequisite(t,
-                    mode == "Edit" && selected?.Dependencies.Contains(t.Id.Value) == true)).ToArray();
+                    mode == "Edit" && selected?.Dependencies.Contains(t.Id) == true)).ToArray();
         editor.Presets = _library.Data.Standards.Keys.Order().ToArray();
         editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
         Editor = editor;

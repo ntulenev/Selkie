@@ -262,7 +262,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal("Use DI", first.Instructions);
         Assert.Equal(flow, first.Workflow);
         var second = Items().Single(t => t.Title == "Expose");
-        Assert.Equal(first.Id.Value, Assert.Single(second.Dependencies));
+        Assert.Equal(first.Id, Assert.Single(second.Dependencies));
         Assert.Equal(Stage.Todo, second.Stage);
         if (start) await WaitFor(t => t.Stage == Stage.Review);
         else Assert.Equal(Stage.Todo, first.Stage);
@@ -288,7 +288,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         const int size = 1000;
         var cards = Enumerable.Range(1, size).Select(i => NewTask($"Card {i}")).ToArray();
         for (var i = 1; i < cards.Length; i++)
-            cards[i] = cards[i].WithDependencies([cards[i - 1].Id.Value]);
+            cards[i] = cards[i].WithDependencies([cards[i - 1].Id]);
         _board.EnqueuePlan(cards);
         Assert.Equal(size, _board.Snapshot().Count);
         for (var cycle = 0; cycle < 3; cycle++)
@@ -296,7 +296,7 @@ public sealed class SchedulerTests : IAsyncLifetime
             await _board.DisposeAsync();
             _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DotNetVerifier());
-            Assert.Equal(cards[^2].Id.Value, Items().Last().Dependencies.Single());
+            Assert.Equal(cards[^2].Id, Items().Last().Dependencies.Single());
             Assert.Throws<InvalidOperationException>(() => _board.Start(cards[^1].Id));
             Assert.Empty(_store.Checkpoints(cards[^1].Id, 1));
         }
@@ -766,8 +766,8 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         _agent.Run = (_, _) => Task.FromResult("Ready");
         var first = NewTask("First");
-        var second = NewTask("Next").WithDependencies([first.Id.Value]);
-        var cycle = first.WithDependencies([second.Id.Value]);
+        var second = NewTask("Next").WithDependencies([first.Id]);
+        var cycle = first.WithDependencies([second.Id]);
         Assert.Throws<ArgumentException>(() => _board.EnqueuePlan([cycle, second]));
         Assert.Empty(_store.Tasks());
         _board.EnqueuePlan([second, first]);
@@ -779,7 +779,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(Stage.Todo, Items().Single(t => t.Id == second.Id).Stage);
         _board.Accept(first.Id);
         await WaitFor(t => t.Id == second.Id && t.Stage == Stage.Review);
-        Assert.Equal(first.Id.Value, Assert.Single(_store.Tasks().Single(t => t.Id == second.Id).Dependencies));
+        Assert.Equal(first.Id, Assert.Single(_store.Tasks().Single(t => t.Id == second.Id).Dependencies));
     }
 
     [Fact]

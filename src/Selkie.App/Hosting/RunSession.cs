@@ -64,16 +64,16 @@ internal sealed class RunSession : IRunSession
     {
         if (Closing) return;
         var previous = _states;
-        _states = items.ToDictionary(i => i.Id.Value, i => (i.Stage, i.Attempt));
+        _states = items.ToDictionary(i => i.Id, i => (i.Stage, i.Attempt));
         if (_armed.Count == 0) return;
         try
         {
             var owners = projects.ToDictionary(p => p.Id);
             var changes = items.Where(i => i.Stage is Stage.InProgress or Stage.Review or Stage.Done &&
-                previous.GetValueOrDefault(i.Id.Value) != (i.Stage, i.Attempt) &&
-                (i.Stage == Stage.InProgress || previous.GetValueOrDefault(i.Id.Value).Stage == Stage.InProgress ||
-                    previous.GetValueOrDefault(i.Id.Value).Attempt < i.Attempt) &&
-                !(i.Stage == Stage.Done && previous.GetValueOrDefault(i.Id.Value).Stage == Stage.Review));
+                previous.GetValueOrDefault(i.Id) != (i.Stage, i.Attempt) &&
+                (i.Stage == Stage.InProgress || previous.GetValueOrDefault(i.Id).Stage == Stage.InProgress ||
+                    previous.GetValueOrDefault(i.Id).Attempt < i.Attempt) &&
+                !(i.Stage == Stage.Done && previous.GetValueOrDefault(i.Id).Stage == Stage.Review));
             foreach (var task in changes)
             {
                 var root = GitWorkspace.Location(owners[task.ProjectId], task);
@@ -85,7 +85,7 @@ internal sealed class RunSession : IRunSession
                     while (_busy.Contains(key) && !Closing) await Task.Delay(_poll);
                     if (Closing || _armed.GetValueOrDefault(key) != profile ||
                         task.Stage != Stage.InProgress && completed <= _approvedAt[key] ||
-                        _states.GetValueOrDefault(task.Id.Value) != (task.Stage, task.Attempt)) continue;
+                        _states.GetValueOrDefault(task.Id) != (task.Stage, task.Attempt)) continue;
                     await Change(root, profile, task.Stage != Stage.InProgress, _approvedAt[key]);
                     Notice = $"{profile.Name} · {(task.Stage == Stage.InProgress ? "Stopped" : "Started")}";
                 }
@@ -141,7 +141,7 @@ internal sealed class RunSession : IRunSession
     private const int READY_TRIES = 60;
     private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
-    private Dictionary<Guid, (Stage Stage, int Attempt)> _states = [];
+    private Dictionary<WorkItemId, (Stage Stage, int Attempt)> _states = [];
     private readonly Dictionary<(string Root, string Name), LocalRun> _runs = [];
     private readonly HashSet<(string Root, string Name)> _busy = [];
     private readonly Dictionary<(string Root, string Name), DateTime> _approvedAt = [];

@@ -1,3 +1,5 @@
+using Selkie.Models.Board;
+
 namespace Selkie.Presentation;
 
 /// <summary>
@@ -24,7 +26,7 @@ namespace Selkie.Presentation;
 /// <param name="Comment">
 /// Feedback entered by the reviewer.
 /// </param>
-public sealed record ReviewNote(Guid TaskId, string Path, string Revision, string Side, int Line,
+public sealed record ReviewNote(WorkItemId TaskId, string Path, string Revision, string Side, int Line,
     string Source, string Comment)
 {
     public string Label => $"{Path}:{Line} ({Side})  ·  {Comment}";

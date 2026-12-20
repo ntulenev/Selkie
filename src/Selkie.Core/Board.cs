@@ -234,9 +234,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         {
             if (complete.Contains(item.Id)) return;
             if (!visiting.Add(item.Id)) throw new ArgumentException("Dependencies form a cycle.");
-            foreach (var key in item.Dependencies)
+            foreach (var id in item.Dependencies)
             {
-                var id = new WorkItemId(key);
                 var other = proposed.GetValueOrDefault(id) ?? _items.GetValueOrDefault(id);
                 if (other == null || other.ProjectId != item.ProjectId)
                     throw new ArgumentException("Dependencies must belong to this project.");
@@ -248,7 +247,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     }
 
     private bool Ready(WorkItem item) =>
-        item.Dependencies.All(id => _items.TryGetValue(new WorkItemId(id), out var task) && task.Stage == Stage.Done);
+        item.Dependencies.All(id => _items.TryGetValue(id, out var task) && task.Stage == Stage.Done);
 
     /// <inheritdoc/>
     public void Move(WorkItemId id, bool up)
@@ -306,7 +305,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             RequireIdle(_items[id]);
-            if (_items.Values.Any(t => t.Dependencies.Contains(id.Value)))
+            if (_items.Values.Any(t => t.Dependencies.Contains(id)))
                 throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
             _store.Delete(_items[id]);
             _items.Remove(id);
@@ -333,7 +332,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             RequireIdle(_items[id]);
-            if (_active.Keys.Any(key => _items[key].Dependencies.Contains(id.Value)))
+            if (_active.Keys.Any(key => _items[key].Dependencies.Contains(id)))
                 throw new InvalidOperationException("Wait for dependent tasks to finish before reopening.");
             Commit(_items[id].Reopen(), "Reopened for review");
         }
@@ -495,7 +494,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private WorkItem[] Dependencies(WorkItem item)
     {
         if (!Ready(item)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
-        return item.Dependencies.Select(id => _items[new WorkItemId(id)]).ToArray();
+        return item.Dependencies.Select(id => _items[id]).ToArray();
     }
 
     private bool Busy(WorkItem candidate)

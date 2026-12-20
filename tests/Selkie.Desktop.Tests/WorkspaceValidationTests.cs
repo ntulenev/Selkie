@@ -11,6 +11,39 @@ namespace Selkie.Desktop.Tests;
 public sealed class WorkspaceValidationTests
 {
     [Fact]
+    public void ReadsAndWritesLegacyWorkspaceGuidValuesAndDictionaryKeys()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "board.db");
+            var project = ProjectId.New();
+            var task = Selkie.Models.Board.WorkItemId.New();
+            var settings = Path.ChangeExtension(path, "workspace.json");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            File.WriteAllText(settings, $$"""
+                {
+                  "LastProject": "{{project.Value}}",
+                  "Scenarios": { "{{project.Value}}": "exists body" },
+                  "Launches": { "{{project.Value}}": [{"Command":"dotnet run"}] },
+                  "Archived": ["{{task.Value}}"]
+                }
+                """);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            Assert.Equal(project, library.Data.LastProject);
+            Assert.Contains(task, library.Data.Archived);
+            Assert.Equal("dotnet run", Assert.Single(library.Data.Launches[project]).Command);
+            library.Save();
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(settings));
+            Assert.Equal(project.Value, json.RootElement.GetProperty("LastProject").GetGuid());
+            Assert.Equal(task.Value, json.RootElement.GetProperty("Archived")[0].GetGuid());
+            Assert.Equal("exists body", json.RootElement.GetProperty("Scenarios").GetProperty(
+                project.Value.ToString("D")).GetString());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void RestoreRejectsNullLaunchesBeforeScheduling()
     {
         var folder = Directory.CreateTempSubdirectory();

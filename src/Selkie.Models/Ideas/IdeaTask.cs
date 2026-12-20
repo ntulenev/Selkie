@@ -23,12 +23,12 @@ public sealed record IdeaTask
         if (!Enum.IsDefined(Priority)) throw new ArgumentException("Choose a valid priority.");
         ArgumentException.ThrowIfNullOrWhiteSpace(Description);
         ArgumentException.ThrowIfNullOrWhiteSpace(Criteria);
-        var ids = new List<Guid>();
+        var ids = new List<WorkItemId>();
         foreach (var value in Prerequisites.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             if (!int.TryParse(value, out var index) || index < 1 || index > earlier.Count)
                 throw new ArgumentException($"Task {earlier.Count + 1} can only depend on earlier tasks.");
-            ids.Add(earlier[index - 1].Id.Value);
+            ids.Add(earlier[index - 1].Id);
         }
         var body = $"{Description.Trim()}\n\n## Acceptance criteria\n\n{Criteria.Trim()}";
         return new WorkItem(project, Title).Edit(Title, body, Priority, Model, Effort, Instructions)

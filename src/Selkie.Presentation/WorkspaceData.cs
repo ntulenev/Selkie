@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
 
@@ -13,7 +14,7 @@ public sealed class WorkspaceData
     /// </summary>
     public void Validate()
     {
-        if (Drafts == null || Templates == null || Archived == null || Agents == null ||
+        if (Drafts == null || Templates == null || Archived == null || Archived.Any(id => id == null) || Agents == null ||
             Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
             Screenshots.Any(pair => string.IsNullOrWhiteSpace(pair.Value)) ||
             Scenarios == null || Scenarios.Values.Any(s => s == null) ||
@@ -34,6 +35,7 @@ public sealed class WorkspaceData
         foreach (var preset in Drafts.Values.Concat(Templates.Values))
         {
             if (preset?.Files == null || preset.Files.Any(f => f == null) ||
+                preset.Dependencies?.Any(id => id == null) == true ||
                 preset.Title == null || preset.Description == null || preset.Instructions == null ||
                 preset.Model == null || preset.Effort == null || !Enum.IsDefined(preset.Priority))
                 throw new ArgumentException("Invalid task preset.");
@@ -41,9 +43,9 @@ public sealed class WorkspaceData
         }
     }
 
-    public Dictionary<Guid, string> Scenarios { get; set; } = [];
+    public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
-    public Dictionary<Guid, List<LaunchProfile>> Launches { get; set; } = [];
+    public Dictionary<ProjectId, List<LaunchProfile>> Launches { get; set; } = [];
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];
     public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();
     public AgentLibrary Agents { get; set; } = AgentLibrary.Defaults();
@@ -51,7 +53,7 @@ public sealed class WorkspaceData
     public Dictionary<string, TaskPreset> Templates { get; set; } = [];
     public string DefaultModel { get; set; } = "";
     public string DefaultEffort { get; set; } = "";
-    public HashSet<Guid> Archived { get; set; } = [];
+    public HashSet<WorkItemId> Archived { get; set; } = [];
     public Dictionary<Guid, string> Screenshots { get; set; } = [];
     public double SidebarWidth { get; set; } = 212;
     public double InspectorHeight { get; set; } = 306;
@@ -60,7 +62,7 @@ public sealed class WorkspaceData
     public bool SidebarHidden { get; set; }
     public List<ReviewNote> ReviewNotes { get; set; } = [];
     public string EditorPath { get; set; } = "";
-    public Guid? LastProject { get; set; }
+    public ProjectId? LastProject { get; set; }
     public bool Light { get; set; }
     public bool ShowStats { get; set; } = true;
     public bool LargeText { get; set; }

@@ -144,7 +144,7 @@ public sealed class WorktreeTests
                 new GitWorkspace(), new DeliveryVerifier(root, success));
             board.Save(project);
             var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
-            var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id.Value]);
+            var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id]);
             board.EnqueuePlan([task, next]);
             board.Schedule(true);
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -289,7 +289,7 @@ public sealed class WorktreeTests
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 git.GitAsync(project with { Policy = policy with { TargetBranch = "other" } },
                     review, GitAction.Merge, snapshot, token));
-            var follow = new WorkItem(project.Id, "Read merged source").WithDependencies([task.Id.Value]);
+            var follow = new WorkItem(project.Id, "Read merged source").WithDependencies([task.Id]);
             board.Save(follow);
             agent.Run = (attempt, _) => Task.FromResult(
                 File.ReadAllText(Path.Combine(attempt.Project.Path.Value, "Demo.cs")));
@@ -455,7 +455,7 @@ public sealed class WorktreeTests
                 board.GitAsync(next, GitAction.Merge, committed, timeout.Token));
             Assert.Equal("unrelated", File.ReadAllText(dirty));
             File.Delete(dirty);
-            var dependent = new WorkItem(project.Id, "After one").WithDependencies([next.Id.Value]);
+            var dependent = new WorkItem(project.Id, "After one").WithDependencies([next.Id]);
             board.Schedule(false);
             board.Save(dependent);
             board.Accept(next.Id);

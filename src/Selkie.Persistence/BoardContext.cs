@@ -20,13 +20,13 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder builder)
     {
         var ideas = builder.Entity<Idea>();
-        ideas.Property(i => i.Id).ValueGeneratedNever();
+        ideas.Property(i => i.Id).HasConversion(id => id.Value, id => new IdeaId(id)).ValueGeneratedNever();
         ideas.Property(i => i.ProjectId).HasConversion(id => id.Value, id => new ProjectId(id))
             .IsConcurrencyToken();
         ideas.Property(i => i.Revision).IsConcurrencyToken();
         ideas.Property(i => i.Draft).HasConversion(
-            draft => JsonSerializer.Serialize(draft, JsonSerializerOptions.Default),
-            json => JsonSerializer.Deserialize<IdeaDraft>(json, JsonSerializerOptions.Default) ?? MissingDraft());
+            draft => JsonSerializer.Serialize(draft, _keys),
+            json => JsonSerializer.Deserialize<IdeaDraft>(json, _keys) ?? MissingDraft());
         ideas.HasOne<Project>().WithMany().HasForeignKey(i => i.ProjectId);
         ideas.HasIndex(i => new { i.ProjectId, i.Updated });
         // Value converters retain the original SQLite TEXT keys and paths.
@@ -43,8 +43,8 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             json => JsonSerializer.Deserialize<Workflow>(json, JsonSerializerOptions.Default)
                 ?? MissingWorkflow());
         builder.Entity<WorkItem>().Property(t => t.Dependencies).HasConversion(
-            ids => JsonSerializer.Serialize(ids, JsonSerializerOptions.Default),
-            json => JsonSerializer.Deserialize<ImmutableArray<Guid>>(json, JsonSerializerOptions.Default));
+            ids => JsonSerializer.Serialize(ids, _keys),
+            json => JsonSerializer.Deserialize<ImmutableArray<WorkItemId>>(json, _keys));
         builder.Entity<WorkItem>().Property(t => t.FollowUpFiles).HasConversion(
             files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<ImmutableArray<TaskAttachment>>(json, JsonSerializerOptions.Default));
@@ -68,4 +68,6 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
     private static IdeaDraft MissingDraft() => throw new JsonException("Invalid idea draft.");
     private static ExecutionPolicy MissingPolicy() => throw new JsonException("Invalid project policy.");
     private static Workflow MissingWorkflow() => throw new JsonException("Invalid stored workflow.");
+
+    private static readonly JsonSerializerOptions _keys = StoredIdentifiers.Options();
 }

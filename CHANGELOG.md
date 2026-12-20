@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.5.0](https://github.com/ntulenev/Selkie/tree/v2.5.0)
+
+- Gate small local fast-forwards on explicit project policy, worktree checks and post-merge verification.
+
 ## [2.4.0](https://github.com/ntulenev/Selkie/tree/v2.4.0)
 
 - Preview relevant C# symbols, constructor dependencies, namespace conventions and accepted feedback.

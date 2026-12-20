@@ -55,6 +55,9 @@ public sealed partial class BoardEditor : ObservableObject
         RouteModels = policy.RouteModels;
         IncludeSymbols = policy.IncludeSymbols;
         LearnCorrections = policy.LearnCorrections;
+        AllowNewSource = policy.AllowNewSource;
+        AutoMerge = policy.AutoMerge;
+        CleanMerged = policy.CleanMerged;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -90,6 +93,9 @@ public sealed partial class BoardEditor : ObservableObject
                 RouteModels = RouteModels,
                 IncludeSymbols = IncludeSymbols,
                 LearnCorrections = LearnCorrections,
+                AllowNewSource = AllowNewSource,
+                AutoMerge = AutoMerge,
+                CleanMerged = CleanMerged,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -183,6 +189,9 @@ public sealed partial class BoardEditor : ObservableObject
     public bool RouteModels { get; set; }
     public bool IncludeSymbols { get; set; }
     public bool LearnCorrections { get; set; }
+    public bool AllowNewSource { get; set; }
+    public bool AutoMerge { get; set; }
+    public bool CleanMerged { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

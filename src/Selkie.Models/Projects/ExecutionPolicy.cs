@@ -29,6 +29,9 @@ public sealed record ExecutionPolicy
     public bool RouteModels { get; init; }
     public bool IncludeSymbols { get; init; }
     public bool LearnCorrections { get; init; }
+    public bool AllowNewSource { get; init; }
+    public bool AutoMerge { get; init; }
+    public bool CleanMerged { get; init; }
     public bool RequireSandbox { get; init; }
     public bool AutoCommit { get; init; }
     public bool FastForwardOnly { get; init; }

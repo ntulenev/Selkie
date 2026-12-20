@@ -101,3 +101,11 @@ The history reader asks Git for topologically ordered, NUL-delimited metadata. I
 Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
 
 The optional Node bridge reads schemas 4, 5 and 6 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.
+
+## Prototype workspace
+
+The desktop host owns one run session per board window. A service is identified by the checkout path and profile name. The editor uses GitWorkspace.Location for an isolated task. Profiles, starter templates and scenario text use the workspace library. Process handles and automatic launch approvals stay in memory. State changes carry the project and task snapshots already produced by the board. Session observation never changes scheduler state.
+
+WebView2 allows local top-level navigation and blocks new windows, downloads, permissions and host objects. Local sites may still request external resources. Scenarios use fixed operations with JSON-quoted operands and bounded waits. Browser results and annotated PNGs enter the existing draft and attachment path. Launch commands run outside the Codex sandbox.
+
+Delivery reads a reviewed subfolder and rechecks its file list before staging an archive, README and SHA-256 manifest. Moving that staging folder into a fresh version directory publishes the release locally. The manifest checks names, so keep the build output idle during packaging. The filter cannot identify secrets inside files.

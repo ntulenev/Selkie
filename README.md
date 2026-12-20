@@ -4,9 +4,9 @@
 
 # Selkie
 
-Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review changes and browse the project’s Git history from the same board.
+Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v3.9.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v4.0.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,9 +14,9 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.9.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.0.0`.
 
-Before opening a workspace in 3.4, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 6 on first use.
+[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.0 keeps SQLite schema 6 from 3.4. The workspace file now also stores launch profiles, starter templates and browser scenarios.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -130,21 +130,35 @@ Auto-run is off by default. Arming a profile for this session stops it when Selk
 
 **Preview** opens detected loopback endpoints in WebView2. Sites may load external resources. Choose a viewport, capture a page, or paste a native app screenshot into **Feedback**. Drag arrows or rectangles, describe the change and choose **Request changes** or **New task**. Error actions prepare editable diagnostics. Redact logs and command arguments before submitting.
 
+![Run configurations in the Northwind workspace](assets/run.png)
+
 ### Explore project files
 
 In **Run → Explorer**, filter by relative path, open a UTF-8 file up to 1 MiB and select code. **Explain selection** or **Modify selection** creates a local Feedback draft with the path, line range and selected text. Add your goal and review the draft before sending it. Scans skip links and common build folders and stop at 10,000 entries. The tree displays the first 500 matches.
+
+![Selecting code for a task draft](assets/explorer.png)
 
 ### Prototype templates
 
 In **Run → Templates**, choose a .NET 10 API, console utility or static web app. Edit the code, launch command and architecture. Save under a unique name to reuse it across projects. **Create files and prepare run** writes to a new child folder in the selected checkout. Review the command before running. **Review in Project memory** prepares a separate update to stack, conventions and architecture. Save memory to apply it.
 
+![An editable .NET starter](assets/templates.png)
+
 ### Browser acceptance checks
 
 Load a trusted local page in **Preview**. In **Checks**, enter one operation per line, for example `exists main`, `fill #name|Selkie`, `click #go` and `text Welcome`. Save a scenario per project. Review every step before running against disposable test data. These steps can change the application. The run stops at the first failure and captures the final page. **Review with AI** prepares a draft containing results and a screenshot. **Draft scenario with AI** prepares a request for a test plan that you can review and paste here.
 
+![A live browser check on a temporary customer lookup page](assets/checks.png)
+
 ### Prototype delivery
 
 Use **Run → Delivery** after building into a dedicated folder such as `dist` or `publish`. Scan the files, review their contents and remove secrets. Common private file extensions and dotfiles block export. Links are skipped. The list is checked again on export. **Generate notes** uses the project stack and recent completed task titles. Edit the Markdown and add run steps. Pick a stable version and destination. Each new version creates a folder with a ZIP, README and SHA-256 digests. Nothing is uploaded or tagged.
+
+![Reviewing the release version and README](assets/delivery.png)
+
+### Run and check a prototype
+
+Choose **Run + check** on a profile with an explicit loopback URL. Review the Windows commands and browser steps. Selkie restarts this service, waits for the endpoint and a successful page load, runs the checks and captures the result. Use a dedicated free port. Check that the URL belongs to your app. The service stays available for inspection. Select **Stop** when finished. See the [walkthrough](docs/developer-guide.md#11-run-check-and-package-a-prototype).
 
 ### Developer workspace
 
@@ -414,14 +428,16 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-nine sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Install Python 3 on PATH as python and the WebView2 Runtime for the optional live browser test. The test starts a temporary loopback site, exercises a successful scenario and an intentional failure, then stops the process. Review the thirty-four sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
+$env:SELKIE_BROWSER_TEST = '1'
 $env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName
 try {
     dotnet test tests/Selkie.Desktop.Tests -c Release
 } finally {
     Remove-Item Env:SELKIE_SCREENSHOTS
+    Remove-Item Env:SELKIE_BROWSER_TEST
 }
 ```
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.0.0](https://github.com/ntulenev/Selkie/tree/v4.0.0)
+
+- Connect local launch, browser acceptance, feedback and delivery in the prototype workspace.
+
 ## [3.9.0](https://github.com/ntulenev/Selkie/tree/v3.9.0)
 
 - Export a reviewed build folder as a local versioned ZIP with release notes and checksums.

@@ -33,7 +33,7 @@ internal sealed class Transcript
         if (entries.Count == 0) return _snapshot;
         foreach (var entry in entries)
         {
-            if (entry.Source is "Agent" or "Request" or "You" or "Follow-up") Conversation.Add(entry);
+            if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Conversation.Add(entry);
             if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
             {
@@ -64,6 +64,8 @@ internal sealed class Transcript
                 "Command" or "Output" => "Running commands",
                 "Files" => "Editing files",
                 "You" => "Continuing",
+                "Verification" => "Checking results",
+                "Reviewer" => "Reviewing",
                 _ => "Working"
             };
             _cursor = entry.Id;

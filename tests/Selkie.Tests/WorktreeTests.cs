@@ -45,7 +45,8 @@ public sealed class WorktreeTests
                     return path;
                 }
             };
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(), git);
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), git, new DotNetVerifier());
             board.Save(project);
             board.Save(new WorkItem(project.Id, "One"));
             board.Save(new WorkItem(project.Id, "Two"));

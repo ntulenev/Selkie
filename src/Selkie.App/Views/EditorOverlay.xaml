@@ -27,7 +27,7 @@
                             <Setter Property="MaxHeight" Value="420"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding EditingProject}" Value="True">
-                            <Setter Property="MaxHeight" Value="580"/>
+                            <Setter Property="MaxHeight" Value="730"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -135,6 +135,17 @@
                                       ToolTip="Hold automatic starts while any task in this project is in Review."
                                       Foreground="{StaticResource Ink}" IsChecked="{Binding WaitForReview}"
                                       Visibility="{Binding EditingProject, Converter={StaticResource Visible}}"/>
+                            <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}" Margin="0,14,0,0">
+                                <TextBlock Text="Before review" Style="{StaticResource Caption}"/>
+                                <TextBlock Text="Builds and tests run directly on your PC outside the Codex sandbox. Enable only for trusted projects."
+                                           TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
+                                <WrapPanel>
+                                    <CheckBox Content="dotnet build" IsChecked="{Binding VerifyBuild}" Foreground="{StaticResource Ink}" Margin="0,0,14,8"/>
+                                    <CheckBox Content="dotnet test" IsChecked="{Binding VerifyTests}" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
+                                </WrapPanel>
+                                <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"
+                                          ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{StaticResource Ink}"/>
+                            </StackPanel>
                             <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
                                     CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
                                 <StackPanel>

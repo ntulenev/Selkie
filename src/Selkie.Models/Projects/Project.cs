@@ -36,6 +36,9 @@ public sealed record Project
     public string Model { get; init; } = "";
     public string Effort { get; init; } = "";
     public string Instructions { get; init; } = "";
+    public bool VerifyBuild { get; init; }
+    public bool VerifyTests { get; init; }
+    public bool ReviewWithCodex { get; init; }
     public bool QueuePaused { get; init; }
     public bool WaitForReview { get; init; }
     /// <summary>

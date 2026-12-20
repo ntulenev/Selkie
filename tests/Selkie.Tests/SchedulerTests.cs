@@ -17,7 +17,8 @@ public sealed class SchedulerTests : IAsyncLifetime
         _project = new Project("Local", new RepositoryPath(_folder.FullName));
         var settings = new StorageOptions { FilePath = Path.Combine(_folder.FullName, "db") };
         _store = new SqliteStore(Options.Create(settings));
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         _board.Save(_project);
         return Task.CompletedTask;
     }
@@ -96,7 +97,8 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         _store.Save([NewTask("crash").Start().Attach("persisted")]);
         await _board.DisposeAsync();
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         var recovered = Assert.Single(Items());
         Assert.Equal(Block.Interrupted, recovered.Block);
         _agent.Run = (_, _) => throw new TurnFailedException("failed");
@@ -127,7 +129,8 @@ public sealed class SchedulerTests : IAsyncLifetime
 
         // Simulate a process crash after a request was persisted but before a response.
         _store.Save([prompt]);
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
         Assert.Throws<InvalidOperationException>(() => _board.Respond(prompt, HumanReply.Decide(true)));
     }
@@ -233,6 +236,39 @@ public sealed class SchedulerTests : IAsyncLifetime
         _board.Accept(first.Id);
         await WaitFor(t => t.Id == second.Id && t.Stage == Stage.Review);
         Assert.Equal(first.Id.Value, Assert.Single(_store.Tasks().Single(t => t.Id == second.Id).Dependencies));
+    }
+
+    [Fact]
+    public async Task FailedVerificationBlocksReviewAndSuccessfulRetryRecordsIndependentFindings()
+    {
+        var config = Path.Combine(_folder.FullName, "Check.csproj");
+        File.WriteAllText(config, """
+            <Project DefaultTargets="Build">
+                <Target Name="Restore" />
+                <Target Name="Build"><Error Text="Intentional build failure" /></Target>
+            </Project>
+            """);
+        _board.Save(_project with { VerifyBuild = true, ReviewWithCodex = true });
+        var item = NewTask("Verify");
+        _board.Save(item);
+        _agent.Run = (attempt, _) => Task.FromResult(attempt.ReadOnly ? "Findings" : "Implementation");
+        _board.Start(item.Id);
+        await WaitFor(t => t.Block == Block.Failure);
+        Assert.DoesNotContain(_board.History(item.Id), e => e.Source == "Reviewer");
+        File.WriteAllText(config, """
+            <Project DefaultTargets="Build">
+                <Target Name="Restore" />
+                <Target Name="Build"><Message Text="Build succeeded" /></Target>
+                <Target Name="VSTest"><Message Text="Tests succeeded" /></Target>
+            </Project>
+            """);
+        _board.Save(_project with { VerifyBuild = true, VerifyTests = true, ReviewWithCodex = true });
+        _board.Start(item.Id);
+        var reviewed = await WaitFor(t => t.Stage == Stage.Review || t.Stage == Stage.Blocked);
+        Assert.True(reviewed.Stage == Stage.Review, reviewed.Reason);
+        Assert.Equal("Implementation", reviewed.Result);
+        Assert.Contains(_board.History(item.Id), e => e.Text == "dotnet test passed");
+        Assert.Equal("Findings", Assert.Single(_board.History(item.Id), e => e.Source == "Reviewer").Text);
     }
 
     private WorkItem NewTask(string title) => new(_project.Id, title);

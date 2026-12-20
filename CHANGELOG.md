@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/ntulenev/Selkie/tree/v1.5.0)
+
+- Run board initialization, edits, searches and history reads off the WPF dispatcher. Browse log pages and opt into cleanup of verbose events on completed tasks.
+- Migrate SQLite with version checks and automatic safety copies. Back up the workspace and stage restores from App settings.
+- Record local crash diagnostics and export a report on demand. See the running version under the logo and use consistent desktop controls.
+- Show prerequisite choices reliably in the task editor. Prevent reusable MSBuild workers from holding verification output open.
+- Follow the [.NET developer guide](docs/developer-guide.md) through four real Codex tasks, from a clean ASP.NET Core solution to a live currency MCP call.
+
 ## [1.4.0](https://github.com/ntulenev/Selkie/tree/v1.4.0)
 
 - Design reusable workflows on a zoomable canvas. Drag nodes and wire success and failure routes.

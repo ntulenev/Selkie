@@ -6,6 +6,15 @@ Let active tasks finish or stop them, then exit Selkie from the main window or t
 
 Version 1.3.0 adds a nullable workflow column to the board. Old tasks continue as standard tasks. Keep the workspace JSON in your backup because it holds the shared profile library and workflow templates. Queued tasks retain their own copy of the selected roles.
 
+## Restore a workspace ZIP
+
+1. In **App settings → Data & diagnostics**, choose **Create backup**. Use a new filename and store the ZIP privately. The archive is unencrypted and can contain source text, prompts, attachments and approval history. Back up repositories, worktrees, external files and the Codex session store separately.
+2. Pause scheduling and finish or stop active work. Choose **Restore on next launch** and select a trusted Selkie backup for the same Windows profile and storage paths. Confirm only if replacing current settings and board history is acceptable. **Cancel restore** removes the pending copy before exit.
+3. Exit completely, including the tray, then launch Selkie again. Startup validates the archive, saves a `before-restore-*.zip` safety copy in the data directory and applies the replacement. Changes since the backup will leave the board. Git files remain untouched. Review local diffs and attachment paths before resuming.
+4. If validation fails, keep the original archive. Check the error and export diagnostics from **Data & diagnostics**. A failed startup restore can leave a file ending in `.failed`. Use a known good backup or the safety copy. A standalone SQLite migration backup cannot be imported through this ZIP dialog.
+
+The archive limit is 4 GiB uncompressed. The optional retention settings apply at startup and daily. Choose **Keep all logs** to turn cleanup off. Exported diagnostics include version, timing, event categories, exception types and method names. Review the export before sharing it.
+
 ## Install
 
 1. Check that the installer or ZIP came from the expected build. Compare its digest with the corresponding line in `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256 .\Selkie-win-Setup.exe` or the ZIP filename. A matching digest checks file integrity. The packages are unsigned.

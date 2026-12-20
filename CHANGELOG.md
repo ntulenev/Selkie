@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.8.0](https://github.com/ntulenev/Selkie/tree/v3.8.0)
+
+- Run bounded WebView2 acceptance scenarios, capture evidence and prepare an AI review.
+
 ## [3.7.0](https://github.com/ntulenev/Selkie/tree/v3.7.0)
 
 - Create single-file prototypes and reusable architecture and stack presets.

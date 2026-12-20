@@ -34,6 +34,8 @@ public partial class StudioWindow : Window
         if (_task?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + _task.Title });
         Checkout.SelectedIndex = 0;
         ListKits();
+        Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id.Value, "exists body");
+        Closed += (_, _) => _check?.Cancel();
         _timer.Tick += (_, _) => RefreshRun();
         Loaded += (_, _) => _timer.Start();
         Closed += (_, _) =>

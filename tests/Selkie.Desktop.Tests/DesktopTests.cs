@@ -529,6 +529,8 @@ public sealed class DesktopTests
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);
+            if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
+                ExerciseBrowser(studio);
             studio.Close();
             screen.Project = originalProject;
             try { CheckMemory(window, screen); }
@@ -980,6 +982,70 @@ public sealed class DesktopTests
     private static void WaitUntil(Func<bool> ready)
     {
         Assert.True(SpinWait.SpinUntil(ready, TimeSpan.FromSeconds(10)));
+    }
+
+    private static void ExerciseBrowser(StudioWindow studio)
+    {
+        using var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        server.Start();
+        var port = ((System.Net.IPEndPoint)server.LocalEndpoint).Port;
+        var page = """
+            <main><input id="name"><button onclick="document.querySelector('p').textContent =
+             document.querySelector('input').value">Show</button><p></p></main>
+            """;
+        var response = System.Text.Encoding.UTF8.GetBytes(
+            $"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {page.Length}\r\nConnection: close\r\n\r\n{page}");
+        using var stop = new CancellationTokenSource();
+        var serve = Task.Run(async () =>
+        {
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    using var socket = await server.AcceptTcpClientAsync(stop.Token);
+                    using var stream = socket.GetStream();
+                    using var reader = new StreamReader(stream, leaveOpen: true);
+                    while (await reader.ReadLineAsync(stop.Token) is { Length: > 0 }) { }
+                    await stream.WriteAsync(response, stop.Token);
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+        try
+        {
+            studio.Address.Text = $"http://127.0.0.1:{port}/";
+            var loaded = studio.LoadPreview();
+            PumpPreview(() => loaded.IsCompleted);
+            loaded.GetAwaiter().GetResult();
+            PumpPreview(() => studio.BrowserSource == studio.Address.Text && studio.BrowserSource != null);
+            studio.Scenario.Text = "exists main\nfill #name|Selkie\nclick button\ntext Selkie";
+            var checks = studio.RunChecks();
+            PumpPreview(() => checks.IsCompleted);
+            checks.GetAwaiter().GetResult();
+            Assert.Contains("PASS   text Selkie", studio.Results.Text);
+            Assert.True(studio.EvidenceReady, studio.Results.Text);
+            Render(studio, "checks");
+        }
+        finally
+        {
+            stop.Cancel();
+            serve.Wait(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    private static void PumpPreview(Func<bool> ready)
+    {
+        var timeout = DateTime.UtcNow.AddSeconds(35);
+        while (!ready() && DateTime.UtcNow < timeout)
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+            timer.Tick += (_, _) => frame.Continue = false;
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+            timer.Stop();
+        }
+        Assert.True(ready());
     }
 
     private static void Render(Window window, string name)

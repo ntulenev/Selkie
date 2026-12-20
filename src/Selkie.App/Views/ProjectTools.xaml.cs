@@ -62,7 +62,7 @@ public partial class ProjectTools : Window
         try
         {
             var text = await _board.PreviewContextAsync(_project, _lifetime.Token);
-            ContextPreview.Text = text.Length == 0 ? "No context configured in Project settings." : text;
+            ContextPreview.Text = text.Length == 0 ? "No project guidance configured. Open Project memory to add it." : text;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error) { ContextPreview.Text = error.GetBaseException().Message; }

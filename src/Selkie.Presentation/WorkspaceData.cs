@@ -12,6 +12,7 @@ public sealed class WorkspaceData
     public HashSet<Guid> Archived { get; set; } = [];
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
+    public bool AutomaticUpdates { get; set; }
     public bool Chime { get; set; }
     public bool MinimizeToTray { get; set; }
 }

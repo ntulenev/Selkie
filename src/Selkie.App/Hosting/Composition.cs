@@ -37,6 +37,7 @@ internal static class Composition
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
+        services.AddSingleton<DesktopUpdates>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider(new ServiceProviderOptions
         {

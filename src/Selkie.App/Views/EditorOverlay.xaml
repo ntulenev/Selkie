@@ -61,6 +61,7 @@
                         <CheckBox Content="Show Windows notifications" IsChecked="{Binding Notifications}"/>
                         <CheckBox Content="Play an extra chime" IsChecked="{Binding Chime}" IsEnabled="{Binding Notifications}"/>
                         <CheckBox Content="Use larger text in the fullscreen reader" IsChecked="{Binding LargeText}"/>
+                        <CheckBox Content="Download stable updates for the next launch" IsChecked="{Binding AutomaticUpdates}"/>
                         <TextBlock Text="Model and effort defaults apply when you add a project." Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <DockPanel Margin="0,0,26,0" Visibility="{Binding HasFields, Converter={StaticResource Visible}}">

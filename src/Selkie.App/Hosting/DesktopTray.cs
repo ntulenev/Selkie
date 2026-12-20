@@ -10,7 +10,7 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class DesktopTray : IDisposable
 {
-    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library)
+    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, DesktopUpdates updates)
     {
         _window = window;
         _library = library;
@@ -29,6 +29,7 @@ internal sealed class DesktopTray : IDisposable
         _menu.Items.Add(_minimize);
         _menu.Items.Add(_notifications);
         _menu.Items.Add(_sound);
+        _menu.Items.Add("Check for updates", null, async (_, _) => await updates.CheckAsync(interactive: true));
         _menu.Items.Add("Exit Selkie", null, (_, _) => _window.Close());
         _icon.ContextMenuStrip = _menu;
         _icon.DoubleClick += (_, _) => Restore();

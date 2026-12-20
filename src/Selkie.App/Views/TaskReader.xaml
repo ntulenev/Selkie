@@ -1,0 +1,82 @@
+<Window x:Class="Selkie.App.Views.TaskReader"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Selected.Title}" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" WindowState="Maximized" PreviewKeyDown="HandleEscape"
+        Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}" UseLayoutRounding="True"
+        FontFamily="Segoe UI" FontSize="16" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <Style TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tab" Padding="16,0" Background="Transparent" BorderThickness="0,0,0,3">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource LaneSurface}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Paragraph" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="Padding" Value="0,4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Margin" Value="0,2,0,22"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Sidebar}" Height="64" Padding="24,0"
+                BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="ExitReader" Margin="24,0,0,0"
+                        FontSize="14" Content="Exit fullscreen   Esc"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <RadioButton x:Name="DetailsTab" Content="Task details"/>
+                    <RadioButton x:Name="LogTab" Content="Execution log · UTC"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Selected.Title}" FontSize="20" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" Margin="0,0,24,0" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16"
+                          Visibility="{Binding IsChecked, ElementName=DetailsTab, Converter={StaticResource Visible}}">
+                <StackPanel MaxWidth="1000" Margin="24">
+                    <TextBlock Text="{Binding Execution}" Foreground="{StaticResource Accent}" Margin="0,0,0,24"/>
+                    <StackPanel Visibility="{Binding Blocked, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding Selected.Block}" Foreground="{StaticResource RequestText}"/>
+                        <TextBox Text="{Binding Selected.Reason, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
+                    </StackPanel>
+                    <TextBlock Text="Description" Style="{StaticResource Caption}"/>
+                    <TextBox Text="{Binding Selected.Description, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
+                    <TextBlock Text="Agent instructions" Style="{StaticResource Caption}"/>
+                    <TextBox Text="{Binding Selected.Instructions, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
+                    <TextBlock Text="Result" Style="{StaticResource Caption}"/>
+                    <TextBox Text="{Binding Selected.Result, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
+                    <TextBlock Text="Thread ID" Style="{StaticResource Caption}"/>
+                    <TextBox Text="{Binding Selected.ThreadId, Mode=OneWay, TargetNullValue='No thread yet'}"
+                             Style="{StaticResource Paragraph}"/>
+                </StackPanel>
+            </ScrollViewer>
+            <TextBox x:Name="Log" Margin="20" Padding="16" Text="{Binding History, Mode=OneWay}" IsReadOnly="True"
+                     Visibility="{Binding IsChecked, ElementName=LogTab, Converter={StaticResource Visible}}"
+                     FontFamily="Consolas" Foreground="{StaticResource ConsoleText}" Background="{StaticResource ConsoleSurface}"
+                     AutomationProperties.Name="Execution log" TextChanged="FollowOutput"/>
+        </Grid>
+    </DockPanel>
+</Window>

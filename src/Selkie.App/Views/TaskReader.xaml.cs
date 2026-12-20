@@ -1,0 +1,44 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace Selkie.App.Views;
+
+/// <summary>
+/// Shows a live, read-only view of the selected task without changing the board window.
+/// </summary>
+public partial class TaskReader : Window
+{
+    /// <summary>
+    /// Opens the reader on the requested tab using the board's live bindings.
+    /// </summary>
+    /// <param name="owner">
+    /// Board window that owns the current selection.
+    /// </param>
+    /// <param name="showLog">
+    /// Whether to start on the execution log.
+    /// </param>
+    public TaskReader(Window owner, bool showLog)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        InitializeComponent();
+        Owner = owner;
+        DataContext = owner.DataContext;
+        (showLog ? LogTab : DetailsTab).IsChecked = true;
+    }
+
+    private void FollowOutput(object sender, TextChangedEventArgs e)
+    {
+        if (Log.SelectionLength == 0 && Log.VerticalOffset + Log.ViewportHeight >= Log.ExtentHeight)
+            Log.ScrollToEnd();
+    }
+
+    private void HandleEscape(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        Close();
+    }
+
+    private void ExitReader(object sender, RoutedEventArgs e) => Close();
+}

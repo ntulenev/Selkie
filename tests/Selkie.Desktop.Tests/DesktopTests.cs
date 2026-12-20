@@ -1,12 +1,14 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.App;
+using Selkie.App.Views;
 using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -134,6 +136,7 @@ public sealed class DesktopTests
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             Render(window, "review");
+            CheckReaders(window, screen);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
         }
@@ -143,6 +146,63 @@ public sealed class DesktopTests
             board.DisposeAsync().AsTask().GetAwaiter().GetResult();
             directory.Delete(true);
             app.Shutdown();
+        }
+    }
+
+    private static void CheckReaders(Window window, BoardViewModel screen)
+    {
+        var selected = screen.Selected;
+        foreach (var showLog in new[] { false, true })
+        {
+            var tooltip = showLog ? "Open execution log fullscreen" : "Open task details fullscreen";
+            Assert.Single(Descendants(window).OfType<Button>(), b => b.IsVisible && Equals(b.ToolTip, tooltip));
+            var reader = new TaskReader(window, showLog);
+            Assert.Equal(WindowState.Maximized, reader.WindowState);
+            Assert.Equal(WindowStyle.None, reader.WindowStyle);
+            reader.WindowState = WindowState.Normal;
+            reader.WindowStartupLocation = WindowStartupLocation.Manual;
+            reader.Left = window.Left;
+            reader.Top = window.Top;
+            reader.Width = window.Width;
+            reader.Height = window.Height;
+            reader.ShowActivated = false;
+            reader.Show();
+            Render(reader, showLog ? "log" : "details");
+            var boxes = Descendants(reader).OfType<TextBox>().Where(b => b.IsVisible).ToArray();
+            Assert.All(boxes, b => Assert.True(b.IsReadOnly));
+            if (showLog)
+            {
+                var log = Assert.Single(boxes);
+                Assert.Equal(screen.History, log.Text);
+                var history = screen.History;
+                screen.History = string.Join(Environment.NewLine, Enumerable.Range(1, 200));
+                reader.UpdateLayout();
+                log.ScrollToLine(50);
+                reader.UpdateLayout();
+                var position = log.VerticalOffset;
+                Assert.True(position > 0);
+                screen.History += Environment.NewLine + "New output";
+                reader.UpdateLayout();
+                Assert.EndsWith("New output", log.Text);
+                Assert.Equal(position, log.VerticalOffset);
+                screen.History = history;
+                var tab = Descendants(reader).OfType<RadioButton>().Single(b => Equals(b.Content, "Task details"));
+                tab.IsChecked = true;
+                reader.UpdateLayout();
+                Assert.False(log.IsVisible);
+                reader.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(reader),
+                    0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            }
+            else
+            {
+                Assert.Contains(boxes, b => b.Text == selected!.Result);
+                Assert.Contains(boxes, b => b.Text == selected!.Instructions);
+                Assert.Contains(boxes, b => b.Text == selected!.Description);
+                var exit = Descendants(reader).OfType<Button>().Single(b => Equals(b.Content, "Exit fullscreen   Esc"));
+                exit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            Assert.False(reader.IsVisible);
+            Assert.Same(selected, screen.Selected);
         }
     }
 
@@ -156,7 +216,7 @@ public sealed class DesktopTests
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button));
         }
         var toggle = buttons.Single(b => Equals(b.ToolTip, "Toggle projects"));
-        var projects = Assert.Single(Descendants(window).OfType<Selkie.App.Views.ProjectSidebar>());
+        var projects = Assert.Single(Descendants(window).OfType<ProjectSidebar>());
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(projects.IsVisible);
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -226,7 +286,7 @@ public sealed class DesktopTests
         timer.Start();
         Dispatcher.PushFrame(frame);
         timer.Stop();
-        Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>()).Source);
+        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>()).Source);
         var output = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(output)) return;
         Directory.CreateDirectory(output);

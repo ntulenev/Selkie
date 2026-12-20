@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Selkie.App.Views;
@@ -11,6 +12,12 @@ public partial class TaskInspector : UserControl
     /// Loads the view resources and bindings.
     /// </summary>
     public TaskInspector() => InitializeComponent();
+
+    private void ExpandDetails(object sender, RoutedEventArgs e) =>
+        new TaskReader(Window.GetWindow(this), showLog: false).ShowDialog();
+
+    private void ExpandLog(object sender, RoutedEventArgs e) =>
+        new TaskReader(Window.GetWindow(this), showLog: true).ShowDialog();
 
     private void FollowLog(object sender, TextChangedEventArgs e)
     {

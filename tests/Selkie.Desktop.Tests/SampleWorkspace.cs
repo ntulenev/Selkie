@@ -27,6 +27,10 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
             return "Completed the requested change. All tests passed.";
         }
 
+        attempt.Thread("northwind-sample-01");
+        attempt.Log("Agent", "Checking the query plan before changing the schema.");
+        attempt.Log("Command", "EXPLAIN QUERY PLAN SELECT Id FROM Customers WHERE Email = ?");
+        attempt.Log("Output", "SCAN Customers");
         attempt.Log("Agent", "Added a unique index to the customer lookup.");
         attempt.Log("Command", "dotnet test --filter CustomerLookup");
         attempt.Log("Output", "Passed 8 tests in 1.4 seconds.");
@@ -35,6 +39,8 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
             "Apply the index to the local Northwind test database?\n\ndotnet ef database update --context TestDb");
         if (decision.Approved != true) throw new InvalidOperationException("Request declined.");
         attempt.Log("Command", "Migration applied to the local test database.");
+        attempt.Log("Command", "EXPLAIN QUERY PLAN SELECT Id FROM Customers WHERE Email = ?");
+        attempt.Log("Output", "SEARCH Customers USING COVERING INDEX IX_Customers_Email (Email=?)");
         const string result = "The query plan now uses IX_Customers_Email. All eight lookup tests passed, " +
             "including the duplicate email case.";
         attempt.Log("Agent", result);

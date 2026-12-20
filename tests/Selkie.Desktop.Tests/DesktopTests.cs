@@ -107,10 +107,13 @@ public sealed class DesktopTests
             Add("Update local fixtures", Priority.Low);
             screen.EditCommand.Execute("New");
             screen.Editor.Title = SampleWorkspace.Migration;
-            screen.Editor.Description = "Speed up customer searches by email. Verify the query plan and test " +
-                "how the index handles duplicate addresses.";
+            screen.Editor.Description = "Speed up customer searches by email. The lookup scans the entire table " +
+                "when a returning customer signs in.\n\n" +
+                "Add an index on Customers.Email and compare the query plan before and after the migration. " +
+                "Verify that duplicate addresses are rejected.";
             screen.Editor.Priority = Priority.Urgent;
-            screen.Editor.Instructions = "Use the local test database only.";
+            screen.Editor.Instructions = "Use the local test database only. Ask before applying the migration.\n\n" +
+                "Run the customer lookup tests and include the query plan in the execution log.";
             Render(window, "editor");
             CheckWritingSpace(window);
             var access = Assert.Single(Descendants(window).OfType<CheckBox>(), b => b.IsVisible);

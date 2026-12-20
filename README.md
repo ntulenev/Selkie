@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.5.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.6.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.5.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.6.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -182,6 +182,12 @@ Find the running version under the logo. Open **App settings → Data & diagnost
 The backup includes the board, settings, templates and pasted screenshots. Keep your Git checkouts, linked worktrees, external attachments and Codex session store separately. [Read the recovery steps](docs/release.md#restore-a-workspace-zip) before replacing data.
 
 Long execution logs show up to 256 events at a time. Use **Older**, **Newer** and **Latest** in the fullscreen reader. Attempt lists and usage totals reflect the current page. By default Selkie keeps all execution history. Optional cleanup removes older commands, command output, verification traces and streamed fragments from Done tasks on startup and daily. Local crash and warning records expire after 14 days. Selkie sends no automatic crash report.
+
+## Project tools
+
+Select a project and open **Project tools** to run environment checks without a model turn. Each task also checks the repository root, writable paths, free space, Git, the configured Codex CLI, local login, Windows sandbox and any required .NET SDK before dispatch. Worktrees need a base commit and a writable location. A missing required tool blocks execution. A custom provider may use alternative authentication, so login and sandbox diagnostics are advisory by default. Selkie never grants Full access to bypass an error.
+
+The application provides extension points for local checks, pull requests, issue lookup, notifications and environment inspection. Future provider tokens can use Windows Credential Manager. Existing Codex and Git credentials stay with their respective tools.
 
 ## Run from source
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.0](https://github.com/ntulenev/Selkie/tree/v1.6.0)
+
+- Check project readiness before dispatch and define local provider contracts.
+
 ## [1.5.0](https://github.com/ntulenev/Selkie/tree/v1.5.0)
 
 - Run board initialization, edits, searches and history reads off the WPF dispatcher. Browse log pages and opt into cleanup of verbose events on completed tasks.

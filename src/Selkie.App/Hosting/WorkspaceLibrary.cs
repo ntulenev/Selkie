@@ -30,6 +30,11 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
                 data.Agents == null || data.Screenshots == null || data.ReviewNotes == null)
                 throw new JsonException("Invalid workspace state.");
             data.Agents.Validate();
+            foreach (var preset in data.Drafts.Values.Concat(data.Templates.Values))
+            {
+                if (preset == null) throw new JsonException("Invalid task preset.");
+                preset.Workflow?.Validate();
+            }
             Data = data;
         }
         catch (Exception error) when (error is JsonException or ArgumentException)

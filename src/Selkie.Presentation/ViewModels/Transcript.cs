@@ -32,10 +32,14 @@ internal sealed class Transcript
                 default:
                     if (entry.Source == "Agent") _message.Clear();
                     if (entry.Source == "Command") _output.Clear();
+                    if (entry.Source != "Command" && _output.Length > 0)
+                    {
+                        _committed.AppendLine(_output.ToString());
+                        _output.Clear();
+                    }
                     if (entry.Source == "Board")
                     {
                         if (_message.Length > 0) _committed.AppendLine(_message.ToString());
-                        if (_output.Length > 0) _committed.AppendLine(_output.ToString());
                         _message.Clear();
                         _output.Clear();
                         if (entry.Text == "Started") _committed.AppendLine($"── Attempt {entry.Attempt} ──");

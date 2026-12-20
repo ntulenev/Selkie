@@ -1,0 +1,41 @@
+using Selkie.Abstractions;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Presentation;
+
+namespace Selkie.Desktop.Tests;
+
+internal sealed class SampleWorkspace : IDesktopActions, ICodingAgent, IRepositoryProbe
+{
+    public string PickRepository() => @"C:\work\Northwind";
+    public bool ConfirmDeletion(string title) => false;
+    public void ReportError(string message) => throw new InvalidOperationException(message);
+    public bool Exists(RepositoryPath path) => true;
+
+    public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
+    {
+        if (attempt.Item.Title != Migration)
+        {
+            if (attempt.Item.Title == "Refresh carrier rates")
+                throw new TurnFailedException("The sample carrier feed is unavailable.");
+            return "Completed the requested change. All tests passed.";
+        }
+
+        attempt.Log("Agent", "Added a unique index to the customer lookup.");
+        attempt.Log("Command", "dotnet test --filter CustomerLookup");
+        attempt.Log("Output", "Passed 8 tests in 1.4 seconds.");
+        await Request.Task.WaitAsync(token);
+        var decision = await attempt.Ask(Block.Approval,
+            "Apply the index to the local Northwind test database?\n\ndotnet ef database update --context TestDb");
+        if (decision.Approved != true) throw new InvalidOperationException("Request declined.");
+        attempt.Log("Command", "Migration applied to the local test database.");
+        const string result = "The query plan now uses IX_Customers_Email. All eight lookup tests passed, " +
+            "including the duplicate email case.";
+        attempt.Log("Agent", result);
+        return result;
+    }
+
+    internal TaskCompletionSource Request { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal const string Migration = "Index customer email";
+}

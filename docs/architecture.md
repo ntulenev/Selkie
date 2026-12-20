@@ -1,0 +1,36 @@
+# How Selkie runs a task
+
+The desktop composes a single board per application instance. All views share the same scheduler, active attempts and project queue. Closing a panel or switching projects leaves running work alone.
+
+## Dependency direction
+
+| Layer | Owns | Allowed project references |
+| --- | --- | --- |
+| Models | Task transitions, identities, paths and human decisions | None |
+| Abstractions | Board, repository, storage and coding agent interfaces | Models |
+| Core | Dispatch, exclusive project slots, cancellation and recovery | Abstractions |
+| Codex | Process lifetime and JSON-RPC requests, notifications and responses | Abstractions |
+| Persistence | Checkout availability and SQLite transactions | Abstractions |
+| Presentation | Editor drafts, commands, selection and log display | Abstractions |
+| App | WPF views, dialogs, dispatcher, configuration and composition | Presentation, Core, Persistence, Codex |
+
+[ProjectBoundaryTests](../tests/Selkie.Tests/Architecture/ProjectBoundaryTests.cs) check the reference graph and constructor dependencies. [Composition](../src/Selkie.App/Hosting/Composition.cs) selects implementations and validates options on startup. The board and adapters live for the application lifetime. Each database operation creates a short-lived context. Each attempt owns its own cancellation source and Codex process.
+
+## Validation and state changes
+
+1. [BoardEditor](../src/Selkie.Presentation/ViewModels/BoardEditor.cs) keeps unsaved changes separate from the current task. It parses the numeric concurrency limit and constructs a normalized repository path. The provider interprets model and reasoning effort strings.
+2. [Project](../src/Selkie.Models/Projects/Project.cs) requires a name and a concurrency limit of one. The board rejects duplicate paths and prevents moving existing tasks to a different checkout. The repository probe checks for Git metadata when registering the project and again at execution time.
+3. [WorkItem](../src/Selkie.Models/Board/WorkItem.cs) returns a new snapshot for each permitted operation. Only TODO and stopped tasks can start. Starting increments the attempt number. Retrying preserves the saved thread unless the operator chooses a new thread.
+4. [Board](../src/Selkie.Core/Board.cs) claims one execution slot per project. It serializes state changes and saves the task and associated history event before publishing a new snapshot. Agent work runs outside the lock. A late callback must still belong to the active session.
+5. An outstanding question or approval keeps its project slot. A reply must match the displayed snapshot and request kind. Typing “Approve” in a text box cannot grant access. [ServerRequests](../src/Selkie.Codex/ServerRequests.cs) translates explicit decisions into protocol responses. Unknown requests and secret questions fail closed.
+6. Only a running task can enter Review, and only a reviewed task can enter Done. A failure, cancellation or interrupted request ends the attempt in Blocked. Restarting the application never treats abandoned work as successful.
+
+## Storage and upgrade
+
+The public C# contracts changed in 0.2.0. Project and task keys now use separate value types, task state changes go through domain methods, and the screen consumes the board interface. EF converters keep the 0.1.0 GUID and path representation. No database migration is needed for existing valid boards. [LegacyDatabaseTests](../tests/Selkie.Tests/LegacyDatabaseTests.cs) exercise a pre-existing SQLite fixture and update its history.
+
+The selected transcript uses the last event ID as an exclusive cursor. Switching tasks resets the cursor. Long histories still consume memory while displayed. The desktop reads local storage synchronously and the scheduler shares a lock for writes, so slow storage can delay UI refreshes.
+
+## Desktop verification
+
+[DesktopTests](../tests/Selkie.Desktop.Tests/DesktopTests.cs) loads the actual WPF resources on an STA thread. It drives Save, Approve and Mark done through the bound controls. The test uses an isolated SQLite database and a scripted repository and agent. The README documents the optional screenshot output directory.

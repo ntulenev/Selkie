@@ -5,8 +5,9 @@ using Selkie.Presentation;
 
 namespace Selkie.Desktop.Tests;
 
-internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingAgent, IRepositoryProbe
+internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingAgent, IRepositoryProbe, IBoardWorker
 {
+    public Task<T> RunAsync<T>(Func<T> operation) => Task.FromResult(operation());
     public Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token) =>
         Task.FromResult<IReadOnlyList<AgentModel>>([
             new("gpt-5.4", "GPT-5.4", ["low", "medium", "high", "xhigh"], "medium", true),

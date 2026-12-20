@@ -4,8 +4,9 @@ using Selkie.Presentation;
 
 namespace Selkie.Tests;
 
-internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLibrary
+internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLibrary, IBoardWorker
 {
+    public Task<T> RunAsync<T>(Func<T> operation) => Task.FromResult(operation());
     public Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token) =>
         Offline ? throw new IOException("Codex offline") : Task.FromResult<IReadOnlyList<AgentModel>>([
             new("gpt-5.4", "GPT-5.4", ["low", "medium", "high", "xhigh"], "medium", true),

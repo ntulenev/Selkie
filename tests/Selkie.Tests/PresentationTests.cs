@@ -34,7 +34,7 @@ public sealed class PresentationTests
             }));
             await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
-            var screen = new BoardViewModel(board, desktop, desktop, desktop);
+            var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             Assert.True(screen.Welcome);
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
@@ -50,9 +50,9 @@ public sealed class PresentationTests
             Assert.False(screen.Editing);
             Assert.True(screen.HasProject);
             var owner = screen.Project!;
-            Assert.True(new BoardViewModel(board, desktop, desktop, desktop).HasProject);
+            Assert.True(new BoardViewModel(board, desktop, desktop, desktop, desktop).HasProject);
             screen.ShowOverviewCommand.Execute(null);
-            Assert.True(new BoardViewModel(board, desktop, desktop, desktop).Overview);
+            Assert.True(new BoardViewModel(board, desktop, desktop, desktop, desktop).Overview);
             Assert.Single(screen.Dashboard.Projects);
             screen.ChooseCommand.Execute(owner);
 

@@ -32,8 +32,13 @@ public partial class MainWindow : Window
             _timer.Start();
         };
         SizeChanged += (_, _) => ApplyLayout();
-        Closing += (_, _) =>
+        Closing += (_, args) =>
         {
+            if (screen is BoardViewModel { Available: false })
+            {
+                args.Cancel = true;
+                return;
+            }
             if (screen is BoardViewModel board) board.GenerateCommand.Cancel();
             screen.RefreshIfChanged();
         };
@@ -147,11 +152,11 @@ public partial class MainWindow : Window
         DragDrop.DoDragDrop((DependencyObject)sender, card, DragDropEffects.Move);
     }
 
-    private void DropCard(object sender, DragEventArgs e)
+    private async void DropCard(object sender, DragEventArgs e)
     {
         if (DataContext is BoardViewModel board && e.Data.GetData(typeof(Card)) is Card source &&
             (e.OriginalSource as FrameworkElement)?.DataContext is Card target)
-            board.DropCard(source.Task, target.Task);
+            await board.DropCardAsync(source.Task, target.Task);
     }
 
     private const double MIN_SIDE = 186;

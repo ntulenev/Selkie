@@ -23,6 +23,23 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public async Task BoardWorkerRunsBlockingCallsOffTheCallingThread()
+    {
+        var worker = new BoardWorker();
+        var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var pending = worker.RunAsync(() =>
+        {
+            started.SetResult(Environment.CurrentManagedThreadId);
+            return release.Wait(TimeSpan.FromSeconds(10));
+        });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(pending.IsCompleted);
+        release.Set();
+        Assert.True(await pending);
+    }
+
+    [Fact]
     public void LimitsPreviewsToRegularFilesInTheSelectedCheckout()
     {
         var root = Directory.CreateTempSubdirectory("preview-");
@@ -78,7 +95,7 @@ public sealed class DesktopTests
         File.WriteAllText(Path.ChangeExtension(settings.Value.FilePath, ".workspace.json"), "{bad");
         var library = new WorkspaceLibrary(settings);
         Assert.Single(directory.GetFiles("*.invalid"));
-        var screen = new BoardViewModel(board, sample, sample, library);
+        var screen = new BoardViewModel(board, sample, sample, library, sample);
         var window = new MainWindow(screen)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,

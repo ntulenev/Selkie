@@ -38,6 +38,7 @@ internal static class Composition
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();
+        services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
         services.AddSingleton<DesktopUpdates>();
         services.AddSingleton<MainWindow>();

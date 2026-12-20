@@ -26,10 +26,16 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <param name="library">
     /// Local drafts, preferences and reusable prompts.
     /// </param>
-    public BoardViewModel(IBoard board, IDesktopActions desktop, IModelCatalog catalog, IWorkspaceLibrary library)
+    /// <param name="worker">
+    /// Dispatches database operations without blocking the desktop.
+    /// </param>
+    public BoardViewModel(IBoard board, IDesktopActions desktop, IModelCatalog catalog, IWorkspaceLibrary library,
+        IBoardWorker worker)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(desktop);
+        ArgumentNullException.ThrowIfNull(worker);
+        _worker = worker;
         _board = board;
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(library);
@@ -45,6 +51,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <inheritdoc/>
     public void RefreshIfChanged()
     {
+        if (!Available) return;
         if (Editing && Editor.EditingTask) SaveDraft();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
@@ -54,7 +61,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void OpenAlert(TaskAlert alert)
     {
         ArgumentNullException.ThrowIfNull(alert);
-        if (Editing || Planning) return;
+        if (!Available || Editing || Planning) return;
         var project = Projects.FirstOrDefault(p => p.Id == alert.Project.Id);
         if (project == null) return;
         var item = _board.Tasks(project.Id).FirstOrDefault(t => t.Id == alert.Item.Id);
@@ -106,11 +113,42 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         if (!Sidebar.SequenceEqual(links)) Sidebar = links;
     }
 
-    private void RespondInline(WorkItem prompt, Func<HumanReply> reply) => Guard(() =>
+    private void RespondInline(WorkItem prompt, Func<HumanReply> reply)
     {
-        _board.Respond(prompt, reply());
-        Refresh();
-    });
+        Guard(() =>
+        {
+            if (!Requests.Any(r => ReferenceEquals(r.Alert.Item, prompt)))
+                throw new InvalidOperationException("This request has expired.");
+            var answer = reply();
+            _ = ChangeAsync(() => _board.Respond(prompt, answer));
+        });
+    }
+
+    private async Task WriteAsync(Action change)
+    {
+        if (!Available) throw new InvalidOperationException("Wait for the previous operation to complete.");
+        Available = false;
+        try
+        {
+            await _worker.RunAsync(() =>
+            {
+                change();
+                return true;
+            });
+        }
+        finally { Available = true; }
+    }
+
+    private async Task ChangeAsync(Action change, Action? after = null)
+    {
+        try
+        {
+            await WriteAsync(change);
+            after?.Invoke();
+            Refresh();
+        }
+        catch (Exception error) { _desktop.ReportError(error.GetBaseException().Message); }
+    }
 
     /// <summary>
     /// Saves the current pane sizes and sidebar preference.
@@ -162,8 +200,16 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             _logOwner = selected?.Id;
             _following = true;
+            _request++;
+            _reading = false;
+            _pendingPage = false;
+            SetPage(new HistoryPage([], false, false));
         }
-        if (_following) ReadPage(null, false);
+        if (_following && _logOwner != null)
+        {
+            if (_reading) _pendingPage = true;
+            else _ = ReadPageAsync(null, false);
+        }
         HasProject = Project != null;
         Welcome = Projects.Count == 0;
         Overview = !Welcome && !HasProject;
@@ -204,14 +250,43 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
 
-    private void ReadPage(long? cursor, bool forward)
+    private async Task ReadPageAsync(long? cursor, bool forward)
     {
-        var page = _logOwner == null ? new HistoryPage([], false, false) : _board.Page(_logOwner, cursor, forward);
-        if (page.Rows.Count == 0 && cursor != null)
+        if (_logOwner is not { } id) return;
+        var request = ++_request;
+        _reading = true;
+        try
         {
-            ReadPage(null, false);
-            return;
+            var page = await _worker.RunAsync(() => _board.Page(id, cursor, forward));
+            if (request != _request) return;
+            if (page.Rows.Count == 0 && cursor != null)
+            {
+                await ReadPageAsync(null, false);
+                return;
+            }
+            SetPage(page);
+            UpdateActivity();
         }
+        catch (Exception error)
+        {
+            if (request == _request) _desktop.ReportError(error.GetBaseException().Message);
+        }
+        finally
+        {
+            if (request == _request || _logOwner == null)
+            {
+                _reading = false;
+                if (_pendingPage && _following && _logOwner != null)
+                {
+                    _pendingPage = false;
+                    _ = ReadPageAsync(null, false);
+                }
+            }
+        }
+    }
+
+    private void SetPage(HistoryPage page)
+    {
         _page = page;
         _following = !page.Newer;
         History = _transcript.Read(page, _logOwner);
@@ -222,7 +297,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
-    private void PageLog(string direction)
+    private Task PageLog(string direction)
     {
         var cursor = direction switch
         {
@@ -230,7 +305,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             "Newer" => _page.Rows.LastOrDefault()?.Id,
             _ => null
         };
-        Guard(() => ReadPage(cursor, direction == "Newer"));
+        return ReadPageAsync(cursor, direction == "Newer");
     }
 
     public IReadOnlyDictionary<int, string> NodeStates => _page.NodeStates;
@@ -252,12 +327,27 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
-    private void Search() => Guard(() =>
+    private async Task Search()
     {
-        Matches = string.IsNullOrWhiteSpace(Query) ? [] : _board.Search(Query)
-            .Select(t => new TaskAlert(Projects.Single(p => p.Id == t.ProjectId), t)).ToArray();
-        SearchStatus = string.IsNullOrWhiteSpace(Query) ? "" : $"{Matches.Length} matches";
-    });
+        var query = Query;
+        try
+        {
+            SearchStatus = "Searching…";
+            var found = string.IsNullOrWhiteSpace(query) ? [] : await _worker.RunAsync(() => _board.Search(query));
+            if (Query != query)
+            {
+                SearchStatus = "";
+                return;
+            }
+            Matches = found.Select(t => new TaskAlert(Projects.Single(p => p.Id == t.ProjectId), t)).ToArray();
+            SearchStatus = string.IsNullOrWhiteSpace(query) ? "" : $"{Matches.Length} matches";
+        }
+        catch (Exception error)
+        {
+            SearchStatus = "";
+            _desktop.ReportError(error.GetBaseException().Message);
+        }
+    }
 
     [RelayCommand]
     private void PickMatch(TaskAlert alert)
@@ -279,11 +369,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <param name="target">
     /// Destination card.
     /// </param>
-    public void DropCard(WorkItem source, WorkItem target) => Guard(() =>
-    {
-        _board.MoveTo(source.Id, target.Id);
-        Refresh();
-    });
+    public Task DropCardAsync(WorkItem source, WorkItem target) =>
+        ChangeAsync(() => _board.MoveTo(source.Id, target.Id));
 
     [RelayCommand]
     private async Task GitAsync(string operation, CancellationToken token)
@@ -340,15 +427,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
-    private void ToggleProject() => Guard(() =>
+    private Task ToggleProject()
     {
-        if (Project == null) return;
+        if (Project == null) return Task.CompletedTask;
         var changed = Project with { QueuePaused = !Project.QueuePaused };
-        _board.Save(changed);
-        Projects = _board.Projects();
-        Project = changed;
-        Refresh();
-    });
+        return ChangeAsync(() => _board.Save(changed));
+    }
 
     private static string Default(string value, string inherited, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value : string.IsNullOrWhiteSpace(inherited) ? fallback : inherited;
@@ -381,7 +465,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
-    private void Toggle() => Guard(() => { _board.Schedule(!_board.Running); Refresh(); });
+    private Task Toggle() => ChangeAsync(() => _board.Schedule(!_board.Running));
+
+    private Task ChangeSelectedAsync(Action<WorkItem> change) =>
+        Selected is { } item ? ChangeAsync(() => change(item)) : Task.CompletedTask;
 
     private void Apply(Action<WorkItem> action) => Guard(() =>
     {
@@ -391,57 +478,71 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
-    private void Up() => Apply(item => _board.Move(item.Id, true));
+    private Task Up() => ChangeSelectedAsync(item => _board.Move(item.Id, true));
 
     [RelayCommand]
-    private void Down() => Apply(item => _board.Move(item.Id, false));
+    private Task Down() => ChangeSelectedAsync(item => _board.Move(item.Id, false));
 
     [RelayCommand]
-    private void Run() => Apply(item => _board.Start(item.Id));
+    private Task Run() => ChangeSelectedAsync(item => _board.Start(item.Id));
 
     [RelayCommand]
-    private void Fresh() => Apply(item => _board.Start(item.Id, fresh: true));
+    private Task Fresh() => ChangeSelectedAsync(item => _board.Start(item.Id, fresh: true));
 
     [RelayCommand]
-    private void Stop() => Apply(item => _board.Stop(item.Id));
+    private Task Stop() => ChangeSelectedAsync(item => _board.Stop(item.Id));
 
     [RelayCommand]
-    private void Send() => Apply(item => _board.Respond(item, HumanReply.Answer(Answer)));
-
-    [RelayCommand]
-    private void Approve() => Apply(item => _board.Respond(item, HumanReply.Decide(true)));
-
-    [RelayCommand]
-    private void Decline() => Apply(item => _board.Respond(item, HumanReply.Decide(false)));
-
-    [RelayCommand]
-    private void Reopen() => Apply(item =>
+    private Task Send()
     {
-        _board.Reopen(item.Id);
-        if (_library.Data.Archived.Remove(item.Id.Value)) _library.Save();
-    });
+        var answer = Answer;
+        return ChangeSelectedAsync(item => _board.Respond(item, HumanReply.Answer(answer)));
+    }
 
     [RelayCommand]
-    private void RequestChanges() => Apply(item =>
+    private Task Approve() => ChangeSelectedAsync(item => _board.Respond(item, HumanReply.Decide(true)));
+
+    [RelayCommand]
+    private Task Decline() => ChangeSelectedAsync(item => _board.Respond(item, HumanReply.Decide(false)));
+
+    [RelayCommand]
+    private Task Reopen()
     {
-        _board.RequestChanges(item, Feedback, FeedbackFiles);
-        Feedback = "";
-        FeedbackFiles.Clear();
-        CollectScreenshots();
-    });
+        if (Selected is not { } item) return Task.CompletedTask;
+        return ChangeAsync(() => _board.Reopen(item.Id), () =>
+        {
+            if (_library.Data.Archived.Remove(item.Id.Value)) _library.Save();
+        });
+    }
 
     [RelayCommand]
-    private void Done() => Apply(item => _board.Accept(item.Id));
-
-    [RelayCommand]
-    private void Delete() => Apply(item =>
+    private Task RequestChanges()
     {
-        if (!_desktop.ConfirmDeletion(item.Title)) return;
-        _board.Delete(item.Id);
-        if (Workspace.ReviewNotes.RemoveAll(n => n.TaskId == item.Id.Value) > 0) _library.Save();
-        CollectScreenshots();
-        _selection = null;
-    });
+        if (Selected is not { } item) return Task.CompletedTask;
+        var feedback = Feedback;
+        var files = FeedbackFiles.ToArray();
+        return ChangeAsync(() => _board.RequestChanges(item, feedback, files), () =>
+        {
+            Feedback = "";
+            FeedbackFiles.Clear();
+            CollectScreenshots();
+        });
+    }
+
+    [RelayCommand]
+    private Task Done() => ChangeSelectedAsync(item => _board.Accept(item.Id));
+
+    [RelayCommand]
+    private Task Delete()
+    {
+        if (Selected is not { } item || !_desktop.ConfirmDeletion(item.Title)) return Task.CompletedTask;
+        return ChangeAsync(() => _board.Delete(item.Id), () =>
+        {
+            if (Workspace.ReviewNotes.RemoveAll(n => n.TaskId == item.Id.Value) > 0) _library.Save();
+            CollectScreenshots();
+            _selection = null;
+        });
+    }
 
     [RelayCommand]
     private void OpenPlan()
@@ -480,7 +581,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
-    private void AddPlan()
+    private async Task AddPlan()
     {
         if (Project == null || GenerateCommand.IsRunning) return;
         try
@@ -488,7 +589,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             if (Proposal.Length == 0) throw new ArgumentException("Generate a proposal first.");
             var tasks = new List<WorkItem>();
             foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks));
-            _board.EnqueuePlan(tasks);
+            await WriteAsync(() => _board.EnqueuePlan(tasks));
             Planning = false;
             Select(tasks[0]);
         }
@@ -642,7 +743,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
-    private void Save()
+    private async Task Save()
     {
         try
         {
@@ -666,14 +767,14 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             if (Editor.EditingProject)
             {
                 var project = Editor.ProjectDraft();
-                _board.Save(project);
+                await WriteAsync(() => _board.Save(project));
                 Projects = _board.Projects();
                 Choose(Projects.Single(p => p.Id == project.Id));
             }
             else
             {
                 var item = Editor.TaskDraft(Project!.Id);
-                _board.Save(item);
+                await WriteAsync(() => _board.Save(item));
                 Select(item);
                 Editing = false;
                 DiscardDraft();
@@ -728,6 +829,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// </summary>
     public GraphDesigner Design() => new(_library);
 
+    [ObservableProperty] public partial bool Available { get; set; } = true;
     public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }
@@ -752,6 +854,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     private const int NORMAL_TEXT = 16;
     private const int LARGE_TEXT = 20;
+    private readonly IBoardWorker _worker;
+    private long _request;
+    private bool _reading;
+    private bool _pendingPage;
     private WorkItemId? _logOwner;
     private bool _following = true;
     private HistoryPage _page = new([], false, false);

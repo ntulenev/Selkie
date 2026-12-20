@@ -153,7 +153,7 @@ public sealed class SqliteStore : IBoardStore
         if (rows.Length == 0) return new HistoryPage([], false, false);
         var first = rows[0].Id;
         var last = rows[^1].Id;
-        var latest = all.OrderByDescending(e => e.Id).Select(e => e.Attempt).First();
+        var latest = all.OrderByDescending(e => e.Id).Select(e => e.Attempt).FirstOrDefault();
         var events = all.Where(e => e.Attempt == latest && e.Source == "Workflow" && e.Context != null)
             .OrderBy(e => e.Id).Select(e => e.Context).ToArray();
         return new HistoryPage(rows, all.Any(e => e.Id < first), all.Any(e => e.Id > last))

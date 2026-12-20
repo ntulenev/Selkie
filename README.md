@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review changes and browse the project’s Git history from the same board.
 
-**Stable · v3.4.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.5.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.4.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.5.0`.
 
 Before opening a workspace in 3.4, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 6 on first use.
 
@@ -119,6 +119,16 @@ Open **History** in the fullscreen reader and choose an attempt. Switch between 
 **Task details** shows total task usage. **History** shows the selected attempt's input, cached input, output and reasoning tokens. Cached and reasoning counts are included in other totals. Missing counters or a missing baseline on a resumed thread can leave usage unavailable or partial. Workflow totals include reported counters for all role turns, including any independent project review. Planning proposals and advisory reviews on standard tasks are excluded.
 
 Overview and task details show the last account limits supplied during execution, with reset times in local time when available. Selkie does not estimate costs.
+
+### Run and preview
+
+Choose **Run** or press **F5**. Select the project or the selected task's isolated checkout. Review a detected .NET, npm, Python static server or Docker Compose command, or enter your own PowerShell command. Set a relative folder, optional loopback URL and environment. Use a unique profile name for each service. Saved values are plain text in the workspace, including backups. Keep secrets out.
+
+**Run** executes on Windows outside the agent sandbox. Trust the checkout, scripts and environment first. Keep each service in the foreground. Stop terminates the process tree and then runs the optional cleanup command. Services remain active when you close the workspace. The square in the main title bar stops running profiles across projects after confirmation.
+
+Auto-run is off by default. Arming a profile for this session stops it when Selkie observes implementation starting in that checkout and runs it when work reaches Review or goes straight to Done. Polling is best effort. Use manual Stop before builds that require exclusive file access.
+
+**Preview** opens detected loopback endpoints in WebView2. Sites may load external resources. Choose a viewport, capture a page, or paste a native app screenshot into **Feedback**. Drag arrows or rectangles, describe the change and choose **Request changes** or **New task**. Error actions prepare editable diagnostics. Redact logs and command arguments before submitting.
 
 ### Developer workspace
 

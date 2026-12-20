@@ -96,6 +96,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var owners = Projects.ToDictionary(p => p.Id);
             var items = _board.Snapshot().Where(t => owners.ContainsKey(t.ProjectId)).ToArray();
             Dashboard.Update(Projects, items);
+            BoardChanged?.Invoke(Projects, items);
             current = items.Where(t => t.Stage is Stage.Blocked or Stage.Review)
                 .ToDictionary(t => t.Id, t => new TaskAlert(owners[t.ProjectId], t));
         }
@@ -995,6 +996,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";
 
+    public event Action<IReadOnlyList<Project>, WorkItem[]>? BoardChanged;
     public event Action<IdeaEditor>? DiscussionRequested;
     public event Action<TaskAlert>? Attention;
 

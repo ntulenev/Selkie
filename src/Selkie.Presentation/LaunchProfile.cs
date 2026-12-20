@@ -5,6 +5,8 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed record LaunchProfile
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => Name;
     public string Name { get; init; } = "Custom";
     public string Command { get; init; } = "";
     public string Folder { get; init; } = ".";

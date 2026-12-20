@@ -61,6 +61,13 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Style="{StaticResource BoardAvailable}"
+                                Visibility="{Binding HasProject, Converter={StaticResource Visible}}"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button x:Name="StudioButton" Content="▷  Run" Click="OpenStudio" Padding="9,5"
+                                Foreground="{DynamicResource Accent}" ToolTip="Run and preview (F5)"/>
+                        <Button Content="■" Click="StopServices" Padding="9,5" Margin="4,0" ToolTip="Stop running services"/>
+                    </StackPanel>
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE756;" Click="Workspace"
                             ToolTip="Developer workspace (Ctrl+Shift+P)" IsEnabled="{Binding HasProject}"/>
                     <Border Background="{StaticResource Line}" Width="1" Height="22" Margin="16,0,8,0"/>

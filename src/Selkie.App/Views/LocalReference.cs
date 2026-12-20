@@ -1,0 +1,32 @@
+using System.IO;
+using System.Text.RegularExpressions;
+
+namespace Selkie.App.Views;
+
+/// <summary>
+/// Resolves only existing local text previews inside the task checkout, without shell execution.
+/// </summary>
+internal static class LocalReference
+{
+    internal static string Resolve(string checkout, string reference)
+    {
+        var path = Uri.UnescapeDataString(reference.Split('#')[0]);
+        path = Regex.Replace(path, @":\d+(:\d+)?$", "");
+        if (path is ['/', _, ':', ..]) path = path[1..];
+        if (path.Replace('/', '\\').StartsWith(@"\\", StringComparison.Ordinal) ||
+            checkout.StartsWith(@"\\", StringComparison.Ordinal)) throw new IOException(INVALID);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(checkout));
+        var file = Path.GetFullPath(path, root);
+        var relative = Path.GetRelativePath(root, file);
+        if (Path.IsPathRooted(relative) || relative.Contains(':') ||
+            relative.Split(Path.DirectorySeparatorChar).Any(p => p is ".." or ".git" || p.EndsWith(' ') || p.EndsWith('.')))
+            throw new IOException(INVALID);
+        for (string? part = file; part != null; part = Path.GetDirectoryName(part))
+            if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0) throw new IOException(INVALID);
+        if (!File.Exists(file) || new FileInfo(file).Length > MAX_PREVIEW) throw new IOException(INVALID);
+        return file;
+    }
+
+    private const int MAX_PREVIEW = 1024 * 1024;
+    private const string INVALID = "Choose a regular file up to 1 MiB inside this task's checkout.";
+}

@@ -86,7 +86,16 @@ public sealed class GitWorkspace : IGitWorkspace
         }
     }
 
-    private static string Location(Project project, WorkItem item) => item.Isolated
+    /// <summary>
+    /// Resolves the local checkout used to interpret workspace file references.
+    /// </summary>
+    /// <param name="project">
+    /// Parent repository.
+    /// </param>
+    /// <param name="item">
+    /// Task whose original isolation choice determines the checkout.
+    /// </param>
+    public static string Location(Project project, WorkItem item) => item.Isolated
         ? Path.Combine(Path.GetDirectoryName(project.Path.Value)!, ".selkie-worktrees", item.Id.Value.ToString("N"))
         : project.Path.Value;
 

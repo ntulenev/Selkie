@@ -600,7 +600,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
     public AttemptHistory Attempts => _transcript.Attempts;
-    public IEnumerable<Entry> Conversation => _transcript.Conversation;
+    public IEnumerable<ConversationMessage> Conversation => _transcript.Conversation;
     [ObservableProperty] public partial bool CanContinue { get; set; }
     [ObservableProperty] public partial bool Accepted { get; set; }
     [ObservableProperty] public partial string Feedback { get; set; } = "";

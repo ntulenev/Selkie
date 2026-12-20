@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.2.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.3.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -37,19 +37,27 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 
 ## First board
 
-1. Choose **Add project** and browse to the root of a local Git checkout. Set a model, reasoning effort and instructions if needed. Blank model and effort use the CLI defaults.
-2. Choose **New task**. Enter the goal and acceptance criteria, then set the priority. Task model and effort override project defaults. Both sets of instructions are included.
+1. Choose **Add project** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
+2. Choose **New task**. Enter the goal and acceptance criteria, then set the priority. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
 3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
 4. Choose **Start scheduler** to dispatch work across all projects. One task runs at a time in each project. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
 5. Select a card for its transcript. **Blocked** can mean a question, approval, failed turn, technical problem or interruption. Answer or explicitly approve or decline live requests. A waiting task holds the project slot.
 6. Use **Stop** to interrupt an attempt. **Retry** resumes its saved thread where available. **New thread** retries without the old conversation. Neither action reverts repository changes.
 7. Successful turns enter **Review**. Check the response, local diff and tests, then choose **Mark done**. The scheduler can continue while earlier results await review.
 
+## Full access for one task
+
+Open **New task** or select an idle task and choose **Edit**. Turn on **Full access for this task** and save. If a running task is waiting for approval, choose **Stop**, wait for the attempt to end, then **Edit → Full access for this task → Save → Retry**.
+
+**Use Full access only for a trusted task and checkout.** It requests unrestricted filesystem and network access with no routine command approval prompts. This includes files outside the selected repository. The grant applies to the selected task and its retries. Other tasks keep their own settings. Turning it off drops the saved privileged thread from the next attempt. The transcript stays on the board.
+
+Selkie checks the returned session policy before starting a privileged turn. If Codex denies this mode, the task is blocked with an explanation. Agent questions and any explicit server requests still require a human response. See [Codex permissions](https://developers.openai.com/codex/permissions/) for the scope of unrestricted access.
+
 ## Data and execution
 
 The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores projects, tasks, thread IDs, attempts, requests, replies and logs in SQLite. The scheduler starts paused. After a restart, abandoned attempts appear as interrupted and can be retried. Deleting a task deletes its local history. Codex maintains its own session data separately.
 
-Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt, requests user review and preserves the configured sandbox and approval policy. Selkie never grants a request automatically. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
+Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
 
 Tasks operate directly on the working tree. Selkie does not run Git commit, merge or push steps. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
 
@@ -92,12 +100,12 @@ try {
 }
 ```
 
-To run the optional live smoke test, sign in to Codex first. It uses two real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process.
+To run the optional live checks, sign in to Codex first. Model discovery reads the catalogue without starting a turn. The session test uses two real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process.
 
 ```powershell
 $env:SELKIE_LIVE = '1'
 try {
-    dotnet test tests/Selkie.Tests --filter FullyQualifiedName~CodexSmokeTests
+    dotnet test tests/Selkie.Tests --filter 'FullyQualifiedName~CodexSmokeTests|FullyQualifiedName~ModelDiscoveryTests'
 } finally {
     Remove-Item Env:SELKIE_LIVE
 }
@@ -107,5 +115,5 @@ try {
 
 - Windows desktop, one local user and one active task per project. Projects can run concurrently. No worktree isolation, dependency graph or hosted scheduler.
 - Human interaction uses structured App Server requests. Plain text questions in a completed message appear in Review. Only command, file-change and permission approvals plus non-secret tool questions are handled.
-- The SQLite schema uses first-run creation. Back up the database while the app is closed before changing versions. No automatic migrations or log pruning yet.
+- The first launch of 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
 - Review uses the transcript and your local Git tools. There is no built-in diff editor, automatic release or source-control integration.

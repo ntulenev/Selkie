@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ntulenev/Selkie/tree/v0.3.0)
+
+- Choose a model and a compatible reasoning effort in project settings and task editors. Refresh choices from the local Codex login.
+- Enable Full access on individual tasks. Task cards show the grant, and turning it off starts the next attempt on a fresh thread.
+- Upgrade existing databases automatically. Existing tasks keep their configured Codex permissions.
+- Refresh the screenshots and verify the WPF selectors, model discovery and per-task policies.
+
 ## [0.2.0](https://github.com/ntulenev/Selkie/tree/v0.2.0)
 
 - Split presentation, WPF controls, desktop interactions and startup composition.

@@ -48,12 +48,4 @@ public sealed class CodexSmokeTests
         }
     }
 
-    private sealed class LiveCodexAttribute : FactAttribute
-    {
-        public LiveCodexAttribute()
-        {
-            if (Environment.GetEnvironmentVariable("SELKIE_LIVE") != "1")
-                Skip = "Set SELKIE_LIVE=1 to run two authenticated Codex turns.";
-        }
-    }
 }

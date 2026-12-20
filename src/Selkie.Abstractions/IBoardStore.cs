@@ -3,29 +3,53 @@ using Selkie.Models.Projects;
 
 namespace Selkie.Abstractions;
 
-/// <summary>Reads detached board state and commits related changes atomically.</summary>
+/// <summary>
+/// Reads detached board state and commits related changes atomically.
+/// </summary>
 public interface IBoardStore
 {
-    /// <summary>Loads all known repositories.</summary>
+    /// <summary>
+    /// Loads all known repositories.
+    /// </summary>
     Project[] Projects();
 
-    /// <summary>Loads task snapshots without their potentially large transcripts.</summary>
+    /// <summary>
+    /// Loads task snapshots without their potentially large transcripts.
+    /// </summary>
     WorkItem[] Tasks();
 
-    /// <summary>Returns task events in insertion order.</summary>
-    /// <param name="id">Task identifier.</param>
+    /// <summary>
+    /// Returns task events in insertion order.
+    /// </summary>
+    /// <param name="id">
+    /// Task identifier.
+    /// </param>
     Entry[] History(Guid id);
 
-    /// <summary>Registers a repository or updates its defaults.</summary>
-    /// <param name="project">Validated project.</param>
+    /// <summary>
+    /// Registers a repository or updates its defaults.
+    /// </summary>
+    /// <param name="project">
+    /// Validated project.
+    /// </param>
     void Save(Project project);
 
-    /// <summary>Commits a task transition or reorder together with an optional history event.</summary>
-    /// <param name="items">New or updated snapshots.</param>
-    /// <param name="entry">Event for this transaction.</param>
+    /// <summary>
+    /// Commits a task transition or reorder together with an optional history event.
+    /// </summary>
+    /// <param name="items">
+    /// New or updated snapshots.
+    /// </param>
+    /// <param name="entry">
+    /// Event for this transaction.
+    /// </param>
     void Save(WorkItem[] items, Entry? entry = null);
 
-    /// <summary>Removes the task and its transcript.</summary>
-    /// <param name="item">Inactive task.</param>
+    /// <summary>
+    /// Removes the task and its transcript.
+    /// </summary>
+    /// <param name="item">
+    /// Inactive task.
+    /// </param>
     void Delete(WorkItem item);
 }

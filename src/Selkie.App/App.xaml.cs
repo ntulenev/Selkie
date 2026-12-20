@@ -11,7 +11,9 @@ using Selkie.Persistence;
 
 namespace Selkie.App;
 
-/// <summary>Composes the desktop services and owns their lifetime.</summary>
+/// <summary>
+/// Composes the desktop services and owns their lifetime.
+/// </summary>
 public partial class App : Application
 {
     /// <inheritdoc/>

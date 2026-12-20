@@ -1,14 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <IsPackable>false</IsPackable>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+  </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
-    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <AdditionalFiles Include="AnalyzerReleases.*.md" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
   </ItemGroup>
   <!-- The analyzer can check its own sources only after the first compilation. -->
   <Target Name="CheckAnalyzerSources" AfterTargets="Build"
           Inputs="@(Compile);$(TargetPath);@(EditorConfigFiles)" Outputs="$(IntermediateOutputPath)SourceCheck.dll">
     <Csc Sources="@(Compile)" References="@(ReferencePathWithRefAssemblies)"
          Analyzers="$(TargetPath)" AnalyzerConfigFiles="@(EditorConfigFiles)"
-         DocumentationFile="$(IntermediateOutputPath)SourceCheck.xml" NoStandardLib="true" TargetType="library" LangVersion="$(LangVersion)" Nullable="$(Nullable)"
+         DocumentationFile="$(IntermediateOutputPath)SourceCheck.xml" DisabledWarnings="$(NoWarn)" NoConfig="true" NoStandardLib="true" TargetType="library" LangVersion="$(LangVersion)" Nullable="$(Nullable)"
          OutputAssembly="$(IntermediateOutputPath)SourceCheck.dll" />
   </Target>
 </Project>

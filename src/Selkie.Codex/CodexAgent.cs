@@ -6,18 +6,20 @@ using Selkie.Abstractions;
 
 namespace Selkie.Codex;
 
-/// <summary>Local CLI launcher settings.</summary>
-public sealed class CodexOptions
-{
-    public string Executable { get; set; } = "codex";
-}
-
-/// <summary>Owns one isolated stdio App Server process per attempt.</summary>
+/// <summary>
+/// Owns one isolated stdio App Server process per attempt.
+/// </summary>
 public sealed class CodexAgent : ICodingAgent
 {
-    /// <summary>Uses the local Codex installation and its existing authentication.</summary>
-    /// <param name="options">CLI executable.</param>
-    /// <param name="logger">Process diagnostics.</param>
+    /// <summary>
+    /// Uses the local Codex installation and its existing authentication.
+    /// </summary>
+    /// <param name="options">
+    /// CLI executable.
+    /// </param>
+    /// <param name="logger">
+    /// Process diagnostics.
+    /// </param>
     public CodexAgent(IOptions<CodexOptions> options, ILogger<CodexAgent> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);

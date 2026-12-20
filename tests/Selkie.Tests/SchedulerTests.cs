@@ -157,12 +157,6 @@ public sealed class SchedulerTests : IAsyncLifetime
         }
     }
 
-    private sealed class FakeAgent : ICodingAgent
-    {
-        public Task<string> ExecuteAsync(Attempt attempt, CancellationToken token) => Run(attempt, token);
-        public Func<Attempt, CancellationToken, Task<string>> Run { get; set; } = null!;
-    }
-
     private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
     private readonly FakeAgent agent = new();
     private readonly LoggerFactory logs = new();

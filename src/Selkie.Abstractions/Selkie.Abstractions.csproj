@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../Selkie.Models/Selkie.Models.csproj" />
-
   </ItemGroup>
 </Project>

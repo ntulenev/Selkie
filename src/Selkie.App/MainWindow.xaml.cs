@@ -4,11 +4,17 @@ using Selkie.App.ViewModels;
 
 namespace Selkie.App;
 
-/// <summary>Desktop shell and presentation-only scrolling behavior.</summary>
+/// <summary>
+/// Desktop shell and presentation-only scrolling behavior.
+/// </summary>
 public partial class MainWindow : Window
 {
-    /// <summary>Attaches the live board to the desktop window.</summary>
-    /// <param name="viewModel">Board presentation state and commands.</param>
+    /// <summary>
+    /// Attaches the live board to the desktop window.
+    /// </summary>
+    /// <param name="viewModel">
+    /// Board presentation state and commands.
+    /// </param>
     public MainWindow(BoardViewModel viewModel)
     {
         InitializeComponent();

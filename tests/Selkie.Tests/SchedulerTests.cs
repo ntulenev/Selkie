@@ -32,6 +32,28 @@ public sealed class SchedulerTests : IAsyncLifetime
         _folder.Delete(true);
     }
 
+    [Fact]
+    public async Task ExhaustedQuotaHoldsQueuedWorkUntilReset()
+    {
+        var first = NewTask("First");
+        var second = NewTask("Second");
+        var reset = DateTimeOffset.UtcNow;
+        _agent.Run = (attempt, _) =>
+        {
+            if (attempt.Item.Id == first.Id)
+            {
+                reset = DateTimeOffset.UtcNow.AddSeconds(1);
+                attempt.Limits!([new RateWindow { UsedPercent = 100, Resets = reset }]);
+            }
+            return Task.FromResult("Done");
+        };
+        _board.EnqueuePlan([first, second]);
+        _board.Schedule(true);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (_board.Snapshot().Any(t => t.Stage != Stage.Review)) await Task.Delay(20, timeout.Token);
+        Assert.True(_board.Snapshot().Single(t => t.Id == second.Id).StartedAt >= reset.UtcDateTime);
+    }
+
     [Theory]
     [InlineData(true, Stage.Review)]
     [InlineData(false, Stage.Blocked)]

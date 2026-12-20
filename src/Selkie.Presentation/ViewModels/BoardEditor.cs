@@ -49,6 +49,8 @@ public sealed partial class BoardEditor : ObservableObject
         Memory = policy.Memory;
         IncludeMap = policy.IncludeMap;
         AccessIndex = (int)policy.Access;
+        IdleLimit = policy.IdleLimit;
+        RequireTests = policy.RequireTests;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -78,6 +80,8 @@ public sealed partial class BoardEditor : ObservableObject
             {
                 AutoCommit = AutoCommit, FastForwardOnly = FastForwardOnly, TargetBranch = TargetBranch.Trim(),
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
+                IdleLimit = IdleLimit,
+                RequireTests = RequireTests,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -165,6 +169,8 @@ public sealed partial class BoardEditor : ObservableObject
     public string Memory { get; set; }
     public bool IncludeMap { get; set; }
     public int AccessIndex { get; set; }
+    public int IdleLimit { get; set; }
+    public bool RequireTests { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

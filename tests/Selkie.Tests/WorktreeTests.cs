@@ -5,6 +5,7 @@ using Selkie.Abstractions;
 using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 using Selkie.Persistence;
 using Xunit;
 
@@ -12,6 +13,69 @@ namespace Selkie.Tests;
 
 public sealed class WorktreeTests
 {
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task ResumesOnlyMatchingCheckoutsAfterReopening(bool edit, int implementations)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-recovery-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "commit", "--allow-empty", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            using var logs = new LoggerFactory();
+            var developer = new AgentProfile { Name = "Dev", Instructions = "Code", Access = ProfileAccess.Workspace };
+            var task = new WorkItem(project.Id, "Demo").WithWorkflow(new Workflow
+            {
+                Name = "Review", Developer = developer,
+                Reviewer = developer with { Name = "Review", Access = ProfileAccess.ReadOnly }
+            });
+            var file = "";
+            var writes = 0;
+            var reviews = 0;
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    if (attempt.RequireVerdict)
+                    {
+                        if (++reviews == 1) throw new IOException("Disconnected");
+                        return Task.FromResult("""{"passed":true,"summary":"Good"}""");
+                    }
+                    writes++;
+                    file = Path.Combine(attempt.Project.Path.Value, "Demo.cs");
+                    File.WriteAllText(file, "// original");
+                    return Task.FromResult("Done");
+                }
+            };
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            for (var pass = 0; pass < 2; pass++)
+            {
+                await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                    new GitWorkspace(), new DotNetVerifier());
+                if (pass == 0) { board.Save(project); board.Save(task); }
+                else if (edit) File.WriteAllText(file, "// changed");
+                board.Start(task.Id);
+                while (board.Tasks(project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
+                var result = board.Tasks(project.Id).Single();
+                Assert.True(result.Stage == (pass == 0 ? Stage.Blocked : Stage.Review), result.Reason);
+            }
+            Assert.Equal(implementations, writes);
+            Assert.Equal(2, reviews);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task VerifiedIsolatedTaskCanCommitMergeAndTagOnlyTheConfirmedLocalRevision()
     {

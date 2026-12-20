@@ -17,11 +17,14 @@ public sealed record ExecutionPolicy
         if (Memory == null || Memory.Length > MAX_MEMORY)
             throw new ArgumentException($"Limit project notes to {MAX_MEMORY} characters.");
         if (!Enum.IsDefined(Access)) throw new ArgumentException("Choose a valid project access limit.");
+        if (IdleLimit is < 0 or > MAX_IDLE_OPTION) throw new ArgumentException("Choose a valid idle limit.");
         if (Corrections is < 0 or > MAX_CORRECTIONS)
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;
+    public int IdleLimit { get; init; }
+    public bool RequireTests { get; init; }
     public bool RequireSandbox { get; init; }
     public bool AutoCommit { get; init; }
     public bool FastForwardOnly { get; init; }
@@ -31,6 +34,7 @@ public sealed record ExecutionPolicy
     public const int MAX_MEMORY = 4000;
     public int Corrections { get; init; }
 
+    private const int MAX_IDLE_OPTION = 3;
     private const int MAX_BRANCH = 200;
     private const int MAX_CORRECTIONS = 2;
 }

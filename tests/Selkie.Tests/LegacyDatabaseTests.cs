@@ -47,6 +47,8 @@ public sealed class LegacyDatabaseTests
             var project = Assert.Single(store.Projects());
             var task = Assert.Single(store.Tasks());
             Assert.Equal(new ProjectId(owner), project.Id);
+            Assert.Equal(BranchTemplate.Default, project.BranchPattern);
+            Assert.Equal($"feature/selkie-{id:N}", task.Branch);
             Assert.Equal(project.Id, task.ProjectId);
             Assert.Equal(new WorkItemId(id), task.Id);
             Assert.Equal(Stage.Review, task.Stage);

@@ -95,11 +95,15 @@ public sealed record WorkItem
     /// <param name="isolated">
     /// Whether the first attempt should create a separate Git working tree.
     /// </param>
-    public WorkItem Start(bool fresh = false, bool isolated = false)
+    /// <param name="pattern">
+    /// Branch template used on the first isolated attempt only.
+    /// </param>
+    public WorkItem Start(bool fresh = false, bool isolated = false, string pattern = BranchTemplate.Default)
     {
         RequireRunnable();
         return this with
         {
+            BranchName = Attempt == 0 && isolated ? BranchTemplate.Expand(pattern, Id.Value, Title) : BranchName,
             Isolated = Attempt == 0 ? isolated : Isolated,
             Stage = Stage.InProgress, Attempt = checked(Attempt + 1), StartedAt = DateTime.UtcNow,
             CompletedAt = null, Result = null, Reason = null, Block = Block.None, ThreadId = fresh ? null : ThreadId
@@ -287,7 +291,8 @@ public sealed record WorkItem
     public ImmutableArray<Guid> Dependencies { get; private init; } = [];
     public bool Isolated { get; private init; }
     public string? BaseRevision { get; private init; }
-    public string Branch => $"feature/selkie-{Id.Value:N}";
+    public string? BranchName { get; private init; }
+    public string Branch => BranchName ?? $"feature/selkie-{Id.Value:N}";
     public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;

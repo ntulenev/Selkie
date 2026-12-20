@@ -93,6 +93,13 @@
                                 <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
                                 <CheckBox Content="Isolate new tasks in Git worktrees" Foreground="{StaticResource Ink}"
                                           IsChecked="{Binding UseWorktrees}" Margin="0,10,0,0"/>
+                                <StackPanel Visibility="{Binding UseWorktrees, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="Task branch template" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                                    <TextBox Text="{Binding BranchPattern, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Task branch template"/>
+                                    <TextBlock Text="Use {task-id} and optional {title}. Applies to new worktrees."
+                                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4"/>
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>

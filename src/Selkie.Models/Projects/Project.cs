@@ -46,10 +46,12 @@ public sealed record Project
     /// </summary>
     public void ValidateScheduling()
     {
+        BranchTemplate.Expand(BranchPattern, Id.Value, Name);
         if (MaxConcurrency < 1 || MaxConcurrency > MAX_WORKERS || MaxConcurrency > 1 && !UseWorktrees)
             throw new ArgumentException($"Choose 1 to {MAX_WORKERS} workers. Parallel tasks require worktrees.");
     }
 
+    public string BranchPattern { get; init; } = BranchTemplate.Default;
     public bool UseWorktrees { get; init; }
     public int MaxConcurrency { get; init; } = 1;
 

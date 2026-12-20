@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.Abstractions;
 using Selkie.Core;
+using Selkie.Models.Ideas;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
@@ -30,6 +31,78 @@ public sealed class SchedulerTests : IAsyncLifetime
         await _board.DisposeAsync();
         _logs.Dispose();
         _folder.Delete(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IdeaDiscussionResumesAndOnlyApprovedCardsCanRun(bool start)
+    {
+        var architect = new AgentProfile { Name = "Architect", Instructions = "Use MVVM", Access = ProfileAccess.Task };
+        var flow = new Workflow { Name = "Build", Developer = architect };
+        var idea = Idea.Start(_project.Id, architect);
+        var path = Path.Combine(_folder.FullName, "spec.md");
+        File.WriteAllText(path, "Rates");
+        var file = TaskAttachment.Create(path, File.ReadAllBytes(path));
+        var turns = 0;
+        _agent.Run = (attempt, _) =>
+        {
+            if (!attempt.AnalysisOnly) return Task.FromResult("Ready");
+            Assert.True(attempt.ReadOnly);
+            Assert.False(attempt.FullAccess);
+            Assert.Contains("Use MVVM", attempt.Item.Title);
+            if (turns++ == 0)
+            {
+                Assert.Equal(file, Assert.Single(attempt.Item.Attachments));
+                attempt.Thread("idea-thread");
+                return Task.FromResult("How often?");
+            }
+            Assert.Equal("idea-thread", attempt.Conversation);
+            Assert.Empty(attempt.Item.Attachments);
+            Assert.Contains("Hourly", attempt.Item.Title);
+            return Task.FromResult("""
+                [{"title":"Fetch","description":"Cache","criteria":"Rates available","instructions":"Use DI",
+                  "workflow":"Build","fullAccess":true},
+                 {"title":"Expose","description":"MCP","criteria":"Tool works","dependsOn":[1]}]
+                """);
+        };
+        _board.Schedule(!start);
+        var saved = _board.SaveIdea(idea with { Draft = idea.Draft with { Input = "Rates", Files = [file] } });
+        await _board.DiscussAsync(saved, null, default);
+        var reopened = Assert.Single(_board.Ideas(_project.Id));
+        Assert.Equal("How often?", reopened.Draft.Messages.Last().Text);
+        var plan = await _board.DiscussAsync(reopened with { Draft = reopened.Draft with { Input = "Hourly" } },
+            new Dictionary<string, Workflow> { ["Build"] = flow }, default);
+        Assert.Empty(Items());
+        var approved = _board.ApproveIdea(plan, start);
+        Assert.Equal(2, approved.Draft.TaskIds.Length);
+        Assert.Empty(approved.Draft.Proposal);
+        Assert.Throws<InvalidOperationException>(() => _board.ApproveIdea(plan, false));
+        Assert.Equal(2, Items().Count);
+        Assert.Equal(!start, _board.Projects().Single().QueuePaused);
+        var first = Items().Single(t => t.Title == "Fetch");
+        Assert.False(first.FullAccess);
+        Assert.Equal("Use DI", first.Instructions);
+        Assert.Equal(flow, first.Workflow);
+        var second = Items().Single(t => t.Title == "Expose");
+        Assert.Equal(first.Id.Value, Assert.Single(second.Dependencies));
+        Assert.Equal(Stage.Todo, second.Stage);
+        if (start) await WaitFor(t => t.Stage == Stage.Review);
+        else Assert.Equal(Stage.Todo, first.Stage);
+    }
+
+    [Fact]
+    public async Task InvalidProposalLeavesUnsentDraftIntact()
+    {
+        var idea = Idea.Start(_project.Id, new AgentProfile { Name = "Design", Instructions = "Think" });
+        var saved = _board.SaveIdea(idea with { Draft = idea.Draft with { Input = "First idea" } });
+        _agent.Run = (_, _) => Task.FromResult("""
+            [{"title":"Cycle","description":"Bad","criteria":"Never","dependsOn":[1]}]
+            """);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            _board.DiscussAsync(saved, new Dictionary<string, Workflow>(), default));
+        Assert.Empty(Items());
+        Assert.Equal("First idea", Assert.Single(_board.Ideas(_project.Id)).Draft.Input);
     }
 
     [Fact]

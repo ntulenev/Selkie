@@ -8,7 +8,7 @@ namespace Selkie.Core;
 /// <summary>
 /// Serializes board transitions and enforces exclusive access to shared checkouts.
 /// </summary>
-public sealed class Board : IBoard, IAsyncDisposable
+public sealed partial class Board : IBoard, IAsyncDisposable
 {
     /// <summary>
     /// Restores snapshots and converts abandoned sessions into retryable blockers.

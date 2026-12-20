@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Selkie.Abstractions;
+using Selkie.Models.Projects;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Selkie.Presentation.ViewModels;
@@ -9,6 +10,24 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class BoardViewModel
 {
+    /// <summary>
+    /// Requests a release preview or confirms the displayed local tag.
+    /// </summary>
+    /// <param name="project">
+    /// Registered project snapshot.
+    /// </param>
+    /// <param name="bump">
+    /// Requested increment.
+    /// </param>
+    /// <param name="confirmed">
+    /// Previous preview, or null to inspect.
+    /// </param>
+    /// <param name="token">
+    /// Dialog lifetime.
+    /// </param>
+    public Task<ReleasePlan> ReleaseAsync(Project project, ReleaseBump bump, ReleasePlan? confirmed,
+        CancellationToken token) => _board.ReleaseAsync(project.Id, bump, confirmed, token);
+
     partial void OnChangesChanged(GitReview? value)
     {
         var previous = CurrentFile?.File;

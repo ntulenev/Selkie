@@ -383,6 +383,31 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
+    public async Task<ReleasePlan> ReleaseAsync(ProjectId id, ReleaseBump bump, ReleasePlan? confirmed,
+        CancellationToken token)
+    {
+        Project project;
+        lock (_gate)
+        {
+            project = _projects[id];
+            if (_running && !project.QueuePaused || _active.Keys.Any(key => _items[key].ProjectId == id))
+                throw new InvalidOperationException("Pause this project and finish active work first.");
+            if (_items.Values.Any(t => t.ProjectId == id && t.Stage == Stage.Review))
+                throw new InvalidOperationException("Finish pending reviews before preparing a local release.");
+            if (!_gitBusy.Add(id)) throw new InvalidOperationException("Git is busy.");
+        }
+        try { return await _git.ReleaseAsync(project, bump, confirmed, token).ConfigureAwait(false); }
+        finally
+        {
+            lock (_gate)
+            {
+                _gitBusy.Remove(id);
+                Dispatch();
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<GitReview> GitAsync(WorkItem item, GitAction action, GitReview? expected,
         CancellationToken token)
     {
@@ -470,6 +495,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     private async Task ExecuteAsync(Project project, WorkItem item, Session session, WorkItem[] dependencies)
     {
         var id = item.Id;
+        var sourceProject = project;
         var token = session.Token;
         string? result = null;
         Exception? failure = null;
@@ -548,6 +574,19 @@ public sealed class Board : IBoard, IAsyncDisposable
                 }
             };
             result = await new WorkflowRunner(_agent, _verifier, attempt, session).ExecuteAsync(token);
+            if (sourceProject.Policy.AutoCommit && item.Isolated && item.Attempt == 1 && !attempt.ReadOnly)
+            {
+                var ready = item.Complete(result);
+                var snapshot = await _git.GitAsync(sourceProject, ready, GitAction.Inspect, null, token);
+                if (snapshot.Commit != item.BaseRevision || snapshot.Files.Count == 0 ||
+                    snapshot.Files.Any(file => !file.CanAutoCommit))
+                    Record("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
+                else
+                {
+                    var updated = await _git.GitAsync(sourceProject, ready, GitAction.Commit, snapshot, token);
+                    Record("Delivery", $"Created local commit {updated.Commit}. Review before merging.");
+                }
+            }
         }
         catch (Exception error)
         {

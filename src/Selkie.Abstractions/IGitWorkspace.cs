@@ -9,6 +9,23 @@ namespace Selkie.Abstractions;
 public interface IGitWorkspace
 {
     /// <summary>
+    /// Previews a local release or tags a previously confirmed snapshot.
+    /// </summary>
+    /// <param name="project">
+    /// Clean project checkout.
+    /// </param>
+    /// <param name="bump">
+    /// Selected semantic version increment.
+    /// </param>
+    /// <param name="confirmed">
+    /// Reviewed snapshot, or null for a preview.
+    /// </param>
+    /// <param name="token">
+    /// User cancellation.
+    /// </param>
+    Task<ReleasePlan> ReleaseAsync(Project project, ReleaseBump bump, ReleasePlan? confirmed, CancellationToken token);
+
+    /// <summary>
     /// Lists tracked paths without opening file contents.
     /// </summary>
     /// <param name="path">

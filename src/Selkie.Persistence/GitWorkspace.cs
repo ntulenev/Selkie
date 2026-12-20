@@ -35,6 +35,8 @@ public sealed partial class GitWorkspace : IGitWorkspace
         var root = project.Path.Value;
         var path = Location(project, item);
         if (!item.Isolated) throw new InvalidOperationException("Task is not isolated.");
+        if (item.Attempt == 1 && project.Policy.AutoCommit && Directory.Exists(path))
+            throw new InvalidOperationException("Auto-commit requires a newly created worktree.");
         if (!Directory.Exists(path))
         {
             if (item.BaseRevision == null)
@@ -155,6 +157,11 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 return snapshot with { Removed = true, CanCleanup = false, Files = [], Diff = "", TargetCommit = "" };
             case GitAction.CheckMerge:
             case GitAction.Merge:
+                RequireTarget(project, snapshot.Target);
+                if (project.Policy.FastForwardOnly &&
+                    (await Git(root, token, "merge-base", snapshot.TargetCommit, snapshot.Commit)).Trim()
+                    != snapshot.TargetCommit)
+                    throw new InvalidOperationException("Fast-forward required. Update the task branch and review again.");
                 if (snapshot.Target.Length == 0 ||
                     !string.IsNullOrWhiteSpace(await Git(root, token, "status", "--porcelain"))
                     || !string.IsNullOrWhiteSpace(await Git(path, token, "status", "--porcelain")))
@@ -172,7 +179,8 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 if ((await Git(root, token, "rev-parse", "HEAD")).Trim() != snapshot.TargetCommit ||
                     (await Git(root, token, "branch", "--show-current")).Trim() != snapshot.Target)
                     throw new InvalidOperationException("The target branch changed. Refresh first.");
-                await Git(root, token, "merge", "--no-edit", snapshot.Commit);
+                await Git(root, token, "merge", project.Policy.FastForwardOnly ? "--ff-only" : "--no-edit",
+                    snapshot.Commit);
                 break;
             case GitAction.Push:
                 await Git(path, token, "push", "origin", $"{snapshot.Commit}:refs/heads/{item.Branch}");
@@ -214,6 +222,13 @@ public sealed partial class GitWorkspace : IGitWorkspace
                     status.Length == 0 && await ContainsRevision(root, commit, token)
             };
         }
+    }
+
+    private static void RequireTarget(Project project, string target)
+    {
+        if (target.Length == 0) throw new InvalidOperationException("Check out a named branch first.");
+        if (project.Policy.TargetBranch.Length > 0 && project.Policy.TargetBranch != target)
+            throw new InvalidOperationException($"Switch to {project.Policy.TargetBranch} before continuing.");
     }
 
     private static async Task<string> MergedBranch(string root, WorkItem item, CancellationToken token)

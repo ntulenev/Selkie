@@ -43,6 +43,9 @@ public sealed partial class BoardEditor : ObservableObject
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         var policy = _draftProject?.Policy ?? new ExecutionPolicy();
+        AutoCommit = policy.AutoCommit;
+        FastForwardOnly = policy.FastForwardOnly;
+        TargetBranch = policy.TargetBranch;
         Memory = policy.Memory;
         IncludeMap = policy.IncludeMap;
         AccessIndex = (int)policy.Access;
@@ -73,6 +76,7 @@ public sealed partial class BoardEditor : ObservableObject
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
             {
+                AutoCommit = AutoCommit, FastForwardOnly = FastForwardOnly, TargetBranch = TargetBranch.Trim(),
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
@@ -155,6 +159,9 @@ public sealed partial class BoardEditor : ObservableObject
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }
     public bool EditingProject { get; }
+    public bool AutoCommit { get; set; }
+    public bool FastForwardOnly { get; set; }
+    public string TargetBranch { get; set; }
     public string Memory { get; set; }
     public bool IncludeMap { get; set; }
     public int AccessIndex { get; set; }

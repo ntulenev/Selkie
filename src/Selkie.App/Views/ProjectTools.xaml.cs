@@ -22,6 +22,9 @@ public partial class ProjectTools : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Closed += (_, _) => _lifetime.Cancel();
+        Increment.ItemsSource = Enum.GetValues<ReleaseBump>();
+        Increment.SelectedItem = ReleaseBump.Patch;
+        Increment.SelectionChanged += (_, _) => ResetPreview();
         Loaded += Inspect;
     }
 
@@ -56,10 +59,53 @@ public partial class ProjectTools : Window
         catch (Exception error) { ContextPreview.Text = error.GetBaseException().Message; }
     }
 
+    private void ResetPreview()
+    {
+        Create.IsEnabled = false;
+        ReleaseText.Text = "";
+        _preview = null;
+    }
+
+    private async void CalculateTag(object sender, RoutedEventArgs e) => await ReleaseAsync(null);
+
+    private async void ConfirmTag(object sender, RoutedEventArgs e)
+    {
+        if (_preview is not { } preview) return;
+        var question = $"Create local tag {preview.Tag} on {preview.Branch} at {preview.Revision}?";
+        if (MessageBox.Show(this, question, "Confirm local release", MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            await ReleaseAsync(preview);
+    }
+
+    private async Task ReleaseAsync(ReleasePlan? confirmation)
+    {
+        ResetPreview();
+        Calculate.IsEnabled = Increment.IsEnabled = false;
+        ReleaseText.Text = "Checking the project branch…";
+        try
+        {
+            var bump = (ReleaseBump)Increment.SelectedItem;
+            var plan = await _board.ReleaseAsync(_project, bump, confirmation, _lifetime.Token);
+            if (confirmation != null)
+            {
+                ReleaseText.Text = $"Created {plan.Tag} locally at {plan.Revision}.";
+                return;
+            }
+            _preview = plan;
+            var previous = plan.Previous.Length == 0 ? "Initial version" : plan.Previous;
+            ReleaseText.Text = $"{previous} → {plan.Tag} · {plan.Branch} · {plan.Revision}\n\n{plan.Notes}";
+            Create.IsEnabled = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error) { ReleaseText.Text = error.GetBaseException().Message; }
+        finally { Calculate.IsEnabled = Increment.IsEnabled = true; }
+    }
+
     private void Exit(object sender, RoutedEventArgs e) => Close();
 
     private void MoveWindow(object sender, MouseButtonEventArgs e) => DragMove();
 
+    private ReleasePlan? _preview;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly BoardViewModel _board;
     private readonly Project _project;

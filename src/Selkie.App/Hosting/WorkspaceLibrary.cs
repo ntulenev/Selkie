@@ -26,7 +26,8 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
         try
         {
             var data = JsonSerializer.Deserialize<WorkspaceData>(File.ReadAllText(_path));
-            if (data?.Drafts == null || data.Templates == null || data.Archived == null)
+            if (data?.Drafts == null || data.Templates == null || data.Archived == null ||
+                data.Screenshots == null)
                 throw new JsonException("Invalid workspace state.");
             Data = data;
         }
@@ -45,6 +46,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
         File.Move(temporary, _path, true);
     }
 
+    public string ScreenshotFolder => Path.ChangeExtension(_path, "screenshots");
     public WorkspaceData Data { get; }
 
     private readonly string _path;

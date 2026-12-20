@@ -25,6 +25,9 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
         builder.Entity<WorkItem>().Property(t => t.Dependencies).HasConversion(
             ids => JsonSerializer.Serialize(ids, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<ImmutableArray<Guid>>(json, JsonSerializerOptions.Default));
+        builder.Entity<WorkItem>().Property(t => t.FollowUpFiles).HasConversion(
+            files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<ImmutableArray<TaskAttachment>>(json, JsonSerializerOptions.Default));
         builder.Entity<WorkItem>().Property(t => t.Attachments).HasConversion(
             files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<ImmutableArray<TaskAttachment>>(json, JsonSerializerOptions.Default));

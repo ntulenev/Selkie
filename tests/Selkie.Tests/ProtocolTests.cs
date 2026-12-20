@@ -111,6 +111,35 @@ public sealed class ProtocolTests
     }
 
     [Fact]
+    public async Task FollowUpIncludesOnlyItsOwnImageWhenResuming()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var project = new Project("Local", new RepositoryPath(folder.FullName));
+            var image = Path.Combine(folder.FullName, "follow.png");
+            File.WriteAllBytes(image, [1, 2, 3]);
+            var task = new WorkItem(project.Id, "Initial").WithAttachments(
+                [TaskAttachment.Create(Path.Combine(folder.FullName, "missing.png"), [4])])
+                .Start().Attach("a").Complete("ok").RequestChanges("Follow-up", [TaskAttachment.Create(image, [1, 2, 3])]);
+            var reader = new StringReader("""
+                {"id":1,"result":{}}
+                {"id":2,"result":{"thread":{"id":"a"}}}
+                {"id":3,"result":{"turn":{"id":"b"}}}
+                {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
+                """);
+            var writer = new StringWriter();
+            await new Protocol(new Attempt(project, task, _ => { }, (_, _) => { },
+                (_, _) => throw new InvalidOperationException()), reader, writer).RunAsync(CancellationToken.None);
+            Assert.Contains("data:image/png;base64,AQID", writer.ToString());
+            var retry = task.Fail(Block.Interrupted, "stop").Start();
+            Assert.Equal(image, Assert.Single(retry.FollowUpFiles).Path);
+            Assert.Empty(retry.Complete("ok").RequestChanges("Text only").FollowUpFiles);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task SendsReferenceTextAndAnImageAsSeparateInputs()
     {
         var folder = Directory.CreateTempSubdirectory();

@@ -84,9 +84,24 @@
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,4"
                            Visibility="{Binding CanContinue, Converter={StaticResource Visible}}">
                     <TextBlock DockPanel.Dock="Top" Text="{Binding Execution}" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding FeedbackFiles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,10,8">
+                                    <views:AttachmentPreview Width="100" Height="62" ToolTip="{Binding Name}"/>
+                                    <Button Content="✕" Padding="6,3" ToolTip="Remove screenshot" VerticalAlignment="Top"
+                                            CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.RemoveFeedbackFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Button DockPanel.Dock="Right" Content="Send changes" Command="{Binding RequestChangesCommand}"
                             Margin="12,0,0,0" VerticalAlignment="Bottom" Style="{StaticResource Primary}" FontSize="14"/>
-                    <TextBox Text="{Binding Feedback, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="110"
+                    <TextBox x:Name="FeedbackBox" ToolTip="Paste a screenshot with Ctrl+V" Text="{Binding Feedback, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="110"
                              AutomationProperties.Name="Requested changes"/>
                 </DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">

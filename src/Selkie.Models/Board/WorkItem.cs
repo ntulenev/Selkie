@@ -202,12 +202,18 @@ public sealed record WorkItem
     /// <param name="message">
     /// Requested changes to the previous result.
     /// </param>
-    public WorkItem RequestChanges(string message)
+    /// <param name="files">
+    /// Images intended only for this follow-up and its retries.
+    /// </param>
+    public WorkItem RequestChanges(string message, IReadOnlyList<TaskAttachment>? files = null)
     {
         Require(Stage.Review);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         if (ThreadId == null) throw new InvalidOperationException("This task has no saved Codex thread.");
-        var next = this with { Stage = Stage.Todo, FollowUp = message.Trim() };
+        var images = files?.ToImmutableArray() ?? [];
+        if (images.Length > TaskAttachment.MAX_COUNT || images.Any(f => f.ImageType == null))
+            throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} images.");
+        var next = this with { Stage = Stage.Todo, FollowUp = message.Trim(), FollowUpFiles = images };
         return next.Start();
     }
 
@@ -276,6 +282,7 @@ public sealed record WorkItem
         if (Stage != expected) throw new InvalidOperationException($"Expected {expected}, found {Stage}.");
     }
 
+    public ImmutableArray<TaskAttachment> FollowUpFiles { get; private init; } = [];
     public ImmutableArray<TaskAttachment> Attachments { get; private init; } = [];
     public ImmutableArray<Guid> Dependencies { get; private init; } = [];
     public bool Isolated { get; private init; }

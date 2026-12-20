@@ -1,5 +1,6 @@
 <UserControl x:Class="Selkie.App.Views.EditorOverlay"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:views="clr-namespace:Selkie.App.Views"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
     <Grid Background="#B0060C16" Visibility="{Binding Editing, Converter={StaticResource Visible}}">
         <Grid.Style>
@@ -174,7 +175,7 @@
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}" Margin="0,14,0,0">
                                 <Button Content="Attach files" HorizontalAlignment="Left"
                                         Command="{Binding DataContext.AttachFilesCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                <TextBlock Text="Images and UTF-8 documents are sent to Codex when this task runs."
+                                <TextBlock Text="Paste a screenshot with Ctrl+V. Files go to Codex when this task runs."
                                            Style="{StaticResource Caption}" Margin="0,6" TextWrapping="Wrap"/>
                                 <ItemsControl ItemsSource="{Binding Attachments}">
                                     <ItemsControl.ItemTemplate>
@@ -183,6 +184,7 @@
                                                 <Button DockPanel.Dock="Right" Content="Remove" Padding="6,3" FontSize="12"
                                                         Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"/>
+                                                <views:AttachmentPreview Width="78" Height="50" Margin="0,0,6,0"/>
                                                 <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
                                         </DataTemplate>

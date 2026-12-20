@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0](https://github.com/ntulenev/Selkie/tree/v0.9.0)
+
+- Run optional dotnet build, dotnet test and independent read-only Codex reviews before human acceptance.
+- Back up SQLite before schema upgrades and retain malformed workspace data for recovery.
+
 ## [0.8.0](https://github.com/ntulenev/Selkie/tree/v0.8.0)
 
 - Validate prerequisite graphs before dispatch and enforce them for manual starts.

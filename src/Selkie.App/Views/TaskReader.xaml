@@ -207,11 +207,25 @@
                     <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding GitCommand}" CommandParameter="Inspect" FontSize="13"/>
                     <TextBlock Text="{Binding GitStatus}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
+                <Border DockPanel.Dock="Top" Background="{StaticResource LaneSurface}" Padding="12" Margin="0,0,0,10"
+                        Visibility="{Binding Changes.HasConflicts, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <Button Content="Draft resolution request" Click="DraftResolution" DockPanel.Dock="Right" FontSize="13"
+                                Visibility="{Binding CanContinue, Converter={StaticResource Visible}}" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <TextBlock Text="Resolve these files on the task branch, then refresh and check again."
+                                       TextWrapping="Wrap" Foreground="{StaticResource RequestText}" FontSize="14"/>
+                            <TextBox Text="{Binding Changes.Conflicts, Mode=OneWay}" IsReadOnly="True" MaxHeight="76"
+                                     FontSize="13" FontFamily="Consolas" Margin="0,6,10,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding Review, Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.Isolated, Converter={StaticResource Visible}}">
                             <Button Content="Commit selected" Tag="CommitSelected" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Commit all" Tag="Commit" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
+                            <Button Content="Check merge" Command="{Binding GitCommand}" CommandParameter="CheckMerge" Margin="6,0" FontSize="14"/>
                             <Button Content="Merge into project" Tag="Merge" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Push branch" Tag="Push" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                         </StackPanel>

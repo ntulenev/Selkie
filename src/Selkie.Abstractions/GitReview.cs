@@ -35,6 +35,8 @@ public sealed record GitReview(string Directory, string Branch, string Target, s
         Commit == previous.Commit && TargetCommit == previous.TargetCommit && Diff == previous.Diff &&
         Files.SequenceEqual(previous.Files);
 
+    public string Conflicts { get; init; } = "";
+    public bool HasConflicts => Conflicts.Length > 0;
     public IReadOnlyList<GitFile> Files { get; init; } = [];
     public IReadOnlyList<string> SelectedPaths { get; init; } = [];
 }

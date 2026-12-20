@@ -365,11 +365,12 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             project = _projects[item.ProjectId];
-            prerequisites = action == GitAction.Merge ? Dependencies(item) : [];
+            prerequisites = action is GitAction.Merge or GitAction.CheckMerge ? Dependencies(item) : [];
             if (!ReferenceEquals(_items[item.Id], item) || _active.ContainsKey(item.Id) ||
                 action != GitAction.Inspect && (item.Stage != Stage.Review || !item.Isolated))
                 throw new InvalidOperationException("Review a finished isolated task before changing Git.");
-            if (action == GitAction.Merge && _active.Keys.Any(id => _items[id].ProjectId == project.Id))
+            if (action is GitAction.Merge or GitAction.CheckMerge &&
+                _active.Keys.Any(id => _items[id].ProjectId == project.Id))
                 throw new InvalidOperationException("Wait for active tasks to finish before merging.");
             if (!_gitBusy.Add(project.Id)) throw new InvalidOperationException("Git is busy.");
         }

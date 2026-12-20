@@ -94,12 +94,25 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 await Git(path, token, ["--literal-pathspecs", "add", "-A", "--", .. selected]);
                 await Git(path, token, ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
                 break;
+            case GitAction.CheckMerge:
             case GitAction.Merge:
                 if (snapshot.Target.Length == 0 ||
                     !string.IsNullOrWhiteSpace(await Git(root, token, "status", "--porcelain"))
                     || !string.IsNullOrWhiteSpace(await Git(path, token, "status", "--porcelain")))
                     throw new InvalidOperationException("Commit changes and use a clean branch before merging.");
-                await Git(root, token, "merge-tree", "--write-tree", "HEAD", snapshot.Commit);
+                var check = await RunGit(root, token, "merge-tree", "--write-tree", "--name-only", "-z",
+                    snapshot.TargetCommit, snapshot.Commit);
+                if (check.ExitCode != 0)
+                {
+                    var conflicts = check.Output.Split('\0').Skip(1).TakeWhile(name => name.Length > 0).ToArray();
+                    if (check.ExitCode != 1 || conflicts.Length == 0)
+                        throw new IOException($"Merge check failed. {check.Error}");
+                    return snapshot with { Conflicts = string.Join(Environment.NewLine, conflicts) };
+                }
+                if (action == GitAction.CheckMerge) return snapshot;
+                if ((await Git(root, token, "rev-parse", "HEAD")).Trim() != snapshot.TargetCommit ||
+                    (await Git(root, token, "branch", "--show-current")).Trim() != snapshot.Target)
+                    throw new InvalidOperationException("The target branch changed. Refresh first.");
                 await Git(root, token, "merge", "--no-edit", snapshot.Commit);
                 break;
             case GitAction.Push:
@@ -154,6 +167,15 @@ public sealed partial class GitWorkspace : IGitWorkspace
 
     private static async Task<string> Git(string directory, CancellationToken token, params string[] arguments)
     {
+        var result = await RunGit(directory, token, arguments);
+        if (result.ExitCode != 0 && !(result.ExitCode == 1 && arguments.Contains("--no-index")))
+            throw new IOException($"Git {arguments[0]} failed. {result.Error}");
+        return result.Output;
+    }
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunGit(string directory,
+        CancellationToken token, params string[] arguments)
+    {
         var start = new ProcessStartInfo("git")
         {
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
@@ -174,11 +196,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
             if (!process.HasExited) process.Kill(entireProcessTree: true);
             throw;
         }
-        var result = await output;
-        var error = await errors;
-        if (process.ExitCode != 0 && !(process.ExitCode == 1 && arguments.Contains("--no-index")))
-            throw new IOException($"Git {arguments[0]} failed. {error}");
-        return result;
+        return (process.ExitCode, await output, await errors);
     }
 
     private const int MAX_FILES = 500;

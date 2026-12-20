@@ -166,6 +166,26 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     /// <summary>
+    /// Opens a project-specific planning session without switching the board selection.
+    /// </summary>
+    public IdeaEditor EditIdeas() => new(_board, _worker, _desktop, _catalog, _library,
+        Project ?? throw new InvalidOperationException("Select a project first."), _models);
+
+    /// <summary>
+    /// Reconciles scheduler changes and optionally navigates to a linked card.
+    /// </summary>
+    /// <param name="linked">
+    /// Card selected in the idea window, if any.
+    /// </param>
+    public void ReturnFromIdeas(WorkItem? linked)
+    {
+        Projects = _board.Projects();
+        Project = Projects.First(p => p.Id == Project!.Id);
+        if (linked != null && linked.ProjectId == Project.Id) Select(linked);
+        else Refresh();
+    }
+
+    /// <summary>
     /// Saves the current pane sizes and sidebar preference.
     /// </summary>
     public void SaveLayout() => Guard(_library.Save);

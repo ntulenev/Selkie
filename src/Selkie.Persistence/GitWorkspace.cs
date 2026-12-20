@@ -29,6 +29,48 @@ public sealed class GitWorkspace : IGitWorkspace
     }
 
     /// <inheritdoc/>
+    public async Task CheckDependenciesAsync(Project project, WorkItem? recipient,
+        IReadOnlyList<WorkItem> dependencies, CancellationToken token)
+    {
+        var root = project.Path.Value;
+        var checkout = root;
+        if (recipient is { Isolated: true, BaseRevision: not null } &&
+            Directory.Exists(Location(project, recipient)))
+        {
+            await Verify(project, recipient, token);
+            checkout = Location(project, recipient);
+        }
+        foreach (var task in dependencies)
+        {
+            if (task.ProjectId != project.Id || task.Stage != Stage.Done)
+                throw new InvalidOperationException("Finish the prerequisites in this project first.");
+            if (!task.Isolated)
+            {
+                if (recipient?.Isolated == true && !await Clean(root, token))
+                    throw new InvalidOperationException($"Commit shared changes for '{task.Title}' before starting.");
+                continue;
+            }
+            var path = Location(project, task);
+            if (Directory.Exists(path))
+            {
+                await Verify(project, task, token);
+                if (!await Clean(path, token))
+                    throw new InvalidOperationException($"Commit and merge '{task.Title}' before continuing.");
+            }
+            var revision = (await Git(root, token, "rev-parse", "--verify", $"refs/heads/{task.Branch}")).Trim();
+            if (!await ContainsRevision(checkout, revision, token))
+                throw new InvalidOperationException(
+                    $"Merge prerequisite '{task.Title}' ({task.Branch}) into {checkout} before retrying.");
+        }
+    }
+
+    private static async Task<bool> Clean(string path, CancellationToken token) =>
+        (await Git(path, token, "status", "--porcelain")).Length == 0;
+
+    private static async Task<bool> ContainsRevision(string path, string revision, CancellationToken token) =>
+        (await Git(path, token, "merge-base", "HEAD", revision)).Trim() == revision;
+
+    /// <inheritdoc/>
     public async Task<GitReview> GitAsync(Project project, WorkItem item, GitAction action, GitReview? expected,
         CancellationToken token)
     {

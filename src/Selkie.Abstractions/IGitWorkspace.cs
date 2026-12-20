@@ -23,6 +23,24 @@ public interface IGitWorkspace
     Task<(RepositoryPath Path, string Revision)> PrepareAsync(Project project, WorkItem item, CancellationToken token);
 
     /// <summary>
+    /// Ensures isolated prerequisites have clean, committed changes present in the receiving checkout.
+    /// </summary>
+    /// <param name="project">
+    /// Parent repository.
+    /// </param>
+    /// <param name="recipient">
+    /// Task to resume, or null for a merge into the project or a newly created branch.
+    /// </param>
+    /// <param name="dependencies">
+    /// Completed prerequisites of the task.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation of the operation.
+    /// </param>
+    Task CheckDependenciesAsync(Project project, WorkItem? recipient, IReadOnlyList<WorkItem> dependencies,
+        CancellationToken token);
+
+    /// <summary>
     /// Inspects local changes or executes one explicitly confirmed operation.
     /// </summary>
     /// <param name="project">

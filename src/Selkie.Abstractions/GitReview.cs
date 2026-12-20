@@ -33,8 +33,12 @@ public sealed record GitReview(string Directory, string Branch, string Target, s
     public bool Matches(GitReview? previous) => previous != null &&
         Directory == previous.Directory && Branch == previous.Branch && Target == previous.Target &&
         Commit == previous.Commit && TargetCommit == previous.TargetCommit && Diff == previous.Diff &&
-        Files.SequenceEqual(previous.Files);
+        Repository == previous.Repository && Files.SequenceEqual(previous.Files);
 
+    public string? Repository { get; init; }
+    public string PullStatus { get; init; } = "";
+    public string? PullUrl { get; init; }
+    public bool GitHub => Repository != null;
     public bool CanCleanup { get; init; }
     public bool Removed { get; init; }
     public string Conflicts { get; init; } = "";

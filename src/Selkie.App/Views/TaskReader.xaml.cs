@@ -40,6 +40,8 @@ public partial class TaskReader : Window
         var prompt = action switch
         {
             "Merge" => $"Merge commit {changes.Commit} into {changes.Target} in the main checkout?",
+            "CreatePull" => $"Create a draft PR on github.com/{changes.Repository}?\n" +
+                $"{changes.Branch} → {changes.Target}\nTitle: {board.Selected?.Title}",
             "Cleanup" => $"Remove the merged worktree at {changes.Directory}? The branch will be retained.",
             "Push" => $"Push commit {changes.Commit} to origin/{changes.Branch}?",
             "CommitSelected" => "Commit the current contents of these files?\n\n" +
@@ -50,6 +52,24 @@ public partial class TaskReader : Window
         if (MessageBox.Show(this, prompt, "Confirm Git action", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
             board.GitCommand.Execute(action);
+    }
+
+    private void OpenPull(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Changes: { } changes } board) return;
+        if (changes.PullUrl == null)
+        {
+            board.GitStatus = "Check PR status first, then click the repository name to open the PR.";
+            return;
+        }
+        try
+        {
+            if (Uri.TryCreate(changes.PullUrl, UriKind.Absolute, out var url) &&
+                url.Scheme == Uri.UriSchemeHttps && url.Host == "github.com")
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.AbsoluteUri)
+                    { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception error) { board.GitStatus = error.Message; }
     }
 
     private void DraftResolution(object sender, RoutedEventArgs e)

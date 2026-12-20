@@ -207,6 +207,18 @@
                     <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding GitCommand}" CommandParameter="Inspect" FontSize="13"/>
                     <TextBlock Text="{Binding GitStatus}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10"
+                           Visibility="{Binding Changes.GitHub, Converter={StaticResource Visible}}">
+                    <Button DockPanel.Dock="Right" FontSize="13" Content="PR status"
+                            Command="{Binding GitCommand}" CommandParameter="PullStatus"/>
+                    <Button DockPanel.Dock="Right" FontSize="13" Content="Create draft PR" Tag="CreatePull"
+                            Click="ConfirmGit" Margin="0,0,8,0" IsEnabled="{Binding HasChanges}"
+                            Visibility="{Binding Review, Converter={StaticResource Visible}}"/>
+                    <Button DockPanel.Dock="Left" Background="Transparent" Foreground="{StaticResource Accent}"
+                            Content="{Binding Changes.Repository}" FontSize="13" ToolTip="{Binding Changes.PullUrl}"
+                            Click="OpenPull"/>
+                    <TextBlock Text="{Binding Changes.PullStatus}" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center"/>
+                </DockPanel>
                 <Border DockPanel.Dock="Top" Background="{StaticResource LaneSurface}" Padding="12" Margin="0,0,0,10"
                         Visibility="{Binding Changes.HasConflicts, Converter={StaticResource Visible}}">
                     <DockPanel>

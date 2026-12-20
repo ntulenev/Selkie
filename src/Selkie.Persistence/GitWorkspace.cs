@@ -82,20 +82,37 @@ public sealed partial class GitWorkspace : IGitWorkspace
         var path = Location(project, item);
         var root = project.Path.Value;
         if (item.ProjectId != project.Id) throw new ArgumentException("Wrong project.");
-        if (action == GitAction.Inspect && item.Isolated && item.BaseRevision != null && !Directory.Exists(path))
+        var origin = item.Isolated ? await RunGit(root, token, "remote", "get-url", "origin") : default;
+        var repository = item.Isolated && origin.ExitCode == 0 ? PullRequests.Repository(origin.Output) : null;
+        if (action is GitAction.Inspect or GitAction.PullStatus && item.Isolated && item.BaseRevision != null &&
+            !Directory.Exists(path))
         {
             var revision = await MergedBranch(root, item, token);
-            return new GitReview(path, item.Branch, "", revision, "", "") { Removed = true };
+            var target = (await Git(root, token, "branch", "--show-current")).Trim();
+            var removed = new GitReview(path, item.Branch, target, revision, "", "")
+                { Removed = true, Repository = repository };
+            if (action == GitAction.Inspect) return removed;
+            if (!removed.Matches(expected)) throw new InvalidOperationException("Refresh the branch first.");
+            return await PullRequests.QueryAsync(removed, null, Gh);
         }
         await Verify(project, item, token);
         var snapshot = await Inspect();
         if (action == GitAction.Inspect) return snapshot;
-        var acceptedCleanup = item.Stage == Stage.Done && action == GitAction.Cleanup;
-        if (!item.Isolated || item.Stage != Stage.Review && !acceptedCleanup ||
+        var acceptedAction = item.Stage == Stage.Done && action is GitAction.Cleanup or GitAction.PullStatus;
+        if (!item.Isolated || item.Stage != Stage.Review && !acceptedAction ||
             item.BaseRevision == null || !snapshot.Matches(expected))
             throw new InvalidOperationException("Review the current changes again before continuing.");
         switch (action)
         {
+            case GitAction.PullStatus:
+                return await PullRequests.QueryAsync(snapshot, null, Gh);
+            case GitAction.CreatePull:
+                if (repository == null || snapshot.Target.Length == 0 || !await Clean(path, token))
+                    throw new InvalidOperationException("Commit your changes and select a GitHub origin first.");
+                var remote = await Git(root, token, "ls-remote", "--heads", "origin", $"refs/heads/{item.Branch}");
+                if (!remote.StartsWith(snapshot.Commit + "\t", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Push the reviewed branch before creating a draft PR.");
+                return await PullRequests.QueryAsync(snapshot, item.Title, Gh);
             case GitAction.Commit:
             case GitAction.CommitSelected:
                 var dirty = snapshot.Files.Where(f => f.Pending).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
@@ -144,6 +161,20 @@ public sealed partial class GitWorkspace : IGitWorkspace
         }
         return await Inspect();
 
+        async Task<string> Gh(string[] arguments)
+        {
+            try
+            {
+                var response = await Run("gh", root, token, arguments);
+                if (response.ExitCode != 0) throw new IOException($"GitHub CLI failed. {response.Error}");
+                return response.Output;
+            }
+            catch (System.ComponentModel.Win32Exception error)
+            {
+                throw new InvalidOperationException($"Install GitHub CLI and sign in with gh auth login. {error.Message}");
+            }
+        }
+
         async Task<GitReview> Inspect()
         {
             var branch = (await Git(path, token, "branch", "--show-current")).Trim();
@@ -155,6 +186,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
             var diff = string.Join("\n", files.Select(f => f.Patch));
             return new GitReview(path, branch, target, commit, targetCommit, status + "\n" + diff)
             {
+                Repository = repository,
                 Files = files,
                 CanCleanup = item.Isolated && target.Length != 0 && item.BaseRevision != commit &&
                     status.Length == 0 && await ContainsRevision(root, commit, token)
@@ -210,17 +242,21 @@ public sealed partial class GitWorkspace : IGitWorkspace
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunGit(string directory,
-        CancellationToken token, params string[] arguments)
+        CancellationToken token, params string[] arguments) => await Run("git", directory, token, arguments);
+
+    private static async Task<(int ExitCode, string Output, string Error)> Run(string executable, string directory,
+        CancellationToken token, string[] arguments)
     {
-        var start = new ProcessStartInfo("git")
+        var start = new ProcessStartInfo(executable)
         {
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
         };
+        start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException("Unable to start Git.");
+        using var process = Process.Start(start) ?? throw new IOException($"Unable to start {executable}.");
         process.StandardInput.Close();
         var output = process.StandardOutput.ReadToEndAsync(token);
         var errors = process.StandardError.ReadToEndAsync(token);

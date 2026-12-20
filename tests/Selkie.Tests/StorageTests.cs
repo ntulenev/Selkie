@@ -12,6 +12,35 @@ namespace Selkie.Tests;
 public sealed class StorageTests
 {
     [Fact]
+    public void TypedPrerequisitesKeepTheSchemaSixGuidList()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "legacy.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            var project = new Project("Prototype", new RepositoryPath(folder.FullName));
+            var first = new WorkItem(project.Id, "One");
+            var second = new WorkItem(project.Id, "Two").WithDependencies([first.Id, first.Id]);
+            Assert.Throws<ArgumentException>(() => first.WithDependencies([first.Id]));
+            Assert.Throws<ArgumentException>(() => first.WithDependencies([null!]));
+            var store = new SqliteStore(options);
+            store.Save(project);
+            store.Save([first, second]);
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "SELECT Dependencies FROM WorkItem WHERE Title='Two'";
+                Assert.Equal($"[\"{first.Id.Value:D}\"]", command.ExecuteScalar());
+            }
+            var restored = new SqliteStore(options).Tasks().Single(item => item.Id == second.Id);
+            Assert.Equal(first.Id, Assert.Single(restored.Dependencies));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void SchemaFiveUpgradeKeepsNotesAndResultsAndSavesMemoryAtomically()
     {
         var folder = Directory.CreateTempSubdirectory();

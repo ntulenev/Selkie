@@ -128,8 +128,8 @@ public partial class ProjectTools : Window
         Band.SelectedItem = item.Priority;
         foreach (var other in Backlog.Items.OfType<WorkItem>())
         {
-            var direction = item.Dependencies.Contains(other.Id.Value) ? "Needs ← " :
-                other.Dependencies.Contains(item.Id.Value) ? "Unlocks → " : null;
+            var direction = item.Dependencies.Contains(other.Id) ? "Needs ← " :
+                other.Dependencies.Contains(item.Id) ? "Unlocks → " : null;
             if (direction == null) continue;
             var button = new Button { Content = direction + other.Title, Margin = new Thickness(2) };
             button.Click += (_, _) =>

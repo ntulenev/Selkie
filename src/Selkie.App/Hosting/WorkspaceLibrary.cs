@@ -53,7 +53,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     public Task SaveAsync()
     {
         // Freeze the UI-owned graph before handing it to the writer. Only the newest pending copy is needed.
-        var snapshot = JsonSerializer.SerializeToUtf8Bytes(Data);
+        var snapshot = JsonSerializer.SerializeToUtf8Bytes(Data, _writer);
         lock (_gate)
         {
             _pending = snapshot;
@@ -100,7 +100,8 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     public Abstractions.IAttachmentStore Attachments { get; }
     public WorkspaceData Data { get; }
 
-    private static readonly JsonSerializerOptions _reader = new() { RespectNullableAnnotations = true };
+    private static readonly JsonSerializerOptions _reader = StoredIdentifiers.Options(strict: true);
+    private static readonly JsonSerializerOptions _writer = StoredIdentifiers.Options();
     private readonly object _gate = new();
     private byte[]? _pending;
     private TaskCompletionSource? _completion;

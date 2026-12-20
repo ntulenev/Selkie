@@ -25,7 +25,7 @@ public sealed class PresentationTests
             store.Save(project);
             var done = new WorkItem(project.Id, "Read ECB rates").Start().Complete("Original answer").Accept();
             store.Save([done, new WorkItem(project.Id, "Skip").Start().Complete("Pending")]);
-            desktop.Data.LastProject = project.Id.Value;
+            desktop.Data.LastProject = project.Id;
             await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);

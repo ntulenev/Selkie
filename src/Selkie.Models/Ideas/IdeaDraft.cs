@@ -32,7 +32,7 @@ public sealed record IdeaDraft
     public ImmutableArray<TaskAttachment> Files { get; init; } = [];
     public ImmutableArray<IdeaMessage> Messages { get; init; } = [];
     public ImmutableArray<IdeaTask> Proposal { get; init; } = [];
-    public ImmutableArray<Guid> TaskIds { get; init; } = [];
+    public ImmutableArray<WorkItemId> TaskIds { get; init; } = [];
     public string? ThreadId { get; init; }
     public const int MAX_TASKS = 50;
 }

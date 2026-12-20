@@ -34,12 +34,12 @@ public sealed class PlanRow
     {
         if (!Enum.TryParse<Priority>(Priority, true, out var priority) || !Enum.IsDefined(priority))
             throw new ArgumentException($"Choose Low, Normal, High or Urgent for task {Number}.");
-        var ids = new List<Guid>();
+        var ids = new List<WorkItemId>();
         foreach (var value in Prerequisites.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             if (!int.TryParse(value, out var index) || index < 1 || index > earlier.Count)
                 throw new ArgumentException($"Task {Number} can only depend on earlier tasks.");
-            ids.Add(earlier[index - 1].Id.Value);
+            ids.Add(earlier[index - 1].Id);
         }
         return new WorkItem(project, Title).Edit(Title, Description, priority,
             Picker.Model.Value, Picker.Effort.Value).WithDependencies(ids).Plan(Roadmap);

@@ -15,7 +15,7 @@ namespace Selkie.Presentation.ViewModels;
 public sealed partial class IdeaEditor : ObservableObject
 {
     internal IdeaEditor(IBoard board, IBoardWorker worker, IDesktopActions desktop, IModelCatalog catalog,
-        IWorkspaceLibrary library, Project project, IReadOnlyList<AgentModel> models, Guid? initial = null)
+        IWorkspaceLibrary library, Project project, IReadOnlyList<AgentModel> models, IdeaId? initial = null)
     {
         _initial = initial;
         _board = board;
@@ -38,7 +38,7 @@ public sealed partial class IdeaEditor : ObservableObject
     public Task<bool> InitializeAsync() => RunAsync(async () =>
     {
         Saved = await _worker.RunAsync(() => _board.Ideas(_project.Id));
-        if (_initial.HasValue && Saved.FirstOrDefault(i => i.Id == _initial) is { } draft) Load(draft);
+        if (_initial != null && Saved.FirstOrDefault(i => i.Id == _initial) is { } draft) Load(draft);
         if (_models.Count == 0) await RefreshModelsAsync();
     });
 
@@ -170,7 +170,7 @@ public sealed partial class IdeaEditor : ObservableObject
     public void RefreshProgress()
     {
         var ids = _idea.Draft.TaskIds;
-        var tasks = _board.Tasks(_project.Id).ToDictionary(t => t.Id.Value);
+        var tasks = _board.Tasks(_project.Id).ToDictionary(t => t.Id);
         var linked = ids.Select(id => tasks.GetValueOrDefault(id)).OfType<WorkItem>().ToArray();
         if (!Linked.SequenceEqual(linked)) Linked = linked;
         var completed = linked.Count(t => t.Stage == Stage.Done);
@@ -373,7 +373,7 @@ public sealed partial class IdeaEditor : ObservableObject
     private const int DISCUSSION = 0;
     private const int PLAN = 1;
     private const int TASKS = 2;
-    private readonly Guid? _initial;
+    private readonly IdeaId? _initial;
     private readonly Project _project;
     private readonly WorkflowChoice[] _choices;
     private readonly AgentProfile[] _profiles;

@@ -32,7 +32,7 @@ public sealed record Idea
         return this with { Revision = checked(Revision + 1), Updated = DateTime.UtcNow };
     }
 
-    public Guid Id { get; private init; } = Guid.NewGuid();
+    public IdeaId Id { get; private init; } = IdeaId.New();
     public required ProjectId ProjectId { get; init; }
     public required IdeaDraft Draft { get; init; }
     public int Revision { get; private init; }

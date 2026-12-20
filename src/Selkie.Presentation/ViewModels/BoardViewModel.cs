@@ -45,7 +45,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _drafts = new TaskDraftSession(board, library, CollectScreenshots);
         Search = new BoardSearch(board, worker, desktop);
         Projects = board.Projects();
-        Project = Projects.FirstOrDefault(p => p.Id.Value == library.Data.LastProject);
+        Project = Projects.FirstOrDefault(p => p.Id == library.Data.LastProject);
         CollectScreenshots();
         Refresh();
     }
@@ -265,7 +265,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Queued = selected?.Stage == Stage.Todo;
         Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
             "Requires " + string.Join(", ", _board.Tasks(Project.Id)
-                .Where(t => selected.Dependencies.Contains(t.Id.Value)).Select(t => $"{t.Title} ({t.Stage})"));
+                .Where(t => selected.Dependencies.Contains(t.Id)).Select(t => $"{t.Title} ({t.Stage})"));
         Asking = selected?.Block == Block.Question;
         Approval = selected?.Block == Block.Approval;
         Blocked = selected?.Stage == Stage.Blocked;
@@ -362,13 +362,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string PageNote { get; set; } = "";
 
     private bool IsArchived(WorkItem item) =>
-        item.Stage == Stage.Done && _library.Data.Archived.Contains(item.Id.Value);
+        item.Stage == Stage.Done && _library.Data.Archived.Contains(item.Id);
 
     [RelayCommand]
     private void Archive() => Apply(item =>
     {
         if (item.Stage != Stage.Done) return;
-        if (!_library.Data.Archived.Remove(item.Id.Value)) _library.Data.Archived.Add(item.Id.Value);
+        if (!_library.Data.Archived.Remove(item.Id)) _library.Data.Archived.Add(item.Id);
         _library.Save();
         _selection = null;
     });
@@ -472,9 +472,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Choose(Project? project)
     {
         Project = project;
-        if (_library.Data.LastProject != project?.Id.Value)
+        if (_library.Data.LastProject != project?.Id)
         {
-            _library.Data.LastProject = project?.Id.Value;
+            _library.Data.LastProject = project?.Id;
             Guard(_library.Save);
         }
         _selection = null;
@@ -536,7 +536,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         if (Selected is not { } item) return Task.CompletedTask;
         return ChangeAsync(() => _board.Reopen(item.Id), () =>
         {
-            if (_library.Data.Archived.Remove(item.Id.Value)) _library.Save();
+            if (_library.Data.Archived.Remove(item.Id)) _library.Save();
         });
     }
 
@@ -563,7 +563,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         if (Selected is not { } item || !_desktop.ConfirmDeletion(item.Title)) return Task.CompletedTask;
         return ChangeAsync(() => _board.Delete(item.Id), () =>
         {
-            if (Workspace.ReviewNotes.RemoveAll(n => n.TaskId == item.Id.Value) > 0) _library.Save();
+            if (Workspace.ReviewNotes.RemoveAll(n => n.TaskId == item.Id) > 0) _library.Save();
             CollectScreenshots();
             _selection = null;
         });

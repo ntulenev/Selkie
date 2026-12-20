@@ -42,7 +42,7 @@ public sealed partial class Board
         lock (_gate)
         {
             project = _projects[idea.ProjectId];
-            linked = draft.TaskIds.Select(id => _items.GetValueOrDefault(new WorkItemId(id)))
+            linked = draft.TaskIds.Select(id => _items.GetValueOrDefault(id))
                 .OfType<WorkItem>().ToArray();
         }
         if (!_repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
@@ -112,7 +112,7 @@ public sealed partial class Board
             ValidateDependencies(cards);
             var draft = idea.Draft with
             {
-                TaskIds = idea.Draft.TaskIds.AddRange(cards.Select(t => t.Id.Value)),
+                TaskIds = idea.Draft.TaskIds.AddRange(cards.Select(t => t.Id)),
                 Messages = idea.Draft.Messages.Add(new IdeaMessage
                 {
                     Speaker = "Selkie", Text = $"Created {cards.Count} tasks from the approved proposal."

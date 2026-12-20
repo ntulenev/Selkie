@@ -56,7 +56,7 @@ public sealed class BoardResponsivenessTests
         {
             var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
             var library = new WorkspaceLibrary(options, new AttachmentStore(options));
-            var id = Guid.NewGuid();
+            var id = ProjectId.New();
             var saves = new List<Task>();
             for (var index = 0; index < 100; index++)
             {

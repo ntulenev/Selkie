@@ -27,7 +27,7 @@ public sealed class AttachmentLifecycleTests
             var store = new SqliteStore(options);
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             store.Save(project);
-            library.Data.LastProject = project.Id.Value;
+            library.Data.LastProject = project.Id;
             library.Save();
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();

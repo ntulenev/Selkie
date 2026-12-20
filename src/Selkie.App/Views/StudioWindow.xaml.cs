@@ -23,7 +23,7 @@ public partial class StudioWindow : Window
         _services = services;
         _project = board.Project!;
         _task = board.Selected;
-        _saved = board.Workspace.Launches.GetValueOrDefault(_project.Id.Value) ?? [];
+        _saved = board.Workspace.Launches.GetValueOrDefault(_project.Id) ?? [];
         InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
@@ -35,7 +35,7 @@ public partial class StudioWindow : Window
         if (_task?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + _task.Title });
         Checkout.SelectedIndex = 0;
         ListKits();
-        Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id.Value, "exists body");
+        Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id, "exists body");
         Closed += (_, _) => _check?.Cancel();
         Closed += (_, _) => _package?.Cancel();
         _timer.Tick += (_, _) => RefreshRun();
@@ -115,7 +115,7 @@ public partial class StudioWindow : Window
             _services.Arm(_root, profile, false);
             _saved.RemoveAll(p => p.Name == profile.Name);
             _saved.Insert(0, profile);
-            _board.Workspace.Launches[_project.Id.Value] = _saved;
+            _board.Workspace.Launches[_project.Id] = _saved;
             _board.SaveLayout();
             Populate(profile.Name);
             Notice.Text = "Profile saved locally. Environment values are stored in plain text.";

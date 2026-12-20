@@ -11,6 +11,28 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Saves guidance and summary changes without overwriting newer task or project settings.
+    /// </summary>
+    /// <param name="change">
+    /// Memory edits and original snapshots.
+    /// </param>
+    void SaveMemory(MemoryChange change);
+
+    /// <summary>
+    /// Previews the guidance from unsaved memory using the same context selection as execution.
+    /// </summary>
+    /// <param name="change">
+    /// Proposed edits.
+    /// </param>
+    /// <param name="goal">
+    /// Task or idea to rank relevant memories against.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> PreviewMemoryAsync(MemoryChange change, string goal, CancellationToken token);
+
+    /// <summary>
     /// Initializes a local repository and registers it with an optional unsent idea.
     /// </summary>
     /// <param name="project">

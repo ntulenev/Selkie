@@ -509,6 +509,21 @@ public sealed class DesktopTests
             Assert.True(new WorkspaceLibrary(settings).Data.LargeText);
             var savedContext = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var originalProject = screen.Project!;
+            screen.Project = originalProject with { Path = new RepositoryPath(directory.FullName) };
+            File.WriteAllText(Path.Combine(directory.FullName, "Program.cs"), "Console.WriteLine(\"Northwind\");");
+            var studio = new StudioWindow(window, screen, new RunSession()) { ShowActivated = false };
+            studio.Show();
+            studio.Label.Text = "Northwind API";
+            studio.Command.Text = "dotnet run --project src/Northwind.Api";
+            studio.Endpoint.Text = "http://localhost:5060/";
+            Render(studio, "run");
+            Assert.True(studio.StartButton.IsEnabled);
+            studio.FeedbackTab.IsSelected = true;
+            studio.UpdateLayout();
+            Assert.True(studio.Message.IsVisible);
+            studio.Close();
+            screen.Project = originalProject;
             try { CheckMemory(window, screen); }
             finally { SynchronizationContext.SetSynchronizationContext(savedContext); }
             var accepted = screen.Selected!;

@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.5.0](https://github.com/ntulenev/Selkie/tree/v3.5.0)
+
+- Launch trusted services, preview local pages and annotate screenshots for a task or follow-up.
+
 ## [3.4.0](https://github.com/ntulenev/Selkie/tree/v3.4.0)
 
 - Edit shared project architecture, stack, conventions and notes in Project memory (Ctrl+Shift+M).

@@ -30,9 +30,27 @@ public partial class MainWindow : Window
         if (screen is BoardViewModel model)
         {
             model.DiscussionRequested += OpenDiscussion;
+            model.BoardChanged += _services.Observe;
+            Closed += (_, _) => model.BoardChanged -= _services.Observe;
             Closed += (_, _) => model.DiscussionRequested -= OpenDiscussion;
         }
         _timer.Tick += (_, _) => screen.RefreshIfChanged();
+        _timer.Tick += (_, _) =>
+        {
+            var count = _services.Running;
+            StudioButton.Content = count > 0 ? $"▷  Run · {count}" : "▷  Run";
+            if (_services.Notice.Length > 0) StudioButton.ToolTip = _services.Notice;
+        };
+        Closing += async (_, args) =>
+        {
+            if (screen is BoardViewModel { Available: false } || _shutdown || _services.Running == 0 && !_services.Closing) return;
+            args.Cancel = true;
+            if (_services.Closing) return;
+            try { await _services.Shutdown(); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message); }
+            _shutdown = true;
+            _ = Dispatcher.BeginInvoke(Close);
+        };
         Loaded += (_, _) =>
         {
             ApplyLayout();
@@ -132,6 +150,35 @@ public partial class MainWindow : Window
         board.ReturnFromIdeas(window.LinkedTask);
     }
 
+    private void OpenStudio(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
+        var studio = new StudioWindow(this, board, _services);
+        studio.ShowDialog();
+        if (!studio.FollowUp) return;
+        var reader = new TaskReader(this, false);
+        reader.ChatTab.IsChecked = true;
+        reader.ShowDialog();
+    }
+
+    private async void StopServices(object sender, RoutedEventArgs e)
+    {
+        var running = _services.Services.Where(s => s.Running).ToArray();
+        if (running.Length == 0) return;
+        var list = string.Join("\n", running.Select(s => $"{s.Profile.Name} · {s.Root}"));
+        if (MessageBox.Show(this, list, "Stop all listed services?", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            foreach (var run in running)
+            {
+                _services.Arm(run.Root, run.Profile, false);
+                await _services.Change(run.Root, run.Profile, false);
+            }
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message); }
+    }
+
     private void Workspace(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
@@ -171,6 +218,9 @@ public partial class MainWindow : Window
                 break;
             case (ModifierKeys.Control, Key.D1) when board.Connected:
                 board.ShowOverviewCommand.Execute(null);
+                break;
+            case (ModifierKeys.None, Key.F5) when board.HasProject:
+                OpenStudio(this, e);
                 break;
             case (ModifierKeys.None, Key.F11) when board.HasTask:
                 new TaskReader(this, false).ShowDialog();
@@ -219,6 +269,8 @@ public partial class MainWindow : Window
     internal Abstractions.IEnvironmentProbe? Probe { get; init; }
     internal Hosting.WorkspaceArchive? Archive { get; init; }
 
+    private bool _shutdown;
+    private readonly RunSession _services = new();
     private const double MIN_SIDE = 186;
     private const double MIN_BOARD = 754;
     private const double MIN_INSPECTOR = 236;

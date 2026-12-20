@@ -21,9 +21,19 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     {
         ArgumentNullException.ThrowIfNull(storage);
         _path = Path.ChangeExtension(storage.Value.FilePath, ".workspace.json");
-        Data = File.Exists(_path)
-            ? JsonSerializer.Deserialize<WorkspaceData>(File.ReadAllText(_path)) ?? new()
-            : new();
+        Data = new WorkspaceData();
+        if (!File.Exists(_path)) return;
+        try
+        {
+            var data = JsonSerializer.Deserialize<WorkspaceData>(File.ReadAllText(_path));
+            if (data?.Drafts == null || data.Templates == null || data.Archived == null)
+                throw new JsonException("Invalid workspace state.");
+            Data = data;
+        }
+        catch (JsonException)
+        {
+            File.Move(_path, $"{_path}.{Guid.NewGuid():N}.invalid");
+        }
     }
 
     /// <inheritdoc/>

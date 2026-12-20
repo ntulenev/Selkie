@@ -25,7 +25,11 @@ public partial class MainWindow : Window
         DataContext = screen;
         _timer.Tick += (_, _) => screen.RefreshIfChanged();
         Loaded += (_, _) => _timer.Start();
-        Closing += (_, _) => screen.RefreshIfChanged();
+        Closing += (_, _) =>
+        {
+            if (screen is BoardViewModel board) board.GenerateCommand.Cancel();
+            screen.RefreshIfChanged();
+        };
         Closed += (_, _) => _timer.Stop();
     }
 

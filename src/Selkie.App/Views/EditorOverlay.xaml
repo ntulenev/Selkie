@@ -193,8 +193,18 @@
                                 <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
                                           IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Extra verification on the host for trusted projects" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
+                                <ComboBox SelectedIndex="{Binding CheckPreset}" AutomationProperties.Name="Verification preset">
+                                    <ComboBoxItem Content="Off"/>
+                                    <ComboBoxItem Content="dotnet format --verify-no-changes"/>
+                                    <ComboBoxItem Content="go test ./..."/>
+                                    <ComboBoxItem Content="cargo test --locked"/>
+                                    <ComboBoxItem Content="python -m unittest discover"/>
+                                </ComboBox>
                                 <TextBlock Text="Reported token budget per attempt (0 disables)" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
                                 <TextBox Text="{Binding TokenBudget}" AutomationProperties.Name="Reported token budget"/>
                                 <TextBlock Text="Stop an inactive agent and keep its work for retry" Style="{StaticResource Caption}" Margin="0,14,0,5"/>

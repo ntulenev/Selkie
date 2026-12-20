@@ -33,6 +33,14 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void ImportedPluginCannotSetHostCommands()
+    {
+        Assert.Throws<ArgumentException>(() => new ExecutionPolicy { CheckPreset = 5 }.Validate());
+        Assert.False(GraphNode.UsesAgent(NodeKind.Plugin));
+        Assert.True(GraphNode.CanFail(NodeKind.Plugin));
+    }
+
+    [Fact]
     public async Task BudgetStopsAnActiveAttempt()
     {
         _board.Save(_project with { Policy = new ExecutionPolicy { TokenBudget = 50 } });

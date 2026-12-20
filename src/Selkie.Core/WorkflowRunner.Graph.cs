@@ -16,6 +16,9 @@ internal sealed partial class WorkflowRunner
                                  n.Kind == NodeKind.Test && !project.VerifyTests))
             throw new TurnFailedException("Enable the required build or test in trusted project settings first.");
 
+        if (project.Policy.CheckPreset == 0 && graph.Nodes.Any(n => n.Kind == NodeKind.Plugin))
+            throw new TurnFailedException("Configure a trusted local verification plugin before using this graph.");
+
         var node = graph.Nodes.Single(n => n.Kind == NodeKind.Start);
         var visits = new Dictionary<int, int>();
         var report = "";
@@ -23,6 +26,7 @@ internal sealed partial class WorkflowRunner
         var passed = true;
         var implemented = false;
         var built = false;
+        var checkedPlugin = false;
         var tested = false;
         var review = project.ReviewWithCodex;
         while (true)
@@ -43,7 +47,7 @@ internal sealed partial class WorkflowRunner
                     case NodeKind.Release:
                         output = await RoleAsync(node.Profile!, context, token, node.Kind == NodeKind.Implement);
                         if (node.Kind == NodeKind.Implement) implemented = true;
-                        if (node.Profile!.Access != ProfileAccess.ReadOnly) built = tested = false;
+                        if (node.Profile!.Access != ProfileAccess.ReadOnly) built = tested = checkedPlugin = false;
                         break;
                     case NodeKind.Check:
                         (passed, output) = await VerdictAsync(node.Profile!, context, token);
@@ -56,8 +60,14 @@ internal sealed partial class WorkflowRunner
                         break;
                     case NodeKind.Build:
                     case NodeKind.Test:
+                    case NodeKind.Plugin:
                         var build = node.Kind == NodeKind.Build;
-                        var checks = project with { VerifyBuild = build, VerifyTests = !build };
+                        var plugin = node.Kind == NodeKind.Plugin;
+                        var checks = project with
+                        {
+                            VerifyBuild = build, VerifyTests = node.Kind == NodeKind.Test,
+                            Policy = plugin ? project.Policy : project.Policy with { CheckPreset = 0 }
+                        };
                         var log = "";
                         try
                         {
@@ -66,13 +76,15 @@ internal sealed partial class WorkflowRunner
                                 attempt.Log(source, text);
                                 log += text + Environment.NewLine;
                             }, token);
-                            if (build) built = true;
+                            if (plugin) checkedPlugin = true;
+                            else if (build) built = true;
                             else tested = true;
                         }
                         catch (TurnFailedException failure)
                         {
                             passed = false;
-                            if (build) built = false;
+                            if (plugin) checkedPlugin = false;
+                            else if (build) built = false;
                             else tested = false;
                             log += failure.Message;
                         }
@@ -86,9 +98,11 @@ internal sealed partial class WorkflowRunner
                         break;
                     case NodeKind.Finish:
                         if (!implemented) throw new TurnFailedException("Workflow skipped implementation.");
-                        if (project.VerifyBuild && !built || project.VerifyTests && !tested)
+                        if (project.VerifyBuild && !built || project.VerifyTests && !tested ||
+                            project.Policy.CheckPreset > 0 && !checkedPlugin)
                             await verifier.VerifyAsync(project with
                             {
+                                Policy = checkedPlugin ? project.Policy with { CheckPreset = 0 } : project.Policy,
                                 VerifyBuild = project.VerifyBuild && !built,
                                 VerifyTests = project.VerifyTests && !tested
                             }, attempt.Log, token);

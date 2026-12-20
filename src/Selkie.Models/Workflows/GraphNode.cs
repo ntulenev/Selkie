@@ -36,7 +36,7 @@ public sealed record GraphNode
     /// Operation to inspect.
     /// </param>
     public static bool CanFail(NodeKind kind) =>
-        kind is NodeKind.Check or NodeKind.Approval or NodeKind.Build or NodeKind.Test or NodeKind.Join;
+        kind is NodeKind.Check or NodeKind.Approval or NodeKind.Build or NodeKind.Test or NodeKind.Plugin or NodeKind.Join;
 
     public required int Id { get; init; }
     public required NodeKind Kind { get; init; }

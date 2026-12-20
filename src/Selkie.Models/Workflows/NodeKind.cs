@@ -5,5 +5,5 @@ namespace Selkie.Models.Workflows;
 /// </summary>
 public enum NodeKind
 {
-    Start, Implement, Agent, Check, Approval, Build, Test, Parallel, Join, Release, Finish
+    Start, Implement, Agent, Check, Approval, Build, Test, Parallel, Join, Release, Finish, Plugin
 }

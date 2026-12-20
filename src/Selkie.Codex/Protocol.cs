@@ -33,6 +33,15 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var project = attempt.Project;
         var task = attempt.Item;
         await InitializeAsync(token);
+        if (attempt.Project.Policy.ListMcp)
+        {
+            var inventory = await CallAsync("mcpServerStatus/list", new { detail = "toolsAndAuthOnly" }, token);
+            foreach (var server in inventory["data"]?.AsArray() ?? [])
+            {
+                if (server?["tools"] is not JsonObject tools) continue;
+                attempt.Log("MCP", $"{server["name"]} · {string.Join(", ", tools.Select(tool => tool.Key))}");
+            }
+        }
         var profile = attempt.Profile;
         profile?.Validate();
         var skills = await ResolveSkillsAsync(token);

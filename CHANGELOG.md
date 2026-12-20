@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.8.0](https://github.com/ntulenev/Selkie/tree/v2.8.0)
+
+- Offer a read-only board CLI, REST and MCP tools, provider tool inventory and local verification presets.
+
 ## [2.7.0](https://github.com/ntulenev/Selkie/tree/v2.7.0)
 
 - Compare delivery and token usage by project, task, role and requested model. Add a reported token stop per attempt.

@@ -137,11 +137,14 @@
                                                            Style="{StaticResource Caption}"/>
                                                 <TextBlock Text="{Binding Source}" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
                                             </DockPanel>
-                                            <views:MarkdownText SourceText="{Binding Text}" Margin="0,8,0,0"
+                                            <views:MarkdownText SourceText="{Binding Markdown}" Margin="0,8,0,0"
                                                 Visibility="{Binding Message, Converter={StaticResource Visible}}"/>
-                                            <Expander Header="{Binding Heading}" Margin="0,6,0,0"
+                                            <Expander Margin="0,6,0,0"
                                                       Foreground="{StaticResource Ink}" FontFamily="Consolas"
                                                       Visibility="{Binding Tool, Converter={StaticResource Visible}}">
+                                                <Expander.Header>
+                                                    <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" MaxWidth="720"/>
+                                                </Expander.Header>
                                                 <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True"
                                                          MaxHeight="300" Margin="0,8,0,0"
                                                          Background="{StaticResource ConsoleSurface}"/>

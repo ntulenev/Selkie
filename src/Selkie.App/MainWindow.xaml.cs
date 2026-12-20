@@ -74,7 +74,8 @@ public partial class MainWindow : Window
     private void ResizeSidebar(object sender, DragDeltaEventArgs e)
     {
         if (DataContext is not BoardViewModel board) return;
-        board.Workspace.SidebarWidth = Math.Clamp(Projects.Width + e.HorizontalChange, MIN_SIDE, ActualWidth - MIN_BOARD);
+        board.Workspace.SidebarWidth = Math.Clamp(Projects.Width + e.HorizontalChange,
+            MIN_SIDE, ActualWidth - MIN_BOARD);
         ApplyLayout();
     }
 

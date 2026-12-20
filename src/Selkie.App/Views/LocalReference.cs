@@ -19,7 +19,8 @@ internal static class LocalReference
         var file = Path.GetFullPath(path, root);
         var relative = Path.GetRelativePath(root, file);
         if (Path.IsPathRooted(relative) || relative.Contains(':') ||
-            relative.Split(Path.DirectorySeparatorChar).Any(p => p is ".." or ".git" || p.EndsWith(' ') || p.EndsWith('.')))
+            relative.Split(Path.DirectorySeparatorChar).Any(p => p is ".." || p.EndsWith(' ') || p.EndsWith('.') ||
+                p.Equals(".git", StringComparison.OrdinalIgnoreCase)))
             throw new IOException(INVALID);
         for (string? part = file; part != null; part = Path.GetDirectoryName(part))
             if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0) throw new IOException(INVALID);

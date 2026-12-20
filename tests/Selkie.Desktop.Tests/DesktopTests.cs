@@ -22,6 +22,22 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public void LimitsPreviewsToRegularFilesInTheSelectedCheckout()
+    {
+        var root = Directory.CreateTempSubdirectory("preview-");
+        try
+        {
+            var file = Path.Combine(root.FullName, "a b.cs");
+            File.WriteAllText(file, "sample");
+            Assert.Equal(file, LocalReference.Resolve(root.FullName, "a%20b.cs#L12"));
+            Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, "../file.txt"));
+            Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, @"\\host\share\file.txt"));
+            Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, "a b.cs:stream"));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public async Task RendersBoardAndExercisesBoundActions()
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -99,7 +115,11 @@ public sealed class DesktopTests
             var project = Assert.IsType<Project>(screen.Project);
             Assert.Equal("gpt-5.4", project.Model);
             Assert.Equal("medium", project.Effort);
-            board.Save(new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor")));
+            var harbor = new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor"));
+            board.Save(harbor);
+            var active = new WorkItem(harbor.Id, "Verify webhook signatures");
+            board.Save(active);
+            board.Start(active.Id);
             screen.EditCommand.Execute("Settings");
             screen.SaveCommand.Execute(null);
 
@@ -143,10 +163,18 @@ public sealed class DesktopTests
                 "when a returning customer signs in.\n\n" +
                 "Add an index on Customers.Email and compare the query plan before and after the migration. " +
                 "Verify that duplicate addresses are rejected.";
+            var logo = (BitmapSource)Descendants(window).OfType<Image>().Single().Source;
+            var image = new PngBitmapEncoder();
+            image.Frames.Add(BitmapFrame.Create(logo));
+            using var png = new MemoryStream();
+            image.Save(png);
+            screen.PasteScreenshot(png.ToArray(), false);
             screen.Editor.Priority = Priority.Urgent;
             screen.Editor.Instructions = "Use the local test database only. Ask before applying the migration.\n\n" +
                 "Run the customer lookup tests and include the query plan in the execution log.";
             Render(window, "editor");
+            Assert.NotNull(Assert.Single(Descendants(window).OfType<AttachmentPreview>()).Source);
+            screen.RemoveFileCommand.Execute(Assert.Single(screen.Editor.Attachments));
             CheckWritingSpace(window);
             var access = Assert.Single(Descendants(window).OfType<CheckBox>(),
                 b => b.IsVisible && Equals(b.Content, "Full access for this task"));
@@ -179,6 +207,7 @@ public sealed class DesktopTests
             screen.RefreshIfChanged();
             Render(window, "review");
             CheckReaders(window, screen);
+            CheckScaledLayout(window);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
             Click(window, "Reopen");
@@ -200,6 +229,18 @@ public sealed class DesktopTests
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             Render(chat, "conversation");
+            Assert.Equal(2, screen.Attempts.Attempts.Count);
+            var latest = screen.Attempts.Attempts[0];
+            Assert.StartsWith("630 tokens", latest.Usage);
+            Assert.Contains("114 output", latest.Usage);
+            Assert.Equal(latest, screen.Attempts.Selected);
+            var timeline = Descendants(chat).OfType<RadioButton>().Single(b => Equals(b.Content, "History"));
+            timeline.IsChecked = true;
+            screen.Attempts.Selected = screen.Attempts.Attempts[1];
+            Assert.StartsWith(1230.ToString("N0"), screen.Attempts.Selected.Usage);
+            Assert.Contains(screen.Attempts.Selected.Timeline, row => row.Source == "Files");
+            Assert.DoesNotContain(screen.Attempts.Selected.Messages, row => row.Source == "Follow-up");
+            Render(chat, "history");
             Assert.Contains(screen.Conversation, e => e.Source == "Follow-up");
             Assert.Contains(Descendants(chat).OfType<MarkdownText>(), b => b.SourceText.Contains("**regression"));
             chat.Close();
@@ -252,6 +293,22 @@ public sealed class DesktopTests
         screen.AddPlanCommand.Execute(null);
         Assert.False(screen.Planning);
         Assert.Equal(before + 2, board.Tasks(project.Id).Count);
+    }
+
+    private static void CheckScaledLayout(Window window)
+    {
+        var root = (FrameworkElement)window.Content;
+        foreach (var scale in new[] { 1.25, 1.5 })
+        {
+            var width = (int)Math.Ceiling(root.ActualWidth * scale);
+            var height = (int)Math.Ceiling(root.ActualHeight * scale);
+            var bitmap = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(root);
+            var inspector = Descendants(root).OfType<TaskInspector>().Single();
+            var log = Descendants(inspector).OfType<TextBox>().Single(b => b.IsReadOnly && b.IsVisible);
+            var edge = log.TranslatePoint(new Point(0, log.ActualHeight), root).Y;
+            Assert.InRange(height - edge * scale, 19 * scale, 21 * scale);
+        }
     }
 
     private static void CheckBoardEdges(Window window, BoardViewModel screen)
@@ -426,7 +483,7 @@ public sealed class DesktopTests
         timer.Start();
         Dispatcher.PushFrame(frame);
         timer.Stop();
-        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>()).Source);
+        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>(), i => i is not AttachmentPreview).Source);
         var output = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(output)) return;
         Directory.CreateDirectory(output);

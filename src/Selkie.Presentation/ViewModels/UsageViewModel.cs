@@ -16,7 +16,8 @@ public sealed partial class UsageViewModel : ObservableObject
         {
             var previous = attempts.ElementAtOrDefault(1)?.Checkpoint;
             var baseline = !checkpoint.Resumed ? new TokenCounts() :
-                previous?.ThreadId == checkpoint.ThreadId ? previous.Total : null;
+                previous?.ThreadId == checkpoint.ThreadId && attempts[1].Number == current.Number - 1
+                    ? previous.Total : null;
             if (baseline != null && total.Total >= baseline.Total && total.Input >= baseline.Input &&
                 total.Output >= baseline.Output && total.Cached >= baseline.Cached &&
                 total.Reasoning >= baseline.Reasoning)

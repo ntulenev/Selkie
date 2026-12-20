@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0](https://github.com/ntulenev/Selkie/tree/v1.1.0)
+
+- Monitor all projects on Overview and answer live questions or make one-time approval decisions inline.
+- Follow streaming replies, expand tool output, copy highlighted code and preview local file links.
+- Browse each attempt's events, messages and raw log. Inspect task and attempt token counts and the latest reported account limits.
+- Paste screenshots into tasks and change requests with local previews and fingerprint checks.
+- Resize and restore workspace panes, resume the last view and navigate with keyboard shortcuts.
+- Upgrade existing SQLite boards with a backup and retain legacy history. Older attempts may lack usage data.
+
 ## [1.0.0](https://github.com/ntulenev/Selkie/tree/v1.0.0)
 
 - First stable Windows x64 release. Build a self-contained installer, portable ZIP, checksums and update feed with the pinned Velopack tool.

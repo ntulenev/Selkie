@@ -41,6 +41,11 @@ internal sealed class Transcript
         foreach (var entry in entries)
         {
             Attempts.Append(entry);
+            if (entry.Context?.Kind == EventKind.Usage)
+            {
+                _cursor = entry.Id;
+                continue;
+            }
             UpdateConversation(entry);
             if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
@@ -89,15 +94,14 @@ internal sealed class Transcript
         var tool = entry.Source is "Command" or "Output";
         var key = (entry.Attempt, entry.Context?.ItemId, tool);
         var streamed = tool || entry.Source is "Text" or "Agent";
-        if (!streamed || !_live.TryGetValue(key, out var item))
+        if (!streamed || !_live.TryGetValue(key, out var item) || entry.Source == "Command" && entry.Context == null)
         {
             item = new ConversationMessage(entry);
             Conversation.Add(item);
         }
         item.Update(entry);
         if (!streamed) return;
-        if (entry.Source == "Agent" || entry.Context?.Kind == EventKind.CommandEnd ||
-            entry.Source == "Command" && entry.Context == null)
+        if (entry.Source == "Agent" || entry.Context?.Kind == EventKind.CommandEnd)
             _live.Remove(key);
         else _live[key] = item;
     }

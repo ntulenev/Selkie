@@ -28,8 +28,34 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
                   {"title":"Document date ranges","description":"Include two examples.","dependsOn":[1]}
                 ]
                 """;
+        if (attempt.Project.Name == "Harbor API")
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return "";
+        }
+        if (attempt.Item.Title == Migration)
+        {
+            var resumed = attempt.Item.FollowUp != null;
+            var context = new EventContext
+            {
+                ThreadId = "northwind-sample-01", TurnId = resumed ? "second" : "first", Resumed = resumed,
+                Kind = EventKind.Usage,
+                Total = resumed
+                    ? new TokenCounts { Input = 1540, Cached = 512, Output = 320, Reasoning = 120, Total = 1860 }
+                    : new TokenCounts { Input = 1024, Cached = 256, Output = 206, Reasoning = 80, Total = 1230 }
+            };
+            attempt.Progress!("Usage", "Codex usage received", context);
+            attempt.Limits!([new RateWindow { Minutes = 300, UsedPercent = 18 },
+                new RateWindow { Minutes = 10080, UsedPercent = 31 }]);
+        }
         if (attempt.Item.FollowUp != null)
-            return "Added a **regression test** for duplicate addresses. All nine tests passed.";
+            return """
+                Added a **regression test** for duplicate addresses. All nine tests passed.
+
+                ```csharp
+                await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+                ```
+                """;
         if (attempt.Item.Title != Migration)
         {
             if (attempt.Item.Title == "Refresh carrier rates")
@@ -41,6 +67,7 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
         attempt.Log("Agent", "Checking the query plan before changing the schema.");
         attempt.Log("Command", "EXPLAIN QUERY PLAN SELECT Id FROM Customers WHERE Email = ?");
         attempt.Log("Output", "SCAN Customers");
+        attempt.Log("Files", "add Migrations/IndexCustomerEmail.cs");
         attempt.Log("Agent", "Added a unique index to the customer lookup.");
         attempt.Log("Command", "dotnet test --filter CustomerLookup");
         attempt.Log("Output", "Passed 8 tests in 1.4 seconds.");

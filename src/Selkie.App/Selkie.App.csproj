@@ -6,6 +6,7 @@
     <StartupObject>Selkie.App.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Selkie.Desktop.Tests" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="../../assets/selkie.png" Link="Assets/selkie.png" />
     <ProjectReference Include="../Selkie.Core/Selkie.Core.csproj" />

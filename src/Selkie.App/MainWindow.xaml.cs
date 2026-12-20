@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(screen);
         InitializeComponent();
+        const int versionComponents = 3;
+        VersionLabel.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(versionComponents)}";
         DataContext = screen;
         _timer.Tick += (_, _) => screen.RefreshIfChanged();
         Loaded += (_, _) =>

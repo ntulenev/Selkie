@@ -87,6 +87,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             throw new ArgumentException("Select the root directory of a local Git repository.");
         lock (_gate)
         {
+            if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");
             if (_projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
             if (_projects.TryGetValue(project.Id, out var previous) && project.Path != previous.Path &&
@@ -413,6 +414,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     {
         Project project;
         WorkItem[] prerequisites;
+        var accept = action == GitAction.MergeAndAccept;
+        if (accept) action = GitAction.Merge;
         lock (_gate)
         {
             project = _projects[item.ProjectId];
@@ -431,7 +434,17 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             if (prerequisites.Length > 0)
                 await _git.CheckDependenciesAsync(project, null, prerequisites, token).ConfigureAwait(false);
-            return await _git.GitAsync(project, item, action, expected, token).ConfigureAwait(false);
+            var result = await _git.GitAsync(project, item, action, expected, token).ConfigureAwait(false);
+            if (!accept || result.HasConflicts) return result;
+            if (expected == null || !result.CanCleanup || result.Commit != expected.Commit ||
+                result.Target != expected.Target)
+                throw new InvalidOperationException("Verify the merged branch before accepting this task.");
+            lock (_gate)
+            {
+                if (!ReferenceEquals(_items[item.Id], item)) throw new InvalidOperationException("Review changed.");
+                Commit(item.Accept(), $"Merged {result.Commit} into {result.Target} and accepted.");
+            }
+            return result;
         }
         finally
         {

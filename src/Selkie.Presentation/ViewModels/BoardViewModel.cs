@@ -399,12 +399,14 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var expected = action == GitAction.CommitSelected && Changes != null
                 ? Changes with { SelectedPaths = SelectedPaths() } : Changes;
             var snapshot = await _board.GitAsync(item, action, expected, token);
-            if (!ReferenceEquals(item, Selected)) return;
+            if (action == GitAction.MergeAndAccept && !snapshot.HasConflicts) Refresh();
+            if (Selected?.Id != item.Id) return;
             Changes = snapshot;
             var message = action switch
             {
                 GitAction.Push => "Pushed   ·   ",
                 GitAction.Commit or GitAction.CommitSelected => "Committed   ·   ",
+                GitAction.MergeAndAccept when !snapshot.HasConflicts => "Merged and accepted   ·   ",
                 GitAction.Merge when !snapshot.HasConflicts => "Merged   ·   ",
                 _ => ""
             };

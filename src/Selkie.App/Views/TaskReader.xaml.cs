@@ -39,6 +39,8 @@ public partial class TaskReader : Window
         }
         var prompt = action switch
         {
+            "MergeAndAccept" => $"Merge {changes.Commit} into {changes.Target} and mark this task done?\n" +
+                "This may start dependent tasks if scheduling is enabled. No push or worktree removal.",
             "Merge" => $"Merge commit {changes.Commit} into {changes.Target} in the main checkout?",
             "CreatePull" => $"Create a draft PR on github.com/{changes.Repository}?\n" +
                 $"{changes.Branch} → {changes.Target}\nTitle: {board.Selected?.Title}",
@@ -50,7 +52,8 @@ public partial class TaskReader : Window
             _ => throw new ArgumentException("Unknown Git action.")
         };
         if (MessageBox.Show(this, prompt, "Confirm Git action", MessageBoxButton.YesNo,
-                MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
+            ReferenceEquals(board.Changes, changes))
             board.GitCommand.Execute(action);
     }
 

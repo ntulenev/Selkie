@@ -68,8 +68,20 @@ public sealed class WorktreeTests
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 git.GitAsync(project with { Policy = policy with { TargetBranch = "other" } },
                     review, GitAction.Merge, snapshot, token));
-            await board.GitAsync(review, GitAction.Merge, snapshot, token);
-            board.Accept(task.Id);
+            var follow = new WorkItem(project.Id, "Read merged source").WithDependencies([task.Id.Value]);
+            board.Save(follow);
+            agent.Run = (attempt, _) => Task.FromResult(
+                File.ReadAllText(Path.Combine(attempt.Project.Path.Value, "Demo.cs")));
+            board.Schedule(true);
+            Assert.Equal(Stage.Todo, board.Tasks(project.Id).Single(t => t.Id == follow.Id).Stage);
+            await board.GitAsync(review, GitAction.MergeAndAccept, snapshot, token);
+            Assert.Equal(Stage.Done, board.Tasks(project.Id).Single(t => t.Id == task.Id).Stage);
+            board.Schedule(false);
+            WorkItem Next() => board.Tasks(project.Id).Single(t => t.Id == follow.Id);
+            while (Next().Stage == Stage.InProgress) await Task.Delay(20, token);
+            Assert.True(Next().Stage == Stage.Review, Next().Reason);
+            Assert.Equal("// revised", Next().Result);
+            board.Accept(follow.Id);
             var preview = await board.ReleaseAsync(project.Id, ReleaseBump.Major, null, token);
             Assert.Equal("v2.0.0", preview.Tag);
             Assert.Contains("Update demo", preview.Notes);

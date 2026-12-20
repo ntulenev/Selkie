@@ -252,6 +252,9 @@
                             <Button Content="Commit all" Tag="Commit" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Check merge" Command="{Binding GitCommand}" CommandParameter="CheckMerge" Margin="6,0" FontSize="14"/>
                             <Button Content="Merge into project" Tag="Merge" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
+                            <Button Content="Merge &amp; mark done" Tag="MergeAndAccept" Click="ConfirmGit" Margin="6,0"
+                                    FontSize="14" Style="{StaticResource Primary}"
+                                    ToolTip="Accept only after merging the reviewed commit. Eligible tasks may start."/>
                             <Button Content="Push branch" Tag="Push" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                         </WrapPanel>
                     </WrapPanel>

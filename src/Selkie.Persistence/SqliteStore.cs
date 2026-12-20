@@ -156,7 +156,9 @@ public sealed class SqliteStore : IBoardStore
         var latest = all.OrderByDescending(e => e.Id).Select(e => e.Attempt).FirstOrDefault();
         var events = all.Where(e => e.Attempt == latest && e.Source == "Workflow" && e.Context != null)
             .OrderBy(e => e.Id).Select(e => e.Context).ToArray();
-        return new HistoryPage(rows, all.Any(e => e.Id < first), all.Any(e => e.Id > last))
+        // A concurrent append during the latest read must not pause automatic following.
+        var newer = cursor.HasValue && all.Any(e => e.Id > last);
+        return new HistoryPage(rows, all.Any(e => e.Id < first), newer)
         {
             NodeStates = events.OfType<EventContext>().Where(c => c.NodeId.HasValue && c.NodeStatus != null)
                 .GroupBy(c => c.NodeId!.Value).ToDictionary(g => g.Key, g => g.Last().NodeStatus!)

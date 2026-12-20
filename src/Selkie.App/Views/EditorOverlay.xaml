@@ -163,6 +163,15 @@
                                 </WrapPanel>
                                 <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"
                                           ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Local delivery" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <CheckBox Content="Auto-commit tracked source edits" IsChecked="{Binding AutoCommit}"
+                                          Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="First attempt in an isolated worktree after build and test. Runs Git hooks. You review and merge."
+                                           TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
+                                <CheckBox Content="Fast-forward merges only" IsChecked="{Binding FastForwardOnly}"
+                                          Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Required merge and release branch (optional)" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
+                                <TextBox Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
                                 <TextBlock Text="Project memory" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>

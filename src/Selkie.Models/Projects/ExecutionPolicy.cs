@@ -12,6 +12,8 @@ public sealed record ExecutionPolicy
     /// </summary>
     public void Validate()
     {
+        if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
+            throw new ArgumentException("Enter a branch name without spaces or leave it empty.");
         if (Memory == null || Memory.Length > MAX_MEMORY)
             throw new ArgumentException($"Limit project notes to {MAX_MEMORY} characters.");
         if (!Enum.IsDefined(Access)) throw new ArgumentException("Choose a valid project access limit.");
@@ -21,10 +23,14 @@ public sealed record ExecutionPolicy
 
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;
     public bool RequireSandbox { get; init; }
+    public bool AutoCommit { get; init; }
+    public bool FastForwardOnly { get; init; }
+    public string TargetBranch { get; init; } = "";
     public string Memory { get; init; } = "";
     public bool IncludeMap { get; init; }
     public const int MAX_MEMORY = 4000;
     public int Corrections { get; init; }
 
+    private const int MAX_BRANCH = 200;
     private const int MAX_CORRECTIONS = 2;
 }

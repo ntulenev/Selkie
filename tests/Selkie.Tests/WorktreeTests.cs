@@ -13,6 +13,94 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Fact]
+    public async Task VerifiedIsolatedTaskCanCommitMergeAndTagOnlyTheConfirmedLocalRevision()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-delivery-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            File.WriteAllText(Path.Combine(root, "Demo.cs"), "// original");
+            File.WriteAllText(Path.Combine(root, "Demo.csproj"), """
+                <Project>
+                  <Target Name="Restore" />
+                  <Target Name="Build" />
+                  <Target Name="VSTest" />
+                </Project>
+                """);
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            Git(root, "tag", "v1.9.9");
+            var policy = new ExecutionPolicy { AutoCommit = true, TargetBranch = "main", FastForwardOnly = true };
+            var project = new Project("Local", new RepositoryPath(root))
+                { UseWorktrees = true, VerifyBuild = true, VerifyTests = true, Policy = policy };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            using var logs = new LoggerFactory();
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    File.WriteAllText(Path.Combine(attempt.Project.Path.Value, "Demo.cs"), "// revised");
+                    return Task.FromResult("Ready");
+                }
+            };
+            var git = new GitWorkspace();
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                git, new DotNetVerifier());
+            board.Save(project);
+            var task = new WorkItem(project.Id, "Update demo");
+            board.Save(task);
+            board.Start(task.Id);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var token = timeout.Token;
+            while (board.Tasks(project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, token);
+            var review = board.Tasks(project.Id).Single();
+            Assert.True(review.Stage == Stage.Review, review.Reason);
+            Assert.Contains(board.History(task.Id), entry => entry.Source == "Delivery" &&
+                entry.Text.StartsWith("Created local commit"));
+            var snapshot = await board.GitAsync(review, GitAction.Inspect, null, token);
+            Assert.NotEqual(snapshot.Commit, snapshot.TargetCommit);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.ReleaseAsync(project.Id, ReleaseBump.Major, null, token));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                git.GitAsync(project with { Policy = policy with { TargetBranch = "other" } },
+                    review, GitAction.Merge, snapshot, token));
+            await board.GitAsync(review, GitAction.Merge, snapshot, token);
+            board.Accept(task.Id);
+            var preview = await board.ReleaseAsync(project.Id, ReleaseBump.Major, null, token);
+            Assert.Equal("v2.0.0", preview.Tag);
+            Assert.Contains("Update demo", preview.Notes);
+            Git(root, "commit", "--allow-empty", "-m", "new revision");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.ReleaseAsync(project.Id, ReleaseBump.Major, preview, token));
+            preview = await board.ReleaseAsync(project.Id, ReleaseBump.Major, null, token);
+            await board.ReleaseAsync(project.Id, ReleaseBump.Major, preview, token);
+            Git(root, "rev-parse", "--verify", "v2.0.0^{tag}");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.ReleaseAsync(project.Id, ReleaseBump.Major, preview, token));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void ExcludesUntrackedAndBinaryFilesAndIgnoresUnstableTags()
+    {
+        Assert.False(new GitFile("Added.cs", "A", "text", true).CanAutoCommit);
+        Assert.False(new GitFile("Data.cs", "M", "GIT binary patch", true).CanAutoCommit);
+        Assert.False(new GitFile(".env", "M", "key", true).CanAutoCommit);
+        Assert.Equal(("v1.10.0", "v1.10.1"), ReleasePlan.Next(
+            ["v2.0.0-rc.3", "v1.10.0", "v1.9.0", "v02.0.0"], ReleaseBump.Patch));
+        Assert.Equal(("", "v0.1.0"), ReleasePlan.Next([], ReleaseBump.Minor));
+    }
+
+    [Fact]
     public async Task ProjectContextRanksTrackedSourcesWithoutReadingFileContents()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-index-");

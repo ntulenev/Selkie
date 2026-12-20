@@ -47,6 +47,8 @@ public sealed record Project
     public void ValidateScheduling()
     {
         Policy.Validate();
+        if (Policy.AutoCommit && (!UseWorktrees || !VerifyBuild || !VerifyTests))
+            throw new ArgumentException("Auto-commit requires isolated worktrees, dotnet build and dotnet test.");
         BranchTemplate.Expand(BranchPattern, Id.Value, Name);
         if (MaxConcurrency < 1 || MaxConcurrency > MAX_WORKERS || MaxConcurrency > 1 && !UseWorktrees)
             throw new ArgumentException($"Choose 1 to {MAX_WORKERS} workers. Parallel tasks require worktrees.");

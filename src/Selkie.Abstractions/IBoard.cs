@@ -9,6 +9,23 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Serializes local release previews and confirmed tags with scheduling and Git operations.
+    /// </summary>
+    /// <param name="id">
+    /// Registered project.
+    /// </param>
+    /// <param name="bump">
+    /// Requested version increment.
+    /// </param>
+    /// <param name="confirmed">
+    /// Preview to tag, or null to inspect only.
+    /// </param>
+    /// <param name="token">
+    /// User cancellation.
+    /// </param>
+    Task<ReleasePlan> ReleaseAsync(ProjectId id, ReleaseBump bump, ReleasePlan? confirmed, CancellationToken token);
+
+    /// <summary>
     /// Previews the saved project notes and relevant checkout paths for a goal.
     /// </summary>
     /// <param name="id">

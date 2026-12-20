@@ -15,4 +15,13 @@ namespace Selkie.Abstractions;
 /// <param name="Pending">
 /// Whether this file may be included in the next commit.
 /// </param>
-public sealed record GitFile(string Path, string Status, string Patch, bool Pending);
+public sealed record GitFile(string Path, string Status, string Patch, bool Pending)
+{
+    public bool CanAutoCommit => Pending && Status == "M" && !Path.Split('/').Any(s => s.StartsWith('.')) &&
+        _sources.Contains(System.IO.Path.GetExtension(Path)) &&
+        !Patch.Contains("GIT binary patch", StringComparison.Ordinal) &&
+        !Patch.Contains("new mode ", StringComparison.Ordinal);
+
+    private static readonly HashSet<string> _sources = new(StringComparer.OrdinalIgnoreCase)
+        { ".cs", ".fs", ".vb", ".razor", ".xaml", ".ts", ".tsx", ".js", ".jsx", ".java", ".py", ".go", ".rs" };
+}

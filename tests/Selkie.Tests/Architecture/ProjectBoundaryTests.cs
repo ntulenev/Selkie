@@ -1,0 +1,53 @@
+using System.Xml.Linq;
+using Selkie.Abstractions;
+using Selkie.Core;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Presentation.ViewModels;
+using Xunit;
+
+namespace Selkie.Tests.Architecture;
+
+public sealed class ProjectBoundaryTests
+{
+    [Theory]
+    [InlineData("Models", "")]
+    [InlineData("Abstractions", "Models")]
+    [InlineData("Core", "Abstractions")]
+    [InlineData("Persistence", "Abstractions")]
+    [InlineData("Codex", "Abstractions")]
+    [InlineData("Presentation", "Abstractions")]
+    [InlineData("App", "Codex Core Persistence Presentation")]
+    public void AllowsOnlyDeclaredLayerReferences(string layer, string expected)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "Selkie.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var name = $"Selkie.{layer}";
+        var xml = XDocument.Load(Path.Combine(root.FullName, "src", name, $"{name}.csproj"));
+        var actual = xml.Descendants("ProjectReference")
+            .Select(e => Path.GetFileNameWithoutExtension(e.Attribute("Include")!.Value))
+            .Order();
+        Assert.Equal(expected.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => $"Selkie.{n}"), actual);
+    }
+
+    [Fact]
+    public void KeepsViewModelsAndCoreIndependentOfDesktopAndInfrastructure()
+    {
+        foreach (var type in new[] { typeof(BoardViewModel), typeof(Board) })
+        {
+            var dependencies = Assert.Single(type.GetConstructors()).GetParameters();
+            Assert.All(dependencies, p => Assert.True(p.ParameterType.IsInterface));
+            Assert.DoesNotContain(type.Assembly.GetReferencedAssemblies(), reference =>
+                reference.Name is "PresentationFramework" or "PresentationCore" or "WindowsBase"
+                    or "Microsoft.EntityFrameworkCore" or "Selkie.Persistence" or "Selkie.Codex");
+        }
+        Assert.DoesNotContain(typeof(BoardViewModel).Assembly.GetReferencedAssemblies(),
+            reference => reference.Name == "Selkie.Core");
+        Assert.Equal(typeof(ProjectId),
+            typeof(IBoard).GetMethod(nameof(IBoard.Tasks))!.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(WorkItemId),
+            typeof(IBoard).GetMethod(nameof(IBoard.Accept))!.GetParameters()[0].ParameterType);
+        Assert.DoesNotContain(typeof(WorkItem).GetProperties(), property => property.SetMethod?.IsPublic == true);
+    }
+}

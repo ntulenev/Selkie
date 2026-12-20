@@ -14,7 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        instance = new Mutex(true, @"Local\Selkie.Desktop", out var owns);
+        _instance = new Mutex(true, @"Local\Selkie.Desktop", out var owns);
         if (!owns)
         {
             MessageBox.Show("Selkie is already running.", "Selkie");
@@ -23,9 +23,9 @@ public partial class App : Application
         }
         try
         {
-            provider = Composition.Build();
-            provider.GetRequiredService<IStartupValidator>().Validate();
-            MainWindow = provider.GetRequiredService<MainWindow>();
+            _provider = Composition.Build();
+            _provider.GetRequiredService<IStartupValidator>().Validate();
+            MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
         }
         catch (Exception error)
@@ -38,11 +38,11 @@ public partial class App : Application
     /// <inheritdoc/>
     protected override void OnExit(ExitEventArgs e)
     {
-        if (provider != null) Task.Run(async () => await provider.DisposeAsync()).GetAwaiter().GetResult();
-        instance?.Dispose();
+        if (_provider != null) Task.Run(async () => await _provider.DisposeAsync()).GetAwaiter().GetResult();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 
-    private Mutex? instance;
-    private ServiceProvider? provider;
+    private Mutex? _instance;
+    private ServiceProvider? _provider;
 }

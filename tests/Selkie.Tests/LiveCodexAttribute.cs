@@ -1,10 +1,3 @@
-using System.Diagnostics;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Selkie.Abstractions;
-using Selkie.Codex;
-using Selkie.Models.Board;
-using Selkie.Models.Projects;
 using Xunit;
 
 namespace Selkie.Tests;

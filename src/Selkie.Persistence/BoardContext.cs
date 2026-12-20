@@ -1,7 +1,4 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 

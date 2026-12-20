@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.7.0](https://github.com/ntulenev/Selkie/tree/v1.7.0)
+
+- Limit project permissions and retry failed standard task checks within a fixed budget.
+
 ## [1.6.0](https://github.com/ntulenev/Selkie/tree/v1.6.0)
 
 - Check project readiness before dispatch and define local provider contracts.

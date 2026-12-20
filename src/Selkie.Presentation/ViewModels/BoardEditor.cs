@@ -29,6 +29,7 @@ public sealed partial class BoardEditor : ObservableObject
             _draftProject?.Effort ?? _draftTask?.Effort ?? "");
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
+        FullAccess = _draftTask?.FullAccess ?? false;
     }
 
     internal Project ProjectDraft()
@@ -44,8 +45,10 @@ public sealed partial class BoardEditor : ObservableObject
 
     internal WorkItem TaskDraft(ProjectId project) =>
         (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
-            Picker.Model.Value, Picker.Effort.Value, Instructions);
+            Picker.Model.Value, Picker.Effort.Value, Instructions).WithFullAccess(FullAccess);
 
+    public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
+    [ObservableProperty] public partial bool FullAccess { get; set; }
     public bool EditingProject { get; }
     public bool EditingTask { get; }
     [ObservableProperty] public partial Priority Priority { get; set; }

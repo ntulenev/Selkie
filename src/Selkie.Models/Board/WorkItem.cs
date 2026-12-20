@@ -61,6 +61,18 @@ public sealed record WorkItem
     }
 
     /// <summary>
+    /// Changes permissions for an idle task. Leave the privileged thread behind when returning to defaults.
+    /// </summary>
+    /// <param name="enabled">
+    /// Explicit grant for this task and subsequent retries.
+    /// </param>
+    public WorkItem WithFullAccess(bool enabled)
+    {
+        RequireRunnable();
+        return this with { FullAccess = enabled, ThreadId = FullAccess && !enabled ? null : ThreadId };
+    }
+
+    /// <summary>
     /// Assigns the ordering key within a queue.
     /// </summary>
     /// <param name="position">
@@ -186,6 +198,7 @@ public sealed record WorkItem
         if (Stage != expected) throw new InvalidOperationException($"Expected {expected}, found {Stage}.");
     }
 
+    public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;
     public WorkItemId Id { get; private init; } = WorkItemId.New();

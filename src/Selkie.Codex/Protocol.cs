@@ -35,8 +35,17 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var model = Prefer(task.Model, project.Model);
         var thread = await CallAsync(task.ThreadId == null ? "thread/start" : "thread/resume", new
         {
-            threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user"
+            threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user",
+            sandbox = task.FullAccess ? FULL_SANDBOX : null,
+            approvalPolicy = task.FullAccess ? NO_APPROVAL_PROMPTS : null
         }, token);
+        if (task.FullAccess)
+        {
+            if (thread["sandbox"]?["type"]?.ToString() != FULL_POLICY ||
+                thread["approvalPolicy"]?.ToString() != NO_APPROVAL_PROMPTS)
+                throw new InvalidOperationException("Codex did not grant Full access. Check policy or edit this task.");
+            attempt.Log("Codex", "Full access enabled for this task.");
+        }
         _threadId = thread["thread"]!["id"]!.GetValue<string>();
         attempt.Thread(_threadId);
 
@@ -144,6 +153,9 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     private static string? Prefer(string value, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
 
+    private const string FULL_SANDBOX = "danger-full-access";
+    private const string FULL_POLICY = "dangerFullAccess";
+    private const string NO_APPROVAL_PROMPTS = "never";
     private static readonly TimeSpan _flushInterval = TimeSpan.FromMilliseconds(200);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly StringBuilder _stream = new();

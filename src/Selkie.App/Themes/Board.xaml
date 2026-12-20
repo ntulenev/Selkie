@@ -17,6 +17,8 @@
                 </Style>
             </Button.Style>
             <StackPanel>
+                <TextBlock Text="Full access" Foreground="{DynamicResource RequestText}" FontSize="12"
+                           Visibility="{Binding Task.FullAccess, Converter={StaticResource Visible}}" Margin="0,0,0,4"/>
                 <TextBlock Text="{Binding Task.Title}" TextWrapping="Wrap" MaxHeight="78" TextTrimming="CharacterEllipsis"/>
                 <WrapPanel Margin="0,13,0,0">
                     <TextBlock Text="{Binding Task.Priority}" Margin="0,0,10,0">

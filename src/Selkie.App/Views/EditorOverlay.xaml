@@ -43,7 +43,7 @@
                     </StackPanel>
                     <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                         <TextBlock Text="Description" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="88"/>
+                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="70"/>
                         <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                         <ListBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
                                  BorderThickness="0" Foreground="#E6EFFB">
@@ -88,8 +88,32 @@
                         <TextBlock Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
                                    ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
+                    <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
+                            CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
+                        <StackPanel>
+                            <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
+                                      Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                            <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                       Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries.">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding FullAccess}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                       Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
+                                       Foreground="{StaticResource Muted}"
+                                       Text="Turning this off starts a fresh thread on the next retry."/>
+                        </StackPanel>
+                    </Border>
                     <TextBlock Text="Agent instructions" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="72"/>
+                    <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="60"/>
                 </StackPanel>
                 </ScrollViewer>
             </DockPanel>

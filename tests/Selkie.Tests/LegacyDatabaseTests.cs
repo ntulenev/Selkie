@@ -50,6 +50,7 @@ public sealed class LegacyDatabaseTests
             Assert.Equal(project.Id, task.ProjectId);
             Assert.Equal(new WorkItemId(id), task.Id);
             Assert.Equal(Stage.Review, task.Stage);
+            Assert.False(task.FullAccess);
             Assert.Equal("saved", task.ThreadId);
             Assert.Equal(Priority.High, task.Priority);
             var original = Assert.Single(store.History(task.Id));

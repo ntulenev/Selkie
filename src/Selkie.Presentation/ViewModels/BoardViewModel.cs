@@ -60,6 +60,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var model = Default(selected.Model, Project.Model, "Codex default");
             var effort = Default(selected.Effort, Project.Effort, "default effort");
             Execution = $"{model}   /   {effort}   /   {selected.Priority} priority";
+            if (selected.FullAccess) Execution += "   /   Full access";
         }
         if (!tasks.SequenceEqual(_previous) || _shown != _selection || Lanes.Length == 0)
         {

@@ -294,6 +294,16 @@ public sealed class DesktopTests
             var project = Assert.IsType<Project>(screen.Project);
             Assert.Equal("gpt-5.4", project.Model);
             Assert.Equal("medium", project.Effort);
+            var projectTools = new ProjectTools(window, screen, new ExampleEnvironment())
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                ShowActivated = false
+            };
+            projectTools.Show();
+            Render(projectTools, "tools");
+            Assert.Equal(8, projectTools.Findings.Items.Count);
+            Assert.False(projectTools.Create.IsEnabled);
+            projectTools.Close();
             var harbor = new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor"));
             board.Save(harbor);
             var active = new WorkItem(harbor.Id, "Verify webhook signatures");

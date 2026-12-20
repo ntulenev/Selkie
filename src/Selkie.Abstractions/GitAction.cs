@@ -5,5 +5,5 @@ namespace Selkie.Abstractions;
 /// </summary>
 public enum GitAction
 {
-    Inspect, Commit, Merge, Push, CommitSelected, CheckMerge, Cleanup, CreatePull, PullStatus
+    Inspect, Commit, Merge, Push, CommitSelected, CheckMerge, Cleanup, CreatePull, PullStatus, MergeAndAccept
 }

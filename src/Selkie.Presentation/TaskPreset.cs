@@ -1,4 +1,5 @@
 using Selkie.Models.Board;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Presentation;
 
@@ -29,5 +30,8 @@ namespace Selkie.Presentation;
 /// <param name="Dependencies">
 /// Project-specific links for draft recovery.
 /// </param>
+/// <param name="Workflow">
+/// Optional snapshot of the selected agent roles and budgets.
+/// </param>
 public sealed record TaskPreset(string Title, string Description, string Instructions, Priority Priority,
-    string Model, string Effort, TaskAttachment[] Files, Guid[]? Dependencies = null);
+    string Model, string Effort, TaskAttachment[] Files, Guid[]? Dependencies = null, Workflow? Workflow = null);

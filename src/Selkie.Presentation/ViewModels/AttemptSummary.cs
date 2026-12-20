@@ -24,14 +24,20 @@ public sealed partial class AttemptSummary(int number, DateTime started) : Obser
         var elapsed = (_end ?? entry.At) - started;
         Duration = $"{started:dd MMM yyyy · HH:mm:ss} UTC    /    " +
             $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-        if (entry.Context?.Total != null) Checkpoint = entry.Context;
+        if (entry.Context is { Total: not null } checkpoint)
+        {
+            var id = checkpoint.ThreadId;
+            if (Checkpoints.TryGetValue(id, out var first))
+                checkpoint = checkpoint with { Resumed = first.Resumed };
+            Checkpoints[id] = checkpoint;
+        }
         Log.Add(entry);
         if (entry.Source is "Text" or "Output") return;
         Timeline.Add(entry);
-        if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Messages.Add(entry);
+        if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer" or "Workflow") Messages.Add(entry);
     }
 
-    internal EventContext? Checkpoint { get; private set; }
+    internal Dictionary<string, EventContext> Checkpoints { get; } = [];
     internal TokenCounts? Counts { get; set; }
     [ObservableProperty] public partial string Usage { get; set; } = UsageViewModel.UNAVAILABLE;
     public int Number { get; } = number;

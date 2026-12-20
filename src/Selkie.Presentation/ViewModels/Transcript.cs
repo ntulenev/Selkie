@@ -79,6 +79,7 @@ internal sealed class Transcript
                 "You" => "Continuing",
                 "Verification" => "Checking results",
                 "Reviewer" => "Reviewing",
+                "Workflow" => entry.Text.Split('\n')[0],
                 _ => "Working"
             };
             _cursor = entry.Id;
@@ -90,7 +91,7 @@ internal sealed class Transcript
     private void UpdateConversation(Entry entry)
     {
         if (entry.Source is not ("Text" or "Agent" or "Request" or "You" or "Follow-up" or "Reviewer"
-            or "Command" or "Output" or "Files" or "Verification")) return;
+            or "Command" or "Output" or "Files" or "Verification" or "Workflow")) return;
         var tool = entry.Source is "Command" or "Output";
         var key = (entry.Attempt, entry.Context?.ItemId, tool);
         var streamed = tool || entry.Source is "Text" or "Agent";

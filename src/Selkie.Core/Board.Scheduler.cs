@@ -5,11 +5,17 @@ using Selkie.Models.Projects;
 
 namespace Selkie.Core;
 
-/// <summary>Dispatch, prompt handling and shutdown for the local board.</summary>
+/// <summary>
+/// Dispatch, prompt handling and shutdown for the local board.
+/// </summary>
 public sealed partial class Board : IAsyncDisposable
 {
-    /// <summary>Controls automatic dispatch without interrupting existing work.</summary>
-    /// <param name="enabled">Whether queued tasks may start automatically.</param>
+    /// <summary>
+    /// Controls automatic dispatch without interrupting existing work.
+    /// </summary>
+    /// <param name="enabled">
+    /// Whether queued tasks may start automatically.
+    /// </param>
     public void Schedule(bool enabled)
     {
         lock (gate)
@@ -19,9 +25,15 @@ public sealed partial class Board : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts a specific queued task or retries a stopped attempt.</summary>
-    /// <param name="id">Task to run immediately.</param>
-    /// <param name="fresh">Discard a broken thread reference and start a new session.</param>
+    /// <summary>
+    /// Starts a specific queued task or retries a stopped attempt.
+    /// </summary>
+    /// <param name="id">
+    /// Task to run immediately.
+    /// </param>
+    /// <param name="fresh">
+    /// Discard a broken thread reference and start a new session.
+    /// </param>
     public void Start(Guid id, bool fresh = false)
     {
         lock (gate)
@@ -33,8 +45,12 @@ public sealed partial class Board : IAsyncDisposable
         }
     }
 
-    /// <summary>Cancels a running or waiting attempt.</summary>
-    /// <param name="id">Active task.</param>
+    /// <summary>
+    /// Cancels a running or waiting attempt.
+    /// </summary>
+    /// <param name="id">
+    /// Active task.
+    /// </param>
     public void Stop(Guid id)
     {
         lock (gate)
@@ -43,9 +59,15 @@ public sealed partial class Board : IAsyncDisposable
         }
     }
 
-    /// <summary>Responds to the displayed prompt only, including explicit one-time approval decisions.</summary>
-    /// <param name="prompt">Snapshot that the user reviewed.</param>
-    /// <param name="answer">Question answer or approval decision.</param>
+    /// <summary>
+    /// Responds to the displayed prompt only, including explicit one-time approval decisions.
+    /// </summary>
+    /// <param name="prompt">
+    /// Snapshot that the user reviewed.
+    /// </param>
+    /// <param name="answer">
+    /// Question answer or approval decision.
+    /// </param>
     public void Respond(WorkItem prompt, string answer)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(answer);
@@ -162,14 +184,6 @@ public sealed partial class Board : IAsyncDisposable
         {
             Stage = Stage.Blocked, Block = kind, Reason = reason, CompletedAt = DateTime.UtcNow
         }, reason);
-
-    /// <summary>Lifetime and current input channel for a single running task.</summary>
-    private sealed class Session
-    {
-        internal CancellationTokenSource Stop { get; } = new();
-        internal Task Worker { get; set; } = Task.CompletedTask;
-        internal TaskCompletionSource<string>? Pending { get; set; }
-    }
 
     public const string Approve = "Approve";
     public const string Decline = "Decline";

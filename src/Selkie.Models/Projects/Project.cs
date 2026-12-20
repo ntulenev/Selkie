@@ -1,6 +1,8 @@
 namespace Selkie.Models.Projects;
 
-/// <summary>Repository and execution defaults shared by its tasks.</summary>
+/// <summary>
+/// Repository and execution defaults shared by its tasks.
+/// </summary>
 public sealed record Project
 {
     public Guid Id { get; init; } = Guid.NewGuid();

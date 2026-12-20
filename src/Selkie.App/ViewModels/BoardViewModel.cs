@@ -11,37 +11,17 @@ using Selkie.Models.Projects;
 
 namespace Selkie.App.ViewModels;
 
-/// <summary>Presentation of one task in its board lane.</summary>
-/// <param name="Task">Durable task snapshot.</param>
-/// <param name="Selected">Whether the details pane shows this card.</param>
-public sealed record Card(WorkItem Task, bool Selected)
-{
-    public string Status => Task.Stage switch
-    {
-        Stage.Todo => "Queued",
-        Stage.InProgress => "Running",
-        Stage.Blocked => Task.Block.ToString(),
-        Stage.Review => "Ready",
-        _ => "Accepted"
-    };
-}
-
-/// <summary>Named board column with ordered cards.</summary>
-/// <param name="Name">Column heading.</param>
-/// <param name="Color">Column accent brush.</param>
-/// <param name="Cards">Tasks visible in this column.</param>
-public sealed record Lane(string Name, string Color, Card[] Cards);
-
-/// <summary>Repository link with selection state for the sidebar.</summary>
-/// <param name="Project">Registered repository.</param>
-/// <param name="Selected">Whether its board is visible.</param>
-public sealed record ProjectLink(Project Project, bool Selected);
-
-/// <summary>Coordinates selection, editor drafts and live board updates on the dispatcher.</summary>
+/// <summary>
+/// Coordinates selection, editor drafts and live board updates on the dispatcher.
+/// </summary>
 public sealed partial class BoardViewModel : ObservableObject, IDisposable
 {
-    /// <summary>Loads the first repository and starts observing changes.</summary>
-    /// <param name="board">Shared scheduler and board.</param>
+    /// <summary>
+    /// Loads the first repository and starts observing changes.
+    /// </summary>
+    /// <param name="board">
+    /// Shared scheduler and board.
+    /// </param>
     public BoardViewModel(Board board)
     {
         this.board = board;

@@ -8,10 +8,18 @@ using Selkie.Models.Board;
 
 namespace Selkie.Codex;
 
-/// <summary>Sequential v2 JSON-RPC conversation with interleaved notifications and server requests.</summary>
-/// <param name="attempt">Task and board callbacks.</param>
-/// <param name="reader">Server output.</param>
-/// <param name="writer">Server input.</param>
+/// <summary>
+/// Sequential v2 JSON-RPC conversation with interleaved notifications and server requests.
+/// </summary>
+/// <param name="attempt">
+/// Task and board callbacks.
+/// </param>
+/// <param name="reader">
+/// Server output.
+/// </param>
+/// <param name="writer">
+/// Server input.
+/// </param>
 internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter writer)
 {
     internal async Task<string> RunAsync(CancellationToken token)

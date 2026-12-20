@@ -1,6 +1,8 @@
 namespace Selkie.Models.Board;
 
-/// <summary>Chronological history of one task, including streamed agent output.</summary>
+/// <summary>
+/// Chronological history of one task, including streamed agent output.
+/// </summary>
 public sealed class Entry
 {
     public long Id { get; init; }

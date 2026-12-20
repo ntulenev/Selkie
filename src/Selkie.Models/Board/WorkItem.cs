@@ -1,15 +1,8 @@
 namespace Selkie.Models.Board;
 
-/// <summary>Board columns in presentation order.</summary>
-public enum Stage { Todo, InProgress, Blocked, Review, Done }
-
-/// <summary>Higher values run first, preserving manual order within each band.</summary>
-public enum Priority { Low, Normal, High, Urgent }
-
-/// <summary>Distinguishes outstanding prompts from terminal attempt outcomes.</summary>
-public enum Block { None, Question, Approval, Failure, Technical, Interrupted }
-
-/// <summary>Persistent task snapshot with optional per-task execution overrides.</summary>
+/// <summary>
+/// Persistent task snapshot with optional per-task execution overrides.
+/// </summary>
 public sealed record WorkItem
 {
     public Guid Id { get; init; } = Guid.NewGuid();

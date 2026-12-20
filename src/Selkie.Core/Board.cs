@@ -5,13 +5,23 @@ using Selkie.Models.Projects;
 
 namespace Selkie.Core;
 
-/// <summary>Serializes board transitions and dispatches at most one live session per repository.</summary>
+/// <summary>
+/// Serializes board transitions and dispatches at most one live session per repository.
+/// </summary>
 public sealed partial class Board
 {
-    /// <summary>Restores snapshots and converts abandoned sessions into retryable blockers.</summary>
-    /// <param name="store">Local durable board.</param>
-    /// <param name="agent">Session adapter.</param>
-    /// <param name="logger">Application diagnostic log.</param>
+    /// <summary>
+    /// Restores snapshots and converts abandoned sessions into retryable blockers.
+    /// </summary>
+    /// <param name="store">
+    /// Local durable board.
+    /// </param>
+    /// <param name="agent">
+    /// Session adapter.
+    /// </param>
+    /// <param name="logger">
+    /// Application diagnostic log.
+    /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -25,26 +35,40 @@ public sealed partial class Board
                 Fail(task, Block.Interrupted, "Session interrupted. Retry to resume the saved thread.");
     }
 
-    /// <summary>Returns a stable snapshot ordered for the sidebar.</summary>
+    /// <summary>
+    /// Returns a stable snapshot ordered for the sidebar.
+    /// </summary>
     public Project[] Projects()
     {
         lock (gate) return projects.Values.OrderBy(p => p.Name).ToArray();
     }
 
-    /// <summary>Returns the current queue followed by other board columns.</summary>
-    /// <param name="project">Selected project.</param>
+    /// <summary>
+    /// Returns the current queue followed by other board columns.
+    /// </summary>
+    /// <param name="project">
+    /// Selected project.
+    /// </param>
     public WorkItem[] Tasks(Guid project)
     {
         lock (gate) return items.Values.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
             .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
     }
 
-    /// <summary>Loads the selected transcript on demand.</summary>
-    /// <param name="id">Task identifier.</param>
+    /// <summary>
+    /// Loads the selected transcript on demand.
+    /// </summary>
+    /// <param name="id">
+    /// Task identifier.
+    /// </param>
     public Entry[] History(Guid id) => store.History(id);
 
-    /// <summary>Validates the worktree and saves its execution defaults.</summary>
-    /// <param name="project">Proposed settings.</param>
+    /// <summary>
+    /// Validates the worktree and saves its execution defaults.
+    /// </summary>
+    /// <param name="project">
+    /// Proposed settings.
+    /// </param>
     public void Save(Project project)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(project.Name);
@@ -67,8 +91,12 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Adds a queued task or edits only the user-owned fields of an inactive task.</summary>
-    /// <param name="draft">Task identity and editable values.</param>
+    /// <summary>
+    /// Adds a queued task or edits only the user-owned fields of an inactive task.
+    /// </summary>
+    /// <param name="draft">
+    /// Task identity and editable values.
+    /// </param>
     public void Save(WorkItem draft)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(draft.Title);
@@ -93,9 +121,15 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Swaps adjacent tasks of equal priority.</summary>
-    /// <param name="id">Queued task.</param>
-    /// <param name="up">Move toward the front of the queue.</param>
+    /// <summary>
+    /// Swaps adjacent tasks of equal priority.
+    /// </summary>
+    /// <param name="id">
+    /// Queued task.
+    /// </param>
+    /// <param name="up">
+    /// Move toward the front of the queue.
+    /// </param>
     public void Move(Guid id, bool up)
     {
         lock (gate)
@@ -115,8 +149,12 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Deletes an inactive task and its transcript.</summary>
-    /// <param name="id">Task to remove.</param>
+    /// <summary>
+    /// Deletes an inactive task and its transcript.
+    /// </summary>
+    /// <param name="id">
+    /// Task to remove.
+    /// </param>
     public void Delete(Guid id)
     {
         lock (gate)
@@ -128,8 +166,12 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Records the user's acceptance of successful work.</summary>
-    /// <param name="id">Task awaiting review.</param>
+    /// <summary>
+    /// Records the user's acceptance of successful work.
+    /// </summary>
+    /// <param name="id">
+    /// Task awaiting review.
+    /// </param>
     public void Accept(Guid id)
     {
         lock (gate)

@@ -7,17 +7,17 @@ using Selkie.Models.Projects;
 
 namespace Selkie.Persistence;
 
-/// <summary>Location of the local board database.</summary>
-public sealed class StorageOptions
-{
-    public string FilePath { get; set; } = "";
-}
-
-/// <summary>Uses a short-lived context for each transaction across UI and agent threads.</summary>
+/// <summary>
+/// Uses a short-lived context for each transaction across UI and agent threads.
+/// </summary>
 public sealed class SqliteStore : IBoardStore
 {
-    /// <summary>Creates the local database on first use.</summary>
-    /// <param name="options">Absolute database path.</param>
+    /// <summary>
+    /// Creates the local database on first use.
+    /// </summary>
+    /// <param name="options">
+    /// Absolute database path.
+    /// </param>
     public SqliteStore(IOptions<StorageOptions> options)
     {
         var path = options.Value.FilePath;
@@ -75,19 +75,6 @@ public sealed class SqliteStore : IBoardStore
         using var db = new BoardContext(settings);
         db.Remove(item);
         db.SaveChanges();
-    }
-
-    /// <summary>Maps project ownership and cascading task history.</summary>
-    /// <param name="options">SQLite provider configuration.</param>
-    private sealed class BoardContext(DbContextOptions<BoardContext> options) : DbContext(options)
-    {
-        /// <inheritdoc/>
-        protected override void OnModelCreating(ModelBuilder builder)
-        {
-            builder.Entity<Project>().HasIndex(p => p.Path).IsUnique();
-            builder.Entity<WorkItem>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId);
-            builder.Entity<Entry>().HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId);
-        }
     }
 
     private readonly DbContextOptions<BoardContext> settings;

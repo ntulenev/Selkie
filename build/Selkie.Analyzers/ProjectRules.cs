@@ -7,13 +7,15 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Selkie.Analyzers;
 
-/// <summary>Enforces source conventions across hand-written Selkie code.</summary>
+/// <summary>
+/// Enforces source conventions across hand-written Selkie code.
+/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ProjectRules : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [Documentation, Ordering, Logging, Configuration, Literal];
+        [Documentation, Ordering, Logging, Configuration, Literal, TypeCount];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -45,6 +47,13 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             owner.Members.TakeWhile(m => m != node).Any(m => m is FieldDeclarationSyntax))
             Report(context, Ordering, "Place methods and constructors before fields and constants.");
 
+        if (node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
+        {
+            var firstType = node.SyntaxTree.GetRoot().DescendantNodes()
+                .First(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
+            if (node != firstType)
+                Report(context, TypeCount, "Move this declaration to a separate file.");
+        }
         if (tests) return;
         var docs = node.GetLeadingTrivia().Select(t => t.GetStructure())
             .OfType<DocumentationCommentTriviaSyntax>().LastOrDefault();
@@ -63,7 +72,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         var limit = int.TryParse(configured, out var length) ? length : DefaultWidth;
         var lines = tree.GetText().Lines;
         var declaration = lines.GetLineFromPosition(node.SpanStart);
-        var indent = declaration.ToString()[..(node.SpanStart - declaration.Start)];
+        var indent = declaration.ToString().Substring(0, node.SpanStart - declaration.Start);
         var first = lines.GetLineFromPosition(docs.SpanStart).LineNumber;
         var content = new List<string>();
         foreach (var line in lines.Skip(first).Take(declaration.LineNumber - first))
@@ -74,15 +83,15 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 Report(context, Documentation, $"Align /// with the declaration and stay within {limit} columns.");
                 return;
             }
-            content.Add(text[(indent.Length + Prefix.Length)..].Trim());
+            content.Add(text.Substring(indent.Length + Prefix.Length).Trim());
         }
-        foreach (var tag in docs.Content.OfType<XmlElementSyntax>())
+        foreach (var tag in docs.DescendantNodes().OfType<XmlElementSyntax>())
         {
             var span = tag.GetLocation().GetLineSpan();
-            if (span.StartLinePosition.Line != span.EndLinePosition.Line &&
-                (lines[span.StartLinePosition.Line].ToString().Trim()[Prefix.Length..].Trim() != tag.StartTag.ToString()
-                || lines[span.EndLinePosition.Line].ToString().Trim()[Prefix.Length..].Trim() != tag.EndTag.ToString()))
-                Report(context, Documentation, "Put multiline XML tags on separate lines.");
+            if (span.StartLinePosition.Line == span.EndLinePosition.Line ||
+                (lines[span.StartLinePosition.Line].ToString().Trim().Substring(Prefix.Length).Trim() != tag.StartTag.ToString()
+                || lines[span.EndLinePosition.Line].ToString().Trim().Substring(Prefix.Length).Trim() != tag.EndTag.ToString()))
+                Report(context, Documentation, "Put paired XML tags on separate lines.");
         }
         XElement xml;
         try { xml = XElement.Parse("<doc>" + string.Join("\n", content) + "</doc>"); }
@@ -170,6 +179,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title) =>
         new(id, title, "{0}", "Selkie", DiagnosticSeverity.Error, true);
 
+    private static readonly DiagnosticDescriptor TypeCount = Rule("SEL006", "One type per file");
     private const int DefaultWidth = 120;
     private const string Prefix = "///";
     private static readonly DiagnosticDescriptor Documentation = Rule("SEL001", "XML documentation");

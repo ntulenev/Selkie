@@ -2,7 +2,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Selkie.Tests" />
     <ProjectReference Include="../Selkie.Abstractions/Selkie.Abstractions.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.16" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 </Project>

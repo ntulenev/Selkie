@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.0](https://github.com/ntulenev/Selkie/tree/v1.8.0)
+
+- Preview project memory and rank relevant tracked paths for plans and tasks.
+
 ## [1.7.0](https://github.com/ntulenev/Selkie/tree/v1.7.0)
 
 - Limit project permissions and retry failed standard task checks within a fixed budget.

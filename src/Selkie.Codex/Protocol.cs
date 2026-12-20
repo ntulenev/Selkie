@@ -37,8 +37,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         profile?.Validate();
         var skills = await ResolveSkillsAsync(token);
         var model = Prefer(profile?.Model ?? "", Prefer(task.Model, project.Model));
-        var full = task.FullAccess && (profile == null || profile.Access == ProfileAccess.Task) && !attempt.ReadOnly;
-        var workspace = profile != null && !attempt.ReadOnly && !full;
+        var full = attempt.FullAccess;
+        var workspace = attempt.Workspace;
         var thread = await CallAsync(attempt.Conversation == null ? "thread/start" : "thread/resume", new
         {
             threadId = attempt.Conversation, cwd = project.Path.Value, model, approvalsReviewer = "user",

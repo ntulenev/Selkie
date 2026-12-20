@@ -32,6 +32,49 @@ public sealed class SchedulerTests : IAsyncLifetime
         _folder.Delete(true);
     }
 
+    [Theory]
+    [InlineData(true, Stage.Review)]
+    [InlineData(false, Stage.Blocked)]
+    public async Task StandardChecksCanRequestOneBoundedCorrection(bool recover, Stage expected)
+    {
+        await _board.DisposeAsync();
+        var checks = new RetryVerifier(recover);
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            new GitWorkspace(), checks);
+        _board.Save(_project with { VerifyBuild = true, Policy = new ExecutionPolicy { Corrections = 1 } });
+        var calls = 0;
+        _agent.Run = (attempt, _) =>
+        {
+            calls++;
+            if (calls > 1)
+            {
+                Assert.Equal("thread", attempt.Conversation);
+                Assert.Contains("CS1002", attempt.StagePrompt);
+            }
+            attempt.Thread("thread");
+            return Task.FromResult("Implementation");
+        };
+        var item = NewTask("Verify");
+        _board.Save(item);
+        _board.Start(item.Id);
+        var stopped = await WaitFor(t => t.Stage == Stage.Blocked || t.Stage == Stage.Review);
+        Assert.Equal(expected, stopped.Stage);
+        Assert.Equal(2, calls);
+        Assert.Equal(2, checks.Calls);
+    }
+
+    [Fact]
+    public void ProjectRestrictionCapsExistingFullAccess()
+    {
+        var item = NewTask("Limited").WithFullAccess(true);
+        var policy = new ExecutionPolicy { Access = Selkie.Models.Workflows.ProfileAccess.Workspace };
+        var attempt = new Selkie.Abstractions.Attempt(_project with { Policy = policy }, item,
+            _ => { }, (_, _) => { }, (_, _) => throw new InvalidOperationException());
+        Assert.False(attempt.FullAccess);
+        Assert.True(attempt.Workspace);
+        Assert.Throws<ArgumentException>(() => (policy with { Corrections = 3 }).Validate());
+    }
+
     [Fact]
     public async Task FailedPreflightBlocksBeforeSpendingATurn()
     {

@@ -60,7 +60,8 @@ internal sealed class LocalEnvironment : IEnvironmentProbe
         var marker = await Run(_codex, "sandbox", "--", command, "/d", "/c", "echo", MARKER);
         results.Add(marker == MARKER ? new("Sandbox", "A restricted command returned the expected result.") :
             new("Sandbox", "Run codex sandbox -- cmd.exe /d /c echo ok in a terminal. " +
-                "Check the Windows sandbox runtime and CLI installation. Commands may require approval.", Warning: true));
+                "Check the Windows sandbox runtime and CLI installation. Commands may require approval.",
+                Blocks: project.Policy.RequireSandbox, Warning: !project.Policy.RequireSandbox));
         return results;
 
         async Task<string?> Run(string program, params string[] arguments)

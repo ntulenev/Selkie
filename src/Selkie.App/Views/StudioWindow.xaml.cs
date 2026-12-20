@@ -33,6 +33,7 @@ public partial class StudioWindow : Window
         Checkout.Items.Add(new { Label = "Project checkout" });
         if (_task?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + _task.Title });
         Checkout.SelectedIndex = 0;
+        ListKits();
         _timer.Tick += (_, _) => RefreshRun();
         Loaded += (_, _) => _timer.Start();
         Closed += (_, _) =>

@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.7.0](https://github.com/ntulenev/Selkie/tree/v3.7.0)
+
+- Create single-file prototypes and reusable architecture and stack presets.
+
 ## [3.6.0](https://github.com/ntulenev/Selkie/tree/v3.6.0)
 
 - Browse project or worktree files and prepare AI requests from selected code.

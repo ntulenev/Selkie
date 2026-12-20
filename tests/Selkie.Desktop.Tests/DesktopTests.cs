@@ -526,6 +526,9 @@ public sealed class DesktopTests
             studio.FilterPath.Text = "Program.cs";
             Render(studio, "explorer");
             Assert.True(studio.SourceCode.IsVisible);
+            studio.TemplatesTab.IsSelected = true;
+            Render(studio, "templates");
+            Assert.Contains("WebApplication", studio.KitSource.Text);
             studio.Close();
             screen.Project = originalProject;
             try { CheckMemory(window, screen); }

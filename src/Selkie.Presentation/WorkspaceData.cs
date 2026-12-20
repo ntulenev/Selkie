@@ -8,6 +8,7 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed class WorkspaceData
 {
+    public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<Guid, List<LaunchProfile>> Launches { get; set; } = [];
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];
     public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();

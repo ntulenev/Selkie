@@ -27,6 +27,11 @@ public partial class App : Application
         try
         {
             _provider = Composition.Build();
+            _journal = _provider.GetRequiredService<DiagnosticJournal>();
+            AppDomain.CurrentDomain.UnhandledException += RecordFatal;
+            DispatcherUnhandledException += RecordDispatcher;
+            TaskScheduler.UnobservedTaskException += RecordTask;
+            _journal.Record("App", "Starting");
             _provider.GetRequiredService<IStartupValidator>().Validate();
             await Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
             MainWindow = _provider.GetRequiredService<MainWindow>();
@@ -38,20 +43,35 @@ public partial class App : Application
         }
         catch (Exception error)
         {
+            _journal?.Record("Startup", "Critical", error);
             MessageBox.Show(error.GetBaseException().Message, "Selkie startup failed");
             Shutdown(1);
         }
     }
 
+    private void RecordFatal(object sender, UnhandledExceptionEventArgs args) =>
+        _journal?.Record("Runtime", "Critical", args.ExceptionObject as Exception);
+
+    private void RecordDispatcher(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs args) =>
+        _journal?.Record("Dispatcher", "Critical", args.Exception);
+
+    private void RecordTask(object? sender, UnobservedTaskExceptionEventArgs args) =>
+        _journal?.Record("Task", "Error", args.Exception);
+
     /// <inheritdoc/>
     protected override void OnExit(ExitEventArgs e)
     {
+        AppDomain.CurrentDomain.UnhandledException -= RecordFatal;
+        DispatcherUnhandledException -= RecordDispatcher;
+        TaskScheduler.UnobservedTaskException -= RecordTask;
+        _journal?.Record("App", "Exiting");
         _tray?.Dispose();
         if (_provider != null) Task.Run(async () => await _provider.DisposeAsync()).GetAwaiter().GetResult();
         _instance?.Dispose();
         base.OnExit(e);
     }
 
+    private DiagnosticJournal? _journal;
     private DesktopTray? _tray;
     private Mutex? _instance;
     private ServiceProvider? _provider;

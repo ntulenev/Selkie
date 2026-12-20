@@ -88,6 +88,7 @@ public partial class MainWindow : Window
         board.Workspace.SidebarWidth = defaults.SidebarWidth;
         board.Workspace.InspectorHeight = defaults.InspectorHeight;
         board.Workspace.DetailsShare = defaults.DetailsShare;
+        board.Workspace.LogPinned = false;
         board.Workspace.SidebarHidden = false;
         ApplyLayout();
         board.SaveLayout();

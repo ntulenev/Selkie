@@ -66,6 +66,8 @@ public sealed class SqliteStore : IBoardStore
             updates.Add("ALTER TABLE WorkItem ADD COLUMN Isolated INTEGER NOT NULL DEFAULT 0");
         if (!workitem.Contains(nameof(WorkItem.BaseRevision)))
             updates.Add("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
+        if (!workitem.Contains(nameof(WorkItem.Workflow)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN Workflow TEXT NULL");
         if (!workitem.Contains(nameof(WorkItem.Dependencies)))
             updates.Add("ALTER TABLE WorkItem ADD COLUMN Dependencies TEXT NOT NULL DEFAULT '[]'");
         const string events = "SELECT name AS Value FROM pragma_table_info('Entry')";

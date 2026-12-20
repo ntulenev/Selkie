@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Persistence;
 
@@ -22,6 +23,10 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             .HasConversion(id => id.Value, value => new ProjectId(value)).ValueGeneratedNever();
         builder.Entity<Project>().Property(p => p.Path)
             .HasConversion(path => path.Value, value => new RepositoryPath(value));
+        builder.Entity<WorkItem>().Property(t => t.Workflow).HasConversion(
+            value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<Workflow>(json, JsonSerializerOptions.Default)
+                ?? MissingWorkflow());
         builder.Entity<WorkItem>().Property(t => t.Dependencies).HasConversion(
             ids => JsonSerializer.Serialize(ids, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<ImmutableArray<Guid>>(json, JsonSerializerOptions.Default));
@@ -45,4 +50,5 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
         builder.Entity<WorkItem>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId);
         builder.Entity<Entry>().HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId);
     }
+    private static Workflow MissingWorkflow() => throw new JsonException("Invalid stored workflow.");
 }

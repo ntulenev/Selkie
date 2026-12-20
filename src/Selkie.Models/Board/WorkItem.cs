@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Models.Board;
 
@@ -74,6 +75,19 @@ public sealed record WorkItem
     }
 
     /// <summary>
+    /// Pins the selected roles and clears the previous conversation when the workflow changes.
+    /// </summary>
+    /// <param name="workflow">
+    /// Validated settings or null for a standard task.
+    /// </param>
+    public WorkItem WithWorkflow(Workflow? workflow)
+    {
+        RequireRunnable();
+        workflow?.Validate();
+        return this with { Workflow = workflow, ThreadId = Workflow == workflow ? ThreadId : null };
+    }
+
+    /// <summary>
     /// Assigns the ordering key within a queue.
     /// </summary>
     /// <param name="position">
@@ -101,6 +115,7 @@ public sealed record WorkItem
     public WorkItem Start(bool fresh = false, bool isolated = false, string pattern = BranchTemplate.Default)
     {
         RequireRunnable();
+        Workflow?.Validate();
         return this with
         {
             BranchName = Attempt == 0 && isolated ? BranchTemplate.Expand(pattern, Id.Value, Title) : BranchName,
@@ -293,6 +308,7 @@ public sealed record WorkItem
     public string? BaseRevision { get; private init; }
     public string? BranchName { get; private init; }
     public string Branch => BranchName ?? $"feature/selkie-{Id.Value:N}";
+    public Workflow? Workflow { get; private init; }
     public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;

@@ -27,8 +27,7 @@ public sealed partial class Board
                 EnsureNewProject(project);
                 _store.Register(project, first);
                 _projects.Add(project.Id, project);
-                _stateRevision++;
-                _revision++;
+                Publish();
             }
         }
         catch (Exception error)

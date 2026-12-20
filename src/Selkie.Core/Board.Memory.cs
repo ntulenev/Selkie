@@ -20,8 +20,7 @@ public sealed partial class Board
             _store.SaveMemory(project, edits.Values);
             _projects[project.Id] = project;
             foreach (var item in edits.Values) _items[item.Id] = item;
-            _stateRevision++;
-            _revision++;
+            Publish();
         }
     }
 

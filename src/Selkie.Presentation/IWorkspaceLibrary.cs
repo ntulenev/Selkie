@@ -9,6 +9,11 @@ public interface IWorkspaceLibrary
     WorkspaceData Data { get; }
 
     /// <summary>
+    /// Queues a snapshot and completes when it or a newer snapshot is durable.
+    /// </summary>
+    Task SaveAsync();
+
+    /// <summary>
     /// Persists the current workspace state.
     /// </summary>
     void Save();

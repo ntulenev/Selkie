@@ -394,6 +394,7 @@ public sealed class DesktopTests
             screen.Editor.TemplateName = "Sample";
             screen.SaveTemplateCommand.Execute(null);
             screen.RefreshIfChanged();
+            Pump(() => screen.Editor.DraftStatus == "Draft saved");
             var recovered = new WorkspaceLibrary(settings, new AttachmentStore(settings));
             Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
             screen.KeepDraftCommand.Execute(null);

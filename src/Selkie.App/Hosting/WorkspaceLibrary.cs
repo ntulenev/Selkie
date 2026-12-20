@@ -47,17 +47,63 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     }
 
     /// <inheritdoc/>
-    public void Save()
+    public void Save() => SaveAsync().GetAwaiter().GetResult();
+
+    /// <inheritdoc/>
+    public Task SaveAsync()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(Data));
-        File.Move(temporary, _path, true);
+        // Freeze the UI-owned graph before handing it to the writer. Only the newest pending copy is needed.
+        var snapshot = JsonSerializer.SerializeToUtf8Bytes(Data);
+        lock (_gate)
+        {
+            _pending = snapshot;
+            _completion ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!_writing)
+            {
+                _writing = true;
+                _ = Task.Run(Drain);
+            }
+            return _completion.Task;
+        }
+    }
+
+    private void Drain()
+    {
+        while (true)
+        {
+            byte[] snapshot;
+            TaskCompletionSource completion;
+            lock (_gate)
+            {
+                if (_pending == null)
+                {
+                    _writing = false;
+                    return;
+                }
+                snapshot = _pending;
+                completion = _completion!;
+                _completion = null;
+                _pending = null;
+            }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                var temporary = _path + ".tmp";
+                File.WriteAllBytes(temporary, snapshot);
+                File.Move(temporary, _path, true);
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+        }
     }
 
     public Abstractions.IAttachmentStore Attachments { get; }
     public WorkspaceData Data { get; }
 
     private static readonly JsonSerializerOptions _reader = new() { RespectNullableAnnotations = true };
+    private readonly object _gate = new();
+    private byte[]? _pending;
+    private TaskCompletionSource? _completion;
+    private bool _writing;
     private readonly string _path;
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0](https://github.com/ntulenev/Selkie/tree/v0.7.0)
+
+- Opt into one worktree per task and run up to eight isolated tasks per project.
+- Inspect diffs and confirm commits, local merges or branch pushes in the Changes tab.
+
 ## [0.6.0](https://github.com/ntulenev/Selkie/tree/v0.6.0)
 
 - Attach images and UTF-8 files, recover drafts and reuse task templates.

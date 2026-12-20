@@ -146,10 +146,20 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<EventContext> Checkpoints(WorkItemId id, int number)
+    {
+        using var db = new BoardContext(_settings);
+        return db.Set<Entry>().AsNoTracking()
+            .Where(e => e.WorkItemId == id && e.Attempt == number && e.Source == "Checkpoint")
+            .OrderBy(e => e.Id).Select(e => e.Context).ToArray()
+            .OfType<EventContext>().Where(c => c.CheckpointKey != null).ToArray();
+    }
+
+    /// <inheritdoc/>
     public IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue)
     {
         using var db = new BoardContext(_settings);
-        return db.Set<Entry>().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id)
+        return db.Set<Entry>().AsNoTracking().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id)
             .Take(limit).ToArray();
     }
 

@@ -50,9 +50,9 @@ public sealed record Project
         if (Policy.AutoCommit && (!UseWorktrees || !VerifyBuild || !VerifyTests))
             throw new ArgumentException("Auto-commit requires isolated worktrees, dotnet build and dotnet test.");
         if (Policy.AutoMerge && (!Policy.AutoCommit || !Policy.FastForwardOnly || !Policy.RequireTests ||
-            string.IsNullOrEmpty(Policy.TargetBranch) || MaxConcurrency != 1 || WaitForReview))
+            string.IsNullOrEmpty(Policy.TargetBranch) || MaxConcurrency != 1 || WaitForReview || ReviewWithCodex))
             throw new ArgumentException("Automatic merge needs auto-commit, one worker, a target branch, " +
-                "fast-forward only, required test results and no review hold.");
+                "fast-forward only, required test results and no manual or advisory review hold.");
         BranchTemplate.Expand(BranchPattern, Id.Value, Name);
         if (MaxConcurrency < 1 || MaxConcurrency > MAX_WORKERS || MaxConcurrency > 1 && !UseWorktrees)
             throw new ArgumentException($"Choose 1 to {MAX_WORKERS} workers. Parallel tasks require worktrees.");

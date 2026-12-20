@@ -31,6 +31,7 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
         _menu.Items.Add(_sound);
         _menu.Items.Add("Check for updates", null, async (_, _) => await updates.CheckAsync(interactive: true));
         _menu.Items.Add("Exit Selkie", null, (_, _) => _window.Close());
+        _icon.Icon = _trayImage;
         _icon.ContextMenuStrip = _menu;
         _icon.DoubleClick += (_, _) => Restore();
         _icon.BalloonTipClicked += (_, _) =>
@@ -81,9 +82,19 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
         _screen.Attention -= Notify;
         _window.StateChanged -= OnStateChanged;
         _icon.Dispose();
+        _trayImage.Dispose();
         _menu.Dispose();
     }
 
+    internal static Icon LoadIcon()
+    {
+        var path = new Uri("/Selkie.App;component/Assets/selkie.ico", UriKind.Relative);
+        using var stream = Application.GetResourceStream(path).Stream;
+        using var source = new Icon(stream, Forms.SystemInformation.SmallIconSize);
+        return (Icon)source.Clone();
+    }
+
+    private readonly Icon _trayImage = LoadIcon();
     private const int DISPLAY_MILLISECONDS = 6000;
     private readonly IWorkspaceLibrary _library;
     private readonly Window _window;
@@ -93,7 +104,7 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
     private readonly Forms.ToolStripMenuItem _notifications = new("Show notifications")
         { CheckOnClick = true, Checked = true };
     private readonly Forms.ToolStripMenuItem _sound = new("Play a chime") { CheckOnClick = true };
-    private readonly Forms.NotifyIcon _icon = new() { Text = "Selkie", Icon = SystemIcons.Application };
+    private readonly Forms.NotifyIcon _icon = new() { Text = "Selkie" };
     private WindowState _restoreState = WindowState.Normal;
     private TaskAlert? _last;
 }

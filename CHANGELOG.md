@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.0](https://github.com/ntulenev/Selkie/tree/v2.2.0)
+
+- Plan up to 50 cards from Markdown and track milestones, dependencies and scheduling priority. Schema 4 adds a roadmap path.
+
 ## [2.1.0](https://github.com/ntulenev/Selkie/tree/v2.1.0)
 
 - Recover completed isolated workflow stages, wait for reported quota resets, stop inactive work on a timer and read TRX test outcomes.

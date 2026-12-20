@@ -26,6 +26,21 @@ public sealed record WorkItem
     }
 
     /// <summary>
+    /// Groups a queued card by release, epic, feature and story.
+    /// </summary>
+    /// <param name="route">
+    /// Ordered planning labels separated by slashes.
+    /// </param>
+    public WorkItem Plan(string route)
+    {
+        Require(Stage.Todo);
+        var parts = route.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > PLAN_LEVELS || parts.Any(p => p.Length > LABEL_SIZE || p.Any(char.IsControl)))
+            throw new ArgumentException("Use up to four planning levels of at most 80 characters each.");
+        return this with { Roadmap = string.Join(" / ", parts) };
+    }
+
+    /// <summary>
     /// Changes editable values without replacing identity, session or history.
     /// </summary>
     /// <param name="title">
@@ -319,6 +334,7 @@ public sealed record WorkItem
     public Priority Priority { get; private init; } = Priority.Normal;
     public long Position { get; private init; }
     public Stage Stage { get; private init; }
+    public string Roadmap { get; private init; } = "";
     public string Model { get; private init; } = "";
     public string Effort { get; private init; } = "";
     public string Instructions { get; private init; } = "";
@@ -331,4 +347,7 @@ public sealed record WorkItem
     public Block Block { get; private init; }
     public string? Reason { get; private init; }
     public int Attempt { get; private init; }
+
+    private const int PLAN_LEVELS = 4;
+    private const int LABEL_SIZE = 80;
 }

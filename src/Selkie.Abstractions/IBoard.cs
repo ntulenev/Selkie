@@ -9,6 +9,20 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Updates queued cards atomically before considering dispatch.
+    /// </summary>
+    /// <param name="items">
+    /// Current snapshots of selected tasks.
+    /// </param>
+    /// <param name="route">
+    /// Milestone and story path.
+    /// </param>
+    /// <param name="priority">
+    /// Scheduling priority.
+    /// </param>
+    void PlanTasks(IReadOnlyList<WorkItem> items, string route, Priority priority);
+
+    /// <summary>
     /// Serializes local release previews and confirmed tags with scheduling and Git operations.
     /// </summary>
     /// <param name="id">

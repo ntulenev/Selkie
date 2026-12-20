@@ -597,6 +597,23 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         catch (Exception error) { PlanStatus = error.GetBaseException().Message; }
     }
 
+    /// <summary>
+    /// Applies one roadmap path and scheduling priority to queued cards.
+    /// </summary>
+    /// <param name="items">
+    /// Selected tasks.
+    /// </param>
+    /// <param name="route">
+    /// Milestone through story.
+    /// </param>
+    /// <param name="priority">
+    /// Scheduling band.
+    /// </param>
+    public Task PlanTasksAsync(WorkItem[] items, string route, Priority priority) =>
+        WriteAsync(() => _board.PlanTasks(items, route, priority));
+
+    public IReadOnlyList<WorkItem> Roadmap => Project == null ? [] : _board.Tasks(Project.Id);
+
     [RelayCommand]
     private async Task AddPlan()
     {

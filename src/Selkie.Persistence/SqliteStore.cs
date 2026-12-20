@@ -102,6 +102,13 @@ public sealed class SqliteStore : IBoardStore
                 db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN Policy TEXT NOT NULL DEFAULT '{{}}'");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 3");
         }
+        if (version < ROADMAP_VERSION)
+        {
+            const string columns = "SELECT name AS Value FROM pragma_table_info('WorkItem')";
+            if (!db.Database.SqlQueryRaw<string>(columns).Contains(nameof(WorkItem.Roadmap)))
+                db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Roadmap TEXT NOT NULL DEFAULT ''");
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 4");
+        }
         transaction.Commit();
     }
 
@@ -229,6 +236,7 @@ public sealed class SqliteStore : IBoardStore
     private const int BASELINE_VERSION = 1;
     private const int LOG_INDEX_VERSION = 2;
     private const int POLICY_VERSION = 3;
-    internal const int SCHEMA_VERSION = POLICY_VERSION;
+    private const int ROADMAP_VERSION = 4;
+    internal const int SCHEMA_VERSION = ROADMAP_VERSION;
     private readonly DbContextOptions<BoardContext> _settings;
 }

@@ -220,18 +220,20 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding Review, Converter={StaticResource Visible}}">
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.Isolated, Converter={StaticResource Visible}}">
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" IsEnabled="{Binding HasChanges}">
+                    <Button Content="Open folder" Click="OpenFolder" FontSize="14" ToolTip="{Binding Changes.Directory}"/>
+                    <Button Content="Remove worktree" Tag="Cleanup" Click="ConfirmGit" Margin="6,0" FontSize="14"
+                            Visibility="{Binding Changes.CanCleanup, Converter={StaticResource Visible}}"/>
+                    <WrapPanel Visibility="{Binding Review, Converter={StaticResource Visible}}">
+                        <WrapPanel Visibility="{Binding Selected.Isolated, Converter={StaticResource Visible}}">
                             <Button Content="Commit selected" Tag="CommitSelected" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Commit all" Tag="Commit" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Check merge" Command="{Binding GitCommand}" CommandParameter="CheckMerge" Margin="6,0" FontSize="14"/>
                             <Button Content="Merge into project" Tag="Merge" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Push branch" Tag="Push" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
-                        </StackPanel>
-                    </StackPanel>
-                    <Button Content="Open folder" HorizontalAlignment="Left" Click="OpenFolder" FontSize="14" ToolTip="{Binding Changes.Directory}"/>
-                </DockPanel>
+                        </WrapPanel>
+                    </WrapPanel>
+                </WrapPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                     <Button DockPanel.Dock="Right" FontSize="13" Content="Choose editor…" Click="ChooseEditor"/>
                     <Button DockPanel.Dock="Right" FontSize="13" Content="Open in editor" Click="OpenEditor" Margin="0,0,8,0"/>

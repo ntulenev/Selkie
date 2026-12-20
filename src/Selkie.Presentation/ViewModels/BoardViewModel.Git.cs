@@ -72,6 +72,6 @@ public sealed partial class BoardViewModel
     [ObservableProperty] public partial ReviewFile? CurrentFile { get; set; }
     [ObservableProperty] public partial IReadOnlyList<DiffRow> Lines { get; set; } = [];
     [ObservableProperty] public partial DiffRow? SelectedLine { get; set; }
-    public bool HasChanges => Changes != null;
+    public bool HasChanges => Changes is { Removed: false };
     private const int SHORT_SHA = 8;
 }

@@ -20,8 +20,13 @@ public sealed partial class GitWorkspace : IGitWorkspace
         if (!item.Isolated) throw new InvalidOperationException("Task is not isolated.");
         if (!Directory.Exists(path))
         {
-            if (item.BaseRevision != null) throw new DirectoryNotFoundException($"Restore the worktree at {path}.");
-            await Git(root, token, "worktree", "add", "-b", item.Branch, path, "HEAD");
+            if (item.BaseRevision == null)
+                await Git(root, token, "worktree", "add", "-b", item.Branch, path, "HEAD");
+            else
+            {
+                await MergedBranch(root, item, token);
+                await Git(root, token, "worktree", "add", path, item.Branch);
+            }
         }
         await Verify(project, item, token);
         var revision = item.BaseRevision ?? (await Git(path, token, "rev-parse", "HEAD")).Trim();
@@ -74,12 +79,20 @@ public sealed partial class GitWorkspace : IGitWorkspace
     public async Task<GitReview> GitAsync(Project project, WorkItem item, GitAction action, GitReview? expected,
         CancellationToken token)
     {
-        await Verify(project, item, token);
         var path = Location(project, item);
         var root = project.Path.Value;
+        if (item.ProjectId != project.Id) throw new ArgumentException("Wrong project.");
+        if (action == GitAction.Inspect && item.Isolated && item.BaseRevision != null && !Directory.Exists(path))
+        {
+            var revision = await MergedBranch(root, item, token);
+            return new GitReview(path, item.Branch, "", revision, "", "") { Removed = true };
+        }
+        await Verify(project, item, token);
         var snapshot = await Inspect();
         if (action == GitAction.Inspect) return snapshot;
-        if (!item.Isolated || item.Stage != Stage.Review || item.BaseRevision == null || !snapshot.Matches(expected))
+        var acceptedCleanup = item.Stage == Stage.Done && action == GitAction.Cleanup;
+        if (!item.Isolated || item.Stage != Stage.Review && !acceptedCleanup ||
+            item.BaseRevision == null || !snapshot.Matches(expected))
             throw new InvalidOperationException("Review the current changes again before continuing.");
         switch (action)
         {
@@ -94,6 +107,14 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 await Git(path, token, ["--literal-pathspecs", "add", "-A", "--", .. selected]);
                 await Git(path, token, ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
                 break;
+            case GitAction.Cleanup:
+                if (!snapshot.CanCleanup || expected?.CanCleanup != true ||
+                    (await Git(path, token, "status", "--porcelain", "--ignored", "--untracked-files=all")).Length != 0)
+                    throw new InvalidOperationException("Keep the worktree until merged and clean, including ignored files.");
+                if (await MergedBranch(root, item, token) != snapshot.Commit)
+                    throw new InvalidOperationException("The merged branch has changed. Refresh first.");
+                await Git(root, token, "worktree", "remove", "--", path);
+                return snapshot with { Removed = true, CanCleanup = false, Files = [], Diff = "" };
             case GitAction.CheckMerge:
             case GitAction.Merge:
                 if (snapshot.Target.Length == 0 ||
@@ -133,8 +154,21 @@ public sealed partial class GitWorkspace : IGitWorkspace
             var files = await ReadChanges(path, item.BaseRevision, token);
             var diff = string.Join("\n", files.Select(f => f.Patch));
             return new GitReview(path, branch, target, commit, targetCommit, status + "\n" + diff)
-                { Files = files };
+            {
+                Files = files,
+                CanCleanup = item.Isolated && target.Length != 0 && item.BaseRevision != commit &&
+                    status.Length == 0 && await ContainsRevision(root, commit, token)
+            };
         }
+    }
+
+    private static async Task<string> MergedBranch(string root, WorkItem item, CancellationToken token)
+    {
+        var tip = (await Git(root, token, "rev-parse", "--verify", $"refs/heads/{item.Branch}")).Trim();
+        if (item.BaseRevision == null || item.BaseRevision == tip || !await ContainsRevision(root, tip, token) ||
+            (await Git(root, token, "merge-base", tip, item.BaseRevision)).Trim() != item.BaseRevision)
+            throw new InvalidOperationException("Restore the original task worktree or merge its branch first.");
+        return tip;
     }
 
     /// <summary>
@@ -160,7 +194,9 @@ public sealed partial class GitWorkspace : IGitWorkspace
         var linked = (await Git(path, token, "rev-parse", "--path-format=absolute", "--git-common-dir")).Trim();
         var branch = (await Git(path, token, "branch", "--show-current")).Trim();
         var top = (await Git(path, token, "rev-parse", "--show-toplevel")).Trim();
-        if (!File.Exists(Path.Combine(path, ".git")) || new RepositoryPath(top) != new RepositoryPath(path)
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint) ||
+            File.GetAttributes(Path.GetDirectoryName(path)!).HasFlag(FileAttributes.ReparsePoint) ||
+            !File.Exists(Path.Combine(path, ".git")) || new RepositoryPath(top) != new RepositoryPath(path)
             || branch != item.Branch || new RepositoryPath(common) != new RepositoryPath(linked))
             throw new InvalidOperationException("The saved worktree or branch no longer matches this task.");
     }

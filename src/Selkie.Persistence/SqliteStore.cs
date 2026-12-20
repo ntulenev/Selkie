@@ -95,6 +95,13 @@ public sealed class SqliteStore : IBoardStore
             db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_Selkie_Retention ON Entry(At)");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 2");
         }
+        if (version < POLICY_VERSION)
+        {
+            const string columns = "SELECT name AS Value FROM pragma_table_info('Project')";
+            if (!db.Database.SqlQueryRaw<string>(columns).Contains(nameof(Project.Policy)))
+                db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN Policy TEXT NOT NULL DEFAULT '{{}}'");
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 3");
+        }
         transaction.Commit();
     }
 
@@ -221,6 +228,7 @@ public sealed class SqliteStore : IBoardStore
 
     private const int BASELINE_VERSION = 1;
     private const int LOG_INDEX_VERSION = 2;
-    internal const int SCHEMA_VERSION = LOG_INDEX_VERSION;
+    private const int POLICY_VERSION = 3;
+    internal const int SCHEMA_VERSION = POLICY_VERSION;
     private readonly DbContextOptions<BoardContext> _settings;
 }

@@ -42,6 +42,10 @@ public sealed partial class BoardEditor : ObservableObject
         FullAccess = _draftTask?.FullAccess ?? false;
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
+        var policy = _draftProject?.Policy ?? new ExecutionPolicy();
+        AccessIndex = (int)policy.Access;
+        RequireSandbox = policy.RequireSandbox;
+        Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
         VerifyTests = _draftProject?.VerifyTests ?? false;
         ReviewWithCodex = _draftProject?.ReviewWithCodex ?? false;
@@ -65,6 +69,10 @@ public sealed partial class BoardEditor : ObservableObject
         var root = new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {
+            Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
+            {
+                Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
+            },
             BranchPattern = BranchPattern.Trim(),
             Name = Title, Path = root, MaxConcurrency = max, UseWorktrees = UseWorktrees, Model = Picker.Model.Value,
             VerifyBuild = VerifyBuild, VerifyTests = VerifyTests, ReviewWithCodex = ReviewWithCodex,
@@ -144,6 +152,9 @@ public sealed partial class BoardEditor : ObservableObject
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }
     public bool EditingProject { get; }
+    public int AccessIndex { get; set; }
+    public bool RequireSandbox { get; set; }
+    public int Corrections { get; set; }
     public bool EditingTask { get; }
     [ObservableProperty] public partial Priority Priority { get; set; }
     [ObservableProperty] public partial string Title { get; set; } = "";

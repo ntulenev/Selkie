@@ -163,6 +163,22 @@
                                 </WrapPanel>
                                 <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"
                                           ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Maximum Codex access" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <ComboBox SelectedIndex="{Binding AccessIndex}" AutomationProperties.Name="Maximum Codex access">
+                                    <ComboBoxItem Content="Read-only"/>
+                                    <ComboBoxItem Content="Workspace with approvals"/>
+                                    <ComboBoxItem Content="Use task settings"/>
+                                </ComboBox>
+                                <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
+                                          IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Automatic fixes for standard tasks" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <ComboBox SelectedIndex="{Binding Corrections}" AutomationProperties.Name="Automatic fixes">
+                                    <ComboBoxItem Content="Off"/>
+                                    <ComboBoxItem Content="One additional turn"/>
+                                    <ComboBoxItem Content="Up to two additional turns"/>
+                                </ComboBox>
+                                <TextBlock Text="Failed build or test output is sent back to Codex. Extra turns use quota. Workflows keep their own budgets."
+                                           TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,6,0,8"/>
                             </StackPanel>
                             <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
                                     CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">

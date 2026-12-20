@@ -21,6 +21,10 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
         // Value converters retain the original SQLite TEXT keys and paths.
         builder.Entity<Project>().Property(p => p.Id)
             .HasConversion(id => id.Value, value => new ProjectId(value)).ValueGeneratedNever();
+        builder.Entity<Project>().Property(p => p.Policy).HasConversion(
+            policy => JsonSerializer.Serialize(policy, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<ExecutionPolicy>(json, JsonSerializerOptions.Default)
+                ?? MissingPolicy());
         builder.Entity<Project>().Property(p => p.Path)
             .HasConversion(path => path.Value, value => new RepositoryPath(value));
         builder.Entity<WorkItem>().Property(t => t.Workflow).HasConversion(
@@ -50,5 +54,6 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
         builder.Entity<WorkItem>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId);
         builder.Entity<Entry>().HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId);
     }
+    private static ExecutionPolicy MissingPolicy() => throw new JsonException("Invalid project policy.");
     private static Workflow MissingWorkflow() => throw new JsonException("Invalid stored workflow.");
 }

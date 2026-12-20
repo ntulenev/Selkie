@@ -48,6 +48,13 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
     public string StagePrompt { get; init; } = "";
     public string? StageThread { get; init; }
     public bool RequireVerdict { get; init; }
-    public bool ReadOnly => AnalysisOnly || Profile?.Access == ProfileAccess.ReadOnly;
-    public string? Conversation => Profile == null ? Item.ThreadId : StageThread;
+    public bool ReadOnly => AnalysisOnly || Project.Policy.Access == ProfileAccess.ReadOnly ||
+        Profile?.Access == ProfileAccess.ReadOnly;
+    public bool FullAccess => !ReadOnly && !Project.Policy.RequireSandbox &&
+        Project.Policy.Access == ProfileAccess.Task && Item.FullAccess &&
+        (Profile == null || Profile.Access == ProfileAccess.Task);
+    public bool Workspace => !ReadOnly && !FullAccess &&
+        (Profile != null || Project.Policy.Access == ProfileAccess.Workspace || Project.Policy.RequireSandbox ||
+            Project.Policy.Corrections > 0);
+    public string? Conversation => Profile == null ? StageThread ?? Item.ThreadId : StageThread;
 }

@@ -25,12 +25,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
     internal async Task<string> ExecuteAsync(CancellationToken token)
     {
         if (attempt.Item.Workflow is not { } flow)
-        {
-            var answer = await RunAsync(attempt, token);
-            await VerifyAsync(token);
-            if (attempt.Project.ReviewWithCodex) await ReviewAsync(answer, token);
-            return answer;
-        }
+            return await StandardAsync(token);
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromMinutes(flow.Minutes));

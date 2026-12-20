@@ -48,8 +48,8 @@ public sealed class StorageTests
             db.Open();
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA user_version";
-            Assert.Equal(2L, command.ExecuteScalar());
-            command.CommandText = "DROP INDEX IX_Selkie_History; PRAGMA user_version = 1";
+            Assert.Equal(3L, command.ExecuteScalar());
+            command.CommandText = "DROP INDEX IX_Selkie_History; ALTER TABLE Project DROP COLUMN Policy; PRAGMA user_version = 1";
             command.ExecuteNonQuery();
             _ = new SqliteStore(options);
             _ = new SqliteStore(options);
@@ -71,7 +71,8 @@ public sealed class StorageTests
         var folder = Directory.CreateTempSubdirectory();
         var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "test.db") });
         var store = new SqliteStore(options);
-        var project = new Project("Example", new RepositoryPath(folder.FullName));
+        var project = new Project("Example", new RepositoryPath(folder.FullName))
+            { Policy = new ExecutionPolicy { Corrections = 1, RequireSandbox = true } };
         var task = new WorkItem(project.Id, "Run").WithFullAccess(true).Start().Attach("thread").Complete("Ready");
         store.Save(project);
         store.Save([task], new Entry { WorkItemId = task.Id, Source = "agent", Text = "Ready" });

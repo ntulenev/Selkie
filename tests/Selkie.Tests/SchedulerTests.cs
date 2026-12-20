@@ -33,6 +33,21 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FailedPreflightBlocksBeforeSpendingATurn()
+    {
+        await _board.DisposeAsync();
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            new GitWorkspace(), new DotNetVerifier(), new BlockedEnvironment());
+        _agent.Run = (_, _) => throw new InvalidOperationException("Unexpected turn");
+        var item = NewTask("Preflight");
+        _board.Save(item);
+        _board.Start(item.Id);
+        var stopped = await WaitFor(t => t.Stage == Stage.Blocked);
+        Assert.Contains("Install Codex first.", stopped.Reason);
+        Assert.Null(stopped.ThreadId);
+    }
+
+    [Fact]
     public async Task RepeatedQuestionsRetainIdentityAndRejectStaleAnswers()
     {
         var item = NewTask("Two identical questions");

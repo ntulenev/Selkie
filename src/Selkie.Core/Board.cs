@@ -31,14 +31,18 @@ public sealed class Board : IBoard, IAsyncDisposable
     /// <param name="verifier">
     /// Host-side checks selected per project.
     /// </param>
+    /// <param name="probe">
+    /// Optional host preflight for interactive desktop sessions.
+    /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
-        IGitWorkspace git, IVerifier verifier)
+        IGitWorkspace git, IVerifier verifier, IEnvironmentProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(repositories);
         ArgumentNullException.ThrowIfNull(git);
+        _probe = probe;
         _git = git;
         ArgumentNullException.ThrowIfNull(verifier);
         _verifier = verifier;
@@ -453,6 +457,15 @@ public sealed class Board : IBoard, IAsyncDisposable
         try
         {
             token.ThrowIfCancellationRequested();
+            if (_probe != null)
+            {
+                var findings = await _probe.InspectAsync(project with { UseWorktrees = item.Isolated }, token);
+                foreach (var issue in findings.Where(f => f.Warning || f.Blocks))
+                    Record("Preflight", $"{issue.Name} · {issue.Detail}");
+                if (findings.FirstOrDefault(f => f.Blocks) is { } stop)
+                    throw new InvalidOperationException($"{stop.Name} · {stop.Detail}");
+                Record("Preflight", "Required environment checks passed.");
+            }
             if (!_repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
             if (dependencies.Length > 0)
                 await _git.CheckDependenciesAsync(project, item, dependencies, token);
@@ -577,6 +590,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     public bool Running { get { lock (_gate) return _running; } }
 
     private readonly HashSet<ProjectId> _gitBusy = [];
+    private readonly IEnvironmentProbe? _probe;
     private readonly IVerifier _verifier;
     private readonly IGitWorkspace _git;
     private readonly IRepositoryProbe _repositories;

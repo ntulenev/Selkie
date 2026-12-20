@@ -161,6 +161,7 @@ public partial class MainWindow : Window
             await board.DropCardAsync(source.Task, target.Task);
     }
 
+    internal Abstractions.IEnvironmentProbe? Probe { get; init; }
     internal Hosting.WorkspaceArchive? Archive { get; init; }
 
     private const double MIN_SIDE = 186;

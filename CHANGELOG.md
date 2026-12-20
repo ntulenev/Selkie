@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0](https://github.com/ntulenev/Selkie/tree/v0.6.0)
+
+- Attach images and UTF-8 files, recover drafts and reuse task templates.
+- Reorder TODO cards, search across projects, resize the inspector and archive completed work.
+- Persist model defaults for new projects, reader size and desktop notifications.
+
 ## [0.5.0](https://github.com/ntulenev/Selkie/tree/v0.5.0)
 
 - Continue an existing Codex thread from Review, reopen accepted work and read previous turns in a Markdown conversation.

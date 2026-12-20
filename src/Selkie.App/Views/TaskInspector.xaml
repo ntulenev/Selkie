@@ -1,0 +1,67 @@
+<UserControl x:Class="Selkie.App.Views.TaskInspector"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
+    <Grid Margin="6,18,6,18" Visibility="{Binding HasTask, Converter={StaticResource Visible}}" Height="306">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="11*"/>
+            <ColumnDefinition Width="10*"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel Margin="0,0,18,0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
+                <Button DockPanel.Dock="Right" Command="{Binding SelectCommand}" Content="✕" Padding="8,3"
+                        ToolTip="Close details"/>
+                <TextBlock Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                           FontSize="18" ToolTip="{Binding Selected.Title}"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,9,0,0">
+                <DockPanel Visibility="{Binding Asking, Converter={StaticResource Visible}}" Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Content="Send" Command="{Binding SendCommand}" Style="{StaticResource Primary}" Margin="7,0,0,0"/>
+                    <TextBox Text="{Binding Answer, UpdateSourceTrigger=PropertyChanged}" MaxHeight="64"/>
+                </DockPanel>
+                <WrapPanel>
+                    <Button Content="Approve" Command="{Binding ApproveCommand}"
+                            Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
+                    <Button Content="Decline" Command="{Binding DeclineCommand}"
+                            Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="Start" Command="{Binding RunCommand}"
+                            Visibility="{Binding Queued, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
+                    <Button Content="Retry" Command="{Binding RunCommand}"
+                            Visibility="{Binding Retryable, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
+                    <Button Content="New thread" Command="{Binding FreshCommand}"
+                            Visibility="{Binding Retryable, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="Mark done" Command="{Binding DoneCommand}"
+                            Visibility="{Binding Review, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
+                    <Button Content="Stop" Command="{Binding StopCommand}"
+                            Visibility="{Binding Active, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="↑" Command="{Binding UpCommand}"
+                            Visibility="{Binding Queued, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="↓" Command="{Binding DownCommand}"
+                            Visibility="{Binding Queued, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="Edit" Command="{Binding EditCommand}" CommandParameter="Edit"
+                            Visibility="{Binding Editable, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Content="Delete" Command="{Binding DeleteCommand}"
+                            Visibility="{Binding Deletable, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                </WrapPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="{Binding Selected.Block}" Foreground="#FFB887"
+                               FontWeight="SemiBold" Visibility="{Binding Blocked, Converter={StaticResource Visible}}"/>
+                    <TextBlock Text="{Binding Selected.Reason}" Foreground="{DynamicResource RequestText}"
+                               TextWrapping="Wrap" Visibility="{Binding Blocked, Converter={StaticResource Visible}}" Margin="0,3,6,10"/>
+                    <TextBlock Text="{Binding Execution}" Style="{StaticResource Caption}" Margin="0,0,0,9"/>
+                    <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
+                               Foreground="#C3D0E2" Margin="0,0,6,10"/>
+                    <TextBlock Text="{Binding Selected.Result}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Selected.ThreadId}" Style="{StaticResource Caption}"
+                               Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+        <DockPanel Grid.Column="1">
+            <TextBlock Text="EXECUTION LOG   /   UTC" DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,4,0,10"/>
+            <TextBox Text="{Binding History, Mode=OneWay}" FontFamily="Consolas" FontSize="13"
+                     IsReadOnly="True" TextChanged="FollowLog" Foreground="{DynamicResource ConsoleText}" Background="{DynamicResource ConsoleSurface}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

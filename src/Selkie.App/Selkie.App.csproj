@@ -9,7 +9,7 @@
     <ProjectReference Include="../Selkie.Core/Selkie.Core.csproj" />
     <ProjectReference Include="../Selkie.Persistence/Selkie.Persistence.csproj" />
     <ProjectReference Include="../Selkie.Codex/Selkie.Codex.csproj" />
-    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="../Selkie.Presentation/Selkie.Presentation.csproj" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>

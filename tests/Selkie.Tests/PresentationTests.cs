@@ -1,0 +1,92 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.Core;
+using Selkie.Models.Board;
+using Selkie.Persistence;
+using Selkie.Presentation.ViewModels;
+using Xunit;
+
+namespace Selkie.Tests;
+
+public sealed class PresentationTests
+{
+    [Fact]
+    public async Task ValidatesDraftAndDrivesApprovalThroughReviewAndDeletion()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var logs = new LoggerFactory();
+            var desktop = new TestDesktop { Folder = folder.FullName };
+            var agent = new FakeAgent
+            {
+                Run = async (attempt, _) =>
+                {
+                    attempt.Log("Text", "pending");
+                    var reply = await attempt.Ask(Block.Approval, "Apply change?");
+                    attempt.Log("Agent", reply.Text);
+                    return reply.Text;
+                }
+            };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+            {
+                FilePath = Path.Combine(folder.FullName, "board.db")
+            }));
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
+            var screen = new BoardViewModel(board, desktop);
+            Assert.True(screen.Welcome);
+            screen.EditCommand.Execute("Add");
+            screen.BrowseCommand.Execute(null);
+            screen.SaveCommand.Execute(null);
+            Assert.True(screen.Editing);
+            Assert.NotEmpty(screen.Editor.Error);
+            Assert.Empty(board.Projects());
+            File.WriteAllText(Path.Combine(folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
+            screen.SaveCommand.Execute(null);
+            Assert.False(screen.Editing);
+            Assert.True(screen.HasProject);
+
+            screen.EditCommand.Execute("New");
+            screen.Editor.Title = "Update";
+            screen.Editor.Priority = Priority.High;
+            screen.SaveCommand.Execute(null);
+            Assert.Equal(Priority.High, screen.Selected!.Priority);
+            screen.EditCommand.Execute("Edit");
+            screen.Editor.Title = "Unsaved";
+            screen.CancelCommand.Execute(null);
+            Assert.Equal("Update", screen.Selected.Title);
+
+            screen.RunCommand.Execute(null);
+            await WaitForAsync(screen, () => screen.Approval);
+            Assert.Contains("pending", screen.History);
+            Assert.False(screen.Editable);
+            screen.DeclineCommand.Execute(null);
+            await WaitForAsync(screen, () => screen.Review);
+            Assert.Equal("Decline", screen.Selected.Result);
+            Assert.DoesNotContain("pending", screen.History);
+            Assert.Contains("Apply change?", screen.History);
+            screen.DoneCommand.Execute(null);
+            Assert.Equal(Stage.Done, screen.Selected.Stage);
+            screen.DeleteCommand.Execute(null);
+            Assert.True(screen.HasTask);
+            desktop.Confirm = true;
+            screen.DeleteCommand.Execute(null);
+            Assert.False(screen.HasTask);
+            Assert.Empty(screen.History);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    private static async Task WaitForAsync(BoardViewModel screen, Func<bool> reached)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!reached())
+        {
+            await Task.Delay(10, timeout.Token);
+            screen.RefreshIfChanged();
+        }
+    }
+}

@@ -1,29 +1,30 @@
 using System.Windows;
-using System.Windows.Controls;
-using Selkie.App.ViewModels;
+using System.Windows.Threading;
+using Selkie.Presentation;
 
 namespace Selkie.App;
 
 /// <summary>
-/// Desktop shell and presentation-only scrolling behavior.
+/// Owns the board refresh timer for the lifetime of the WPF window.
 /// </summary>
 public partial class MainWindow : Window
 {
     /// <summary>
-    /// Attaches the live board to the desktop window.
+    /// Attaches the live workspace to its screen.
     /// </summary>
-    /// <param name="viewModel">
-    /// Board presentation state and commands.
+    /// <param name="screen">
+    /// Board commands and observable state.
     /// </param>
-    public MainWindow(BoardViewModel viewModel)
+    public MainWindow(IBoardScreen screen)
     {
+        ArgumentNullException.ThrowIfNull(screen);
         InitializeComponent();
-        DataContext = viewModel;
+        DataContext = screen;
+        _timer.Tick += (_, _) => screen.RefreshIfChanged();
+        Loaded += (_, _) => _timer.Start();
+        Closed += (_, _) => _timer.Stop();
     }
 
-    private void FollowLog(object sender, TextChangedEventArgs e)
-    {
-        var box = (TextBox)sender;
-        if (!box.IsKeyboardFocusWithin) box.ScrollToEnd();
-    }
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(350);
+    private readonly DispatcherTimer _timer = new() { Interval = RefreshInterval };
 }

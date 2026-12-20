@@ -1,20 +1,15 @@
-using System.IO;
-using System.Text;
-using System.Windows;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 
-namespace Selkie.App.ViewModels;
+namespace Selkie.Presentation.ViewModels;
 
 /// <summary>
 /// Coordinates selection, editor drafts and live board updates on the dispatcher.
 /// </summary>
-public sealed partial class BoardViewModel : ObservableObject, IDisposable
+public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 {
     /// <summary>
     /// Loads the first repository and starts observing changes.
@@ -22,24 +17,22 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     /// <param name="board">
     /// Shared scheduler and board.
     /// </param>
-    public BoardViewModel(IBoard board)
+    /// <param name="desktop">
+    /// Native interactions for this workspace.
+    /// </param>
+    public BoardViewModel(IBoard board, IDesktopActions desktop)
     {
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(desktop);
         this.board = board;
+        _desktop = desktop;
         Projects = board.Projects();
         if (Projects.Count > 0) Choose(Projects[0]);
         else Refresh();
-        timer.Tick += Tick;
-        timer.Start();
     }
 
     /// <inheritdoc/>
-    public void Dispose()
-    {
-        timer.Stop();
-        timer.Tick -= Tick;
-    }
-
-    private void Tick(object? sender, EventArgs e)
+    public void RefreshIfChanged()
     {
         if (revision != board.Revision) Guard(Refresh);
     }
@@ -47,7 +40,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     private void Guard(Action action)
     {
         try { action(); }
-        catch (Exception error) { MessageBox.Show(error.GetBaseException().Message, "Selkie"); }
+        catch (Exception error) { _desktop.ReportError(error.GetBaseException().Message); }
     }
 
     private void Refresh()
@@ -71,7 +64,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
                 Names[(int)stage], Colors[(int)stage], tasks.Where(t => t.Stage == stage)
                     .Select(t => new Card(t, t.Id == selection)).ToArray())).ToArray();
         }
-        History = selected == null ? "" : Transcript(board.History(selected.Id));
+        History = _transcript.Read(board, selected?.Id);
         HasProject = Project != null;
         Welcome = !HasProject;
         HasTask = selected != null;
@@ -80,7 +73,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
         Approval = selected?.Block == Block.Approval;
         Blocked = selected?.Stage == Stage.Blocked;
         Active = Asking || Approval || selected?.Stage == Stage.InProgress;
-        Editable = !Active && (Queued || Blocked);
+        Editable = selected?.CanRun == true;
         Deletable = HasTask && !Active;
         Retryable = Blocked && !Active;
         Review = selected?.Stage == Stage.Review;
@@ -90,24 +83,6 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
 
     private static string Default(string value, string inherited, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value : string.IsNullOrWhiteSpace(inherited) ? fallback : inherited;
-
-    private static string Transcript(IReadOnlyList<Entry> history)
-    {
-        var text = new StringBuilder();
-        var pending = new StringBuilder();
-        foreach (var e in history)
-        {
-            if (e.Source is "Text" or "Output")
-            {
-                pending.Append(e.Text);
-                continue;
-            }
-            if (e.Source is "Agent" or "Command") pending.Clear();
-            if (e.Source == "Board" && e.Text == "Started") text.AppendLine($"── Attempt {e.Attempt} ──");
-            text.AppendLine($"{e.At:HH:mm:ss}  {e.Source}   {e.Text}");
-        }
-        return text.Append(pending).ToString();
-    }
 
     [RelayCommand]
     private void Choose(Project project)
@@ -128,65 +103,61 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Toggle() => Guard(() => { board.Schedule(!board.Running); Refresh(); });
 
-    [RelayCommand]
-    private void Act(string action) => Guard(() =>
+    private void Apply(Action<WorkItem> action) => Guard(() =>
     {
-        if (Selected is not { } item) return;
-        switch (action)
-        {
-            case "Up": board.Move(item.Id, true); break;
-            case "Down": board.Move(item.Id, false); break;
-            case "Run": board.Start(item.Id); break;
-            case "Fresh": board.Start(item.Id, fresh: true); break;
-            case "Stop": board.Stop(item.Id); break;
-            case "Send": board.Respond(item, HumanReply.Answer(Answer)); break;
-            case "Approve":
-            case "Decline": board.Respond(item, HumanReply.Decide(action == "Approve")); break;
-            case "Done": board.Accept(item.Id); break;
-            case "Delete":
-                if (MessageBox.Show($"Delete “{item.Title}” and its history?", "Delete task",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
-                {
-                    board.Delete(item.Id);
-                    selection = null;
-                }
-                break;
-        }
+        if (Selected == null) return;
+        action(Selected);
         Refresh();
+    });
+
+    [RelayCommand]
+    private void Up() => Apply(item => board.Move(item.Id, true));
+
+    [RelayCommand]
+    private void Down() => Apply(item => board.Move(item.Id, false));
+
+    [RelayCommand]
+    private void Run() => Apply(item => board.Start(item.Id));
+
+    [RelayCommand]
+    private void Fresh() => Apply(item => board.Start(item.Id, fresh: true));
+
+    [RelayCommand]
+    private void Stop() => Apply(item => board.Stop(item.Id));
+
+    [RelayCommand]
+    private void Send() => Apply(item => board.Respond(item, HumanReply.Answer(Answer)));
+
+    [RelayCommand]
+    private void Approve() => Apply(item => board.Respond(item, HumanReply.Decide(true)));
+
+    [RelayCommand]
+    private void Decline() => Apply(item => board.Respond(item, HumanReply.Decide(false)));
+
+    [RelayCommand]
+    private void Done() => Apply(item => board.Accept(item.Id));
+
+    [RelayCommand]
+    private void Delete() => Apply(item =>
+    {
+        if (!_desktop.ConfirmDeletion(item.Title)) return;
+        board.Delete(item.Id);
+        selection = null;
     });
 
     [RelayCommand]
     private void Edit(string mode)
     {
-        EditingProject = mode is "Add" or "Settings";
-        EditingTask = !EditingProject;
-        draftProject = mode == "Settings" ? Project : null;
-        draftTask = mode == "Edit" ? Selected : null;
-        Heading = mode switch
-        {
-            "Settings" => "Project settings", "Add" => "Add project",
-            "Edit" => "Edit task", _ => "New task"
-        };
-        Label = EditingProject ? "Project name" : "Task title";
-        Title = draftProject?.Name ?? draftTask?.Title ?? "";
-        Description = draftTask?.Description ?? "";
-        Path = draftProject?.Path.Value ?? "";
-        Limit = (draftProject?.MaxConcurrency ?? 1).ToString();
-        Model = draftProject?.Model ?? draftTask?.Model ?? "";
-        Effort = draftProject?.Effort ?? draftTask?.Effort ?? "";
-        Instructions = draftProject?.Instructions ?? draftTask?.Instructions ?? "";
-        Priority = draftTask?.Priority ?? Priority.Normal;
-        Error = "";
+        Editor = new BoardEditor(mode, Project, Selected);
         Editing = true;
     }
 
     [RelayCommand]
     private void Browse()
     {
-        var dialog = new OpenFolderDialog { Title = "Select repository root" };
-        if (dialog.ShowDialog() != true) return;
-        Path = dialog.FolderName;
-        if (string.IsNullOrWhiteSpace(Title)) Title = new DirectoryInfo(Path).Name;
+        if (_desktop.PickRepository() is not { } path) return;
+        Editor.Path = path;
+        if (string.IsNullOrWhiteSpace(Editor.Title)) Editor.Title = Path.GetFileName(path);
     }
 
     [RelayCommand]
@@ -197,38 +168,32 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(Title)) throw new ArgumentException($"{Label} is required.");
-            if (EditingProject)
+            if (string.IsNullOrWhiteSpace(Editor.Title))
+                throw new ArgumentException($"{Editor.Label} is required.");
+            if (Editor.EditingProject)
             {
-                if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
-                var root = new RepositoryPath(Path);
-                var project = (draftProject ?? new Project(Title, root)) with
-                {
-                    Name = Title, Path = root, MaxConcurrency = max, Model = Model.Trim(),
-                    Effort = Effort.Trim(), Instructions = Instructions
-                };
+                var project = Editor.ProjectDraft();
                 board.Save(project);
                 Projects = board.Projects();
                 Choose(Projects.Single(p => p.Id == project.Id));
             }
             else
             {
-                var item = (draftTask ?? new WorkItem(Project!.Id, Title))
-                    .Edit(Title, Description, Priority, Model, Effort, Instructions);
+                var item = Editor.TaskDraft(Project!.Id);
                 board.Save(item);
                 Select(item);
             }
             Editing = false;
         }
-        catch (Exception e) { Error = e.GetBaseException().Message; }
+        catch (Exception e) { Editor.Error = e.GetBaseException().Message; }
     }
 
+    [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null);
     private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
     [ObservableProperty] public partial string Execution { get; set; } = "";
     [ObservableProperty] public partial Project? Project { get; set; }
     [ObservableProperty] public partial WorkItem? Selected { get; set; }
-    [ObservableProperty] public partial Priority Priority { get; set; }
     [ObservableProperty] public partial Lane[] Lanes { get; set; } = [];
     [ObservableProperty] public partial bool HasProject { get; set; }
     [ObservableProperty] public partial bool Welcome { get; set; }
@@ -244,30 +209,14 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool Review { get; set; }
     [ObservableProperty] public partial bool Running { get; set; }
     [ObservableProperty] public partial bool Editing { get; set; }
-    [ObservableProperty] public partial bool EditingProject { get; set; }
-    [ObservableProperty] public partial bool EditingTask { get; set; }
     [ObservableProperty] public partial string Summary { get; set; } = "";
     [ObservableProperty] public partial string History { get; set; } = "";
     [ObservableProperty] public partial string Answer { get; set; } = "";
-    [ObservableProperty] public partial string Title { get; set; } = "";
-    [ObservableProperty] public partial string Path { get; set; } = "";
-    [ObservableProperty] public partial string Description { get; set; } = "";
-    [ObservableProperty] public partial string Model { get; set; } = "";
-    [ObservableProperty] public partial string Effort { get; set; } = "";
-    [ObservableProperty] public partial string Instructions { get; set; } = "";
-    [ObservableProperty] public partial string Heading { get; set; } = "";
-    [ObservableProperty] public partial string Label { get; set; } = "";
-    [ObservableProperty] public partial string Limit { get; set; } = "";
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    public Priority[] Priorities { get; } = Enum.GetValues<Priority>();
-
     private static readonly string[] Names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
     private static readonly string[] Colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(350);
-    private readonly DispatcherTimer timer = new() { Interval = RefreshInterval };
     private readonly IBoard board;
-    private Project? draftProject;
-    private WorkItem? draftTask;
+    private readonly IDesktopActions _desktop;
+    private readonly Transcript _transcript = new();
     private IReadOnlyList<WorkItem> previous = [];
     private WorkItemId? selection;
     private WorkItemId? shown;

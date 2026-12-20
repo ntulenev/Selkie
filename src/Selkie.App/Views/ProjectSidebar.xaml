@@ -1,0 +1,42 @@
+<UserControl x:Class="Selkie.App.Views.ProjectSidebar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
+    <DockPanel Background="{DynamicResource Sidebar}">
+        <Image Source="/Selkie.App;component/Assets/selkie.png" DockPanel.Dock="Top" Width="208" Margin="0,-9,0,0"
+               RenderOptions.BitmapScalingMode="HighQuality"/>
+        <StackPanel DockPanel.Dock="Bottom" Margin="14">
+            <Button Content="Project settings" Command="{Binding EditCommand}" CommandParameter="Settings"
+                    IsEnabled="{Binding HasProject}" Margin="0,0,0,12"/>
+            <TextBlock Text="Local workspace" Style="{StaticResource Caption}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="20,2,14,14">
+            <Button DockPanel.Dock="Right" Content="＋" Padding="7,2" ToolTip="Add project"
+                    Command="{Binding EditCommand}" CommandParameter="Add"/>
+            <TextBlock Text="PROJECTS" VerticalAlignment="Center" Style="{StaticResource Caption}"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Sidebar}" Margin="12,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button HorizontalContentAlignment="Stretch" ToolTip="{Binding Project.Path}"
+                                Margin="0,0,0,6" CommandParameter="{Binding Project}"
+                                Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Selected}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource SelectedProject}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="{Binding Project.Name}" TextTrimming="CharacterEllipsis"/>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

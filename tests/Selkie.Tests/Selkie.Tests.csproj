@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Selkie.Presentation/Selkie.Presentation.csproj" />
     <ProjectReference Include="../../src/Selkie.Core/Selkie.Core.csproj" />
     <ProjectReference Include="../../src/Selkie.Persistence/Selkie.Persistence.csproj" />
     <ProjectReference Include="../../src/Selkie.Codex/Selkie.Codex.csproj" />

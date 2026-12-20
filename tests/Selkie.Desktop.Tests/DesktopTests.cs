@@ -215,6 +215,17 @@ public sealed class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            Assert.NotNull(window.Icon);
+            using var trayIcon = DesktopTray.LoadIcon();
+            Assert.True(trayIcon.Width >= 16);
+            var appIcon = Application.GetResourceStream(
+                new Uri("/Selkie.App;component/Assets/selkie.ico", UriKind.Relative));
+            using (var stream = appIcon.Stream)
+            {
+                var decoder = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                Assert.Equal(new[] { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 },
+                    decoder.Frames.Select(f => f.PixelWidth));
+            }
             var version = typeof(MainWindow).Assembly.GetName().Version!;
             Assert.Equal($"v{version.Major}.{version.Minor}.{version.Build}", window.VersionLabel.Text);
             Render(window, "welcome");

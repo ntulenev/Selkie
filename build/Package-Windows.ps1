@@ -22,7 +22,8 @@ if ((Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$version.0") { thr
 $probe = Start-Process -FilePath $exe -ArgumentList '--verify-package' -Wait -WindowStyle Hidden -PassThru
 if ($probe.ExitCode -ne 0) { throw 'Packaged application initialization failed.' }
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $publish 'LICENSE.txt')
-& $tool pack --packId Selkie --packTitle Selkie --packAuthors ntulenev --packVersion $version --packDir $publish --runtime win-x64 --mainExe Selkie.App.exe --outputDir $OutputPath
+$icon = Join-Path $root 'assets/selkie.ico'
+& $tool pack --icon $icon --packId Selkie --packTitle Selkie --packAuthors ntulenev --packVersion $version --packDir $publish --runtime win-x64 --mainExe Selkie.App.exe --outputDir $OutputPath
 if ($LASTEXITCODE) { throw 'Velopack failed.' }
 $files = Get-ChildItem -LiteralPath $OutputPath -File | Where-Object Name -ne 'SHA256SUMS.txt'
 foreach ($pattern in '*Setup.exe', '*Portable.zip', '*-full.nupkg', 'releases.win.json') {

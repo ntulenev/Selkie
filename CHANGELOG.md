@@ -3,6 +3,7 @@
 ## [4.0.0](https://github.com/ntulenev/Selkie/tree/v4.0.0)
 
 - Connect local launch, browser acceptance, feedback and delivery in the prototype workspace.
+- Show a dedicated Selkie icon in the taskbar, notification area, executable and Windows distribution.
 
 ## [3.9.0](https://github.com/ntulenev/Selkie/tree/v3.9.0)
 

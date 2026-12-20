@@ -47,6 +47,7 @@ internal static class Composition
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();
+        services.AddSingleton<IAttachmentStore, AttachmentStore>();
         services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();
         services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();

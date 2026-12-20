@@ -37,16 +37,23 @@ internal sealed class WorkspaceArchive
         {
             var database = Path.Combine(temp.FullName, DATABASE);
             DatabaseSnapshot.Copy(_board, database);
+            var settings = Path.Combine(temp.FullName, SETTINGS);
+            File.Copy(_settings, settings);
             var zipped = Path.Combine(temp.FullName, "backup.zip");
             using (var zip = ZipFile.Open(zipped, ZipArchiveMode.Create))
             {
                 zip.CreateEntryFromFile(database, DATABASE);
-                zip.CreateEntryFromFile(_settings, SETTINGS);
+                zip.CreateEntryFromFile(settings, SETTINGS);
                 if (Directory.Exists(_screens))
                 {
                     RequireRegular(_screens);
+                    var library = WorkspaceLibrary.ReadValidated(settings);
+                    var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = database }));
+                    var ideas = store.Projects().SelectMany(project => store.Ideas(project.Id));
+                    var keep = Presentation.AttachmentReferences.Paths(library, store.Tasks(), ideas);
                     foreach (var file in Directory.EnumerateFiles(_screens, "Screenshot-*.png"))
                     {
+                        if (!keep.Contains(file)) continue;
                         RequireRegular(file);
                         zip.CreateEntryFromFile(file, Path.GetFileName(file));
                     }

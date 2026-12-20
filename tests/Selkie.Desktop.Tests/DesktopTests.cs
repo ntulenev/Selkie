@@ -77,7 +77,7 @@ public sealed class DesktopTests
             var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
             using var journal = new DiagnosticJournal(options);
             var service = new WorkspaceArchive(options, journal);
-            var library = new WorkspaceLibrary(options);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
             library.Data.RetentionDays = 30;
             library.Save();
             var store = new SqliteStore(options);
@@ -103,7 +103,7 @@ public sealed class DesktopTests
             service.ApplyPending();
             Assert.False(service.Pending);
             Assert.Equal(task.Workflow, Assert.Single(store.Tasks()).Workflow);
-            Assert.Equal(30, new WorkspaceLibrary(options).Data.RetentionDays);
+            Assert.Equal(30, new WorkspaceLibrary(options, new AttachmentStore(options)).Data.RetentionDays);
             Assert.Single(folder.GetFiles("before-restore-*.zip"));
         }
         finally { folder.Delete(true); }
@@ -202,7 +202,7 @@ public sealed class DesktopTests
             new GitWorkspace(), new DotNetVerifier());
         var settings = Options.Create(new StorageOptions { FilePath = Path.Combine(directory.FullName, "sample.db") });
         File.WriteAllText(Path.ChangeExtension(settings.Value.FilePath, ".workspace.json"), "{bad");
-        var library = new WorkspaceLibrary(settings);
+        var library = new WorkspaceLibrary(settings, new AttachmentStore(settings));
         Assert.Single(directory.GetFiles("*.invalid"));
         var screen = new BoardViewModel(board, sample, sample, library, sample);
         var window = new MainWindow(screen)
@@ -259,7 +259,7 @@ public sealed class DesktopTests
             Assert.False(agents.Save());
             agents.Flow.Turns = "12";
             Assert.True(agents.Save(), agents.Error);
-            Assert.Equal("Custom", new WorkspaceLibrary(settings).Data.Agents.Workflows.Last().Developer.Name);
+            Assert.Equal("Custom", new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.Agents.Workflows.Last().Developer.Name);
             dialog.Close();
             var designer = new DesignerWindow(window, screen)
             {
@@ -276,7 +276,7 @@ public sealed class DesktopTests
             var draft = screen.Design();
             draft.Name = "Independent copy";
             draft.Save(true);
-            Assert.Equal(draft.Snapshot(), new WorkspaceLibrary(settings).Data.VisualWorkflows.Last());
+            Assert.Equal(draft.Snapshot(), new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.VisualWorkflows.Last());
             draft.Remove(draft.Nodes.First().Id);
             Assert.Throws<ArgumentException>(() => draft.Save(false));
             draft.Delete();
@@ -289,7 +289,7 @@ public sealed class DesktopTests
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
             handle.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(40, 0, false)
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
-            Assert.Equal(width + 40, new WorkspaceLibrary(settings).Data.SidebarWidth);
+            Assert.Equal(width + 40, new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.SidebarWidth);
             var settingsMenu = side.Settings.ContextMenu!;
             side.Settings.OpenMenu();
             Assert.True(settingsMenu.IsOpen);
@@ -394,7 +394,7 @@ public sealed class DesktopTests
             screen.Editor.TemplateName = "Sample";
             screen.SaveTemplateCommand.Execute(null);
             screen.RefreshIfChanged();
-            var recovered = new WorkspaceLibrary(settings);
+            var recovered = new WorkspaceLibrary(settings, new AttachmentStore(settings));
             Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
             screen.KeepDraftCommand.Execute(null);
             screen.EditCommand.Execute("New");
@@ -510,7 +510,7 @@ public sealed class DesktopTests
             Assert.False(inspector.Details.IsVisible);
             Click(window, "Pin log");
             Render(window, "pinned-log");
-            Assert.True(new WorkspaceLibrary(settings).Data.LogPinned);
+            Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LogPinned);
             Assert.True(inspector.SummaryPanel.IsVisible);
             Assert.True(inspector.LogPanel.IsVisible);
             CheckReaders(window, screen);
@@ -518,7 +518,7 @@ public sealed class DesktopTests
             Click(window, "Unpin log");
             window.UpdateLayout();
             Assert.False(inspector.LogPanel.IsVisible);
-            Assert.False(new WorkspaceLibrary(settings).Data.LogPinned);
+            Assert.False(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LogPinned);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
             Click(window, "Reopen");
@@ -564,7 +564,7 @@ public sealed class DesktopTests
             screen.EditCommand.Execute("Defaults");
             screen.Editor.LargeText = true;
             screen.SaveCommand.Execute(null);
-            Assert.True(new WorkspaceLibrary(settings).Data.LargeText);
+            Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LargeText);
             var savedContext = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             var originalProject = screen.Project!;
@@ -692,7 +692,7 @@ public sealed class DesktopTests
         screen.SelectedLine = screen.Lines.First(row => row.Right == 22);
         screen.NoteText = "Check that duplicate addresses are rejected.";
         screen.AddNoteCommand.Execute(null);
-        Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings).Data.ReviewNotes).Line);
+        Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes).Line);
         Render(reader, "diff");
         var sides = Descendants(reader).OfType<ComboBox>().Single(c => c.IsVisible);
         Assert.Contains(Descendants(sides).OfType<TextBlock>(), t => t.Text == "After");
@@ -708,7 +708,7 @@ public sealed class DesktopTests
         draft.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("CustomerStore.cs:22", screen.Feedback);
         screen.RemoveNoteCommand.Execute(Assert.Single(screen.Notes));
-        Assert.Empty(new WorkspaceLibrary(settings).Data.ReviewNotes);
+        Assert.Empty(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes);
         screen.Selected = original;
         screen.Changes = null;
     }

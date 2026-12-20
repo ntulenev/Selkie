@@ -17,9 +17,14 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     /// <param name="storage">
     /// Validated local board location.
     /// </param>
-    public WorkspaceLibrary(IOptions<StorageOptions> storage)
+    /// <param name="attachments">
+    /// Managed image storage for this workspace.
+    /// </param>
+    public WorkspaceLibrary(IOptions<StorageOptions> storage, Abstractions.IAttachmentStore attachments)
     {
         ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(attachments);
+        Attachments = attachments;
         _path = Path.ChangeExtension(storage.Value.FilePath, ".workspace.json");
         Data = new WorkspaceData();
         if (!File.Exists(_path)) return;
@@ -50,7 +55,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
         File.Move(temporary, _path, true);
     }
 
-    public string ScreenshotFolder => Path.ChangeExtension(_path, "screenshots");
+    public Abstractions.IAttachmentStore Attachments { get; }
     public WorkspaceData Data { get; }
 
     private static readonly JsonSerializerOptions _reader = new() { RespectNullableAnnotations = true };

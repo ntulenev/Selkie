@@ -1,2 +1,83 @@
+<p align="center">
+  <img src="assets/selkie.png" width="260" alt="Selkie — AI orchestration">
+</p>
+
 # Selkie
-Lightweight orchestrator for autonomous AI coding agents
+
+Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
+
+**Experimental MVP · v0.1.0** · [MIT license](LICENSE)
+
+![Selkie desktop showing five sample tasks and the execution log](assets/board.png)
+
+## Run on Windows
+
+Install the .NET 10 SDK, Git and a native Codex CLI executable with [App Server](https://developers.openai.com/codex/app-server/) support. The desktop app uses your existing Codex login. It needs no separate API key or backend service.
+
+```powershell
+codex --version
+codex login status
+dotnet restore
+dotnet run --project src/Selkie.App
+```
+
+If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your installation only exposes a PowerShell or npm wrapper, set `$env:SELKIE_CODEX` to the full path of the native `codex.exe` before launching Selkie.
+
+## First board
+
+1. Choose **Add project** and browse to the root of a local Git checkout. Set a model, reasoning effort and instructions if needed. Blank model and effort use the CLI defaults.
+2. Choose **New task**. Enter the goal and acceptance criteria, then set the priority. Task model and effort override project defaults. Both sets of instructions are included.
+3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
+4. Choose **Start scheduler** to dispatch work across all projects. One task runs at a time in each project. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
+5. Select a card for its transcript. **Blocked** can mean a question, approval, failed turn, technical problem or interruption. Answer or explicitly approve or decline live requests. A waiting task holds the project slot.
+6. Use **Stop** to interrupt an attempt. **Retry** resumes its saved thread where available. **New thread** retries without the old conversation. Neither action reverts repository changes.
+7. Successful turns enter **Review**. Check the response, local diff and tests, then choose **Mark done**. The scheduler can continue while earlier results await review.
+
+## Data and execution
+
+The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores projects, tasks, thread IDs, attempts, requests, replies and logs in SQLite. The scheduler starts paused. After a restart, abandoned attempts appear as interrupted and can be retried. Deleting a task deletes its local history. Codex maintains its own session data separately.
+
+Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt, requests user review and preserves the configured sandbox and approval policy. Selkie never grants a request automatically. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
+
+Tasks operate directly on the working tree. Selkie does not run Git commit, merge or push steps. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
+
+## Architecture
+
+| Project | Responsibility |
+| --- | --- |
+| Selkie.App | WPF views, CommunityToolkit.Mvvm commands, DI, options and logging |
+| Selkie.Models | Project defaults, work items, lifecycle states and history |
+| Selkie.Abstractions | Coding agent and board storage contracts |
+| Selkie.Core | Priority ordering, serialized transitions, cancellation and recovery |
+| Selkie.Codex | JSON-RPC over stdio, thread start and resume, events and human responses |
+| Selkie.Persistence | EF Core SQLite mappings and transactional history |
+| Selkie.Tests | Scheduler, restart, protocol and opt-in live tests |
+| Selkie.Analyzers | Build checks for documentation, field order, loggers, configuration and numeric literals |
+
+## Verify
+
+```powershell
+dotnet build -c Release
+dotnet test tests/Selkie.Tests -c Release --no-build
+./build/Verify-Rules.ps1
+```
+
+The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
+
+To run the optional live smoke test, sign in to Codex first. It uses two real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process.
+
+```powershell
+$env:SELKIE_LIVE = '1'
+try {
+    dotnet test tests/Selkie.Tests --filter FullyQualifiedName~CodexSmokeTests
+} finally {
+    Remove-Item Env:SELKIE_LIVE
+}
+```
+
+## Current limits
+
+- Windows desktop, one local user and one active task per project. Projects can run concurrently. No worktree isolation, dependency graph or hosted scheduler.
+- Human interaction uses structured App Server requests. Plain text questions in a completed message appear in Review. Only command, file-change and permission approvals plus non-secret tool questions are handled.
+- The SQLite schema uses first-run creation. Back up the database while the app is closed before changing versions. No automatic migrations or log pruning yet.
+- Review uses the transcript and your local Git tools. There is no built-in diff editor, automatic release or source-control integration.

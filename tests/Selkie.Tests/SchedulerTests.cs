@@ -13,10 +13,10 @@ public sealed class SchedulerTests : IAsyncLifetime
 {
     public Task InitializeAsync()
     {
-        folder.CreateSubdirectory(".git");
+        File.WriteAllText(Path.Combine(folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
         project = new Project("Local", new RepositoryPath(folder.FullName));
         store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "db") }));
-        board = new Board(store, agent, logs.CreateLogger<Board>());
+        board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
         board.Save(project);
         return Task.CompletedTask;
     }
@@ -38,8 +38,8 @@ public sealed class SchedulerTests : IAsyncLifetime
             if (attempt.Item.Title == "4")
             {
                 attempt.Thread("saved");
-                Assert.Equal("Yes", await attempt.Ask(Block.Question, "Proceed?"));
-                Assert.Equal(Board.Decline, await attempt.Ask(Block.Approval, "Write?"));
+                Assert.Equal(HumanReply.Answer("Yes"), await attempt.Ask(Block.Question, "Proceed?"));
+                Assert.Equal(HumanReply.Decide(false), await attempt.Ask(Block.Approval, "Write?"));
             }
             attempt.Log("Agent", "Working");
             return "Ready";
@@ -52,10 +52,11 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => board.Start(Items()[0].Id));
         Assert.Throws<InvalidOperationException>(() => board.Delete(prompt.Id));
         board.Schedule(false);
-        board.Respond(prompt, "Yes");
+        board.Respond(prompt, HumanReply.Answer("Yes"));
         var approval = await WaitFor(t => t.Block == Block.Approval);
-        Assert.Throws<InvalidOperationException>(() => board.Respond(prompt, "Yes"));
-        board.Respond(approval, Board.Decline);
+        Assert.Throws<InvalidOperationException>(() => board.Respond(prompt, HumanReply.Answer("Yes")));
+        Assert.Throws<ArgumentException>(() => board.Respond(approval, HumanReply.Answer("Approve")));
+        board.Respond(approval, HumanReply.Decide(false));
         var first = await WaitFor(t => t.Stage == Stage.Review);
         Assert.Single(order);
         Assert.Equal("saved", first.ThreadId);
@@ -74,7 +75,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         agent.Run = async (a, _) =>
         {
             a.Thread("old");
-            return await a.Ask(Block.Question, "Continue?");
+            return (await a.Ask(Block.Question, "Continue?")).Text;
         };
         var task = NewTask("Resume");
         board.Save(task);
@@ -94,7 +95,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         store.Save([NewTask("crash").Start().Attach("persisted")]);
         await board.DisposeAsync();
-        board = new Board(store, agent, logs.CreateLogger<Board>());
+        board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
         var recovered = Assert.Single(Items());
         Assert.Equal(Block.Interrupted, recovered.Block);
         agent.Run = (_, _) => throw new TurnFailedException("failed");
@@ -109,10 +110,10 @@ public sealed class SchedulerTests : IAsyncLifetime
     public async Task IsolatesRepositoriesAndRecoversAbandonedApprovals()
     {
         var other = folder.CreateSubdirectory("other");
-        other.CreateSubdirectory(".git");
+        File.WriteAllText(Path.Combine(other.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
         var second = new Project("Other", new RepositoryPath(other.FullName));
         board.Save(second);
-        agent.Run = (a, _) => a.Ask(Block.Approval, "Allow command?");
+        agent.Run = async (a, _) => (await a.Ask(Block.Approval, "Allow command?")).Text;
         board.Save(NewTask("Waiting"));
         board.Save(new WorkItem(second.Id, "Other repo"));
         board.Schedule(true);
@@ -125,9 +126,9 @@ public sealed class SchedulerTests : IAsyncLifetime
 
         // Simulate a process crash after a request was persisted but before a response.
         store.Save([prompt]);
-        board = new Board(store, agent, logs.CreateLogger<Board>());
+        board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
         Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
-        Assert.Throws<InvalidOperationException>(() => board.Respond(prompt, Board.Approve));
+        Assert.Throws<InvalidOperationException>(() => board.Respond(prompt, HumanReply.Decide(true)));
     }
 
     [Fact]
@@ -145,7 +146,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     private WorkItem NewTask(string title) => new(project.Id, title);
-    private WorkItem[] Items() => board.Tasks(project.Id);
+    private IReadOnlyList<WorkItem> Items() => board.Tasks(project.Id);
 
     private async Task<WorkItem> WaitFor(Func<WorkItem, bool> condition)
     {

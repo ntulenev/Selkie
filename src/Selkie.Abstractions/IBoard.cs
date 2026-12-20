@@ -1,0 +1,118 @@
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+
+namespace Selkie.Abstractions;
+
+/// <summary>
+/// Application operations available to desktop clients without storage or agent access.
+/// </summary>
+public interface IBoard
+{
+    long Revision { get; }
+    bool Running { get; }
+
+    /// <summary>
+    /// Returns a stable snapshot ordered for the sidebar.
+    /// </summary>
+    IReadOnlyList<Project> Projects();
+
+    /// <summary>
+    /// Returns the current queue followed by other board columns.
+    /// </summary>
+    /// <param name="project">
+    /// Selected project.
+    /// </param>
+    IReadOnlyList<WorkItem> Tasks(ProjectId project);
+
+    /// <summary>
+    /// Loads the selected transcript on demand.
+    /// </summary>
+    /// <param name="id">
+    /// Task identifier.
+    /// </param>
+    /// <param name="after">
+    /// Last event already observed, or zero to read from the beginning.
+    /// </param>
+    IReadOnlyList<Entry> History(WorkItemId id, long after = 0);
+
+    /// <summary>
+    /// Validates the worktree and saves its execution defaults.
+    /// </summary>
+    /// <param name="project">
+    /// Proposed settings.
+    /// </param>
+    void Save(Project project);
+
+    /// <summary>
+    /// Adds a queued task or edits only the user-owned fields of an inactive task.
+    /// </summary>
+    /// <param name="draft">
+    /// Task identity and editable values.
+    /// </param>
+    void Save(WorkItem draft);
+
+    /// <summary>
+    /// Swaps adjacent tasks of equal priority.
+    /// </summary>
+    /// <param name="id">
+    /// Queued task.
+    /// </param>
+    /// <param name="up">
+    /// Move toward the front of the queue.
+    /// </param>
+    void Move(WorkItemId id, bool up);
+
+    /// <summary>
+    /// Deletes an inactive task and its transcript.
+    /// </summary>
+    /// <param name="id">
+    /// Task to remove.
+    /// </param>
+    void Delete(WorkItemId id);
+
+    /// <summary>
+    /// Records the user's acceptance of successful work.
+    /// </summary>
+    /// <param name="id">
+    /// Task awaiting review.
+    /// </param>
+    void Accept(WorkItemId id);
+
+    /// <summary>
+    /// Controls automatic dispatch without interrupting existing work.
+    /// </summary>
+    /// <param name="enabled">
+    /// Whether queued tasks may start automatically.
+    /// </param>
+    void Schedule(bool enabled);
+
+    /// <summary>
+    /// Starts a specific queued task or retries a stopped attempt.
+    /// </summary>
+    /// <param name="id">
+    /// Task to run immediately.
+    /// </param>
+    /// <param name="fresh">
+    /// Discard a broken thread reference and start a new session.
+    /// </param>
+    void Start(WorkItemId id, bool fresh = false);
+
+    /// <summary>
+    /// Cancels a running or waiting attempt.
+    /// </summary>
+    /// <param name="id">
+    /// Active task.
+    /// </param>
+    void Stop(WorkItemId id);
+
+    /// <summary>
+    /// Responds to the displayed prompt only, including explicit one-time approval decisions.
+    /// </summary>
+    /// <param name="prompt">
+    /// Snapshot that the user reviewed.
+    /// </param>
+    /// <param name="answer">
+    /// Question answer or approval decision.
+    /// </param>
+    void Respond(WorkItem prompt, HumanReply answer);
+}

@@ -22,4 +22,4 @@ namespace Selkie.Abstractions;
 /// Suspends execution until the user responds or cancels.
 /// </param>
 public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thread,
-    Action<string, string> Log, Func<Block, string, Task<string>> Ask);
+    Action<string, string> Log, Func<Block, string, Task<HumanReply>> Ask);

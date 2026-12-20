@@ -34,7 +34,8 @@ public sealed class ProtocolTests
             (kind, _) =>
             {
                 requests.Add(kind);
-                return Task.FromResult(kind == Block.Approval ? answer : "blue");
+                return Task.FromResult(kind == Block.Approval
+                    ? HumanReply.Decide(answer == "Approve") : HumanReply.Answer("blue"));
             });
         var protocol = new Protocol(attempt, input, output);
         Assert.Equal("OK", await protocol.RunAsync(CancellationToken.None));

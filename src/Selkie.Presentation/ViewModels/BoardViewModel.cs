@@ -247,11 +247,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             var action = Enum.Parse<GitAction>(operation);
             GitStatus = "Checking repository…";
-            var snapshot = await _board.GitAsync(item, action, Changes, token);
+            var expected = action == GitAction.CommitSelected && Changes != null
+                ? Changes with { SelectedPaths = SelectedPaths() } : Changes;
+            var snapshot = await _board.GitAsync(item, action, expected, token);
             if (!ReferenceEquals(item, Selected)) return;
             Changes = snapshot;
             GitStatus = item.Isolated
-                ? $"{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit}"
+                ? $"{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit[..SHORT_SHA]}"
                 : $"Shared checkout   ·   {snapshot.Branch}   ·   All local changes since HEAD";
         }
         catch (Exception error)

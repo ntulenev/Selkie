@@ -59,7 +59,7 @@ public sealed class MarkdownText : RichTextBox
                         catch (System.Runtime.InteropServices.COMException) { copy.Content = "Retry copy"; }
                     };
                     blocks.Add(new BlockUIContainer(copy));
-                    Highlight(paragraph.Inlines, snippet);
+                    Highlight(this, paragraph.Inlines, snippet);
                     break;
                 case ListBlock items:
                     var list = new System.Windows.Documents.List
@@ -123,7 +123,7 @@ public sealed class MarkdownText : RichTextBox
         }
     }
 
-    private void Highlight(InlineCollection target, string text)
+    internal static void Highlight(FrameworkElement view, InlineCollection target, string text)
     {
         if (text.Length > MAX_HIGHLIGHT)
         {
@@ -136,7 +136,7 @@ public sealed class MarkdownText : RichTextBox
             if (match.Index > offset) target.Add(new Run(text[offset..match.Index]));
             var brush = match.Groups["comment"].Success ? "Muted" :
                 match.Groups["literal"].Success ? "RequestText" : "Accent";
-            target.Add(new Run(match.Value) { Foreground = (Brush)FindResource(brush) });
+            target.Add(new Run(match.Value) { Foreground = (Brush)view.FindResource(brush) });
             offset = match.Index + match.Length;
         }
         if (offset < text.Length) target.Add(new Run(text[offset..]));

@@ -13,6 +13,13 @@ internal static class LocalReference
         var path = Uri.UnescapeDataString(reference.Split('#')[0]);
         path = Regex.Replace(path, @":\d+(:\d+)?$", "");
         if (path is ['/', _, ':', ..]) path = path[1..];
+        var file = ResolveFile(checkout, path);
+        if (new FileInfo(file).Length > MAX_PREVIEW) throw new IOException(INVALID);
+        return file;
+    }
+
+    internal static string ResolveFile(string checkout, string path)
+    {
         if (path.Replace('/', '\\').StartsWith(@"\\", StringComparison.Ordinal) ||
             checkout.StartsWith(@"\\", StringComparison.Ordinal)) throw new IOException(INVALID);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(checkout));
@@ -24,7 +31,7 @@ internal static class LocalReference
             throw new IOException(INVALID);
         for (string? part = file; part != null; part = Path.GetDirectoryName(part))
             if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0) throw new IOException(INVALID);
-        if (!File.Exists(file) || new FileInfo(file).Length > MAX_PREVIEW) throw new IOException(INVALID);
+        if (!File.Exists(file)) throw new IOException("This file is no longer in the checkout.");
         return file;
     }
 

@@ -30,6 +30,11 @@ public sealed class DesktopTests
             var file = Path.Combine(root.FullName, "a b.cs");
             File.WriteAllText(file, "sample");
             Assert.Equal(file, LocalReference.Resolve(root.FullName, "a%20b.cs#L12"));
+            Assert.Throws<InvalidOperationException>(() => ExternalEditor.Validate(file));
+            Assert.Throws<InvalidOperationException>(() => ExternalEditor.Validate("Code.exe"));
+            var literal = Path.Combine(root.FullName, "a#2.cs");
+            File.WriteAllText(literal, "literal");
+            Assert.Equal(literal, LocalReference.ResolveFile(root.FullName, "a#2.cs"));
             Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, "../file.txt"));
             Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, @"\\host\share\file.txt"));
             Assert.Throws<IOException>(() => LocalReference.Resolve(root.FullName, "a b.cs:stream"));

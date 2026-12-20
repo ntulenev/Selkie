@@ -41,7 +41,9 @@ internal static class Composition
         services.AddSingleton<ICheckProvider>(p => p.GetRequiredService<IVerifier>());
         services.AddSingleton<IPullRequestProvider, PullRequests>();
         services.AddSingleton<ICredentialStore, WindowsCredentials>();
-        services.AddSingleton<IGitWorkspace, GitWorkspace>();
+        services.AddSingleton<GitWorkspace>();
+        services.AddSingleton<IGitWorkspace>(p => p.GetRequiredService<GitWorkspace>());
+        services.AddSingleton<IGitHistory>(p => p.GetRequiredService<GitWorkspace>());
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();

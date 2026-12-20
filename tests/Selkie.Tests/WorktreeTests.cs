@@ -13,6 +13,60 @@ namespace Selkie.Tests;
 
 public sealed class WorktreeTests
 {
+    [Fact]
+    public async Task GitTimelineReadsMergeParentsTagRenameAndUntrackedFilesInPages()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-graph-");
+        try
+        {
+            var root = folder.FullName;
+            var path = new RepositoryPath(root);
+            var git = new GitWorkspace();
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Assert.Empty((await git.TimelineAsync(path, true, 0, 10, default)).Commits);
+            File.WriteAllText(Path.Combine(root, "before.txt"), "initial value");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "First");
+            Git(root, "switch", "-c", "feature/demo");
+            Git(root, "mv", "before.txt", "[demo] rates.txt");
+            Git(root, "commit", "-m", "Rename");
+            Git(root, "switch", "main");
+            File.WriteAllText(Path.Combine(root, "other.txt"), "another");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "Other change");
+            Git(root, "merge", "--no-ff", "feature/demo", "-m", "Merge feature");
+            Git(root, "tag", "v1.0.0");
+            File.WriteAllText(Path.Combine(root, "pending.txt"), "untracked");
+            var first = await git.TimelineAsync(path, false, 0, 2, default);
+            Assert.True(first.More);
+            Assert.Equal(2, first.Commits.Length);
+            var merge = first.Commits.First();
+            Assert.Equal(2, merge.Parents.Length);
+            Assert.Contains("v1.0.0", merge.References);
+            Assert.Contains("main", first.Checkout);
+            Assert.Contains("pending.txt", Assert.Single(first.Pending));
+            var rename = Assert.Single(await git.FilesAsync(path, merge, default));
+            Assert.Equal("before.txt", rename.Previous);
+            Assert.Equal("[demo] rates.txt", rename.Path);
+            Assert.Contains("rename to", await git.PatchAsync(path, merge, rename, default));
+            var second = await git.TimelineAsync(path, false, 2, 2, default);
+            Assert.False(second.More);
+            var initial = second.Commits.Last();
+            Assert.Empty(initial.Parents);
+            var added = Assert.Single(await git.FilesAsync(path, initial, default));
+            Assert.Contains("+initial value", await git.PatchAsync(path, initial, added, default));
+            await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));
+            Assert.True(File.Exists(Path.Combine(root, "pending.txt")));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

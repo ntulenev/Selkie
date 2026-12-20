@@ -70,7 +70,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _unread.RemoveWhere(id => !current.ContainsKey(id));
         foreach (var (id, alert) in current)
         {
-            if (_alerts.TryGetValue(id, out var previous) && ReferenceEquals(previous.Item, alert.Item)) continue;
+            if (_alerts.TryGetValue(id, out var previous) &&
+                previous.Item.Attempt == alert.Item.Attempt && previous.Item.Block == alert.Item.Block &&
+                previous.Item.Reason == alert.Item.Reason && previous.Item.Stage == alert.Item.Stage) continue;
             if (!_initialized && !alert.Item.AwaitingInput) continue;
             _unread.Add(id);
             if (_initialized) Attention?.Invoke(alert);
@@ -366,6 +368,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         if (Project == null || GenerateCommand.IsRunning) return;
         try
         {
+            if (Proposal.Length == 0) throw new ArgumentException("Generate a proposal first.");
             var tasks = new List<WorkItem>();
             foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks));
             _board.EnqueuePlan(tasks);

@@ -7,7 +7,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Plan with Codex" FontSize="23" FontWeight="SemiBold"/>
                 <TextBlock DockPanel.Dock="Top" Text="Describe the goal and constraints. Generation uses a read-only Codex turn."
                            Foreground="{StaticResource Muted}" Margin="0,6,0,12"/>
-                <TextBox DockPanel.Dock="Top" Height="128" AcceptsReturn="True" AutomationProperties.Name="Requirements"
+                <TextBox DockPanel.Dock="Top" Height="100" AcceptsReturn="True" AutomationProperties.Name="Requirements"
                          Text="{Binding Goal, UpdateSourceTrigger=PropertyChanged}"/>
                 <DockPanel DockPanel.Dock="Top" Margin="0,12">
                     <Button Content="Generate tasks" Command="{Binding GenerateCommand}" VerticalAlignment="Center"/>
@@ -31,7 +31,7 @@
                                         <StackPanel>
                                             <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"/>
                                             <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                                                     AcceptsReturn="True" MinHeight="64" MaxHeight="160" Margin="0,6"/>
+                                                     AcceptsReturn="True" MinHeight="48" MaxHeight="160" Margin="0,6"/>
                                             <UniformGrid Rows="1">
                                                 <StackPanel Margin="0,0,8,0">
                                                     <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,0,0,4"/>

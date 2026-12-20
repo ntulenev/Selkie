@@ -6,7 +6,7 @@ using Selkie.Presentation.ViewModels;
 namespace Selkie.App.Views;
 
 /// <summary>
-/// Shows a live, read-only view of the selected task without changing the board window.
+/// Presents task details, conversation, review actions and logs without losing the board selection.
 /// </summary>
 public partial class TaskReader : Window
 {
@@ -49,8 +49,15 @@ public partial class TaskReader : Window
         if (DataContext is not BoardViewModel { Changes: { } changes } ||
             !System.IO.Directory.Exists(changes.Directory))
             return;
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(changes.Directory)
-            { UseShellExecute = true })?.Dispose();
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(changes.Directory)
+                { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            MessageBox.Show(this, error.Message, "Open folder");
+        }
     }
 
     private void FollowConversation(object sender, ScrollChangedEventArgs e)

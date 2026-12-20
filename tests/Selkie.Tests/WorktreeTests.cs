@@ -20,6 +20,9 @@ public sealed class WorktreeTests
         {
             var root = folder.CreateSubdirectory("with spaces").FullName;
             Git(root, "init", "-b", "main");
+            var remote = folder.CreateSubdirectory("origin.git").FullName;
+            Git(remote, "init", "--bare");
+            Git(root, "remote", "add", "origin", remote);
             Git(root, "config", "user.name", "Selkie Test");
             Git(root, "config", "user.email", "test@example.invalid");
             File.WriteAllText(Path.Combine(root, "base.txt"), "base");
@@ -70,6 +73,14 @@ public sealed class WorktreeTests
             var committed = await board.GitAsync(next, GitAction.Commit, diff, timeout.Token);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 board.GitAsync(next, GitAction.Merge, diff, timeout.Token));
+            var dirty = Path.Combine(root, "pending.txt");
+            File.WriteAllText(dirty, "unrelated");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.GitAsync(next, GitAction.Merge, committed, timeout.Token));
+            Assert.Equal("unrelated", File.ReadAllText(dirty));
+            File.Delete(dirty);
+            await board.GitAsync(next, GitAction.Push, committed, timeout.Token);
+            Git(remote, "rev-parse", "--verify", next.Branch);
             await board.GitAsync(next, GitAction.Merge, committed, timeout.Token);
             Assert.Equal(next.Title, File.ReadAllText(Path.Combine(root, "base.txt")));
             Assert.Equal("added", File.ReadAllText(Path.Combine(root, "added.txt")));

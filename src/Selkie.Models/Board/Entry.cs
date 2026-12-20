@@ -5,6 +5,7 @@ namespace Selkie.Models.Board;
 /// </summary>
 public sealed class Entry
 {
+    public EventContext? Context { get; init; }
     public long Id { get; init; }
     public required WorkItemId WorkItemId { get; init; }
     public int Attempt { get; init; }

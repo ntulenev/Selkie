@@ -45,7 +45,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void RefreshIfChanged()
     {
         if (Editing && Editor.EditingTask) SaveDraft();
-        if (_revision != _board.Revision) Guard(Refresh);
+        if (_transcript.Loading || _revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
     }
 
@@ -597,6 +597,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];
     [ObservableProperty] public partial bool ShowArchived { get; set; }
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
+    public AttemptHistory Attempts => _transcript.Attempts;
     public IEnumerable<Entry> Conversation => _transcript.Conversation;
     [ObservableProperty] public partial bool CanContinue { get; set; }
     [ObservableProperty] public partial bool Accepted { get; set; }

@@ -38,5 +38,7 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
             (_, _) => throw new InvalidOperationException("Interactive requests are unavailable during analysis."))
             { ReadOnly = true };
 
+    public Action<string, string, EventContext>? Progress { get; init; }
+
     public bool ReadOnly { get; private init; }
 }

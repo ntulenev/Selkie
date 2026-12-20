@@ -49,7 +49,8 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <RadioButton x:Name="DetailsTab" Content="Task details"/>
                     <RadioButton x:Name="ChatTab" Content="Conversation"/>
-                    <RadioButton x:Name="ChangesTab" Content="Changes" Command="{Binding GitCommand}" CommandParameter="Inspect"/>
+                    <RadioButton x:Name="TimelineTab" Content="History"/>
+                    <RadioButton x:Name="ChangesTab" Content="Current changes" Command="{Binding GitCommand}" CommandParameter="Inspect"/>
                     <RadioButton x:Name="LogTab" Content="Execution log · UTC"/>
                 </StackPanel>
                 <TextBlock Text="{Binding Selected.Title}" FontSize="20" FontWeight="SemiBold"
@@ -127,6 +128,49 @@
                         </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+            </DockPanel>
+            <DockPanel Margin="28,20" MaxWidth="1140" DataContext="{Binding Attempts}"
+                       Visibility="{Binding IsChecked, ElementName=TimelineTab, Converter={StaticResource Visible}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <ComboBox ItemsSource="{Binding Attempts}" SelectedItem="{Binding Selected}" Width="160"
+                              DisplayMemberPath="Label" AutomationProperties.Name="Attempt"/>
+                    <TextBlock Text="{Binding Selected.Duration}" Margin="16,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource Muted}"/>
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <RadioButton x:Name="EventsMode" Content="Timeline" IsChecked="True"/>
+                        <RadioButton x:Name="MessagesMode" Content="Messages"/>
+                        <RadioButton Content="Raw log"/>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         HorizontalContentAlignment="Stretch" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.Style>
+                        <Style TargetType="ListBox">
+                            <Setter Property="ItemsSource" Value="{Binding Selected.Log}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=EventsMode}" Value="True">
+                                    <Setter Property="ItemsSource" Value="{Binding Selected.Timeline}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=MessagesMode}" Value="True">
+                                    <Setter Property="ItemsSource" Value="{Binding Selected.Messages}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.Style>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource LaneSurface}" Padding="16,12" CornerRadius="8" Margin="0,3">
+                                <DockPanel>
+                                    <TextBlock Width="98" Text="{Binding At, StringFormat={}{0:HH:mm:ss}}"
+                                               Foreground="{StaticResource Muted}" FontFamily="Consolas"/>
+                                    <TextBlock Width="120" Text="{Binding Source}" Foreground="{StaticResource Accent}"/>
+                                    <TextBox Style="{StaticResource Paragraph}" Margin="0" Padding="0" MaxHeight="310"
+                                             VerticalScrollBarVisibility="Auto" Text="{Binding Text, Mode=OneWay}"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
             <DockPanel Margin="24" Visibility="{Binding IsChecked, ElementName=ChangesTab, Converter={StaticResource Visible}}">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">

@@ -59,6 +59,9 @@ public sealed class SqliteStore : IBoardStore
             updates.Add("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
         if (!workitem.Contains(nameof(WorkItem.Dependencies)))
             updates.Add("ALTER TABLE WorkItem ADD COLUMN Dependencies TEXT NOT NULL DEFAULT '[]'");
+        const string events = "SELECT name AS Value FROM pragma_table_info('Entry')";
+        if (!db.Database.SqlQueryRaw<string>(events).ToHashSet().Contains(nameof(Entry.Context)))
+            updates.Add("ALTER TABLE Entry ADD COLUMN Context TEXT");
         if (updates.Count == 0) return;
 
         // SQLite's backup API includes committed WAL contents even when the main file is not checkpointed.
@@ -94,10 +97,11 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0)
+    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue)
     {
         using var db = new BoardContext(_settings);
-        return db.Set<Entry>().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id).ToArray();
+        return db.Set<Entry>().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id)
+            .Take(limit).ToArray();
     }
 
     /// <inheritdoc/>

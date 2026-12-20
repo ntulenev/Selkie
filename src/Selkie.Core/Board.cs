@@ -68,7 +68,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0) => _store.History(id, after);
+    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue) =>
+        _store.History(id, after, limit);
 
     /// <inheritdoc/>
     public void Save(Project project)
@@ -434,6 +435,17 @@ public sealed class Board : IBoard, IAsyncDisposable
                     }
                 }
             }
+            void Record(string source, string text, EventContext? context = null)
+            {
+                lock (_gate)
+                {
+                    RequireCurrent(id, session);
+                    _store.Save([], Event(_items[id], source, text, context));
+                    if (source == "Agent") session.LastMessage = text;
+                    _revision++;
+                }
+            }
+
             var attempt = new Attempt(project, item, thread =>
             {
                 lock (_gate)
@@ -441,16 +453,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                     RequireCurrent(id, session);
                     Commit(_items[id].Attach(thread), $"Thread {thread}");
                 }
-            }, (source, text) =>
-            {
-                lock (_gate)
-                {
-                    RequireCurrent(id, session);
-                    _store.Save([], Event(_items[id], source, text));
-                    if (source == "Agent") session.LastMessage = text;
-                    _revision++;
-                }
-            }, (kind, message) =>
+            }, (source, text) => Record(source, text), (kind, message) =>
             {
                 lock (_gate)
                 {
@@ -459,7 +462,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                     Commit(waiting, message, "Request");
                     return session.WaitAsync();
                 }
-            });
+            }) { Progress = Record };
             result = await _agent.ExecuteAsync(attempt, token);
             token.ThrowIfCancellationRequested();
             if (session.Waiting) throw new InvalidOperationException("The agent left an open request.");
@@ -530,8 +533,8 @@ public sealed class Board : IBoard, IAsyncDisposable
         _revision++;
     }
 
-    private static Entry Event(WorkItem item, string source, string text) =>
-        new() { WorkItemId = item.Id, Attempt = item.Attempt, Source = source, Text = text };
+    private static Entry Event(WorkItem item, string source, string text, EventContext? context = null) =>
+        new() { WorkItemId = item.Id, Attempt = item.Attempt, Source = source, Text = text, Context = context };
 
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }

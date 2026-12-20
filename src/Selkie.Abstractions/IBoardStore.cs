@@ -27,7 +27,10 @@ public interface IBoardStore
     /// <param name="after">
     /// Exclusive event cursor.
     /// </param>
-    IReadOnlyList<Entry> History(WorkItemId id, long after = 0);
+    /// <param name="limit">
+    /// Maximum number of events to return.
+    /// </param>
+    IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue);
 
     /// <summary>
     /// Registers a repository or updates its defaults.

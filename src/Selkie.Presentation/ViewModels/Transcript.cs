@@ -11,6 +11,9 @@ internal sealed class Transcript
 {
     internal System.Collections.ObjectModel.ObservableCollection<Entry> Conversation { get; } = [];
 
+    internal AttemptHistory Attempts { get; } = new();
+    internal bool Loading { get; private set; }
+
     internal DateTime? LastActivity { get; private set; }
     internal string Activity { get; private set; } = "";
 
@@ -21,6 +24,8 @@ internal sealed class Transcript
             _current = id;
             _cursor = 0;
             Conversation.Clear();
+            Attempts.Clear();
+            Loading = false;
             LastActivity = null;
             Activity = "";
             _committed.Clear();
@@ -29,10 +34,12 @@ internal sealed class Transcript
             _snapshot = "";
         }
         if (id == null) return "";
-        var entries = board.History(id, _cursor);
+        var entries = board.History(id, _cursor, PAGE_SIZE);
+        Loading = entries.Count == PAGE_SIZE;
         if (entries.Count == 0) return _snapshot;
         foreach (var entry in entries)
         {
+            Attempts.Append(entry);
             if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Conversation.Add(entry);
             if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
@@ -74,6 +81,7 @@ internal sealed class Transcript
         return _snapshot;
     }
 
+    private const int PAGE_SIZE = 256;
     private readonly StringBuilder _committed = new();
     private readonly StringBuilder _message = new();
     private readonly StringBuilder _output = new();

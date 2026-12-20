@@ -8,6 +8,13 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class EditorOverlay : UserControl
 {
+    private void OpenData(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (System.Windows.Window.GetWindow(this) is MainWindow { Archive: { } archive } owner &&
+            DataContext is BoardViewModel board)
+            new DataWindow(owner, board, archive).ShowDialog();
+    }
+
     /// <summary>
     /// Loads the view resources and bindings.
     /// </summary>

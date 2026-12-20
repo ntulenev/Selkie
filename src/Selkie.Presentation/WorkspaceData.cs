@@ -25,6 +25,7 @@ public sealed class WorkspaceData
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }
+    public int RetentionDays { get; set; }
     public bool Chime { get; set; }
     public bool MinimizeToTray { get; set; }
 }

@@ -33,10 +33,22 @@ public partial class App : Application
             TaskScheduler.UnobservedTaskException += RecordTask;
             _journal.Record("App", "Starting");
             _provider.GetRequiredService<IStartupValidator>().Validate();
+            var archive = _provider.GetRequiredService<WorkspaceArchive>();
+            if (archive.Pending)
+            {
+                try { await Task.Run(archive.ApplyPending); }
+                catch (Exception error)
+                {
+                    MessageBox.Show(error.GetBaseException().Message, "Selkie restore failed");
+                }
+            }
             await Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
             var library = _provider.GetRequiredService<IWorkspaceLibrary>();
+            _retention.Tick += async (_, _) => await PruneAsync(library);
+            _retention.Start();
+            _ = PruneAsync(library);
             var updates = _provider.GetRequiredService<DesktopUpdates>();
             _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(), library, updates);
             if (library.Data.AutomaticUpdates) _ = updates.CheckAsync(interactive: false);
@@ -47,6 +59,18 @@ public partial class App : Application
             MessageBox.Show(error.GetBaseException().Message, "Selkie startup failed");
             Shutdown(1);
         }
+    }
+
+    private async Task PruneAsync(IWorkspaceLibrary library)
+    {
+        var days = library.Data.RetentionDays;
+        if (days <= 0) return;
+        try
+        {
+            var store = _provider!.GetRequiredService<Persistence.SqliteStore>();
+            await Task.Run(() => store.Prune(DateTime.UtcNow.AddDays(-days)));
+        }
+        catch (Exception error) { _journal?.Record("Retention", "Warning", error); }
     }
 
     private void RecordFatal(object sender, UnhandledExceptionEventArgs args) =>
@@ -65,12 +89,15 @@ public partial class App : Application
         DispatcherUnhandledException -= RecordDispatcher;
         TaskScheduler.UnobservedTaskException -= RecordTask;
         _journal?.Record("App", "Exiting");
+        _retention.Stop();
         _tray?.Dispose();
         if (_provider != null) Task.Run(async () => await _provider.DisposeAsync()).GetAwaiter().GetResult();
         _instance?.Dispose();
         base.OnExit(e);
     }
 
+    private readonly System.Windows.Threading.DispatcherTimer _retention = new()
+        { Interval = TimeSpan.FromDays(1) };
     private DiagnosticJournal? _journal;
     private DesktopTray? _tray;
     private Mutex? _instance;

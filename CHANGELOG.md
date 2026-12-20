@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.9.0](https://github.com/ntulenev/Selkie/tree/v2.9.0)
+
+- Bound recovery reads, avoid full queue scans at capacity and keep advisory reviews out of automatic delivery.
+
 ## [2.8.0](https://github.com/ntulenev/Selkie/tree/v2.8.0)
 
 - Offer a read-only board CLI, REST and MCP tools, provider tool inventory and local verification presets.

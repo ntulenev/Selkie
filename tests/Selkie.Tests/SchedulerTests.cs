@@ -33,6 +33,40 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LargeQueueRetainsDependenciesAcrossRepeatedRestarts()
+    {
+        const int size = 1000;
+        var cards = Enumerable.Range(1, size).Select(i => NewTask($"Card {i}")).ToArray();
+        for (var i = 1; i < cards.Length; i++)
+            cards[i] = cards[i].WithDependencies([cards[i - 1].Id.Value]);
+        _board.EnqueuePlan(cards);
+        Assert.Equal(size, _board.Snapshot().Count);
+        for (var cycle = 0; cycle < 3; cycle++)
+        {
+            await _board.DisposeAsync();
+            _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                new GitWorkspace(), new DotNetVerifier());
+            Assert.Equal(cards[^2].Id.Value, Items().Last().Dependencies.Single());
+            Assert.Throws<InvalidOperationException>(() => _board.Start(cards[^1].Id));
+            Assert.Empty(_store.Checkpoints(cards[^1].Id, 1));
+        }
+    }
+
+    [Fact]
+    public void DeliveryCannotBypassAnIndependentReview()
+    {
+        var policy = new ExecutionPolicy
+        {
+            AutoMerge = true, AutoCommit = true, RequireTests = true, FastForwardOnly = true, TargetBranch = "main"
+        };
+        var project = _project with
+        {
+            Policy = policy, ReviewWithCodex = true, VerifyBuild = true, VerifyTests = true, UseWorktrees = true
+        };
+        Assert.Throws<ArgumentException>(() => _board.Save(project));
+    }
+
+    [Fact]
     public void ImportedPluginCannotSetHostCommands()
     {
         Assert.Throws<ArgumentException>(() => new ExecutionPolicy { CheckPreset = 5 }.Validate());

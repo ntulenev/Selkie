@@ -533,13 +533,16 @@ public sealed class Board : IBoard, IAsyncDisposable
         if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
         foreach (var project in _projects.Values)
         {
-            if (project.QueuePaused) continue;
+            if (project.QueuePaused || _gitBusy.Contains(project.Id)) continue;
+            var slots = project.MaxConcurrency - _active.Keys.Count(id => _items[id].ProjectId == project.Id);
+            if (slots <= 0) continue;
             var tasks = Tasks(project.Id);
             if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
             foreach (var next in tasks.Where(t => t.Stage == Stage.Todo && Ready(t)))
             {
                 if (Busy(next)) continue;
                 Launch(next);
+                if (--slots == 0) break;
             }
         }
     }
@@ -547,7 +550,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     private void Launch(WorkItem item, bool fresh = false)
     {
         var project = _projects[item.ProjectId];
-        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board", !fresh && item.Stage == Stage.Blocked);
+        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board",
+            !fresh && item.Stage == Stage.Blocked);
     }
 
     private void BeginAttempt(WorkItem started, string message, string source, bool resume = false)
@@ -677,8 +681,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                 session.Fingerprint = () => _git.FingerprintAsync(project.Path, token);
                 if (session.Resume)
                 {
-                    var previous = _store.History(id).Where(entry => entry.Attempt == item.Attempt - 1 &&
-                        entry.Context?.CheckpointKey != null).Select(entry => entry.Context!).ToArray();
+                    var previous = _store.Checkpoints(id, item.Attempt - 1);
                     if (previous.LastOrDefault()?.Checkout is { } saved && saved == await session.Fingerprint())
                         session.Completed = new(previous);
                 }
@@ -697,7 +700,8 @@ public sealed class Board : IBoard, IAsyncDisposable
                 {
                     var updated = await _git.GitAsync(sourceProject, ready, GitAction.Commit, snapshot, token);
                     Record("Delivery", $"Created local commit {updated.Commit}.");
-                    if (sourceProject.Policy.AutoMerge && !item.FullAccess && updated.TargetCommit == item.BaseRevision &&
+                    if (sourceProject.Policy.AutoMerge && !sourceProject.ReviewWithCodex && !item.FullAccess &&
+                        updated.TargetCommit == item.BaseRevision &&
                         updated.Files.Count == snapshot.Files.Count && updated.Files.Count <= AUTO_FILES &&
                         updated.Diff.Length <= AUTO_SIZE && updated.Files.All(f => !f.Pending && f.UnderSource &&
                             snapshot.Files.Any(s => s.Path == f.Path && s.Patch == f.Patch)))

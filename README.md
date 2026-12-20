@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.8.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.9.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.8.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.9.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -236,7 +236,7 @@ Choose a card and open **Project tools → Project context preview** to see the 
 
 Project settings can restrict the merge and release branch and require fast-forward merges. Optional **Auto-commit tracked source edits** requires isolated worktrees, build and test. It applies only to first attempts in new worktrees with an unchanged branch tip, and only if all changes are modifications of tracked text source files of supported types. New files, deletions and mixed changes require manual review. Local Git hooks may run. Review the diff before merging.
 
-**Automatic merge** is for trusted projects only. Configure one isolated worker, build and test with required results, auto-commit, a target branch, fast-forward only and no review hold. Only first attempts without Full access qualify. The target must still be at the original base and the committed patches must match the pending snapshot. The limit is five source files under `src/` and 32,000 diff characters. New files require separate opt-in. The policy cannot establish semantic safety. Keep it off for sensitive work.
+**Automatic merge** is for trusted projects only. Configure one isolated worker, build and test with required results, auto-commit, a target branch, fast-forward only and no review hold or independent advisory review. Only first attempts without Full access qualify. The target must still be at the original base and the committed patches must match the pending snapshot. The limit is five source files under `src/` and 32,000 diff characters. New files require separate opt-in. The policy cannot establish semantic safety. Keep it off for sensitive work.
 
 Selkie rechecks the project after merging. Failure pauses the project and leaves the task in Review. Inspect the logged revision and suggested revert command before resuming. Optional cleanup leaves worktrees containing untracked or ignored artifacts in place. No remote write occurs.
 

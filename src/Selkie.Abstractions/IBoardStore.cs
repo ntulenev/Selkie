@@ -9,6 +9,17 @@ namespace Selkie.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Loads saved role results for one earlier attempt without reading streamed output.
+    /// </summary>
+    /// <param name="id">
+    /// Task identifier.
+    /// </param>
+    /// <param name="number">
+    /// Attempt number.
+    /// </param>
+    IReadOnlyList<EventContext> Checkpoints(WorkItemId id, int number);
+
+    /// <summary>
     /// Loads all known repositories.
     /// </summary>
     IReadOnlyList<Project> Projects();

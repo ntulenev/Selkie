@@ -1,0 +1,228 @@
+<Window x:Class="Selkie.App.Views.MemoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Project memory" Width="1120" Height="754" WindowStartupLocation="CenterOwner"
+        WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI"
+        FontSize="14" PreviewKeyDown="Shortcut">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style x:Key="Multiline" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource InputBorder}" BorderThickness="1">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Sidebar}" MouseLeftButtonDown="DragTitle">
+                <Button Content="✕" DockPanel.Dock="Right" Click="Exit" ToolTip="Close (Esc)" Margin="6,10,16,10"/>
+                <TextBlock Text="Project memory" FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center" Margin="22,0,18,0"/>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}"/>
+            </DockPanel>
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sidebar}" Padding="18,12">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Save memory" Click="Save" Style="{StaticResource Primary}" ToolTip="Save and close (Ctrl+S)"/>
+                    <Button DockPanel.Dock="Right" Content="Cancel" Click="Exit" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" ToolTip="{Binding Status}" MaxHeight="55" VerticalAlignment="Center"
+                               Margin="0,0,14,0" Foreground="{DynamicResource Accent}"/>
+                </DockPanel>
+            </Border>
+            <TabControl SelectedIndex="{Binding Tab}" Margin="22,12,22,18" Padding="0,18,0,0" BorderThickness="0"
+                        ItemContainerStyle="{StaticResource SectionTab}" Foreground="{DynamicResource Ink}" Background="Transparent">
+                <TabControl.Style>
+                    <Style TargetType="TabControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Busy}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TabControl.Style>
+                <TabItem Header="Overview">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,16"
+                                   Text="The architect and coding agents receive saved guidance on future turns. Keep secrets out of these fields."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="6*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="5*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="3*"/>
+                                    <RowDefinition Height="2*"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Margin="0,0,0,16">
+                                    <TextBlock DockPanel.Dock="Top" Text="Architecture" Style="{StaticResource Heading}"/>
+                                    <TextBlock DockPanel.Dock="Top" Text="Describe the layers, their responsibilities and how data flows between them."
+                                               Style="{StaticResource Note}" Margin="0,0,0,9"/>
+                                    <TextBox Text="{Binding Architecture, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}"
+                                             MaxLength="4000" AutomationProperties.Name="Architecture"/>
+                                </DockPanel>
+                                <DockPanel Grid.Row="1">
+                                    <TextBlock DockPanel.Dock="Top" Text="Project notes" Style="{StaticResource Heading}"/>
+                                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}"
+                                             MaxLength="4000" AutomationProperties.Name="Project notes"/>
+                                </DockPanel>
+                            </Grid>
+                            <DockPanel Grid.Column="2">
+                                <TextBlock DockPanel.Dock="Top" Text="Technology stack" Style="{StaticResource Heading}"/>
+                                <TextBox DockPanel.Dock="Top" Text="{Binding Stack, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource Multiline}" Height="70" AutomationProperties.Name="Technology stack"/>
+                                <Border DockPanel.Dock="Bottom" Padding="16" CornerRadius="9" Margin="0,16,0,0" Background="{DynamicResource EditorSurface}">
+                                    <StackPanel>
+                                        <CheckBox Content="Share accepted task summaries" IsChecked="{Binding ShareSummaries}"
+                                                  FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                        <TextBlock Text="Include up to five summaries from Done tasks in future prompts. Review or exclude them in Completed work."
+                                                   Style="{StaticResource Note}" Margin="21,7,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock DockPanel.Dock="Top" Text="Coding conventions" Style="{StaticResource Heading}" Margin="0,16,0,7"/>
+                                <TextBox Text="{Binding Guidelines, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}"
+                                         AutomationProperties.Name="Coding conventions"/>
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Decisions">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                            <Button Content="＋  Add decision" DockPanel.Dock="Right" Click="Add" Background="{DynamicResource SelectedProject}"
+                                    Foreground="{DynamicResource Accent}"/>
+                            <TextBlock Text="Retire a decision to keep it in the history and leave it out of future prompts."
+                                       VerticalAlignment="Center" Style="{StaticResource Note}" Margin="0,0,14,0"/>
+                        </DockPanel>
+                        <ScrollViewer x:Name="Log" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Decisions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource EditorSurface}" CornerRadius="10" Padding="16" Margin="0,0,6,12">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <Button DockPanel.Dock="Right" Padding="10,4" Margin="8,0,0,0" Content="Remove"
+                                                            Command="{Binding DataContext.RemoveDecisionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <Button DockPanel.Dock="Right" Padding="10,4" Content="{Binding Action}" Command="{Binding ToggleCommand}"/>
+                                                    <TextBlock Text="{Binding Date}" VerticalAlignment="Center" Style="{StaticResource Note}" Margin="0,0,14,0"/>
+                                                    <TextBlock Text="{Binding State}" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                                                </DockPanel>
+                                                <TextBlock Text="Decision" Style="{StaticResource Note}" Margin="0,0,0,4"/>
+                                                <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="140"
+                                                         FontWeight="SemiBold" AutomationProperties.Name="Decision"/>
+                                                <TextBlock Text="Why we chose it" Style="{StaticResource Note}" Margin="0,10,0,4"/>
+                                                <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" MaxLength="900"
+                                                         Style="{StaticResource Multiline}" Height="80" AutomationProperties.Name="Reason"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Completed work">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <CheckBox DockPanel.Dock="Right" Content="Share summaries" IsChecked="{Binding ShareSummaries}"
+                                      Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                            <TextBlock Text="Selkie extracts summaries locally from accepted answers. Edits leave the original result intact."
+                                       Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="300"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Find a completed task" Style="{StaticResource Note}" Margin="0,0,0,5"/>
+                                <TextBox DockPanel.Dock="Top" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"
+                                         AutomationProperties.Name="Find a completed task"/>
+                                <ListBox ItemsSource="{Binding Filtered}" SelectedItem="{Binding Selected}" BorderThickness="0"
+                                         Background="{DynamicResource Sidebar}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="12,11">
+                                                <TextBlock Text="{Binding Task.Title}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                <DockPanel Margin="0,6,0,0">
+                                                    <TextBlock Text="{Binding Date}" Style="{StaticResource Note}" Margin="0,0,14,0"/>
+                                                    <TextBlock Text="{Binding State}" Foreground="{DynamicResource Accent}" FontSize="13"/>
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Text="No matching Done tasks." Margin="20" Style="{StaticResource Note}"/>
+                            <Grid Grid.Column="1" DataContext="{Binding Selected}" Margin="20,0,0,0" Background="{DynamicResource CanvasBrush}">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{Binding Task.Title}" TextTrimming="CharacterEllipsis" Style="{StaticResource Heading}"/>
+                                <DockPanel Grid.Row="1">
+                                    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,16">
+                                        <Button DockPanel.Dock="Right" Content="Use automatic summary" Padding="10,5" Command="{Binding AutomaticCommand}"/>
+                                        <CheckBox Content="Exclude from summaries" IsChecked="{Binding Excluded}"
+                                                  ToolTip="Saving an exclusion clears any custom summary and keeps the original result." VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Ink}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="Summary for future tasks" DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,6"/>
+                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" MaxLength="480"
+                                             AutomationProperties.Name="Summary">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource Multiline}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Excluded}" Value="True">
+                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                </DockPanel>
+                                <DockPanel Grid.Row="2">
+                                    <TextBlock Text="Original result" DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,6"/>
+                                    <TextBox Text="{Binding Task.Result, Mode=OneWay}" Style="{StaticResource Multiline}" IsReadOnly="True"/>
+                                </DockPanel>
+                            </Grid>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Context preview">
+                    <DockPanel>
+                        <TextBlock Text="Preview the current draft for a task or idea. Selkie ranks active decisions and shared summaries by topic, then recency."
+                                   Style="{StaticResource Note}" DockPanel.Dock="Top" Margin="0,0,0,12"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Button Content="Refresh preview" DockPanel.Dock="Right" Command="{Binding PreviewCommand}" Margin="10,0,0,0"/>
+                            <TextBox Text="{Binding Goal, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Preview goal"/>
+                        </DockPanel>
+                        <TextBox Text="{Binding Context, Mode=OneWay}" Style="{StaticResource Multiline}" IsReadOnly="True"
+                                 FontFamily="Consolas" Background="{DynamicResource ConsoleSurface}" Foreground="{DynamicResource ConsoleText}"
+                                 Padding="15" AutomationProperties.Name="Project context"/>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </Border>
+</Window>

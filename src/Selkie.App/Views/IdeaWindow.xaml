@@ -17,25 +17,6 @@
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="Margin" Value="4,0,0,0"/>
         </Style>
-        <Style TargetType="TabItem">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Underline" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="12,9">
-                            <ContentPresenter ContentSource="Header"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
-                                <Setter TargetName="Underline" Property="BorderBrush" Value="{StaticResource Accent}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
     <Border BorderBrush="{StaticResource InputBorder}" BorderThickness="1">
         <DockPanel>
@@ -119,7 +100,7 @@
                     <TextBlock Text="Idea title" DockPanel.Dock="Top" Style="{StaticResource Hint}"/>
                     <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Top"
                              FontSize="17" FontWeight="SemiBold" AutomationProperties.Name="Idea title"/>
-                    <TabControl SelectedIndex="{Binding Tab}" Margin="0,9,0,0" Padding="0,12,0,0"
+                    <TabControl ItemContainerStyle="{StaticResource SectionTab}" SelectedIndex="{Binding Tab}" Margin="0,9,0,0" Padding="0,12,0,0"
                                 BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}">
                         <TabItem Header="Discussion">
                             <DockPanel>

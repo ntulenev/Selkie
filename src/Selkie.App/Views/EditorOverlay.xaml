@@ -265,7 +265,7 @@
                                            Visibility="{Binding AutoMerge, Converter={StaticResource Visible}}"/>
                                 <TextBlock Text="Required merge and release branch (optional)" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
                                 <TextBox Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Text="Project memory" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <TextBlock Text="Project notes" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>
                                 <CheckBox Content="Include relevant tracked paths" IsChecked="{Binding IncludeMap}"

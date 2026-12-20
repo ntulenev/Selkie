@@ -507,6 +507,10 @@ public sealed class DesktopTests
             screen.Editor.LargeText = true;
             screen.SaveCommand.Execute(null);
             Assert.True(new WorkspaceLibrary(settings).Data.LargeText);
+            var savedContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            try { CheckMemory(window, screen); }
+            finally { SynchronizationContext.SetSynchronizationContext(savedContext); }
             var accepted = screen.Selected!;
             screen.ArchiveCommand.Execute(null);
             Assert.False(screen.HasTask);
@@ -733,6 +737,64 @@ public sealed class DesktopTests
             Assert.False(reader.IsVisible);
             Assert.Same(selected, screen.Selected);
         }
+    }
+
+    private static void CheckMemory(Window owner, BoardViewModel board)
+    {
+        Assert.Contains(Descendants(owner).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "Project memory"));
+        var editor = board.EditMemory();
+        var memory = new MemoryWindow(owner, editor)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+            ShowActivated = false, ShowInTaskbar = false
+        };
+        memory.Show();
+        var architecture = Descendants(memory).OfType<TextBox>().Single(t =>
+            System.Windows.Automation.AutomationProperties.GetName(t) == "Architecture");
+        architecture.Text = "Northwind is an ASP.NET Core ordering service.\n\n" +
+            "The API maps HTTP requests to application handlers. Domain objects enforce pricing and order rules. " +
+            "Persistence uses EF Core and SQLite.\n\n" +
+            "The rates worker publishes an immutable snapshot. The order service reads it without calling the feed.";
+        editor.Stack = ".NET 10  ·  ASP.NET Core  ·  EF Core  ·  SQLite  ·  xUnit";
+        editor.Guidelines = "Keep domain rules independent of EF Core.\n\n" +
+            "Pass cancellation tokens through asynchronous calls. Use TimeProvider for time-sensitive tests.\n\n" +
+            "Cover each change with a regression test.";
+        editor.Notes = "Work in the local test database. Run the customer lookup tests before changing an index.";
+        editor.ShareSummaries = true;
+        Render(memory, "memory");
+        editor.Tab = 1;
+        memory.UpdateLayout();
+        var add = Descendants(memory).OfType<Button>().Single(b => Equals(b.Content, "＋  Add decision"));
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var old = editor.Decisions.Single();
+        old.Title = "Refresh exchange rates on every request";
+        old.Reason = "The original prototype favored simplicity. A feed outage could block order entry.";
+        old.ToggleCommand.Execute(null);
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var decision = editor.Decisions.First();
+        decision.Title = "Keep the last successful rate snapshot";
+        decision.Reason = "A background worker refreshes rates hourly. During an outage, orders can use the last " +
+            "known quote and display its timestamp.";
+        Render(memory, "memory-decisions");
+        editor.Tab = 2;
+        memory.UpdateLayout();
+        editor.Selected = editor.Outcomes.Single(o => o.Task.Title == SampleWorkspace.Migration);
+        editor.Selected.Text = "Customer email lookup uses a unique index. " +
+            "Check the query plan and duplicate email regression test after schema changes.";
+        Render(memory, "memory-outcomes");
+        editor.Goal = "Add international order totals";
+        editor.Tab = 3;
+        Pump(() => !editor.Busy);
+        Assert.Contains("Northwind is an ASP.NET Core", editor.Context);
+        Assert.Contains(decision.Title, editor.Context);
+        Assert.DoesNotContain(old.Title, editor.Context);
+        Assert.Contains(editor.Selected.Text, editor.Context);
+        Render(memory, "memory-preview");
+        var save = Descendants(memory).OfType<Button>().Single(b => Equals(b.Content, "Save memory"));
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(() => !memory.IsVisible);
+        board.RefreshIfChanged();
+        Assert.Equal(editor.Architecture, board.EditMemory().Architecture);
     }
 
     private static void CheckHistory(Window owner)

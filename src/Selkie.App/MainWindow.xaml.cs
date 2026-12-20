@@ -104,6 +104,14 @@ public partial class MainWindow : Window
         if (DataContext is BoardViewModel board) board.SaveLayout();
     }
 
+    internal void OpenMemory()
+    {
+        if (DataContext is not BoardViewModel { Project: not null, Available: true, Editing: false, Planning: false } board)
+            return;
+        new MemoryWindow(this, board.EditMemory()).ShowDialog();
+        board.RefreshIfChanged();
+    }
+
     internal void OpenHistory()
     {
         if (HistoryReader != null && DataContext is BoardViewModel { Project: { } project })
@@ -145,6 +153,9 @@ public partial class MainWindow : Window
                 Projects.UpdateLayout();
                 Projects.SearchBox.Focus();
                 Projects.SearchBox.SelectAll();
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.M) when board.HasProject:
+                OpenMemory();
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.G) when board.HasProject:
                 OpenHistory();

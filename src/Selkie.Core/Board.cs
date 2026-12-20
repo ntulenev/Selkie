@@ -565,6 +565,8 @@ public sealed class Board : IBoard, IAsyncDisposable
         var id = item.Id;
         var sourceProject = project;
         var token = session.Token;
+        var delivered = false;
+        var merged = false;
         string? result = null;
         Exception? failure = null;
         try
@@ -678,12 +680,50 @@ public sealed class Board : IBoard, IAsyncDisposable
                 var ready = item.Complete(result);
                 var snapshot = await _git.GitAsync(sourceProject, ready, GitAction.Inspect, null, token);
                 if (snapshot.Commit != item.BaseRevision || snapshot.Files.Count == 0 ||
-                    snapshot.Files.Any(file => !file.CanAutoCommit))
+                    snapshot.Files.Any(file => !file.CanAutoCommit &&
+                        !(sourceProject.Policy.AllowNewSource && file.NewSource)))
                     Record("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
                 else
                 {
                     var updated = await _git.GitAsync(sourceProject, ready, GitAction.Commit, snapshot, token);
-                    Record("Delivery", $"Created local commit {updated.Commit}. Review before merging.");
+                    Record("Delivery", $"Created local commit {updated.Commit}.");
+                    if (sourceProject.Policy.AutoMerge && !item.FullAccess && updated.TargetCommit == item.BaseRevision &&
+                        updated.Files.Count == snapshot.Files.Count && updated.Files.Count <= AUTO_FILES &&
+                        updated.Diff.Length <= AUTO_SIZE && updated.Files.All(f => !f.Pending && f.UnderSource &&
+                            snapshot.Files.Any(s => s.Path == f.Path && s.Patch == f.Patch)))
+                    {
+                        lock (_gate)
+                        {
+                            RequireCurrent(id, session);
+                            if (sourceProject != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
+                                throw new InvalidOperationException("Delivery settings changed or Git is busy.");
+                        }
+                        try
+                        {
+                            if (dependencies.Length > 0)
+                                await _git.CheckDependenciesAsync(sourceProject, null, dependencies, token);
+                            var after = await _git.GitAsync(sourceProject, ready, GitAction.Merge, updated, token);
+                            if (!after.CanCleanup || after.TargetCommit != updated.Commit || after.HasConflicts)
+                                throw new InvalidOperationException("Inspect the project branch before continuing.");
+                            merged = true;
+                            Record("Delivery", $"Merged {updated.Commit}. To undo after inspecting Git, run " +
+                                $"git revert {updated.Commit} on {after.Target}.");
+                            await _verifier.VerifyAsync(sourceProject, (s, text) => Record(s, text), token);
+                            var checkedState = await _git.GitAsync(sourceProject, ready, GitAction.Inspect, null, token);
+                            if (!checkedState.Matches(after))
+                                throw new InvalidOperationException("The merged revision changed during verification.");
+                            delivered = true;
+                            if (sourceProject.Policy.CleanMerged)
+                            {
+                                try { await _git.GitAsync(sourceProject, ready, GitAction.Cleanup, after, token); }
+                                catch (Exception ex) when (ex is IOException or InvalidOperationException)
+                                {
+                                    Record("Delivery", $"Retained worktree. {ex.Message}");
+                                }
+                            }
+                        }
+                        finally { lock (_gate) _gitBusy.Remove(sourceProject.Id); }
+                    }
                 }
             }
         }
@@ -699,7 +739,16 @@ public sealed class Board : IBoard, IAsyncDisposable
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
             _active.Remove(id);
             session.Dispose();
-            if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted, "Execution stopped.");
+            if (merged && !delivered)
+            {
+                var paused = _projects[sourceProject.Id] with { QueuePaused = true };
+                _store.Save(paused);
+                _projects[paused.Id] = paused;
+                Commit(_items[id].Complete(result!), "Post-merge verification stopped. Project paused. " +
+                    "Inspect the delivery log and merged revision before resuming. " + failure?.Message, "Delivery");
+            }
+            else if (delivered) Commit(_items[id].Complete(result!).Accept(), "Merged and verified.", "Delivery");
+            else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted, "Execution stopped.");
             else if (failure != null)
             {
                 _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
@@ -749,6 +798,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
+    private const int AUTO_FILES = 5;
+    private const int AUTO_SIZE = 32000;
     private const int DETAILED_TASK = 800;
     private const int EXHAUSTED = 100;
     private static readonly TimeSpan _day = TimeSpan.FromDays(1);

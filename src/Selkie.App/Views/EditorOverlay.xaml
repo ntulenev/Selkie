@@ -190,6 +190,9 @@
                                 <CheckBox Content="Choose model and effort when no override is set" IsChecked="{Binding RouteModels}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Include ranked C# symbols, dependencies and conventions" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
                                           IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
                                 <TextBlock Text="Stop an inactive agent and keep its work for retry" Style="{StaticResource Caption}" Margin="0,14,0,5"/>

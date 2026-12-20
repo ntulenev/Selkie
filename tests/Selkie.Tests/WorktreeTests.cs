@@ -14,6 +14,59 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AutomatedDeliveryRechecksTargetAndPausesOnFailure(bool success)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-automated-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "commit", "--allow-empty", "-m", "base");
+            var policy = new ExecutionPolicy
+            {
+                AutoCommit = true, TargetBranch = "main", FastForwardOnly = true, RequireTests = true,
+                AutoMerge = true, AllowNewSource = true, CleanMerged = true
+            };
+            var project = new Project("Local", new RepositoryPath(root))
+                { UseWorktrees = true, VerifyBuild = true, VerifyTests = true, Policy = policy };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            using var logs = new LoggerFactory();
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    var path = Directory.CreateDirectory(Path.Combine(attempt.Project.Path.Value, "src"));
+                    File.WriteAllText(Path.Combine(path.FullName, "Demo.cs"), "// original");
+                    return Task.FromResult("Done");
+                }
+            };
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                new GitWorkspace(), new DeliveryVerifier(root, success));
+            board.Save(project);
+            var task = new WorkItem(project.Id, "Add demo");
+            board.Save(task);
+            board.Start(task.Id);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            while (board.Tasks(project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
+            var result = board.Tasks(project.Id).Single();
+            Assert.True(result.Stage == (success ? Stage.Done : Stage.Review),
+                string.Join(" / ", board.History(task.Id).Select(e => e.Text)));
+            Assert.True(File.Exists(Path.Combine(root, "src", "Demo.cs")));
+            Assert.Equal(!success, board.Projects().Single().QueuePaused);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 2)]
     public async Task ResumesOnlyMatchingCheckoutsAfterReopening(bool edit, int implementations)

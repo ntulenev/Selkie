@@ -17,8 +17,14 @@ namespace Selkie.Abstractions;
 /// </param>
 public sealed record GitFile(string Path, string Status, string Patch, bool Pending)
 {
+    public bool NewSource => Pending && Status == "A" && UnderSource &&
+        Patch.Contains("new file mode 100644", StringComparison.Ordinal) && SafeText;
+    public bool UnderSource => Path.StartsWith("src/", StringComparison.Ordinal) &&
+        !Path.Split('/').Any(s => s.StartsWith('.') || s.Equals("secrets", StringComparison.OrdinalIgnoreCase));
     public bool CanAutoCommit => Pending && Status == "M" && !Path.Split('/').Any(s => s.StartsWith('.')) &&
-        _sources.Contains(System.IO.Path.GetExtension(Path)) &&
+        SafeText;
+
+    private bool SafeText => _sources.Contains(System.IO.Path.GetExtension(Path)) &&
         !Patch.Contains("GIT binary patch", StringComparison.Ordinal) &&
         !Patch.Contains("new mode ", StringComparison.Ordinal);
 

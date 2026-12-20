@@ -3,6 +3,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
     <DockPanel Background="{DynamicResource Sidebar}">
         <StackPanel DockPanel.Dock="Bottom" Margin="14">
+            <TextBlock Text="{Binding QueueStatus}" HorizontalAlignment="Center" Margin="0,0,0,8"
+                       Foreground="{StaticResource Accent}" FontSize="13"/>
+            <Button Content="{Binding ProjectAction}" Command="{Binding ToggleProjectCommand}" Margin="0,0,0,8"
+                    ToolTip="Pausing stops automatic starts after the current task. Manual starts remain available."
+                    Visibility="{Binding HasProject, Converter={StaticResource Visible}}"/>
             <Button Content="Project settings" Command="{Binding EditCommand}" CommandParameter="Settings"
                     IsEnabled="{Binding HasProject}" Margin="0,0,0,12"/>
             <TextBlock Text="Local workspace" Style="{StaticResource Caption}" HorizontalAlignment="Center"/>

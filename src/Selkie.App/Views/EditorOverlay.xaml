@@ -109,6 +109,10 @@
                                 <TextBlock Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
                                            ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </DockPanel>
+                            <CheckBox Content="Wait for review before the next task" Margin="0,14,0,0"
+                                      ToolTip="Hold automatic starts while any task in this project is in Review."
+                                      Foreground="{StaticResource Ink}" IsChecked="{Binding WaitForReview}"
+                                      Visibility="{Binding EditingProject, Converter={StaticResource Visible}}"/>
                             <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
                                     CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
                                 <StackPanel>

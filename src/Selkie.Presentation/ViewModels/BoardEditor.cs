@@ -30,6 +30,7 @@ public sealed partial class BoardEditor : ObservableObject
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
         FullAccess = _draftTask?.FullAccess ?? false;
+        WaitForReview = _draftProject?.WaitForReview ?? false;
     }
 
     internal Project ProjectDraft()
@@ -39,7 +40,7 @@ public sealed partial class BoardEditor : ObservableObject
         return (_draftProject ?? new Project(Title, root)) with
         {
             Name = Title, Path = root, MaxConcurrency = max, Model = Picker.Model.Value,
-            Effort = Picker.Effort.Value, Instructions = Instructions
+            Effort = Picker.Effort.Value, Instructions = Instructions, WaitForReview = WaitForReview
         };
     }
 
@@ -47,6 +48,7 @@ public sealed partial class BoardEditor : ObservableObject
         (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions).WithFullAccess(FullAccess);
 
+    [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }
     public bool EditingProject { get; }

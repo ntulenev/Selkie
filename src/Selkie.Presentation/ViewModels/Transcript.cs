@@ -11,6 +11,9 @@ internal sealed class Transcript
 {
     internal System.Collections.ObjectModel.ObservableCollection<Entry> Conversation { get; } = [];
 
+    internal DateTime? LastActivity { get; private set; }
+    internal string Activity { get; private set; } = "";
+
     internal string Read(IBoard board, WorkItemId? id)
     {
         if (_current != id)
@@ -18,6 +21,8 @@ internal sealed class Transcript
             _current = id;
             _cursor = 0;
             Conversation.Clear();
+            LastActivity = null;
+            Activity = "";
             _committed.Clear();
             _message.Clear();
             _output.Clear();
@@ -52,6 +57,15 @@ internal sealed class Transcript
                     _committed.AppendLine($"{entry.At:HH:mm:ss}  {entry.Source}   {entry.Text}");
                     break;
             }
+            LastActivity = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc);
+            Activity = entry.Source switch
+            {
+                "Text" or "Agent" => "Writing response",
+                "Command" or "Output" => "Running commands",
+                "Files" => "Editing files",
+                "You" => "Continuing",
+                _ => "Working"
+            };
             _cursor = entry.Id;
         }
         _snapshot = string.Concat(_committed, _message, _output);

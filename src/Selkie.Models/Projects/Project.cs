@@ -36,6 +36,8 @@ public sealed record Project
     public string Model { get; init; } = "";
     public string Effort { get; init; } = "";
     public string Instructions { get; init; } = "";
+    public bool QueuePaused { get; init; }
+    public bool WaitForReview { get; init; }
     public int MaxConcurrency
     {
         get => 1;

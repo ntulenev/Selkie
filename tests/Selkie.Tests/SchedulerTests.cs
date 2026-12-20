@@ -30,7 +30,57 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         await _board.DisposeAsync();
         _logs.Dispose();
+        foreach (var file in _folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
         _folder.Delete(true);
+    }
+
+    [Fact]
+    public async Task ProjectCreationRegistersCleanMainWithUnsentIdeaAndNoCards()
+    {
+        var path = RepositoryPath.NewChild(_folder.FullName, "Rates demo");
+        var project = new Project("Rates", path);
+        var idea = Idea.Start(project.Id, new AgentProfile { Name = "Architect", Instructions = "Ask questions" });
+        var draft = idea with { Draft = idea.Draft with { Title = "Rates", Input = "Expose exchange rates" } };
+        await _board.CreateProjectAsync(project, draft, default);
+        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(path.Value, ".git", "HEAD")).Trim());
+        Assert.True(File.Exists(Path.Combine(path.Value, ".git", "refs", "heads", "main")));
+        Assert.Equal(project, _store.Projects().Single(p => p.Id == project.Id));
+        var stored = Assert.Single(_store.Ideas(project.Id));
+        Assert.Equal("Expose exchange rates", stored.Draft.Input);
+        Assert.Empty(stored.Draft.Messages);
+        Assert.Empty(_board.Tasks(project.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _board.CreateProjectAsync(project, draft, default));
+    }
+
+    [Fact]
+    public async Task ProjectCreationRejectsCollisionsCancellationAndInvalidSettingsBeforeRegistration()
+    {
+        var path = RepositoryPath.NewChild(_folder.FullName, "Existing");
+        var project = new Project("Existing", path);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _board.CreateProjectAsync(project with { MaxConcurrency = 2 }, null, default));
+        Assert.False(Directory.Exists(path.Value));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _board.CreateProjectAsync(project, null, new CancellationToken(true)));
+        Assert.False(Directory.Exists(path.Value));
+        Directory.CreateDirectory(path.Value);
+        var original = Path.Combine(path.Value, "user.txt");
+        File.WriteAllText(original, "untouched");
+        await Assert.ThrowsAsync<IOException>(() => _board.CreateProjectAsync(project, null, default));
+        Assert.Equal("untouched", File.ReadAllText(original));
+        Assert.False(Directory.Exists(Path.Combine(path.Value, ".git")));
+        Assert.Single(_board.Projects());
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("CON.txt")]
+    [InlineData("a/b")]
+    [InlineData(".git")]
+    [InlineData("temp.")]
+    public void NewCheckoutMustBeOneValidChildFolder(string name)
+    {
+        Assert.Throws<ArgumentException>(() => RepositoryPath.NewChild(_folder.FullName, name));
     }
 
     [Theory]

@@ -252,6 +252,15 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public void Register(Project project, Idea? idea)
+    {
+        using var db = new BoardContext(_settings);
+        db.Add(project);
+        if (idea != null) db.Add(idea);
+        db.SaveChanges();
+    }
+
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         using var db = new BoardContext(_settings);

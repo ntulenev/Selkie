@@ -9,6 +9,17 @@ namespace Selkie.Abstractions;
 public interface IGitWorkspace
 {
     /// <summary>
+    /// Creates a fresh checkout with one local commit without modifying existing directories.
+    /// </summary>
+    /// <param name="path">
+    /// New checkout path.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task InitializeAsync(RepositoryPath path, CancellationToken token);
+
+    /// <summary>
     /// Identifies a reproducible worktree for resuming completed workflow stages.
     /// </summary>
     /// <param name="path">

@@ -11,6 +11,20 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Initializes a local repository and registers it with an optional unsent idea.
+    /// </summary>
+    /// <param name="project">
+    /// New project settings.
+    /// </param>
+    /// <param name="idea">
+    /// Initial discussion draft.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task CreateProjectAsync(Project project, Idea? idea, CancellationToken token);
+
+    /// <summary>
     /// Lists saved ideas for one repository.
     /// </summary>
     /// <param name="project">

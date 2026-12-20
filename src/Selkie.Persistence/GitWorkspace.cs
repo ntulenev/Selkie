@@ -314,7 +314,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
         CancellationToken token, params string[] arguments) => await Run("git", directory, token, arguments);
 
     private static async Task<(int ExitCode, string Output, string Error)> Run(string executable, string directory,
-        CancellationToken token, string[] arguments)
+        CancellationToken token, string[] arguments, bool cleanGitEnvironment = false)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -322,6 +322,11 @@ public sealed partial class GitWorkspace : IGitWorkspace
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
         };
+        if (cleanGitEnvironment)
+        {
+            var inherited = start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase));
+            foreach (var key in inherited.ToArray()) start.Environment.Remove(key);
+        }
         start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         foreach (var argument in arguments) start.ArgumentList.Add(argument);

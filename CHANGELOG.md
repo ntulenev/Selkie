@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.9.0](https://github.com/ntulenev/Selkie/tree/v1.9.0)
+
+- Support local verified commits, merge restrictions and confirmed semantic version tags.
+
 ## [1.8.0](https://github.com/ntulenev/Selkie/tree/v1.8.0)
 
 - Preview project memory and rank relevant tracked paths for plans and tasks.

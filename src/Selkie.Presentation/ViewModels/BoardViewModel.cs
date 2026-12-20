@@ -43,6 +43,39 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         else if (Active) UpdateActivity();
     }
 
+    /// <inheritdoc/>
+    public void OpenAlert(TaskAlert alert)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        if (Editing) return;
+        var project = Projects.FirstOrDefault(p => p.Id == alert.Project.Id);
+        if (project == null) return;
+        var item = _board.Tasks(project.Id).FirstOrDefault(t => t.Id == alert.Item.Id);
+        if (item == null) return;
+        Choose(project);
+        Select(item);
+    }
+
+    private void RefreshAlerts()
+    {
+        var current = Projects.SelectMany(p => _board.Tasks(p.Id)
+            .Where(t => t.Stage is Stage.Blocked or Stage.Review)
+            .Select(t => new TaskAlert(p, t))).ToDictionary(a => a.Item.Id);
+        _unread.RemoveWhere(id => !current.ContainsKey(id));
+        foreach (var (id, alert) in current)
+        {
+            if (_alerts.TryGetValue(id, out var previous) && ReferenceEquals(previous.Item, alert.Item)) continue;
+            if (!_initialized && !alert.Item.AwaitingInput) continue;
+            _unread.Add(id);
+            if (_initialized) Attention?.Invoke(alert);
+        }
+        _initialized = true;
+        _alerts = current;
+        var links = Projects.Select(p => new ProjectLink(p, p.Id == Project?.Id,
+            current.Values.Count(a => a.Project.Id == p.Id && _unread.Contains(a.Item.Id)))).ToArray();
+        if (!Sidebar.SequenceEqual(links)) Sidebar = links;
+    }
+
     private void Guard(Action action)
     {
         try { action(); }
@@ -52,6 +85,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Refresh()
     {
         _revision = _board.Revision;
+        RefreshAlerts();
         var tasks = Project == null ? [] : _board.Tasks(Project.Id);
         var selected = tasks.FirstOrDefault(t => t.Id == _selection);
         if (!ReferenceEquals(selected, Selected)) Answer = "";
@@ -123,7 +157,6 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _board.Save(changed);
         Projects = _board.Projects();
         Project = changed;
-        Sidebar = Projects.Select(p => new ProjectLink(p, p.Id == changed.Id)).ToArray();
         Refresh();
     });
 
@@ -134,7 +167,6 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Choose(Project project)
     {
         Project = project;
-        Sidebar = Projects.Select(p => new ProjectLink(p, p.Id == project.Id)).ToArray();
         _selection = null;
         Refresh();
     }
@@ -142,6 +174,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void Select(WorkItem? task)
     {
+        if (task != null) _unread.Remove(task.Id);
         _selection = task?.Id;
         Refresh();
     }
@@ -299,6 +332,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";
 
+    public event Action<TaskAlert>? Attention;
+
+    private Dictionary<WorkItemId, TaskAlert> _alerts = [];
+    private readonly HashSet<WorkItemId> _unread = [];
+    private bool _initialized;
     private static readonly TimeSpan _quietThreshold = TimeSpan.FromMinutes(5);
     private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
     private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];

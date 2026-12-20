@@ -11,4 +11,10 @@ namespace Selkie.Presentation.ViewModels;
 /// <param name="Selected">
 /// Whether its board is visible.
 /// </param>
-public sealed record ProjectLink(Project Project, bool Selected);
+/// <param name="Unread">
+/// Number of unviewed requests, failures and results.
+/// </param>
+public sealed record ProjectLink(Project Project, bool Selected, int Unread)
+{
+    public bool HasUnread => Unread > 0;
+}

@@ -108,6 +108,21 @@ public sealed class ProtocolTests
         finally { folder.Delete(true); }
     }
 
+    [Fact]
+    public async Task AnalysisRejectsAnUnrestrictedThreadBeforeSendingThePrompt()
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var reader = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"a"},"sandbox":{"type":"dangerFullAccess"},"approvalPolicy":"never"}}
+            """);
+        var writer = new StringWriter();
+        var session = new Protocol(Attempt.Analysis(project, "requirements"), reader, writer);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.RunAsync(CancellationToken.None));
+        Assert.Contains("read-only", writer.ToString());
+        Assert.DoesNotContain("turn/start", writer.ToString());
+    }
+
     [Theory]
     [InlineData("other", "b")]
     [InlineData("a", "old")]

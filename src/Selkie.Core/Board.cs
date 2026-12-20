@@ -113,6 +113,24 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
+    public Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(goal);
+        Project target;
+        lock (_gate) target = _projects[project];
+        const string instructions = """
+            Plan only. Do not edit files or run builds. Return ONLY a JSON array with 1 to 25 objects in queue order.
+            Use this exact shape and include acceptance criteria in description. Use 1-based task numbers for
+            dependencies, referring to earlier tasks only. Priority is Low, Normal, High or Urgent.
+            Model and effort are optional suggestions. Use empty strings to inherit project defaults.
+            [{"title":"Task name","description":"Goal and criteria","priority":"Normal","dependsOn":[],
+              "model":"","effort":""}]
+            Requirements:
+            """;
+        return _agent.ExecuteAsync(Attempt.Analysis(target, instructions + Environment.NewLine + goal), token);
+    }
+
+    /// <inheritdoc/>
     public void EnqueuePlan(IReadOnlyList<WorkItem> drafts)
     {
         ArgumentNullException.ThrowIfNull(drafts);

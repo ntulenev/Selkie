@@ -22,4 +22,21 @@ namespace Selkie.Abstractions;
 /// Suspends execution until the user responds or cancels.
 /// </param>
 public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thread,
-    Action<string, string> Log, Func<Block, string, Task<HumanReply>> Ask);
+    Action<string, string> Log, Func<Block, string, Task<HumanReply>> Ask)
+{
+    /// <summary>
+    /// Creates a separate restricted session with no automatic approvals or persistent thread.
+    /// </summary>
+    /// <param name="project">
+    /// Repository and model choices.
+    /// </param>
+    /// <param name="prompt">
+    /// Read-only analysis instructions.
+    /// </param>
+    public static Attempt Analysis(Project project, string prompt) =>
+        new(project, new WorkItem(project.Id, prompt), _ => { }, (_, _) => { },
+            (_, _) => throw new InvalidOperationException("Interactive requests are unavailable during analysis."))
+            { ReadOnly = true };
+
+    public bool ReadOnly { get; private init; }
+}

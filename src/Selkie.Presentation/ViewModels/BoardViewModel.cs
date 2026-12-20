@@ -53,7 +53,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void OpenAlert(TaskAlert alert)
     {
         ArgumentNullException.ThrowIfNull(alert);
-        if (Editing) return;
+        if (Editing || Planning) return;
         var project = Projects.FirstOrDefault(p => p.Id == alert.Project.Id);
         if (project == null) return;
         var item = _board.Tasks(project.Id).FirstOrDefault(t => t.Id == alert.Item.Id);
@@ -325,6 +325,57 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
+    private void OpenPlan()
+    {
+        if (Project == null) return;
+        Planning = true;
+        PlanStatus = "";
+        Goal = "";
+        Proposal = [];
+    }
+
+    [RelayCommand]
+    private void ClosePlan()
+    {
+        GenerateCommand.Cancel();
+        Planning = false;
+    }
+
+    [RelayCommand]
+    private async Task GenerateAsync(CancellationToken token)
+    {
+        if (Project == null) return;
+        try
+        {
+            PlanStatus = "Generating a read-only proposal…";
+            Proposal = [];
+            var response = await _board.PlanAsync(Project.Id, Goal, token);
+            token.ThrowIfCancellationRequested();
+            if (_models.Count == 0) await RefreshModelsAsync(token);
+            token.ThrowIfCancellationRequested();
+            Proposal = PlanRow.Parse(response, Project, _models);
+            PlanStatus = $"Review {Proposal.Length} proposed tasks before adding them.";
+        }
+        catch (OperationCanceledException) { PlanStatus = "Cancelled"; }
+        catch (Exception error) { PlanStatus = error.GetBaseException().Message; }
+    }
+
+    [RelayCommand]
+    private void AddPlan()
+    {
+        if (Project == null || GenerateCommand.IsRunning) return;
+        try
+        {
+            var tasks = new List<WorkItem>();
+            foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks));
+            _board.EnqueuePlan(tasks);
+            Planning = false;
+            Select(tasks[0]);
+        }
+        catch (Exception error) { PlanStatus = error.GetBaseException().Message; }
+    }
+
+    [RelayCommand]
     private void Edit(string mode)
     {
         Editor = new BoardEditor(mode, Project, Selected, _library.Data);
@@ -522,6 +573,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool HasProject { get; set; }
     [ObservableProperty] public partial bool Welcome { get; set; }
     [ObservableProperty] public partial bool HasTask { get; set; }
+    [ObservableProperty] public partial bool Planning { get; set; }
+    [ObservableProperty] public partial string Goal { get; set; } = "";
+    [ObservableProperty] public partial string PlanStatus { get; set; } = "";
+    [ObservableProperty] public partial PlanRow[] Proposal { get; set; } = [];
     [ObservableProperty] public partial string Prerequisites { get; set; } = "";
     [ObservableProperty] public partial bool Queued { get; set; }
     [ObservableProperty] public partial bool Asking { get; set; }

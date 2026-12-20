@@ -201,6 +201,8 @@ public sealed class DesktopTests
             screen.ArchiveCommand.Execute(null);
             screen.Query = "";
             screen.SelectCommand.Execute(accepted);
+            CheckPlanning(window, screen, board, project);
+            screen.SelectCommand.Execute(accepted);
             CheckBoardEdges(window, screen);
         }
         finally
@@ -210,6 +212,25 @@ public sealed class DesktopTests
             directory.Delete(true);
             app.Shutdown();
         }
+    }
+
+    private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project)
+    {
+        var before = board.Tasks(project.Id).Count;
+        screen.OpenPlanCommand.Execute(null);
+        screen.Goal = "Support filtering orders by date range and document the new query.";
+        screen.GenerateCommand.Execute(null);
+        Render(window, "planner");
+        Assert.Equal(2, screen.Proposal.Length);
+        Assert.Equal(before, board.Tasks(project.Id).Count);
+        screen.Proposal[1].Prerequisites = "9";
+        screen.AddPlanCommand.Execute(null);
+        Assert.True(screen.Planning);
+        Assert.Equal(before, board.Tasks(project.Id).Count);
+        screen.Proposal[1].Prerequisites = "1";
+        screen.AddPlanCommand.Execute(null);
+        Assert.False(screen.Planning);
+        Assert.Equal(before + 2, board.Tasks(project.Id).Count);
     }
 
     private static void CheckBoardEdges(Window window, BoardViewModel screen)

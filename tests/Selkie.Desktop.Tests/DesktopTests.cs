@@ -155,6 +155,12 @@ public sealed class DesktopTests
             var promptPosition = screen.History.IndexOf("Apply the index", StringComparison.Ordinal);
             Assert.True(outputPosition >= 0 && outputPosition < promptPosition);
             Render(window, "approval");
+            screen.ShowOverviewCommand.Execute(null);
+            var approval = Assert.Single(screen.Requests, r => r.Approval);
+            Assert.Equal(2, screen.Dashboard.Projects.Length);
+            Render(window, "overview");
+            screen.OpenAlert(approval.Alert);
+            window.UpdateLayout();
             screen.ToggleCommand.Execute(null);
             Click(window, "Approve");
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);

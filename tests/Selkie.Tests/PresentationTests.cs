@@ -97,7 +97,12 @@ public sealed class PresentationTests
             Assert.Contains("pending", screen.History);
             Assert.Equal("pending", Assert.Single(screen.Conversation, m => m.Source == "Agent").Text);
             Assert.False(screen.Editable);
-            screen.DeclineCommand.Execute(null);
+            screen.ShowOverviewCommand.Execute(null);
+            var request = Assert.Single(screen.Requests);
+            Assert.True(request.Approval);
+            request.DeclineCommand.Execute(null);
+            Assert.Throws<InvalidOperationException>(() => request.ApproveCommand.Execute(null));
+            screen.OpenAlert(alert);
             await WaitForAsync(screen, () => screen.Review);
             Assert.Equal("Ready for review", alerts.Last().Status);
             Assert.Equal(2, alerts.Count);

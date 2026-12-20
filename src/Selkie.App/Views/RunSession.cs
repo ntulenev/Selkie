@@ -17,22 +17,35 @@ internal sealed class RunSession
         _armed.Where(pair => pair.Key.Root == root).Select(pair => pair.Value)
             .Concat(_runs.Values.Where(r => r.Root == root && r.Running).Select(r => r.Profile));
 
-    internal void DisarmAll() => _armed.Clear();
+    internal void DisarmAll()
+    {
+        _armed.Clear();
+        _approvedAt.Clear();
+    }
 
     internal void Arm(string root, LaunchProfile profile, bool enabled)
     {
-        if (enabled) _armed[(root, profile.Name)] = profile;
-        else _armed.Remove((root, profile.Name));
+        var key = (root, profile.Name);
+        if (enabled)
+        {
+            _armed[key] = profile;
+            _approvedAt[key] = DateTime.UtcNow;
+        }
+        else
+        {
+            _armed.Remove(key);
+            _approvedAt.Remove(key);
+        }
     }
 
-    internal async Task Change(string root, LaunchProfile profile, bool launch)
+    internal async Task Change(string root, LaunchProfile profile, bool launch, DateTime? approval = null)
     {
         var key = (root, profile.Name);
         if (!_busy.Add(key)) throw new InvalidOperationException("Service is changing state.");
         try
         {
             if (_runs.TryGetValue(key, out var current)) await current.Stop();
-            if (!launch || Closing) return;
+            if (!launch || Closing || approval != null && _approvedAt.GetValueOrDefault(key) != approval) return;
             var run = new LocalRun(root, profile);
             run.Start();
             _runs[key] = run;
@@ -60,10 +73,13 @@ internal sealed class RunSession
                 foreach (var (key, profile) in _armed.ToArray())
                 {
                     if (key.Root != root || _armed.GetValueOrDefault(key) != profile) continue;
+                    var completed = task.CompletedAt ?? DateTime.MinValue;
+                    if (task.Stage != Stage.InProgress && completed <= _approvedAt[key]) continue;
                     while (_busy.Contains(key) && !Closing) await Task.Delay(_poll);
                     if (Closing || _armed.GetValueOrDefault(key) != profile ||
+                        task.Stage != Stage.InProgress && completed <= _approvedAt[key] ||
                         _states.GetValueOrDefault(task.Id.Value) != (task.Stage, task.Attempt)) continue;
-                    await Change(root, profile, task.Stage != Stage.InProgress);
+                    await Change(root, profile, task.Stage != Stage.InProgress, _approvedAt[key]);
                     Notice = $"{profile.Name} · {(task.Stage == Stage.InProgress ? "Stopped" : "Started")}";
                 }
             }
@@ -74,7 +90,7 @@ internal sealed class RunSession
     internal async Task Shutdown()
     {
         Closing = true;
-        _armed.Clear();
+        DisarmAll();
         while (_busy.Count > 0) await Task.Delay(_poll);
         await Task.WhenAll(_runs.Values.ToArray().Select(r => r.Stop()));
     }
@@ -90,5 +106,6 @@ internal sealed class RunSession
     private Dictionary<Guid, (Stage Stage, int Attempt)> _states = [];
     private readonly Dictionary<(string Root, string Name), LocalRun> _runs = [];
     private readonly HashSet<(string Root, string Name)> _busy = [];
+    private readonly Dictionary<(string Root, string Name), DateTime> _approvedAt = [];
     private readonly Dictionary<(string Root, string Name), LaunchProfile> _armed = [];
 }

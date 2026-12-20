@@ -12,6 +12,8 @@ public sealed record ExecutionPolicy
     /// </summary>
     public void Validate()
     {
+        if (Memory == null || Memory.Length > MAX_MEMORY)
+            throw new ArgumentException($"Limit project notes to {MAX_MEMORY} characters.");
         if (!Enum.IsDefined(Access)) throw new ArgumentException("Choose a valid project access limit.");
         if (Corrections is < 0 or > MAX_CORRECTIONS)
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
@@ -19,6 +21,9 @@ public sealed record ExecutionPolicy
 
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;
     public bool RequireSandbox { get; init; }
+    public string Memory { get; init; } = "";
+    public bool IncludeMap { get; init; }
+    public const int MAX_MEMORY = 4000;
     public int Corrections { get; init; }
 
     private const int MAX_CORRECTIONS = 2;

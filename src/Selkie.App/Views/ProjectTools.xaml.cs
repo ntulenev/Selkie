@@ -15,6 +15,7 @@ public partial class ProjectTools : Window
     {
         InitializeComponent();
         Owner = owner;
+        _board = board;
         _probe = probe;
         _project = board.Project ?? throw new InvalidOperationException("Select a project first.");
         DataContext = _project;
@@ -43,11 +44,24 @@ public partial class ProjectTools : Window
         finally { Run.IsEnabled = true; }
     }
 
+    private async void Preview(object sender, RoutedEventArgs e)
+    {
+        ContextPreview.Text = "Reading project context…";
+        try
+        {
+            var text = await _board.PreviewContextAsync(_project, _lifetime.Token);
+            ContextPreview.Text = text.Length == 0 ? "No context configured in Project settings." : text;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error) { ContextPreview.Text = error.GetBaseException().Message; }
+    }
+
     private void Exit(object sender, RoutedEventArgs e) => Close();
 
     private void MoveWindow(object sender, MouseButtonEventArgs e) => DragMove();
 
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly BoardViewModel _board;
     private readonly Project _project;
     private readonly IEnvironmentProbe _probe;
 }

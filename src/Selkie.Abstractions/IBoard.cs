@@ -8,6 +8,20 @@ namespace Selkie.Abstractions;
 /// </summary>
 public interface IBoard
 {
+    /// <summary>
+    /// Previews the saved project notes and relevant checkout paths for a goal.
+    /// </summary>
+    /// <param name="id">
+    /// Registered project.
+    /// </param>
+    /// <param name="goal">
+    /// Task or planning topic.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> PreviewContextAsync(ProjectId id, string goal, CancellationToken token);
+
     IReadOnlyList<RateWindow> Limits { get; }
     long StateRevision { get; }
 

@@ -53,6 +53,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Expander Header="Project context preview" Margin="0,10,0,0" Expanded="Preview">
+                        <StackPanel>
+                            <TextBlock Text="Saved notes and relevant paths from the project root for the selected task. Linked worktrees use their own tracked files."
+                                       TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8"/>
+                            <TextBox x:Name="ContextPreview" IsReadOnly="True" TextWrapping="Wrap"
+                                     MaxHeight="240" VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

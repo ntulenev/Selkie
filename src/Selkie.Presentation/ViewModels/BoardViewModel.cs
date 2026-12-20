@@ -48,6 +48,21 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Refresh();
     }
 
+    /// <summary>
+    /// Shows the context that would accompany the selected task from the project checkout.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="token">
+    /// Window cancellation.
+    /// </param>
+    public Task<string> PreviewContextAsync(Project project, CancellationToken token)
+    {
+        var goal = Selected is { } item ? item.Title + " " + item.Description : "";
+        return _board.PreviewContextAsync(project.Id, goal, token);
+    }
+
     /// <inheritdoc/>
     public void RefreshIfChanged()
     {

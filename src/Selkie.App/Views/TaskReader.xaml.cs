@@ -32,10 +32,17 @@ public partial class TaskReader : Window
     {
         if (DataContext is not BoardViewModel { Changes: { } changes } board || board.GitCommand.IsRunning) return;
         var action = (string)((Button)sender).Tag;
+        if (action == "CommitSelected" && board.SelectedPaths().Length == 0)
+        {
+            board.GitStatus = "Check at least one pending file.";
+            return;
+        }
         var prompt = action switch
         {
             "Merge" => $"Merge commit {changes.Commit} into {changes.Target} in the main checkout?",
             "Push" => $"Push commit {changes.Commit} to origin/{changes.Branch}?",
+            "CommitSelected" => "Commit the current contents of these files?\n\n" +
+                string.Join(Environment.NewLine, board.SelectedPaths()),
             "Commit" => $"Stage and commit all changes, including untracked files, in {changes.Directory}?",
             _ => throw new ArgumentException("Unknown Git action.")
         };

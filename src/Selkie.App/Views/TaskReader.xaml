@@ -210,6 +210,7 @@
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding Review, Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.Isolated, Converter={StaticResource Visible}}">
+                            <Button Content="Commit selected" Tag="CommitSelected" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Commit all" Tag="Commit" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Merge into project" Tag="Merge" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
                             <Button Content="Push branch" Tag="Push" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
@@ -217,9 +218,117 @@
                     </StackPanel>
                     <Button Content="Open folder" HorizontalAlignment="Left" Click="OpenFolder" FontSize="14" ToolTip="{Binding Changes.Directory}"/>
                 </DockPanel>
-                <TextBox IsReadOnly="True" Text="{Binding Changes.Diff, Mode=OneWay}" FontFamily="Consolas"
-                         Background="{StaticResource ConsoleSurface}" Foreground="{StaticResource ConsoleText}"
-                         AutomationProperties.Name="Unified diff" Padding="16"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding CurrentFile.File.Path}" FontSize="15" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="240" MinWidth="155"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition MinWidth="380"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Background="{StaticResource LaneSurface}">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Files.Length, StringFormat=Changes  ·  {0}}"
+                                   Margin="14" Foreground="{StaticResource Muted}" FontSize="14"/>
+                        <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding CurrentFile}"
+                                 HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Row" Padding="10" Background="Transparent"><ContentPresenter/></Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource SecondaryAction}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedProject}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel ToolTip="{Binding File.Path}">
+                                        <CheckBox VerticalAlignment="Center" IsChecked="{Binding Included}" Margin="0,0,8,0"
+                                                  AutomationProperties.Name="{Binding File.Path}"
+                                                  Visibility="{Binding File.Pending, Converter={StaticResource Visible}}"
+                                                  IsEnabled="{Binding DataContext.Selected.Isolated, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding File.Path}" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                <TextBlock Text="{Binding File.Status}" FontSize="12" Margin="0,0,8,0" Foreground="{StaticResource Accent}"/>
+                                                <TextBlock Text="{Binding Scope}" Style="{StaticResource Caption}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <GridSplitter Grid.Column="1" Width="4" Background="{StaticResource Line}" HorizontalAlignment="Center"/>
+                    <DockPanel Grid.Column="2" Background="{StaticResource ConsoleSurface}">
+                        <UniformGrid DockPanel.Dock="Top" Columns="2" Background="{StaticResource EditorSurface}">
+                            <TextBlock Text="BEFORE" Style="{StaticResource Caption}" Margin="14"/>
+                            <TextBlock Text="AFTER" Style="{StaticResource Caption}" Margin="14"/>
+                        </UniformGrid>
+                        <ListBox Background="Transparent" BorderThickness="0" ItemsSource="{Binding Lines}"
+                                 SelectedItem="{Binding SelectedLine}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Side by side diff">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="LineRow" Background="Transparent" BorderThickness="2,0" BorderBrush="Transparent">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="LineRow" Property="Background" Value="{StaticResource LaneSurface}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="LineRow" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                        <Setter TargetName="LineRow" Property="Background" Value="{StaticResource SecondaryAction}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid TextElement.FontFamily="Consolas" TextElement.FontSize="14" TextElement.Foreground="{StaticResource Ink}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <DockPanel x:Name="Old">
+                                            <TextBlock Width="48" Padding="6,4" Text="{Binding Left}" Foreground="{StaticResource Muted}"/>
+                                            <views:DiffCode Code="{Binding Before}" Padding="4" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                        <DockPanel x:Name="New" Grid.Column="1">
+                                            <TextBlock Width="48" Padding="6,4" Text="{Binding Right}" Foreground="{StaticResource Muted}"/>
+                                            <views:DiffCode Code="{Binding After}" Padding="4" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Changed}" Value="True">
+                                            <Setter TargetName="Old" Property="Background" Value="#503B202E"/>
+                                            <Setter TargetName="New" Property="Background" Value="#80305A45"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Grid>
             </DockPanel>
             <TextBox x:Name="Log" Margin="20" Padding="16" Text="{Binding History, Mode=OneWay}" IsReadOnly="True"
                      Visibility="{Binding IsChecked, ElementName=LogTab, Converter={StaticResource Visible}}"

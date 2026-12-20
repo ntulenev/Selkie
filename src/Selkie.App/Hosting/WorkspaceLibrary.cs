@@ -30,6 +30,9 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
                 data.Agents == null || data.Screenshots == null || data.ReviewNotes == null)
                 throw new JsonException("Invalid workspace state.");
             data.Agents.Validate();
+            if (data.VisualWorkflows == null || data.VisualWorkflows.Any(w => w?.Graph == null))
+                throw new JsonException("Invalid graph library.");
+            foreach (var graph in data.VisualWorkflows) graph.Validate();
             foreach (var preset in data.Drafts.Values.Concat(data.Templates.Values))
             {
                 if (preset == null) throw new JsonException("Invalid task preset.");

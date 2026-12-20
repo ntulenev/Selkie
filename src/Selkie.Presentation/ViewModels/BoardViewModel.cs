@@ -683,6 +683,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// </summary>
     public AgentsEditor EditAgents() => new(_library, _catalog, _models);
 
+    /// <summary>
+    /// Creates an isolated graph editor for this workspace.
+    /// </summary>
+    public GraphDesigner Design() => new(_library);
+
     public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }

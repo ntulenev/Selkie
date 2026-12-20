@@ -36,7 +36,7 @@ public sealed partial class BoardEditor : ObservableObject
             _draftProject?.Effort ?? _draftTask?.Effort ?? "");
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
-        Workflows = new(WorkflowChoice.From(data.Agents));
+        Workflows = new(WorkflowChoice.From(data));
         _workflow = Workflows.First();
         SelectWorkflow(mode == "Duplicate" ? selected?.Workflow : _draftTask?.Workflow);
         FullAccess = _draftTask?.FullAccess ?? false;

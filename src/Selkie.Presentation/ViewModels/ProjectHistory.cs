@@ -35,7 +35,7 @@ public sealed partial class ProjectHistory : ObservableObject
 
     private async Task LoadAsync(bool append)
     {
-        if (Loading || _closed) return;
+        if (Loading || _closed || (append && !More)) return;
         Loading = true;
         Status = "Reading history…";
         using var request = new CancellationTokenSource();
@@ -67,6 +67,9 @@ public sealed partial class ProjectHistory : ObservableObject
         {
             if (!append)
             {
+                Checkout = "";
+                Pending = [];
+                OnPropertyChanged(nameof(WorkingTree));
                 Selected = null;
                 Rows = [];
                 More = false;
@@ -138,6 +141,9 @@ public sealed partial class ProjectHistory : ObservableObject
         finally { if (ReferenceEquals(_listing, request)) _listing = null; }
     }
 
+    partial void OnPatchChanged(string value) =>
+        Lines = value.Replace("\r\n", "\n").Split('\n').Select(text => new PatchLine(text)).ToArray();
+
     partial void OnFileChanged(GitChange? value)
     {
         _patch?.Cancel();
@@ -171,7 +177,7 @@ public sealed partial class ProjectHistory : ObservableObject
     }
 
     public string Name => _project.Name;
-    public string WorkingTree => Pending.Length == 0 ? "Clean working tree" : $"{Pending.Length} pending";
+    public string WorkingTree => Checkout.Length == 0 ? "" : Pending.Length == 0 ? "Clean working tree" : $"{Pending.Length} pending";
     [ObservableProperty] public partial bool Loading { get; set; }
     [ObservableProperty] public partial bool More { get; set; }
     [ObservableProperty] public partial bool CurrentOnly { get; set; }
@@ -186,6 +192,8 @@ public sealed partial class ProjectHistory : ObservableObject
     [ObservableProperty] public partial GitChange[] Files { get; set; } = [];
     [ObservableProperty] public partial GitChange? File { get; set; }
     [ObservableProperty] public partial string Patch { get; set; } = "";
+
+    [ObservableProperty] public partial PatchLine[] Lines { get; set; } = [];
 
     public const int SPACING = 18;
     private const int PADDING = 22;

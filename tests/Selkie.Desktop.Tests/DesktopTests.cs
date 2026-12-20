@@ -337,7 +337,11 @@ public sealed class DesktopTests
             projectTools.Close();
             var previousContext = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-            try { CheckIdeas(window, screen, board); }
+            try
+            {
+                CheckIdeas(window, screen, board);
+                CheckHistory(window);
+            }
             finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
             var harbor = new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor"));
             board.Save(harbor);
@@ -728,6 +732,40 @@ public sealed class DesktopTests
             }
             Assert.False(reader.IsVisible);
             Assert.Same(selected, screen.Selected);
+        }
+    }
+
+    private static void CheckHistory(Window owner)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-timeline-");
+        try
+        {
+            HistoryFixture.Initialize(folder.FullName);
+            var project = new Project("Northwind", new RepositoryPath(folder.FullName));
+            var history = new ProjectHistory(new GitWorkspace(), project);
+            var window = new GitHistoryWindow(owner, history)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                ShowActivated = false, ShowInTaskbar = false
+            };
+            window.Show();
+            Pump(() => history.Patch.Contains("diff --git") || history.Status.Length > 0 && !history.Loading && history.Rows.Length == 0);
+            Assert.Equal(12, history.Rows.Length);
+            Assert.Empty(history.Pending);
+            Assert.True(history.Selected!.Merge);
+            Assert.Equal(2, history.Files.Length);
+            Assert.Contains("GetQuote", history.Patch);
+            Render(window, "git-history");
+            Assert.Contains(Descendants(window).OfType<CommitLanes>(), g => g.ActualWidth > 0);
+            window.Search.Text = "seed";
+            Pump(() => history.Selected?.Commit.Subject == "Seed the order catalog");
+            Assert.Same(history.Selected, window.History.SelectedItem);
+            window.Close();
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
         }
     }
 

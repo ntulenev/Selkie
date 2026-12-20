@@ -49,6 +49,8 @@ public sealed class WorktreeTests
             Git(root, "config", "user.name", "Selkie Test");
             Git(root, "config", "user.email", "test@example.invalid");
             Assert.Empty((await git.TimelineAsync(path, true, 0, 10, default)).Commits);
+            var nested = new RepositoryPath(folder.CreateSubdirectory("nested").FullName);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.TimelineAsync(nested, false, 0, 10, default));
             File.WriteAllText(Path.Combine(root, "before.txt"), "initial value");
             Git(root, "add", ".");
             Git(root, "commit", "-m", "First");

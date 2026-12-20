@@ -8,6 +8,9 @@
             <Button Content="{Binding ProjectAction}" Command="{Binding ToggleProjectCommand}" Margin="0,0,0,8"
                     ToolTip="Pausing stops automatic starts after the current task. Manual starts remain available."
                     Visibility="{Binding HasProject, Converter={StaticResource Visible}}"/>
+            <Button Content="Git history" Click="History" Margin="0,0,0,6" Padding="4,5"
+                    Visibility="{Binding HasProject, Converter={StaticResource Visible}}"
+                    ToolTip="Browse commits, branches and changes (Ctrl+Shift+G)"/>
             <Button Content="Project tools" Click="OpenTools" Margin="0,0,0,6" Padding="4,5"
                     Visibility="{Binding HasProject, Converter={StaticResource Visible}}"
                     ToolTip="Check local tools, permissions and workspace readiness"/>

@@ -153,6 +153,14 @@ public partial class ProjectTools : Window
         catch (Exception error) { Status.Text = error.GetBaseException().Message; }
     }
 
+    private async void Analyze(object sender, RoutedEventArgs e)
+    {
+        Report.Text = "Reading task history…";
+        try { Report.Text = await _board.AnalyticsAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error) { Report.Text = error.GetBaseException().Message; }
+    }
+
     private void Exit(object sender, RoutedEventArgs e) => Close();
 
     private void MoveWindow(object sender, MouseButtonEventArgs e) => DragMove();

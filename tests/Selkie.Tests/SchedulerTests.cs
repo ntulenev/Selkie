@@ -33,6 +33,39 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BudgetStopsAnActiveAttempt()
+    {
+        _board.Save(_project with { Policy = new ExecutionPolicy { TokenBudget = 50 } });
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "updates", new EventContext
+            {
+                ThreadId = "test", TurnId = "test", Total = new TokenCounts { Total = 51 }
+            });
+            return Task.FromResult("ignored");
+        };
+        var task = NewTask("Budget");
+        _board.Save(task);
+        _board.Start(task.Id);
+        var stopped = await WaitFor(t => t.Stage == Stage.Blocked);
+        Assert.Contains("budget", stopped.Reason);
+    }
+
+    [Fact]
+    public void BudgetIgnoresResumedBaselinesAndRepeatedCounters()
+    {
+        var usage = new UsageCounter();
+        var context = new EventContext
+            { ThreadId = "one", TurnId = "test", Resumed = true, Total = new TokenCounts { Total = 100 } };
+        Assert.Equal(0, usage.Add(context));
+        Assert.True(usage.Partial);
+        Assert.Equal(30, usage.Add(context with { Total = new TokenCounts { Total = 130 } }));
+        Assert.Equal(0, usage.Add(context));
+        Assert.Equal(100, usage.Add(context with { ThreadId = "two", Resumed = false }));
+        Assert.Equal(130, usage.Total);
+    }
+
+    [Fact]
     public async Task DelegationSharesOnlyBoundedReadOnlyAdvice()
     {
         _board.Save(_project with { Policy = new ExecutionPolicy { DelegateReviews = true } });

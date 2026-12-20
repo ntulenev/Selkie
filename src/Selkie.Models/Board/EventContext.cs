@@ -10,6 +10,8 @@ public sealed record EventContext
     public string? CheckpointKey { get; init; }
     public string? Checkout { get; init; }
     public string? StageResult { get; init; }
+    public string? Role { get; init; }
+    public string? Model { get; init; }
     public int? NodeId { get; init; }
     public string? NodeStatus { get; init; }
     public string? ItemId { get; init; }

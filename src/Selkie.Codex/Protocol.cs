@@ -203,6 +203,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         else attempt.Progress(source, text, new EventContext
         {
             ThreadId = _threadId!, TurnId = _turnId!, ItemId = key, Kind = kind, Total = total,
+            Role = attempt.Profile?.Name ?? (attempt.AnalysisOnly ? "Analysis" : "Standard"),
+            Model = Prefer(attempt.Profile?.Model ?? "", Prefer(attempt.Item.Model, attempt.Project.Model)),
             Resumed = attempt.Conversation != null
         });
     }

@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using System.IO;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,44 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class BoardResponsivenessTests
 {
+    [Fact]
+    public async Task PublishesAcceptanceAndDependentLaunchTogether()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var store = DispatchProxy.Create<IBoardStore, SlowStore>();
+            var delay = (SlowStore)store;
+            delay.Inner = new SqliteStore(options);
+            delay.PauseOnWrite = 2;
+            var project = new Project("Prototype", new RepositoryPath(folder.FullName));
+            var first = new WorkItem(project.Id, "One").Start().Complete("Ready");
+            var second = new WorkItem(project.Id, "Two").WithDependencies([first.Id]);
+            delay.Inner.Save(project);
+            delay.Inner.Save([first, second]);
+            using var logs = new LoggerFactory();
+            var desktop = new SampleWorkspace();
+            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop,
+                new GitWorkspace(), new DotNetVerifier());
+            board.Schedule(true);
+            var accept = Task.Run(() => board.Accept(first.Id));
+            try
+            {
+                await delay.Inside.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                var before = board.Snapshot();
+                Assert.Equal(Stage.Review, before.Single(item => item.Id == first.Id).Stage);
+                Assert.Equal(Stage.Todo, before.Single(item => item.Id == second.Id).Stage);
+            }
+            finally { delay.Release.Set(); }
+            await accept;
+            var after = board.Snapshot();
+            Assert.Equal(Stage.Done, after.Single(item => item.Id == first.Id).Stage);
+            Assert.NotEqual(Stage.Todo, after.Single(item => item.Id == second.Id).Stage);
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public async Task ReadsLastCommittedBoardDuringWrite()
     {

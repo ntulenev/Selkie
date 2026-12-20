@@ -101,6 +101,7 @@ public sealed partial class Board
     {
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (_closing || idea.Revision == 0 || idea.Draft.Proposal.IsEmpty)
                 throw new InvalidOperationException("Save and review a plan before creating tasks.");
             var project = _projects[idea.ProjectId];

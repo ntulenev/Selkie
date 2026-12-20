@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Codex;
 
@@ -32,17 +33,25 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var project = attempt.Project;
         var task = attempt.Item;
         await InitializeAsync(token);
-        var model = Prefer(task.Model, project.Model);
-        var thread = await CallAsync(task.ThreadId == null ? "thread/start" : "thread/resume", new
+        var profile = attempt.Profile;
+        profile?.Validate();
+        var skills = await ResolveSkillsAsync(token);
+        var model = Prefer(profile?.Model ?? "", Prefer(task.Model, project.Model));
+        var full = task.FullAccess && (profile == null || profile.Access == ProfileAccess.Task) && !attempt.ReadOnly;
+        var workspace = profile != null && !attempt.ReadOnly && !full;
+        var thread = await CallAsync(attempt.Conversation == null ? "thread/start" : "thread/resume", new
         {
-            threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user",
-            sandbox = attempt.ReadOnly ? "read-only" : task.FullAccess ? FULL_SANDBOX : null,
-            approvalPolicy = attempt.ReadOnly || task.FullAccess ? NO_APPROVAL_PROMPTS : null
+            threadId = attempt.Conversation, cwd = project.Path.Value, model, approvalsReviewer = "user",
+            sandbox = attempt.ReadOnly ? "read-only" : full ? FULL_SANDBOX : workspace ? "workspace-write" : null,
+            approvalPolicy = attempt.ReadOnly || full ? NO_APPROVAL_PROMPTS : workspace ? "on-request" : null
         }, token);
         if (attempt.ReadOnly && (thread["sandbox"]?["type"]?.ToString() != "readOnly" ||
             thread["approvalPolicy"]?.ToString() != NO_APPROVAL_PROMPTS))
             throw new InvalidOperationException("Codex did not confirm a read-only analysis session.");
-        if (task.FullAccess)
+        if (workspace && (thread["sandbox"]?["type"]?.ToString() != "workspaceWrite" ||
+            thread["approvalPolicy"]?.ToString() != "on-request"))
+            throw new InvalidOperationException("Codex did not confirm workspace access with human approvals.");
+        if (full)
         {
             if (thread["sandbox"]?["type"]?.ToString() != FULL_POLICY ||
                 thread["approvalPolicy"]?.ToString() != NO_APPROVAL_PROMPTS)
@@ -52,16 +61,18 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         _threadId = thread["thread"]!["id"]!.GetValue<string>();
         attempt.Thread(_threadId);
 
-        var includeOriginal = task.ThreadId == null || task.FollowUp == null;
+        var includeOriginal = profile != null || attempt.Conversation == null || task.FollowUp == null;
         var text = string.Join("\n\n", new[]
         {
-            project.Instructions, task.Instructions, includeOriginal ? task.Title : null,
+            project.Instructions, task.Instructions, profile?.Instructions, attempt.StagePrompt,
+            includeOriginal ? task.Title : null,
             includeOriginal ? task.Description : null, task.FollowUp,
             "Do not commit, merge or push without explicit user authorization. " +
             "When blocked on a human decision, use request_user_input."
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        if (attempt.ReadOnly) text = task.Title;
+        if (attempt.AnalysisOnly) text = task.Title;
         var input = new List<object> { TextInput(text) };
+        input.AddRange(skills);
         var files = includeOriginal ? task.Attachments.AsEnumerable() : [];
         foreach (var file in files.Concat(task.FollowUpFiles))
         {
@@ -76,7 +87,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }
         var turn = await CallAsync("turn/start", new
         {
-            threadId = _threadId, model, effort = Prefer(task.Effort, project.Effort),
+            threadId = _threadId, model, effort = Prefer(profile?.Effort ?? "", Prefer(task.Effort, project.Effort)),
+            outputSchema = attempt.RequireVerdict ? _verdictSchema : null,
             input
         }, token);
         _turnId = turn["turn"]!["id"]!.GetValue<string>();
@@ -96,6 +108,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
                 if (completed["status"]?.ToString() != "completed")
                     throw new TurnFailedException(completed["error"]?["message"]?.ToString()
                         ?? $"Turn {completed["status"]}");
+                if (profile != null && string.IsNullOrWhiteSpace(_final))
+                    throw new TurnFailedException($"{profile.Name} returned no final answer.");
                 return _final ?? "Turn completed without a final message.";
             }
             await HandleAsync(message, token);
@@ -189,7 +203,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         else attempt.Progress(source, text, new EventContext
         {
             ThreadId = _threadId!, TurnId = _turnId!, ItemId = key, Kind = kind, Total = total,
-            Resumed = attempt.Item.ThreadId != null
+            Resumed = attempt.Conversation != null
         });
     }
 
@@ -211,11 +225,35 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         _clock.Restart();
     }
 
+    private async Task<List<object>> ResolveSkillsAsync(CancellationToken token)
+    {
+        var result = new List<object>();
+        if (attempt.Profile is not { } role || !role.SkillNames().Any()) return result;
+        var response = await CallAsync("skills/list", new { cwds = new[] { attempt.Project.Path.Value } }, token);
+        var skills = response["data"]!.AsArray().SelectMany(d => d!["skills"]!.AsArray()).ToArray();
+        foreach (var name in role.SkillNames())
+        {
+            var matches = skills.Where(s => s?["name"]?.ToString() == name &&
+                s["enabled"]?.GetValue<bool>() == true).ToArray();
+            if (matches.Length != 1 || string.IsNullOrWhiteSpace(matches[0]!["path"]?.ToString()))
+                throw new TurnFailedException($"{role.Name} needs one enabled Codex skill named '{name}'.");
+            result.Add(new { type = "skill", name, path = matches[0]!["path"]!.ToString() });
+        }
+        return result;
+    }
+
     private static object TextInput(string text) => new { type = "text", text, text_elements = Array.Empty<object>() };
 
-    private static string? Prefer(string value, string fallback) =>
+    private static string? Prefer(string value, string? fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
 
+    private static readonly object _verdictSchema = new
+    {
+        type = "object",
+        properties = new { passed = new { type = "boolean" }, summary = new { type = "string" } },
+        required = new[] { "passed", "summary" },
+        additionalProperties = false
+    };
     private const string FULL_SANDBOX = "danger-full-access";
     private const string FULL_POLICY = "dangerFullAccess";
     private const string NO_APPROVAL_PROMPTS = "never";

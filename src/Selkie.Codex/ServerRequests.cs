@@ -11,6 +11,8 @@ internal static class ServerRequests
 {
     internal static async Task<object> RespondAsync(Attempt attempt, string method, JsonNode data)
     {
+        if (attempt.ReadOnly && method.EndsWith("/requestApproval", StringComparison.Ordinal))
+            throw new InvalidOperationException("A read-only role cannot request additional permissions.");
         switch (method)
         {
             case "item/commandExecution/requestApproval":

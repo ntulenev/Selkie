@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.7.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.8.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -54,6 +54,14 @@ Choose **Request changes** on a reviewed card. Write your feedback and choose **
 Under **Project settings**, turn on **Isolate new tasks in Git worktrees** before setting a limit above one. New attempts branch from the committed HEAD into a sibling `.selkie-worktrees` directory. Existing tasks keep their original execution location. Worktrees isolate files, not OS permissions, databases, network ports or build caches.
 
 Open a task fullscreen and select **Changes**. A shared checkout shows all local changes. An isolated task shows the patch from its original commit. **Commit all** includes non-ignored untracked files. **Merge into project** checks for clean working trees and preflights the merge. **Push branch** sends the task commit to its branch on origin. Each write requires confirmation. Marking done and deleting cards leave Git history and worktrees intact. Use Git to remove worktrees once you no longer need to resume them.
+
+### Plan a sequence
+
+Choose **Plan with Codex**, describe the requirements and select **Generate tasks**. This uses a separate read-only Codex turn. Review the titles, acceptance criteria, priorities and model choices. Enter prerequisite numbers separated by commas, referencing earlier rows. Only **Add to queue** creates the tasks. If scheduling is enabled they may start immediately.
+
+[![Editable task plan](assets/planner.png)](assets/planner.png)
+
+Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missing tasks and links across projects are rejected. Prerequisites must be Done before work starts. For isolated branches, merge the prerequisite changes into the project before marking them done so new worktrees include those changes.
 
 ## Run on Windows
 
@@ -122,7 +130,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the ten sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eleven sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path

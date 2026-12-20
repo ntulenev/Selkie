@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.0](https://github.com/ntulenev/Selkie/tree/v0.8.0)
+
+- Validate prerequisite graphs before dispatch and enforce them for manual starts.
+- Generate editable plans in a read-only Codex session and approve all tasks in one transaction.
+
 ## [0.7.0](https://github.com/ntulenev/Selkie/tree/v0.7.0)
 
 - Opt into one worktree per task and run up to eight isolated tasks per project.

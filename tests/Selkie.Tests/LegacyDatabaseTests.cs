@@ -57,6 +57,13 @@ public sealed class LegacyDatabaseTests
             var original = Assert.Single(store.History(task.Id));
             store.Save([task.Accept()], new Entry { WorkItemId = task.Id, Source = "Board", Text = "Accepted" });
             var reopened = new SqliteStore(options);
+            var backup = Assert.Single(folder.GetFiles("*.bak"));
+            using var originalDatabase = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = backup.FullName, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            originalDatabase.Open();
+            using var check = originalDatabase.CreateCommand();
+            check.CommandText = "SELECT Result FROM WorkItem";
+            Assert.Equal("Ready", check.ExecuteScalar());
             Assert.Equal("Accepted", Assert.Single(reopened.History(task.Id, original.Id)).Text);
             Assert.Equal(Stage.Done, Assert.Single(reopened.Tasks()).Stage);
         }

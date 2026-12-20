@@ -35,10 +35,15 @@ public sealed class CodexSmokeTests
             Assert.Contains("12345", await agent.ExecuteAsync(attempt, timeout.Token));
             Assert.False(string.IsNullOrWhiteSpace(thread));
             var original = thread;
-            var resumed = task.Attach(thread!).Fail(Block.Interrupted, "Reconnect")
-                .Edit("Repeat your last answer. Do not use any tools.", "", Priority.Normal).Start();
+            var resumed = task.Attach(thread!).Complete("12345")
+                .RequestChanges("Repeat your last answer. Do not use any tools.");
             Assert.Contains("12345", await agent.ExecuteAsync(attempt with { Item = resumed }, timeout.Token));
             Assert.Equal(original, thread);
+            var planning = Attempt.Analysis(project,
+                "Plan a single task to document this sample. Reply only with a JSON array containing " +
+                "one object with a title. Do not use tools.");
+            var response = await agent.ExecuteAsync(planning, timeout.Token);
+            Assert.Contains("title", response, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

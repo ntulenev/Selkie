@@ -30,45 +30,52 @@ public sealed class SqliteStore : IBoardStore
 
     private static void UpgradeExistingBoard(BoardContext db)
     {
-        // Pre-0.3 databases were created without EF migration metadata.
+        const string projects = "SELECT name AS Value FROM pragma_table_info('Project')";
+        const string tasks = "SELECT name AS Value FROM pragma_table_info('WorkItem')";
+        var project = db.Database.SqlQueryRaw<string>(projects).ToHashSet();
+        var workitem = db.Database.SqlQueryRaw<string>(tasks).ToHashSet();
+        var updates = new List<string>();
+        if (!project.Contains(nameof(Project.QueuePaused)))
+            updates.Add("ALTER TABLE Project ADD COLUMN QueuePaused INTEGER NOT NULL DEFAULT 0");
+        if (!project.Contains(nameof(Project.WaitForReview)))
+            updates.Add("ALTER TABLE Project ADD COLUMN WaitForReview INTEGER NOT NULL DEFAULT 0");
+        if (!project.Contains(nameof(Project.UseWorktrees)))
+            updates.Add("ALTER TABLE Project ADD COLUMN UseWorktrees INTEGER NOT NULL DEFAULT 0");
+        if (!project.Contains(nameof(Project.VerifyBuild)))
+            updates.Add("ALTER TABLE Project ADD COLUMN VerifyBuild INTEGER NOT NULL DEFAULT 0");
+        if (!project.Contains(nameof(Project.VerifyTests)))
+            updates.Add("ALTER TABLE Project ADD COLUMN VerifyTests INTEGER NOT NULL DEFAULT 0");
+        if (!project.Contains(nameof(Project.ReviewWithCodex)))
+            updates.Add("ALTER TABLE Project ADD COLUMN ReviewWithCodex INTEGER NOT NULL DEFAULT 0");
+        if (!workitem.Contains(nameof(WorkItem.FullAccess)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN FullAccess INTEGER NOT NULL DEFAULT 0");
+        if (!workitem.Contains(nameof(WorkItem.FollowUp)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN FollowUp TEXT");
+        if (!workitem.Contains(nameof(WorkItem.Attachments)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN Attachments TEXT NOT NULL DEFAULT '[]'");
+        if (!workitem.Contains(nameof(WorkItem.Isolated)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN Isolated INTEGER NOT NULL DEFAULT 0");
+        if (!workitem.Contains(nameof(WorkItem.BaseRevision)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
+        if (!workitem.Contains(nameof(WorkItem.Dependencies)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN Dependencies TEXT NOT NULL DEFAULT '[]'");
+        if (updates.Count == 0) return;
+
+        // SQLite's backup API includes committed WAL contents even when the main file is not checkpointed.
+        db.Database.OpenConnection();
+        var source = (SqliteConnection)db.Database.GetDbConnection();
+        var backup = new SqliteConnectionStringBuilder
+        {
+            DataSource = $"{source.DataSource}.{DateTime.UtcNow:yyyyMMddHHmmssfff}.bak",
+            Pooling = false
+        };
+        using (var destination = new SqliteConnection(backup.ToString()))
+        {
+            destination.Open();
+            source.BackupDatabase(destination);
+        }
         using var transaction = db.Database.BeginTransaction();
-        const string inspect = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FullAccess'";
-        if (db.Database.SqlQueryRaw<int>(inspect).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FullAccess INTEGER NOT NULL DEFAULT 0");
-        const string followUp = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FollowUp'";
-        if (db.Database.SqlQueryRaw<int>(followUp).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FollowUp TEXT");
-        const string paused = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'QueuePaused'";
-        if (db.Database.SqlQueryRaw<int>(paused).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN QueuePaused INTEGER NOT NULL DEFAULT 0");
-        const string review = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'WaitForReview'";
-        if (db.Database.SqlQueryRaw<int>(review).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN WaitForReview INTEGER NOT NULL DEFAULT 0");
-        const string inputs = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Attachments'";
-        if (db.Database.SqlQueryRaw<int>(inputs).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Attachments TEXT NOT NULL DEFAULT '[]'");
-        const string trees = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'UseWorktrees'";
-        if (db.Database.SqlQueryRaw<int>(trees).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN UseWorktrees INTEGER NOT NULL DEFAULT 0");
-        const string tree = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Isolated'";
-        if (db.Database.SqlQueryRaw<int>(tree).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Isolated INTEGER NOT NULL DEFAULT 0");
-        const string revision =
-            "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'BaseRevision'";
-        if (db.Database.SqlQueryRaw<int>(revision).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
-        const string dependencies =
-            "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Dependencies'";
-        if (db.Database.SqlQueryRaw<int>(dependencies).Single() == 0)
-            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Dependencies TEXT NOT NULL DEFAULT '[]'");
-        const string flags = "SELECT name AS Value FROM pragma_table_info('Project')";
-        var columns = db.Database.SqlQueryRaw<string>(flags).ToHashSet();
-        if (!columns.Contains(nameof(Project.VerifyBuild)))
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN VerifyBuild INTEGER NOT NULL DEFAULT 0");
-        if (!columns.Contains(nameof(Project.VerifyTests)))
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN VerifyTests INTEGER NOT NULL DEFAULT 0");
-        if (!columns.Contains(nameof(Project.ReviewWithCodex)))
-            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN ReviewWithCodex INTEGER NOT NULL DEFAULT 0");
+        foreach (var statement in updates) db.Database.ExecuteSqlRaw(statement);
         transaction.Commit();
     }
 

@@ -31,6 +31,7 @@ internal static class Composition
         services.AddOptions<CodexOptions>().Configure(o =>
             o.Executable = Environment.GetEnvironmentVariable(CODEX_EXECUTABLE) ?? o.Executable)
             .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
+        services.AddSingleton<IEnvironmentProbe>(p => new LocalEnvironment(p.GetRequiredService<IOptions<CodexOptions>>()));
         services.AddSingleton<WorkspaceArchive>();
         services.AddSingleton<SqliteStore>();
         services.AddSingleton<IBoardStore>(p => p.GetRequiredService<SqliteStore>());
@@ -50,6 +51,7 @@ internal static class Composition
         services.AddSingleton<DesktopUpdates>();
         services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>())
         {
+            Probe = p.GetRequiredService<IEnvironmentProbe>(),
             Archive = p.GetRequiredService<WorkspaceArchive>()
         });
         return services.BuildServiceProvider(new ServiceProviderOptions

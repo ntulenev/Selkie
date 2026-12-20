@@ -23,6 +23,26 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public async Task ChecksToolsInTemporaryFolderWithoutStartingATurn()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-preflight-");
+        try
+        {
+            var probe = new LocalEnvironment(Options.Create(new Selkie.Codex.CodexOptions
+                { Executable = Path.Combine(folder.FullName, "missing.exe") }));
+            var project = new Project("Empty", new RepositoryPath(folder.FullName)) { VerifyTests = true };
+            var results = await probe.InspectAsync(project, CancellationToken.None);
+            Assert.Contains(results, r => r.Name == "Git" && r.Blocks);
+            Assert.Contains(results, r => r.Name == "Codex" && r.Blocks);
+            Assert.Contains(results, r => r.Name == ".NET SDK" && !r.Blocks);
+            Assert.Empty(folder.GetFiles(".selkie-probe-*"));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                probe.InspectAsync(project, new CancellationToken(true)));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void RoundTripsOnlyAnIsolatedTemporaryCredential()
     {
         var store = new WindowsCredentials();

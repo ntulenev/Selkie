@@ -1,3 +1,4 @@
+using Selkie.App.Hosting;
 using System.IO;
 using System.Text;
 using System.Windows;

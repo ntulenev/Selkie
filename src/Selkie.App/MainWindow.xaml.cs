@@ -1,3 +1,4 @@
+using Selkie.App.Hosting;
 using System.Windows;
 using System.Windows.Threading;
 using System.Windows.Controls.Primitives;
@@ -20,9 +21,14 @@ public partial class MainWindow : Window
     /// <param name="screen">
     /// Board commands and observable state.
     /// </param>
-    public MainWindow(IBoardScreen screen)
+    /// <param name="services">
+    /// Shared lifetime of approved prototype services.
+    /// </param>
+    internal MainWindow(IBoardScreen screen, IRunSession services)
     {
         ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
         InitializeComponent();
         const int versionComponents = 3;
         VersionLabel.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(versionComponents)}";
@@ -312,7 +318,7 @@ public partial class MainWindow : Window
     internal Hosting.WorkspaceArchive? Archive { get; init; }
 
     private bool _shutdown;
-    private readonly RunSession _services = new();
+    private readonly IRunSession _services;
     private const double COMPACT_HEADER = 1360;
     private const double BRAND_WIDTH = 190;
     private const double MIN_SIDE = 186;

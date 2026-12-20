@@ -205,7 +205,7 @@ public sealed class DesktopTests
         var library = new WorkspaceLibrary(settings, new AttachmentStore(settings));
         Assert.Single(directory.GetFiles("*.invalid"));
         var screen = new BoardViewModel(board, sample, sample, library, sample);
-        var window = new MainWindow(screen)
+        var window = new MainWindow(screen, new RunSession())
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowInTaskbar = false, ShowActivated = false,

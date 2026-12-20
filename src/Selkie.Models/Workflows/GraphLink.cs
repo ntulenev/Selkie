@@ -12,4 +12,10 @@ namespace Selkie.Models.Workflows;
 /// <param name="Failure">
 /// Selects the negative outcome.
 /// </param>
-public sealed record GraphLink(int From, int To, bool Failure = false);
+public sealed record GraphLink(int From, int To, bool Failure = false)
+{
+    /// <summary>
+    /// Creates an empty link for data binding during YAML import.
+    /// </summary>
+    public GraphLink() : this(0, 0) { }
+}

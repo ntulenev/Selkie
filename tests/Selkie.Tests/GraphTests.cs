@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Selkie.Models.Workflows;
+using Selkie.Presentation;
 using Xunit;
 
 namespace Selkie.Tests;
@@ -28,6 +29,18 @@ public sealed class GraphTests
         {
             Nodes = graph.Nodes, Links = [.. graph.Links, new GraphLink(4, 2, true)]
         }.Validate());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExchangesTemplatesWithoutTaskState(bool yaml)
+    {
+        var flow = Example();
+        var text = GraphDocument.Write(flow, yaml);
+        Assert.Equal(flow, GraphDocument.Read(text, yaml));
+        Assert.DoesNotContain("FullAccess", text);
+        Assert.Throws<InvalidDataException>(() => GraphDocument.Read("Nodes: &a [*a]", true));
     }
 
     internal static Workflow Example()

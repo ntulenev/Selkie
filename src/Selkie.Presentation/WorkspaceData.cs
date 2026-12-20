@@ -1,3 +1,5 @@
+using Selkie.Models.Workflows;
+
 namespace Selkie.Presentation;
 
 /// <summary>
@@ -5,6 +7,7 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed class WorkspaceData
 {
+    public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();
     public AgentLibrary Agents { get; set; } = AgentLibrary.Defaults();
     public Dictionary<string, TaskPreset> Drafts { get; set; } = [];
     public Dictionary<string, TaskPreset> Templates { get; set; } = [];

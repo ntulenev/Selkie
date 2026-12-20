@@ -13,10 +13,12 @@ namespace Selkie.Presentation.ViewModels;
 /// </param>
 public sealed record WorkflowChoice(string Label, Workflow? Plan)
 {
-    internal static IEnumerable<WorkflowChoice> From(AgentLibrary library)
+    internal static IEnumerable<WorkflowChoice> From(WorkspaceData workspace)
     {
         yield return new WorkflowChoice("Standard task", null);
+        var library = workspace.Agents;
         foreach (var flow in library.Workflows) yield return new WorkflowChoice(flow.Name, flow);
+        foreach (var graph in workspace.VisualWorkflows) yield return new WorkflowChoice($"Graph · {graph.Name}", graph);
         foreach (var profile in library.Profiles)
             yield return new WorkflowChoice($"Agent · {profile.Name}", new Workflow
             {
@@ -37,12 +39,15 @@ public sealed record WorkflowChoice(string Label, Workflow? Plan)
             };
             var turns = Plan.Turns == 1 ? "1 turn" : $"{Plan.Turns} turns";
             var fixes = Plan.Retries == 1 ? "1 correction" : $"{Plan.Retries} corrections";
-            return string.Join(" → ", steps.Where(s => s != null)) + $"\n{turns} · {fixes} · {Plan.Minutes} min";
+            var route = Plan.Graph is { } graph ? $"Visual workflow · {graph.Nodes.Length} nodes"
+                : string.Join(" → ", steps.Where(s => s != null));
+            return route + $"\n{turns} · {fixes} · {Plan.Minutes} min";
         }
     }
 
     public bool CanGrant => Plan == null || Plan.Developer.Access == ProfileAccess.Task ||
-        Plan.Documentation?.Access == ProfileAccess.Task;
+        Plan.Documentation?.Access == ProfileAccess.Task || Plan.Graph?.Nodes.Any(
+            n => n.Profile?.Access == ProfileAccess.Task) == true;
 
     // Reserve room for the optional independent project review.
     private const int SINGLE_ROLE_BUDGET = 2;

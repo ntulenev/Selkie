@@ -36,7 +36,7 @@ public sealed record DiffRow(int? Left, string Before, int? Right, string After,
         var left = 0;
         var right = 0;
         var inHunk = false;
-        foreach (var line in patch.Split('\n'))
+        foreach (var line in patch.Replace("\r\n", "\n").Split('\n'))
         {
             if (line.StartsWith("@@ ", StringComparison.Ordinal))
             {

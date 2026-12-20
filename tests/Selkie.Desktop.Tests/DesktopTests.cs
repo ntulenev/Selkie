@@ -115,7 +115,10 @@ public sealed class DesktopTests
             pickers[0].SelectedIndex = 1;
             pickers[1].SelectedIndex = 2;
             screen.Editor.Instructions = "Keep changes focused. Run the affected tests before review.";
+            screen.Editor.UseWorktrees = true;
+            screen.Editor.BranchPattern = "feature/{task-id}-{title}";
             Render(window, "project");
+            screen.Editor.UseWorktrees = false;
             Click(window, "Save");
             Assert.False(screen.Editing, screen.Editor.Error);
             var project = Assert.IsType<Project>(screen.Project);
@@ -285,6 +288,9 @@ public sealed class DesktopTests
 
     private static void CheckGitReview(TaskReader reader, BoardViewModel screen, IOptions<StorageOptions> settings)
     {
+        var original = screen.Selected!;
+        screen.Selected = new WorkItem(original.ProjectId, original.Title).Start(isolated: true)
+            .RecordBase("abc").Attach("sample").Complete("Ready");
         reader.ChangesTab.IsChecked = true;
         const string patch = """
             diff --git a/Data/CustomerStore.cs b/Data/CustomerStore.cs
@@ -304,23 +310,39 @@ public sealed class DesktopTests
                  }
              }
             """;
-        screen.Changes = new GitReview(@"C:\work\Northwind", "main", "main", "def", "abc", patch)
+        screen.Changes = new GitReview(@"C:\work\Northwind", "feature/customer-email", "main", "def", "abc", patch)
         {
+            Repository = "sample/Northwind",
+            PullStatus = "#42   ·   Draft   ·   MERGEABLE",
+            PullUrl = "https://github.com/sample/Northwind/pull/42",
             Files = [new GitFile("Data/CustomerStore.cs", "M", patch, true),
                 new GitFile("Tests/CustomerLookup.cs", "A", "@@ -0,0 +1 @@\n+// Test duplicate addresses", true)]
         };
-        screen.GitStatus = "Shared checkout   ·   main   ·   All local changes since HEAD";
+        screen.GitStatus = "feature/customer-email   →   main   ·   deff3210";
+        screen.Files[0].Included = true;
+        Assert.Equal(["Data/CustomerStore.cs"], screen.SelectedPaths());
         screen.SelectedLine = screen.Lines.First(row => row.Right == 22);
         screen.NoteText = "Check that duplicate addresses are rejected.";
         screen.AddNoteCommand.Execute(null);
         Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings).Data.ReviewNotes).Line);
         Render(reader, "diff");
+        var sides = Descendants(reader).OfType<ComboBox>().Single(c => c.IsVisible);
+        Assert.Contains(Descendants(sides).OfType<TextBlock>(), t => t.Text == "After");
+        sides.SelectedIndex = 1;
+        Assert.Equal("Before", screen.NoteSide);
         Assert.Contains(Descendants(reader).OfType<DiffCode>(), c => c.Code.Contains("AsNoTracking"));
+        reader.UnifiedMode.IsChecked = true;
+        reader.UpdateLayout();
+        Assert.Contains(Descendants(reader).OfType<TextBox>(), box => box.IsVisible && box.Text.Contains("AsNoTracking"));
+        reader.UnifiedMode.IsChecked = false;
+        reader.UpdateLayout();
         var draft = Descendants(reader).OfType<Button>().Single(b => Equals(b.Content, "Draft feedback"));
         draft.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("CustomerStore.cs:22", screen.Feedback);
         screen.RemoveNoteCommand.Execute(Assert.Single(screen.Notes));
         Assert.Empty(new WorkspaceLibrary(settings).Data.ReviewNotes);
+        screen.Selected = original;
+        screen.Changes = null;
     }
 
     private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project)

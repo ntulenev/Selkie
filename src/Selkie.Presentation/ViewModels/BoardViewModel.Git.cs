@@ -13,7 +13,8 @@ public sealed partial class BoardViewModel
     {
         var previous = CurrentFile?.File;
         var included = Files.Where(f => f.Included).Select(f => f.File).ToHashSet();
-        Files = value?.Files.Select(file => new ReviewFile(file) { Included = included.Contains(file) }).ToArray() ?? [];
+        Files = value?.Files.Select(file => new ReviewFile(file)
+            { Included = included.Contains(file) }).ToArray() ?? [];
         CurrentFile = Files.FirstOrDefault(f => f.File == previous) ??
             Files.FirstOrDefault(f => f.File.Path == previous?.Path) ?? Files.FirstOrDefault();
         OnPropertyChanged(nameof(HasChanges));
@@ -69,7 +70,7 @@ public sealed partial class BoardViewModel
     }
 
     public ReviewNote[] Notes => Workspace.ReviewNotes.Where(n => n.TaskId == Selected?.Id.Value).ToArray();
-    public string[] Sides { get; } = ["After", "Before"];
+    public Choice[] Sides { get; } = [new("After", "After"), new("Before", "Before")];
     [ObservableProperty] public partial string NoteSide { get; set; } = "After";
     [ObservableProperty] public partial string NoteText { get; set; } = "";
     [ObservableProperty] public partial ReviewFile[] Files { get; set; } = [];

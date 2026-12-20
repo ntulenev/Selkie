@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Selkie.Analyzers;
 
@@ -15,7 +16,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount];
+        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount, _presentation];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -27,6 +28,9 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             var options = start.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
             options.TryGetValue("build_property.IsTestProject", out var test);
             var tests = bool.TryParse(test, out var value) && value;
+            if (!tests && start.Compilation.AssemblyName == "Selkie.Presentation")
+                start.RegisterOperationAction(Presentation, OperationKind.Invocation, OperationKind.ObjectCreation,
+                    OperationKind.PropertyReference);
             start.RegisterSyntaxNodeAction(c => Member(c, tests),
                 SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration, SyntaxKind.RecordDeclaration,
                 SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration, SyntaxKind.EnumDeclaration,
@@ -119,18 +123,50 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             Report(context, _documentation, "Document parameters " + string.Join(", ", names));
     }
 
+    private static void Presentation(OperationAnalysisContext context)
+    {
+        var owner = context.Operation switch
+        {
+            IInvocationOperation invocation => invocation.TargetMethod.ContainingType,
+            IObjectCreationOperation creation => creation.Constructor?.ContainingType,
+            IPropertyReferenceOperation property => property.Property.ContainingType,
+            _ => null
+        };
+        if (owner?.ToDisplayString() is "System.IO.File" or "System.IO.Directory" or "System.IO.FileStream"
+            or "System.IO.FileInfo" or "System.IO.DirectoryInfo" or "System.IO.FileSystemInfo"
+            or "System.Net.Http.HttpClient" or "System.Net.Sockets.TcpClient" or "System.Diagnostics.Process")
+            context.ReportDiagnostic(Diagnostic.Create(_presentation, context.Operation.Syntax.GetLocation(),
+                "Use an injected adapter for files, network connections and processes."));
+    }
+
+    private static bool IsLogger(ITypeSymbol type) => type.Name == "ILogger" &&
+        type.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Logging";
+
+    private static bool ForwardsLogger(SyntaxNodeAnalysisContext context, ConstructorInitializerSyntax initializer,
+        IParameterSymbol logger)
+    {
+        foreach (var argument in initializer.ArgumentList.Arguments)
+        {
+            if (context.SemanticModel.GetOperation(argument) is not IArgumentOperation { Parameter: { } target } ||
+                !IsLogger(target.Type) || !target.ContainingSymbol.Locations.Any(location => location.IsInSource))
+                continue;
+            if (SymbolEqualityComparer.Default.Equals(logger,
+                context.SemanticModel.GetSymbolInfo(argument.Expression).Symbol)) return true;
+        }
+        return false;
+    }
+
     private static void LoggerParameter(SyntaxNodeAnalysisContext context)
     {
         var p = (ParameterSyntax)context.Node;
         if (context.SemanticModel.GetDeclaredSymbol(p) is not IParameterSymbol parameter ||
-            parameter.Type.Name != "ILogger" ||
-            parameter.Type.ContainingNamespace.ToDisplayString() != "Microsoft.Extensions.Logging") return;
+            !IsLogger(parameter.Type)) return;
         if (parameter.NullableAnnotation == NullableAnnotation.Annotated || parameter.IsOptional)
             Report(context, _logging, "Require a non-nullable logger.");
         if (p.Parent?.Parent is TypeDeclarationSyntax)
             Report(context, _logging, "Use an explicit constructor to guard the logger before initialization.");
         if (p.Parent?.Parent is ConstructorDeclarationSyntax { Initializer: { } initializer } &&
-            initializer.ArgumentList.Arguments.Any(a => a.Expression.ToString() == parameter.Name)) return;
+            ForwardsLogger(context, initializer, parameter)) return;
         if (p.Parent?.Parent is not BaseMethodDeclarationSyntax method || method.SemicolonToken != default &&
             method.ExpressionBody is null) return;
         if (method.Body != null)
@@ -138,7 +174,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             {
                 if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call } ||
                     context.SemanticModel.GetSymbolInfo(call).Symbol is not IMethodSymbol
-                        { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" }) break;
+                        { Name: "ThrowIfNull", ContainingType: { } guard } ||
+                    guard.ToDisplayString() != "System.ArgumentNullException") break;
                 var argument = call.ArgumentList.Arguments.FirstOrDefault()?.Expression;
                 if (argument != null && parameter.Equals(context.SemanticModel.GetSymbolInfo(argument).Symbol,
                     SymbolEqualityComparer.Default)) return;
@@ -161,9 +198,25 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         if (ns != "Microsoft.Extensions.Configuration" &&
             symbol?.ContainingType?.ToDisplayString() != "System.Environment" &&
             symbol is not IPropertySymbol { Type.Name: "IConfiguration" }) return;
-        var type = context.ContainingSymbol?.ContainingType;
-        if (type?.ToDisplayString() != "Selkie.App.Hosting.Composition" && type?.Name != "ServiceCollectionExtensions")
+        if (!IsComposition(context))
             Report(context, _configuration, "Read configuration only in the host or DI registration.");
+    }
+
+    private static bool IsComposition(SyntaxNodeAnalysisContext context)
+    {
+        var owner = context.ContainingSymbol;
+        var composition = context.Compilation.GetTypeByMetadataName("Selkie.App.Hosting.Composition");
+        var global = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
+        if (composition != null && SymbolEqualityComparer.Default.Equals(owner?.ContainingType, composition) &&
+            global.TryGetValue("build_property.RootNamespace", out var root) && root == "Selkie.App")
+            return true;
+        var services = context.Compilation.GetTypeByMetadataName(
+            "Microsoft.Extensions.DependencyInjection.IServiceCollection");
+        if (services == null) return false;
+        for (var member = owner; member is IMethodSymbol method; member = method.ContainingSymbol)
+            if (method.IsStatic && method.Parameters.Any(parameter =>
+                SymbolEqualityComparer.Default.Equals(parameter.Type, services))) return true;
+        return false;
     }
 
     private static void Number(SyntaxNodeAnalysisContext context)
@@ -182,6 +235,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title) =>
         new(id, title, "{0}", "Selkie", DiagnosticSeverity.Error, true);
 
+    private static readonly DiagnosticDescriptor _presentation = Rule("SEL007", "Presentation I/O boundary");
     private static readonly DiagnosticDescriptor _typeCount = Rule("SEL006", "One type per file");
     private const int DEFAULT_WIDTH = 120;
     private const string PREFIX = "///";

@@ -420,9 +420,17 @@ public sealed class DesktopTests
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             Render(window, "review");
-            var workspace = new DeveloperWindow(window, screen) { ShowActivated = false, ShowInTaskbar = false };
+            var workspace = new DeveloperWindow(window, screen)
+            {
+                ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                Top = -30000, Left = -30000
+            };
             workspace.Show();
             workspace.UpdateLayout();
+            workspace.PathLabel.Text = @"C:\Code\Northwind";
+            Assert.Single(workspace.Tabs.Items.Cast<TabItem>());
+            Assert.Contains(Descendants(workspace).OfType<MarkdownText>(),
+                m => m.SourceText.Contains(screen.Selected!.Description));
             Render(workspace, "workspace");
             workspace.Close();
             CheckReaders(window, screen);

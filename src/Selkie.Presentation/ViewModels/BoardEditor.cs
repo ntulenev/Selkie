@@ -198,7 +198,7 @@ public sealed partial class BoardEditor : ObservableObject
     public bool IncludeSymbols { get; set; }
     public bool LearnCorrections { get; set; }
     public bool AllowNewSource { get; set; }
-    public bool AutoMerge { get; set; }
+    [ObservableProperty] public partial bool AutoMerge { get; set; }
     public bool CleanMerged { get; set; }
     public int TokenBudget { get; set; }
     public bool ExposeBoard { get; set; }

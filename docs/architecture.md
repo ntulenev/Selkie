@@ -56,7 +56,7 @@ The host resolves the SQLite-backed board off the dispatcher. The presentation l
 
 History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
 
-SQLite `user_version` marks the legacy baseline (1), log indexes (2) and project execution policy (3). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3) and roadmap paths (4). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
 
 The diagnostic journal records startup, shutdown, warnings and exception metadata. Application-domain, dispatcher and unobserved task events share the local journal. No crash upload service is configured.
 
@@ -71,3 +71,13 @@ The diagnostic journal records startup, shutdown, warnings and exception metadat
 ## Desktop verification
 
 [DesktopTests](../tests/Selkie.Desktop.Tests/DesktopTests.cs) loads the actual WPF resources on an STA thread. It drives Save, Approve and Mark done through the bound controls. The test uses an isolated SQLite database and a scripted repository and agent. The README documents the optional screenshot output directory.
+
+## Execution boundaries in 3.0
+
+The scheduler serializes updates under the board lock. It skips busy roadmap paths, holds automatic starts during a reported quota window and stops collecting work once all workers are occupied. An open question pauses the inactivity timer. Reported token limits are best effort.
+
+Checkpoint records share the task history transaction model. Only matching isolated workflows reuse prior sequential stage outputs. The Git adapter fingerprints visible checkout state while the core hashes the effective stage settings and prompt. No authorization decision is restored from a checkpoint.
+
+Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
+
+The optional Node bridge reads schema 4 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.

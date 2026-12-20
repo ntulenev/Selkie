@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.0.0](https://github.com/ntulenev/Selkie/tree/v3.0.0)
+
+- Chain specification planning, bounded implementation, verified local delivery and release review. Read the updated walkthrough before enabling automatic merges.
+
 ## [2.9.0](https://github.com/ntulenev/Selkie/tree/v2.9.0)
 
 - Bound recovery reads, avoid full queue scans at capacity and keep advisory reviews out of automatic delivery.

@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.9.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.0.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.9.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.0.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -105,6 +105,8 @@ Open **History** in the fullscreen reader and choose an attempt. Switch between 
 Overview and task details show the last account limits supplied during execution, with reset times in local time when available. Selkie does not estimate costs.
 
 ### Developer workspace
+
+[![Developer workspace with a task snapshot](assets/workspace.png)](docs/developer-guide.md#8-run-a-supervised-release-in-30)
 
 Open a project and use **Ctrl+Shift+P** or the title bar workspace button. Filter the list, then open multiple task snapshots, a local application preview or PowerShell. Commands execute directly on Windows at the project root with a fresh process for each submission. Closing a tab stops its command. Preview requires WebView2 Runtime and permits loopback HTTP and HTTPS navigation. Use trusted applications only. Pages can load external resources.
 
@@ -234,7 +236,7 @@ Choose a card and open **Project tools → Project context preview** to see the 
 
 ### Local delivery
 
-Project settings can restrict the merge and release branch and require fast-forward merges. Optional **Auto-commit tracked source edits** requires isolated worktrees, build and test. It applies only to first attempts in new worktrees with an unchanged branch tip, and only if all changes are modifications of tracked text source files of supported types. New files, deletions and mixed changes require manual review. Local Git hooks may run. Review the diff before merging.
+Project settings can restrict the merge and release branch and require fast-forward merges. Optional **Auto-commit tracked source edits** requires isolated worktrees, build and test. It applies only to first attempts in new worktrees with an unchanged branch tip, and only if all changes are modifications of tracked text source files of supported types. By default, new files, deletions and mixed changes require manual review. Local Git hooks may run. Review the diff before merging.
 
 **Automatic merge** is for trusted projects only. Configure one isolated worker, build and test with required results, auto-commit, a target branch, fast-forward only and no review hold or independent advisory review. Only first attempts without Full access qualify. The target must still be at the original base and the committed patches must match the pending snapshot. The limit is five source files under `src/` and 32,000 diff characters. New files require separate opt-in. The policy cannot establish semantic safety. Keep it off for sensitive work.
 
@@ -313,10 +315,10 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the nineteen sample PNG files in the chosen directory. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
-$env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
+$env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName
 try {
     dotnet test tests/Selkie.Desktop.Tests -c Release
 } finally {
@@ -337,7 +339,7 @@ try {
 
 ## Local extensions
 
-In **Project settings**, choose an extra verification preset for trusted repositories. It runs on the host. **Plugin** in the designer runs this project-owned check and can route failures. Imported graphs cannot supply a command. The first presets cover .NET formatting, Go tests, Rust tests and Python unittest discovery.
+In **Project settings**, choose an extra verification preset for trusted repositories. It runs on the host. **Plugin** in the designer runs this project-owned check and can route failures. Imported graphs cannot supply a command. The available presets cover .NET formatting, Go tests, Rust tests and Python unittest discovery.
 
 **Log configured MCP server and tool names** requests the first page of the [Codex App Server tool inventory](https://learn.chatgpt.com/docs/app-server) before a turn. Server configuration stays with Codex. Turn this off if the installed CLI lacks inventory support.
 

@@ -161,15 +161,22 @@
                                     <CheckBox Content="dotnet build" IsChecked="{Binding VerifyBuild}" Foreground="{StaticResource Ink}" Margin="0,0,14,8"/>
                                     <CheckBox Content="dotnet test" IsChecked="{Binding VerifyTests}" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
                                 </WrapPanel>
+                                <CheckBox Content="Block verification when no executed tests are reported" IsChecked="{Binding RequireTests}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"
                                           ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{StaticResource Ink}"/>
                                 <TextBlock Text="Local delivery" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <CheckBox Content="Auto-commit tracked source edits" IsChecked="{Binding AutoCommit}"
                                           Foreground="{StaticResource Ink}"/>
-                                <TextBlock Text="First attempt in an isolated worktree after build and test. Runs Git hooks. You review and merge."
+                                <TextBlock Text="First attempt in an isolated worktree after build and test. Git hooks can run. Review is the default."
                                            TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
                                 <CheckBox Content="Fast-forward merges only" IsChecked="{Binding FastForwardOnly}"
                                           Foreground="{StaticResource Ink}"/>
+                                <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <TextBlock Text="Automatic merge accepts eligible changes without review and starts dependent work. Use a trusted branch. Failure after merging pauses the project."
+                                           TextWrapping="Wrap" Foreground="{StaticResource RequestText}" FontSize="12" Margin="0,6"
+                                           Visibility="{Binding AutoMerge, Converter={StaticResource Visible}}"/>
                                 <TextBlock Text="Required merge and release branch (optional)" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
                                 <TextBox Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
                                 <TextBlock Text="Project memory" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
@@ -177,26 +184,24 @@
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>
                                 <CheckBox Content="Include relevant tracked paths" IsChecked="{Binding IncludeMap}"
                                           Foreground="{StaticResource Ink}" Margin="0,10,0,0"/>
-                                <TextBlock Text="Notes and optional file names go to Codex for planning and tasks. Keep secrets out. Preview in Project tools."
+                                <CheckBox Content="Include ranked C# symbols, dependencies and conventions" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <TextBlock Text="Enabled context and prior feedback go to Codex. Keep secrets out. Preview in Project tools."
                                            TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+                                <TextBlock Text="Agent choices" Style="{StaticResource Caption}" Margin="0,14,0,4"/>
+                                <CheckBox Content="Delegate planning to read-only specialists in ordered workflows" IsChecked="{Binding DelegateReviews}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Choose model and effort when no override is set" IsChecked="{Binding RouteModels}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Maximum Codex access" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <ComboBox SelectedIndex="{Binding AccessIndex}" AutomationProperties.Name="Maximum Codex access">
                                     <ComboBoxItem Content="Read-only"/>
                                     <ComboBoxItem Content="Workspace with approvals"/>
                                     <ComboBoxItem Content="Use task settings"/>
                                 </ComboBox>
-                                <CheckBox Content="Block verification when no executed tests are reported" IsChecked="{Binding RequireTests}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Delegate planning to read-only specialists in ordered workflows" IsChecked="{Binding DelegateReviews}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Choose model and effort when no override is set" IsChecked="{Binding RouteModels}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Include ranked C# symbols, dependencies and conventions" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
                                           IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
+                                <TextBlock Text="Local integrations" Style="{StaticResource Caption}" Margin="0,14,0,4"/>
+                                <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Extra verification on the host for trusted projects" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
                                 <ComboBox SelectedIndex="{Binding CheckPreset}" AutomationProperties.Name="Verification preset">
                                     <ComboBoxItem Content="Off"/>

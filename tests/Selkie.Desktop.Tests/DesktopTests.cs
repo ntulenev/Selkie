@@ -50,7 +50,8 @@ public sealed class DesktopTests
         {
             FilePath = Path.Combine(directory.FullName, "sample.db")
         }));
-        var board = new Board(store, sample, logs.CreateLogger<Board>(), sample, new GitWorkspace());
+        var board = new Board(store, sample, logs.CreateLogger<Board>(), sample,
+            new GitWorkspace(), new DotNetVerifier());
         var settings = Options.Create(new StorageOptions { FilePath = Path.Combine(directory.FullName, "sample.db") });
         var library = new WorkspaceLibrary(settings);
         var screen = new BoardViewModel(board, sample, sample, library);

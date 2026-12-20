@@ -8,7 +8,7 @@ namespace Selkie.Persistence;
 /// <summary>
 /// Runs Git with discrete arguments and verifies linked worktrees before reuse.
 /// </summary>
-public sealed class GitWorkspace : IGitWorkspace
+public sealed partial class GitWorkspace : IGitWorkspace
 {
     /// <inheritdoc/>
     public async Task<(RepositoryPath Path, string Revision)> PrepareAsync(Project project, WorkItem item,
@@ -79,13 +79,20 @@ public sealed class GitWorkspace : IGitWorkspace
         var root = project.Path.Value;
         var snapshot = await Inspect();
         if (action == GitAction.Inspect) return snapshot;
-        if (!item.Isolated || item.Stage != Stage.Review || item.BaseRevision == null || snapshot != expected)
+        if (!item.Isolated || item.Stage != Stage.Review || item.BaseRevision == null || !snapshot.Matches(expected))
             throw new InvalidOperationException("Review the current changes again before continuing.");
         switch (action)
         {
             case GitAction.Commit:
-                await Git(path, token, "add", "-A", "--", ".");
-                await Git(path, token, "commit", "-m", item.Title);
+            case GitAction.CommitSelected:
+                var dirty = snapshot.Files.Where(f => f.Pending).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+                var selected = action == GitAction.Commit ? dirty.ToArray() : expected!.SelectedPaths.ToArray();
+                if (selected.Length == 0 || selected.Any(p => !dirty.Contains(p)))
+                    throw new InvalidOperationException("Select pending files from the current review.");
+                if ((await Git(path, token, "ls-files", "-u")).Length != 0)
+                    throw new InvalidOperationException("Resolve conflicts before committing.");
+                await Git(path, token, ["--literal-pathspecs", "add", "-A", "--", .. selected]);
+                await Git(path, token, ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
                 break;
             case GitAction.Merge:
                 if (snapshot.Target.Length == 0 ||
@@ -110,21 +117,10 @@ public sealed class GitWorkspace : IGitWorkspace
             var commit = (await Git(path, token, "rev-parse", "HEAD")).Trim();
             var targetCommit = (await Git(root, token, "rev-parse", "HEAD")).Trim();
             var status = await Git(path, token, "status", "--short", "--untracked-files=all");
-            var patch = await Git(path, token, "diff", "--no-ext-diff", "--no-textconv",
-                item.BaseRevision ?? "HEAD", "--");
-            var files = await Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
-            var text = new System.Text.StringBuilder(status).AppendLine().Append(patch);
-            var untracked = files.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-            if (untracked.Length > MAX_NEW_FILES)
-                throw new InvalidOperationException("Too many untracked files. Review them in Git first.");
-            foreach (var file in untracked)
-            {
-                if (text.Length > MAX_PATCH_SIZE) throw new InvalidDataException("Review this large diff in Git.");
-                text.Append(await Git(path, token, "diff", "--no-index", "--no-ext-diff", "--no-textconv",
-                    "--", "/dev/null", file));
-            }
-            if (text.Length > MAX_PATCH_SIZE) throw new InvalidDataException("Review this large diff in Git.");
-            return new GitReview(path, branch, target, commit, targetCommit, text.ToString());
+            var files = await ReadChanges(path, item.BaseRevision, token);
+            var diff = string.Join("\n", files.Select(f => f.Patch));
+            return new GitReview(path, branch, target, commit, targetCommit, status + "\n" + diff)
+                { Files = files };
         }
     }
 
@@ -161,6 +157,7 @@ public sealed class GitWorkspace : IGitWorkspace
         var start = new ProcessStartInfo("git")
         {
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
         };
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -184,7 +181,7 @@ public sealed class GitWorkspace : IGitWorkspace
         return result;
     }
 
-    private const int MAX_NEW_FILES = 100;
+    private const int MAX_FILES = 500;
     private const int MAX_PATCH_SIZE = 2_000_000;
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(2);
 }

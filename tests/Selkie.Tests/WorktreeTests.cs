@@ -70,7 +70,16 @@ public sealed class WorktreeTests
             var diff = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
             Assert.Contains("+added", diff.Diff);
             Assert.Contains("-base", diff.Diff);
-            var committed = await board.GitAsync(next, GitAction.Commit, diff, timeout.Token);
+            Assert.Equal(2, diff.Files.Count(f => f.Pending));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => board.GitAsync(next, GitAction.CommitSelected,
+                diff with { SelectedPaths = ["../outside"] }, timeout.Token));
+            Git(next.Result!, "add", "base.txt");
+            var staged = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
+            var partial = await board.GitAsync(next, GitAction.CommitSelected,
+                staged with { SelectedPaths = ["added.txt"] }, timeout.Token);
+            Assert.Equal("added.txt", Assert.Single(partial.Files, f => !f.Pending).Path);
+            Assert.Equal("base.txt", Assert.Single(partial.Files, f => f.Pending).Path);
+            var committed = await board.GitAsync(next, GitAction.Commit, partial, timeout.Token);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 board.GitAsync(next, GitAction.Merge, diff, timeout.Token));
             var dirty = Path.Combine(root, "pending.txt");

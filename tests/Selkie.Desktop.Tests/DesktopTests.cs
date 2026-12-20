@@ -319,6 +319,13 @@ public sealed class DesktopTests
             screen.Editor.Instructions = "Use the local test database only. Ask before applying the migration.\n\n" +
                 "Run the customer lookup tests and include the query plan in the execution log.";
             Render(window, "editor");
+            var dependencies = Descendants(window).OfType<Expander>()
+                .Single(e => Equals(e.Header, "Prerequisite tasks") && e.IsVisible);
+            dependencies.IsExpanded = true;
+            window.UpdateLayout();
+            Assert.NotEmpty(screen.Editor.Candidates);
+            Assert.Equal(screen.Editor.Candidates.Length, Descendants(dependencies).OfType<CheckBox>().Count());
+            dependencies.IsExpanded = false;
             Assert.NotNull(Assert.Single(Descendants(window).OfType<AttachmentPreview>()).Source);
             screen.RemoveFileCommand.Execute(Assert.Single(screen.Editor.Attachments));
             screen.Editor.Workflow = screen.Editor.Workflows[0];

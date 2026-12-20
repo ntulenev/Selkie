@@ -599,12 +599,14 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void Edit(string mode)
     {
-        Editor = new BoardEditor(mode, Project, Selected, _library.Data);
-        if (Editor.EditingTask && Project != null)
-            Editor.Candidates = _board.Tasks(Project.Id).Where(t => mode != "Edit" || t.Id != Selected?.Id)
+        var editor = new BoardEditor(mode, Project, Selected, _library.Data);
+        if (editor.EditingTask && Project != null)
+            editor.Candidates = _board.Tasks(Project.Id).Where(t => mode != "Edit" || t.Id != Selected?.Id)
                 .Select(t => new Prerequisite(t,
                     mode == "Edit" && Selected?.Dependencies.Contains(t.Id.Value) == true)).ToArray();
-        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
+        editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
+        // Publish only after the non-observable candidate list is populated for WPF.
+        Editor = editor;
         _draftKey = mode switch
         {
             "Edit" => $"task-{Selected?.Id.Value}",

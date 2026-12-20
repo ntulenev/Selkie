@@ -89,6 +89,7 @@ public sealed class PresentationTests
             Assert.True(screen.Approval);
             Assert.False(Assert.Single(screen.Sidebar).HasUnread);
             Assert.Contains("pending", screen.History);
+            Assert.Equal("pending", Assert.Single(screen.Conversation, m => m.Source == "Agent").Text);
             Assert.False(screen.Editable);
             screen.DeclineCommand.Execute(null);
             await WaitForAsync(screen, () => screen.Review);
@@ -96,6 +97,7 @@ public sealed class PresentationTests
             Assert.Equal(2, alerts.Count);
             Assert.Equal("Decline", screen.Selected.Result);
             Assert.DoesNotContain("pending", screen.History);
+            Assert.Equal("Decline", Assert.Single(screen.Conversation, m => m.Source == "Agent").Text);
             Assert.Contains("Apply change?", screen.History);
             screen.DoneCommand.Execute(null);
             Assert.Equal(Stage.Done, screen.Selected.Stage);

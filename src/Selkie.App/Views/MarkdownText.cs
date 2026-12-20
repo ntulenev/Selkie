@@ -1,3 +1,7 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using Selkie.Persistence;
+using Selkie.Presentation.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -9,7 +13,7 @@ using Markdig.Syntax.Inlines;
 namespace Selkie.App.Views;
 
 /// <summary>
-/// Renders selectable Markdown without navigating links, evaluating HTML or loading remote resources.
+/// Renders selectable Markdown with local file previews and no automatic resource loading.
 /// </summary>
 public sealed class MarkdownText : RichTextBox
 {
@@ -19,6 +23,7 @@ public sealed class MarkdownText : RichTextBox
     public MarkdownText()
     {
         IsReadOnly = true;
+        IsDocumentEnabled = true;
         Background = Brushes.Transparent;
         BorderThickness = new Thickness(0);
         Foreground = (Brush)FindResource("Ink");
@@ -43,7 +48,15 @@ public sealed class MarkdownText : RichTextBox
                 case CodeBlock code:
                     paragraph.FontFamily = _mono;
                     paragraph.Background = (Brush)FindResource("ConsoleSurface");
-                    paragraph.Inlines.Add(new Run(code.Lines.ToString()));
+                    var snippet = code.Lines.ToString();
+                    var copy = new Button { Content = "Copy code", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+                    copy.Click += (_, _) =>
+                    {
+                        try { Clipboard.SetText(snippet); copy.Content = "Copied"; }
+                        catch (System.Runtime.InteropServices.COMException) { copy.Content = "Retry copy"; }
+                    };
+                    blocks.Add(new BlockUIContainer(copy));
+                    Highlight(paragraph.Inlines, snippet);
                     break;
                 case ListBlock items:
                     var list = new System.Windows.Documents.List
@@ -93,7 +106,7 @@ public sealed class MarkdownText : RichTextBox
                     {
                         EmphasisInline { DelimiterCount: 1 } => new Italic(),
                         EmphasisInline => new Bold(),
-                        LinkInline => new Underline(),
+                        LinkInline { IsImage: false, Url: { } path } => FileReference(path),
                         _ => new Span()
                     };
                     AddInlines(span.Inlines, nested);
@@ -107,12 +120,71 @@ public sealed class MarkdownText : RichTextBox
         }
     }
 
+    private void Highlight(InlineCollection target, string text)
+    {
+        if (text.Length > MAX_HIGHLIGHT)
+        {
+            target.Add(new Run(text));
+            return;
+        }
+        var offset = 0;
+        foreach (Match match in _syntax.Matches(text))
+        {
+            if (match.Index > offset) target.Add(new Run(text[offset..match.Index]));
+            var brush = match.Groups["comment"].Success ? "Muted" :
+                match.Groups["literal"].Success ? "RequestText" : "Accent";
+            target.Add(new Run(match.Value) { Foreground = (Brush)FindResource(brush) });
+            offset = match.Index + match.Length;
+        }
+        if (offset < text.Length) target.Add(new Run(text[offset..]));
+    }
+
+    private Span FileReference(string path)
+    {
+        if (path.Length == 0 || path.StartsWith('#') || path.Contains("://", StringComparison.Ordinal))
+            return new Underline();
+        var link = new Hyperlink { Foreground = (Brush)FindResource("Accent") };
+        link.Click += (_, _) =>
+        {
+            var owner = Window.GetWindow(this);
+            if (owner?.DataContext is not BoardViewModel { Selected: { } task, Project: { } project }) return;
+            try
+            {
+                var file = LocalReference.Resolve(GitWorkspace.Location(project, task), path);
+                var content = new TextBox
+                {
+                    IsReadOnly = true, Text = File.ReadAllText(file), FontFamily = _mono, TextWrapping = TextWrapping.NoWrap,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                };
+                new Window
+                {
+                    Owner = owner, Title = file, Width = PREVIEW_WIDTH, Height = PREVIEW_HEIGHT, Content = content,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner
+                }.ShowDialog();
+            }
+            catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException
+                or NotSupportedException)
+            {
+                MessageBox.Show(owner, error.Message, "File preview");
+            }
+        };
+        return link;
+    }
+
     public string SourceText
     {
         get => (string)GetValue(SourceTextProperty);
         set => SetValue(SourceTextProperty, value);
     }
 
+    private const int PREVIEW_WIDTH = 900;
+    private const int PREVIEW_HEIGHT = 600;
+    private const int MAX_HIGHLIGHT = 32768;
+    private static readonly Regex _syntax = new(
+        """(?<comment>//[^\n]*|#[^\n]*)|(?<literal>"[^"\n]*"|'[^'\n]*'|\b\d+\b)|""" +
+        @"\b(class|using|import|from|def|return|var|const|let|public|private|internal|static|async|await|new|" +
+        @"string|int|bool|void|if|else|for|while|function|true|false|null|SELECT|WHERE|FROM|CREATE|INDEX|ON)\b",
+        RegexOptions.NonBacktracking);
     private const int PARAGRAPH_GAP = 6;
     private static readonly FontFamily _mono = new("Consolas");
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();

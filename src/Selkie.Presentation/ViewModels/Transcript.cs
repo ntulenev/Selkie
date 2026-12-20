@@ -9,7 +9,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 internal sealed class Transcript
 {
-    internal System.Collections.ObjectModel.ObservableCollection<Entry> Conversation { get; } = [];
+    internal System.Collections.ObjectModel.ObservableCollection<ConversationMessage> Conversation { get; } = [];
 
     internal AttemptHistory Attempts { get; } = new();
     internal bool Loading { get; private set; }
@@ -24,6 +24,7 @@ internal sealed class Transcript
             _current = id;
             _cursor = 0;
             Conversation.Clear();
+            _live.Clear();
             Attempts.Clear();
             Loading = false;
             LastActivity = null;
@@ -40,7 +41,7 @@ internal sealed class Transcript
         foreach (var entry in entries)
         {
             Attempts.Append(entry);
-            if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Conversation.Add(entry);
+            UpdateConversation(entry);
             if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
             {
@@ -81,6 +82,27 @@ internal sealed class Transcript
         return _snapshot;
     }
 
+    private void UpdateConversation(Entry entry)
+    {
+        if (entry.Source is not ("Text" or "Agent" or "Request" or "You" or "Follow-up" or "Reviewer"
+            or "Command" or "Output" or "Files" or "Verification")) return;
+        var tool = entry.Source is "Command" or "Output";
+        var key = (entry.Attempt, entry.Context?.ItemId, tool);
+        var streamed = tool || entry.Source is "Text" or "Agent";
+        if (!streamed || !_live.TryGetValue(key, out var item))
+        {
+            item = new ConversationMessage(entry);
+            Conversation.Add(item);
+        }
+        item.Update(entry);
+        if (!streamed) return;
+        if (entry.Source == "Agent" || entry.Context?.Kind == EventKind.CommandEnd ||
+            entry.Source == "Command" && entry.Context == null)
+            _live.Remove(key);
+        else _live[key] = item;
+    }
+
+    private readonly Dictionary<(int Attempt, string? Item, bool Tool), ConversationMessage> _live = [];
     private const int PAGE_SIZE = 256;
     private readonly StringBuilder _committed = new();
     private readonly StringBuilder _message = new();

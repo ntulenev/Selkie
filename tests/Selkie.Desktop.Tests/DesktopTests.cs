@@ -48,7 +48,7 @@ public sealed class DesktopTests
             FilePath = Path.Combine(directory.FullName, "sample.db")
         }));
         var board = new Board(store, sample, logs.CreateLogger<Board>(), sample);
-        var screen = new BoardViewModel(board, sample);
+        var screen = new BoardViewModel(board, sample, sample);
         var window = new MainWindow(screen)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
@@ -62,13 +62,22 @@ public sealed class DesktopTests
             Render(window, "welcome");
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
-            screen.Editor.Model = "gpt-5.4";
-            screen.Editor.Effort = "medium";
+            window.UpdateLayout();
+            var pickers = Descendants(window).OfType<ComboBox>().ToList();
+            Assert.Equal(2, pickers.Count);
+            pickers[0].IsDropDownOpen = true;
+            window.UpdateLayout();
+            Assert.True(pickers[0].IsDropDownOpen);
+            pickers[0].IsDropDownOpen = false;
+            pickers[0].SelectedIndex = 1;
+            pickers[1].SelectedIndex = 2;
             screen.Editor.Instructions = "Keep changes focused. Run the affected tests before review.";
             Render(window, "project");
             Click(window, "Save");
             Assert.False(screen.Editing, screen.Editor.Error);
             var project = Assert.IsType<Project>(screen.Project);
+            Assert.Equal("gpt-5.4", project.Model);
+            Assert.Equal("medium", project.Effort);
             board.Save(new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor")));
             screen.EditCommand.Execute("Settings");
             screen.SaveCommand.Execute(null);

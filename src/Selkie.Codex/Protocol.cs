@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
 
@@ -21,8 +19,9 @@ namespace Selkie.Codex;
 /// Server input.
 /// </param>
 internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter writer)
+    : AppServerSession<string>(reader, writer)
 {
-    internal async Task<string> RunAsync(CancellationToken token)
+    internal override async Task<string> RunAsync(CancellationToken token)
     {
         try { return await RunTurnAsync(token); }
         finally { FlushStream(); }
@@ -32,12 +31,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     {
         var project = attempt.Project;
         var task = attempt.Item;
-        await CallAsync("initialize", new
-        {
-            clientInfo = new { name = "selkie", title = "Selkie", version = _version },
-            capabilities = new { experimentalApi = true }
-        }, token);
-        await SendAsync(new { method = "initialized" }, token);
+        await InitializeAsync(token);
         var model = Prefer(task.Model, project.Model);
         var thread = await CallAsync(task.ThreadId == null ? "thread/start" : "thread/resume", new
         {
@@ -76,35 +70,20 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }
     }
 
-    internal Task InterruptAsync(CancellationToken token) => _turnId == null ? Task.CompletedTask :
-        SendAsync(new { id = ++_sequence, method = "turn/interrupt",
+    internal override Task InterruptAsync(CancellationToken token) => _turnId == null ? Task.CompletedTask :
+        SendAsync(new { id = NextId(), method = "turn/interrupt",
             @params = new { threadId = _threadId, turnId = _turnId } },
             token);
 
-    private async Task<JsonNode> CallAsync(string method, object parameters, CancellationToken token)
-    {
-        var id = ++_sequence;
-        await SendAsync(new { id, method, @params = parameters }, token);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(_requestTimeout);
-        while (true)
-        {
-            var response = await ReadAsync(timeout.Token);
-            if (response["method"] == null && response["id"]?.GetValue<int>() == id)
-            {
-                if (response["error"] is { } error) throw new IOException($"{method}: {error["message"]}");
-                return response["result"] ?? throw new InvalidDataException($"Missing {method} result.");
-            }
-            if (method == "turn/start" && response["method"]?.ToString() == "turn/completed")
-                _earlyCompletion = response;
-            else await HandleAsync(response, token);
-        }
-    }
-
-    private async Task HandleAsync(JsonNode message, CancellationToken token)
+    protected override async Task HandleAsync(JsonNode message, CancellationToken token)
     {
         var method = message["method"]?.ToString();
         if (method == null) return;
+        if (method == "turn/completed" && _threadId != null && _turnId == null)
+        {
+            _earlyCompletion = message;
+            return;
+        }
         var data = message["params"] ?? new JsonObject();
         if (method is not ("item/agentMessage/delta" or "item/commandExecution/outputDelta"))
             FlushStream();
@@ -162,31 +141,14 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         _clock.Restart();
     }
 
-    private async Task<JsonNode> ReadAsync(CancellationToken token)
-    {
-        var line = await reader.ReadLineAsync(token) ?? throw new IOException("Codex closed its output.");
-        return JsonNode.Parse(line) ?? throw new InvalidDataException("Empty Codex message.");
-    }
-
-    private async Task SendAsync(object value, CancellationToken token)
-    {
-        await writer.WriteLineAsync(JsonSerializer.Serialize(value, _json).AsMemory(), token);
-        await writer.FlushAsync(token);
-    }
-
     private static string? Prefer(string value, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
 
-    private static readonly string _version = typeof(Protocol).Assembly.GetName().Version!.ToString();
     private static readonly TimeSpan _flushInterval = TimeSpan.FromMilliseconds(200);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly StringBuilder _stream = new();
     private string _streamSource = "";
     private JsonNode? _earlyCompletion;
-    private static readonly TimeSpan _requestTimeout = TimeSpan.FromMinutes(2);
-    private static readonly JsonSerializerOptions _json = new()
-        { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-    private int _sequence;
     private string? _threadId;
     private string? _turnId;
     private string? _final;

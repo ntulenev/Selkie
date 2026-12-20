@@ -3,13 +3,14 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.Abstractions;
+using Selkie.Models.Projects;
 
 namespace Selkie.Codex;
 
 /// <summary>
 /// Owns one isolated stdio App Server process per attempt.
 /// </summary>
-public sealed class CodexAgent : ICodingAgent
+public sealed class CodexAgent : ICodingAgent, IModelCatalog
 {
     /// <summary>
     /// Uses the local Codex installation and its existing authentication.
@@ -28,12 +29,29 @@ public sealed class CodexAgent : ICodingAgent
     }
 
     /// <inheritdoc/>
-    public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
+    public Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(attempt);
+        return RunAsync<string>(attempt.Project.Path.Value, (r, w) => new Protocol(attempt, r, w), token);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(_discoveryTimeout);
+        return await Task.Run(() => RunAsync<IReadOnlyList<AgentModel>>(AppContext.BaseDirectory,
+            (r, w) => new ModelDiscovery(r, w), timeout.Token), timeout.Token);
+    }
+
+    private async Task<T> RunAsync<T>(string directory, Func<TextReader, TextWriter, AppServerSession<T>> create,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         var utf8 = new UTF8Encoding(false);
         var start = new ProcessStartInfo(_executable, "app-server --listen stdio://")
         {
-            WorkingDirectory = attempt.Project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
+            WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8
         };
@@ -43,7 +61,7 @@ public sealed class CodexAgent : ICodingAgent
             if (e.Data is { } line) _logger.LogDebug("Codex stderr: {Diagnostic}", line);
         };
         process.BeginErrorReadLine();
-        var session = new Protocol(attempt, process.StandardOutput, process.StandardInput);
+        var session = create(process.StandardOutput, process.StandardInput);
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
         {
@@ -87,6 +105,7 @@ public sealed class CodexAgent : ICodingAgent
         }
     }
 
+    private static readonly TimeSpan _discoveryTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan _exitTimeout = TimeSpan.FromSeconds(2);
     private readonly ILogger<CodexAgent> _logger;
     private readonly string _executable;

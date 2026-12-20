@@ -29,6 +29,7 @@ internal static class Composition
             .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
         services.AddSingleton<IBoardStore, SqliteStore>();
         services.AddSingleton<ICodingAgent, CodexAgent>();
+        services.AddSingleton<IModelCatalog, CodexAgent>();
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();

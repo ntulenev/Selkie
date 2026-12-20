@@ -219,13 +219,8 @@ public partial class DesignerWindow : Window
     {
         var item = _board.Selected;
         if (item == null) return;
-        var history = _board.Attempts.Attempts.FirstOrDefault(a => a.Number == item.Attempt);
-        if (history != null)
-        {
-            foreach (var row in history.Log.Skip(_cursor))
-                if (row.Context is { NodeId: int id, NodeStatus: string status }) _states[id] = status;
-            _cursor = history.Log.Count;
-        }
+        _states.Clear();
+        foreach (var (id, status) in _board.NodeStates) _states[id] = status;
         if (item.Stage == Stage.Blocked && !item.AwaitingInput)
             foreach (var id in _states.Keys.ToArray())
                 if (_states[id] == "Running") _states[id] = "Stopped";
@@ -282,7 +277,6 @@ public partial class DesignerWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer _timer = new()
         { Interval = TimeSpan.FromMilliseconds(500) };
     private List<AgentProfile> _profiles = [];
-    private int _cursor;
     private bool _loading;
     private int? _selected;
 }

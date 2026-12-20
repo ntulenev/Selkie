@@ -33,6 +33,20 @@ public interface IBoardStore
     IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue);
 
     /// <summary>
+    /// Reads a bounded history page around an exclusive event cursor.
+    /// </summary>
+    /// <param name="id">
+    /// Selected task.
+    /// </param>
+    /// <param name="cursor">
+    /// Event boundary or null for the tail.
+    /// </param>
+    /// <param name="forward">
+    /// Select rows newer than the cursor.
+    /// </param>
+    HistoryPage Page(WorkItemId id, long? cursor, bool forward);
+
+    /// <summary>
     /// Registers a repository or updates its defaults.
     /// </summary>
     /// <param name="project">

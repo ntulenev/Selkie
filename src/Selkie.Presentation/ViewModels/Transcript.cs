@@ -1,5 +1,4 @@
 using System.Text;
-using Selkie.Abstractions;
 using Selkie.Models.Board;
 
 namespace Selkie.Presentation.ViewModels;
@@ -12,21 +11,21 @@ internal sealed class Transcript
     internal System.Collections.ObjectModel.ObservableCollection<ConversationMessage> Conversation { get; } = [];
 
     internal AttemptHistory Attempts { get; } = new();
-    internal bool Loading { get; private set; }
 
     internal DateTime? LastActivity { get; private set; }
     internal string Activity { get; private set; } = "";
 
-    internal string Read(IBoard board, WorkItemId? id)
+    internal string Read(HistoryPage page, WorkItemId? id)
     {
-        if (_current != id)
+        var entries = page.Rows;
+        if (_current != id || _first != entries.FirstOrDefault()?.Id || entries.LastOrDefault()?.Id < _cursor)
         {
             _current = id;
             _cursor = 0;
             Conversation.Clear();
             _live.Clear();
             Attempts.Clear();
-            Loading = false;
+            _first = entries.FirstOrDefault()?.Id;
             LastActivity = null;
             Activity = "";
             _committed.Clear();
@@ -34,12 +33,10 @@ internal sealed class Transcript
             _output.Clear();
             _snapshot = "";
         }
-        if (id == null) return "";
-        var entries = board.History(id, _cursor, PAGE_SIZE);
-        Loading = entries.Count == PAGE_SIZE;
-        if (entries.Count == 0) return _snapshot;
+        if (entries.Count == 0 || entries[^1].Id == _cursor) return _snapshot;
         foreach (var entry in entries)
         {
+            if (entry.Id <= _cursor) continue;
             Attempts.Append(entry);
             if (entry.Context?.Kind == EventKind.Usage)
             {
@@ -108,7 +105,7 @@ internal sealed class Transcript
     }
 
     private readonly Dictionary<(int Attempt, string? Item, bool Tool), ConversationMessage> _live = [];
-    private const int PAGE_SIZE = 256;
+    private long? _first;
     private readonly StringBuilder _committed = new();
     private readonly StringBuilder _message = new();
     private readonly StringBuilder _output = new();

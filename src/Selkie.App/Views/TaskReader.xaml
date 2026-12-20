@@ -57,6 +57,16 @@
                            TextTrimming="CharacterEllipsis" Margin="0,0,24,0" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Margin="10"
+                    Visibility="{Binding Paged, Converter={StaticResource Visible}}">
+            <Button Content="← Older" Command="{Binding PageLogCommand}" CommandParameter="Older"
+                    IsEnabled="{Binding HasOlder}"/>
+            <TextBlock Text="{Binding PageNote}" VerticalAlignment="Center" Margin="16,0"
+                       Foreground="{StaticResource Muted}"/>
+            <Button Content="Newer →" Command="{Binding PageLogCommand}" CommandParameter="Newer"
+                    IsEnabled="{Binding HasNewer}"/>
+            <Button Content="Latest" Margin="10,0,0,0" Command="{Binding PageLogCommand}" CommandParameter="Latest"/>
+        </StackPanel>
         <Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16"
                           Visibility="{Binding IsChecked, ElementName=DetailsTab, Converter={StaticResource Visible}}">

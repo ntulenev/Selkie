@@ -1,0 +1,58 @@
+{
+  "Version": 1,
+  "Name": "Rates lab",
+  "Minutes": 20,
+  "Turns": 1,
+  "Retries": 0,
+  "Nodes": [
+    {
+      "Id": 1,
+      "Kind": "Start",
+      "Label": "Task input",
+      "X": 30,
+      "Y": 30,
+      "Profile": null,
+      "Prompt": "",
+      "Retries": 1
+    },
+    {
+      "Id": 2,
+      "Kind": "Implement",
+      "Label": "Implementation",
+      "X": 306,
+      "Y": 30,
+      "Profile": {
+        "Name": "Developer",
+        "Instructions": "Implement the task in the current checkout. Follow repository conventions, add focused tests and report what changed, what you verified and any remaining risks.",
+        "Model": "",
+        "Effort": "",
+        "Skills": "",
+        "Access": "Task"
+      },
+      "Prompt": "",
+      "Retries": 1
+    },
+    {
+      "Id": 10,
+      "Kind": "Finish",
+      "Label": "Human review",
+      "X": 582,
+      "Y": 30,
+      "Profile": null,
+      "Prompt": "",
+      "Retries": 1
+    }
+  ],
+  "Links": [
+    {
+      "From": 1,
+      "To": 2,
+      "Failure": false
+    },
+    {
+      "From": 2,
+      "To": 10,
+      "Failure": false
+    }
+  ]
+}

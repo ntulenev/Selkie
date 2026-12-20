@@ -125,7 +125,7 @@
                 <Button Content="＋  Add project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
                         Command="{Binding EditCommand}" CommandParameter="Add"/>
             </StackPanel>
-            <Grid Grid.Column="1" Margin="19,20,19,0" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
+            <Grid Grid.Column="1" Margin="19,20" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
                 <Grid.RowDefinitions>
                     <RowDefinition/>
                     <RowDefinition Height="Auto"/>

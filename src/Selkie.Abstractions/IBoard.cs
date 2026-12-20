@@ -8,6 +8,7 @@ namespace Selkie.Abstractions;
 /// </summary>
 public interface IBoard
 {
+    IReadOnlyList<RateWindow> Limits { get; }
     long Revision { get; }
     bool Running { get; }
 

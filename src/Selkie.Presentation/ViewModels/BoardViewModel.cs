@@ -144,6 +144,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             Feedback = "";
         }
         UpdateActivity();
+        Limits = UsageViewModel.DescribeLimits(_board.Limits);
         Running = _board.Running;
         ProjectAction = Project?.QueuePaused == true ? "Resume project" : "Pause project";
         QueueStatus = Project?.QueuePaused == true ? "Project paused" :
@@ -597,6 +598,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];
     [ObservableProperty] public partial bool ShowArchived { get; set; }
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
+    [ObservableProperty] public partial string Limits { get; set; } = "";
     public AttemptHistory Attempts => _transcript.Attempts;
     public IEnumerable<Entry> Conversation => _transcript.Conversation;
     [ObservableProperty] public partial bool CanContinue { get; set; }

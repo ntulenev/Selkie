@@ -9,6 +9,41 @@ namespace Selkie.Tests;
 
 public sealed class ProtocolTests
 {
+    [Fact]
+    public async Task IsolatesInterleavedItemsAndDeduplicatesUsage()
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var events = new List<(string Text, EventContext Context)>();
+        IReadOnlyList<RateWindow> limits = [];
+        var attempt = new Attempt(project, new WorkItem(project.Id, "Sample").Start(), _ => { }, (_, _) => { },
+            (_, _) => throw new InvalidOperationException())
+        {
+            Progress = (_, text, context) => events.Add((text, context)), Limits = value => limits = value
+        };
+        const string usage = """
+            {"method":"thread/tokenUsage/updated","params":{"threadId":"t","turnId":"u","tokenUsage":{"total":{"inputTokens":23,"cachedInputTokens":9,"outputTokens":6,"reasoningOutputTokens":3,"totalTokens":29}}}}
+            """;
+        var reader = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"t"}}}
+            {"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"u","itemId":"1","delta":"Hi"}}
+            {"id":3,"result":{"turn":{"id":"u"}}}
+            {"id":4,"result":{"rateLimits":{"primary":{"usedPercent":45,"resetsAt":1800000000}}}}
+            {"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"old","delta":"wrong"}}
+            {"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"u","itemId":"2","delta":"Test"}}
+            USAGE
+            USAGE
+            {"method":"item/completed","params":{"item":{"type":"fileChange","changes":[{"path":"file.cs","diff":"secret"}]}}}
+            {"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"completed"}}}
+            """.Replace("USAGE", usage));
+        await new Protocol(attempt, reader, new StringWriter()).RunAsync(CancellationToken.None);
+        Assert.Equal(45, Assert.Single(limits).UsedPercent);
+        Assert.Equal(["1", "2"], events.Take(2).Select(e => e.Context.ItemId));
+        Assert.Equal(29, Assert.Single(events, e => e.Context.Kind == EventKind.Usage).Context.Total!.Total);
+        Assert.Equal("file.cs", events.Last().Text);
+        Assert.Equal(4, events.Count);
+    }
+
     [Theory]
     [InlineData("Approve", "accept")]
     [InlineData("Decline", "decline")]

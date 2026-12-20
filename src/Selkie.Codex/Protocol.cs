@@ -82,10 +82,14 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
             input
         }, token);
         _turnId = turn["turn"]!["id"]!.GetValue<string>();
+        if (attempt.Limits != null)
+        {
+            _limitsId = NextId();
+            await SendAsync(new { id = _limitsId, method = "account/rateLimits/read", @params = new { } }, token);
+        }
         while (true)
         {
-            var message = _earlyCompletion ?? await ReadAsync(token);
-            _earlyCompletion = null;
+            var message = _early.TryDequeue(out var pending) ? pending : await ReadAsync(token);
             var data = message["params"];
             if (message["method"]?.ToString() == "turn/completed" &&
                 data?["threadId"]?.ToString() == _threadId && data["turn"]?["id"]?.ToString() == _turnId)
@@ -108,13 +112,23 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     protected override async Task HandleAsync(JsonNode message, CancellationToken token)
     {
         var method = message["method"]?.ToString();
-        if (method == null) return;
-        if (method == "turn/completed" && _threadId != null && _turnId == null)
+        if (method == null)
         {
-            _earlyCompletion = message;
+            if (_limitsId != null && message["id"]?.ToString() == _limitsId.ToString())
+                attempt.Limits?.Invoke(Telemetry.Limits(message["result"]?["rateLimits"]));
             return;
         }
         var data = message["params"] ?? new JsonObject();
+        if (method == "account/rateLimits/updated")
+        {
+            attempt.Limits?.Invoke(Telemetry.Limits(data["rateLimits"]));
+            return;
+        }
+        if (_threadId != null && _turnId == null && message["id"] == null)
+        {
+            _early.Enqueue(message);
+            return;
+        }
         if (method is not ("item/agentMessage/delta" or "item/commandExecution/outputDelta"))
             FlushStream();
         if (message["id"] is { } id)
@@ -127,27 +141,43 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
             return;
         }
         if (data["threadId"] is { } source && source.ToString() != _threadId) return;
+        if (_threadId == null || _turnId == null ||
+            data["turnId"] is { } turn && turn.ToString() != _turnId) return;
         var item = data["item"] ?? new JsonObject();
+        var key = data["itemId"]?.ToString() ?? item["id"]?.ToString();
         switch (method)
         {
+            case "thread/tokenUsage/updated" when data["threadId"] != null && data["turnId"] != null:
+                if (Telemetry.Tokens(data["tokenUsage"]?["total"]) is { } counts && counts != _last)
+                {
+                    _last = counts;
+                    Publish("Usage", $"Thread total {counts.Total:N0} tokens", EventKind.Usage, null, counts);
+                }
+                break;
             case "item/started" when item["type"]?.ToString() == "commandExecution":
-                attempt.Log("Command", item["command"]!.ToString());
+                Publish("Command", item["command"]!.ToString(), EventKind.CommandStart, key);
                 break;
             case "item/agentMessage/delta":
-                AppendStream("Text", data["delta"]!.ToString());
+                AppendStream("Text", data["delta"]!.ToString(), key);
                 break;
             case "item/commandExecution/outputDelta":
-                AppendStream("Output", data["delta"]!.ToString());
+                AppendStream("Output", data["delta"]!.ToString(), key);
                 break;
             case "item/completed" when item["type"]?.ToString() == "agentMessage":
                 _final = item["text"]!.ToString();
-                attempt.Log("Agent", _final);
+                Publish("Agent", _final, EventKind.Message, key);
                 break;
             case "item/completed" when item["type"]?.ToString() == "commandExecution":
-                attempt.Log("Command", $"{item["status"]} (exit {item["exitCode"]})\n{item["aggregatedOutput"]}");
+                Publish("Command", $"{item["status"]} (exit {item["exitCode"]})\n{item["aggregatedOutput"]}",
+                    EventKind.CommandEnd, key);
                 break;
             case "item/completed" when item["type"]?.ToString() == "fileChange":
-                attempt.Log("Files", item["changes"]!.ToString());
+                if (item["changes"] is JsonArray changes)
+                {
+                    var paths = changes.OfType<JsonObject>().Select(change =>
+                        $"{change["kind"]?["type"]} {change["path"]}".Trim());
+                    Publish("Files", string.Join(Environment.NewLine, paths), EventKind.FileChange, key);
+                }
                 break;
             case "error":
                 attempt.Log("Error", data["error"]?["message"]?.ToString() ?? data.ToString());
@@ -155,9 +185,20 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }
     }
 
-    private void AppendStream(string source, string delta)
+    private void Publish(string source, string text, EventKind kind, string? key, TokenCounts? total = null)
     {
-        if (_streamSource != source) FlushStream();
+        if (attempt.Progress == null) attempt.Log(source, text);
+        else attempt.Progress(source, text, new EventContext
+        {
+            ThreadId = _threadId!, TurnId = _turnId!, ItemId = key, Kind = kind, Total = total,
+            Resumed = attempt.Item.ThreadId != null
+        });
+    }
+
+    private void AppendStream(string source, string delta, string? key)
+    {
+        if (_streamSource != source || key != _streamItem) FlushStream();
+        _streamItem = key;
         _streamSource = source;
         _stream.Append(delta);
         if (_clock.Elapsed >= _flushInterval) FlushStream();
@@ -166,7 +207,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     private void FlushStream()
     {
         if (_stream.Length == 0) return;
-        attempt.Log(_streamSource, _stream.ToString());
+        Publish(_streamSource, _stream.ToString(),
+            _streamSource == "Text" ? EventKind.MessageDelta : EventKind.CommandOutput, _streamItem);
         _stream.Clear();
         _clock.Restart();
     }
@@ -183,7 +225,10 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly StringBuilder _stream = new();
     private string _streamSource = "";
-    private JsonNode? _earlyCompletion;
+    private readonly Queue<JsonNode> _early = new();
+    private TokenCounts? _last;
+    private int? _limitsId;
+    private string? _streamItem;
     private string? _threadId;
     private string? _turnId;
     private string? _final;

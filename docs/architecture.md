@@ -50,7 +50,15 @@ Plans run in a separate read-only thread. Accepting a proposal validates the ent
 
 Verification runs inside the active slot. Fixed .NET commands run under the host account with a timeout. Optional reviewer turns request read-only access and do not inherit task-level Full access. Reviewer findings go into the transcript. Only a human accepts a task.
 
-The selected transcript uses the last event ID as an exclusive cursor. Switching tasks resets the cursor. Long histories still consume memory while displayed. The desktop reads local storage synchronously and the scheduler shares a lock for writes, so slow storage can delay UI refreshes.
+## Storage, recovery and diagnostics
+
+The host resolves the SQLite-backed board off the dispatcher. The presentation layer awaits an `IBoardWorker` for saves, searches and page reads. The WPF implementation runs synchronous SQLite operations on worker threads. The domain still serializes writes. A generation check discards stale pages after selection changes.
+
+History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
+
+SQLite `user_version` marks the legacy baseline (1) and log indexes (2). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+
+The diagnostic journal records startup, shutdown, warnings and exception metadata. Application-domain, dispatcher and unobserved task events share the local journal. No crash upload service is configured.
 
 ## Desktop verification
 

@@ -16,6 +16,10 @@ public partial class StudioWindow
         _check?.Cancel();
         Results.Clear();
         _evidence = null;
+        Manifest.Clear();
+        _releasePath = "";
+        _manifest = [];
+        Notes.Clear();
         _files = [];
         Files.Items.Clear();
         SourceCode.Clear();

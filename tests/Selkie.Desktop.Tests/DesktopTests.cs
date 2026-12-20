@@ -529,6 +529,9 @@ public sealed class DesktopTests
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);
+            studio.DeliveryTab.IsSelected = true;
+            studio.Notes.Text = "Northwind API\n\n## Run\n\nExtract the ZIP and launch Northwind.Api.exe.";
+            Render(studio, "delivery");
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
                 ExerciseBrowser(studio);
             studio.Close();

@@ -192,6 +192,34 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
+            <TabItem Header="Delivery" x:Name="DeliveryTab">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="380"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,14,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Package a local release" FontWeight="SemiBold" FontSize="18"/>
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,12" Foreground="{DynamicResource Muted}"
+                                   Text="Build first. Choose a dedicated output folder such as dist or publish. Check the file list and contents for secrets."/>
+                        <TextBlock DockPanel.Dock="Top" Text="Relative output folder" Margin="0,0,0,4"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="Distribution" Text="dist"/>
+                        <Button DockPanel.Dock="Top" Content="Scan files" Click="ScanDistribution" Margin="0,12"/>
+                        <TextBox x:Name="Manifest" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Version" Margin="0,0,0,4"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="ReleaseVersion" Text="1.0.0"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,16,0,8">
+                            <Button DockPanel.Dock="Right" Content="Generate notes" Click="GenerateNotes"/>
+                            <TextBlock Text="README.md" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button Content="Create local release…" x:Name="PackButton" Click="Package" Style="{StaticResource Primary}"/>
+                            <Button Content="Cancel" Click="CancelPackage" Margin="6,0"/>
+                            <Button Content="Open folder" Click="Reveal"/>
+                        </WrapPanel>
+                        <TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
     </DockPanel>
     </Border>

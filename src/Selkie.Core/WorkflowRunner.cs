@@ -20,7 +20,7 @@ namespace Selkie.Core;
 /// <param name="session">
 /// Outstanding request and transcript state.
 /// </param>
-internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Attempt attempt, Session session)
+internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Attempt attempt, Session session)
 {
     internal async Task<string> ExecuteAsync(CancellationToken token)
     {
@@ -36,7 +36,8 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
         budget.CancelAfter(TimeSpan.FromMinutes(flow.Minutes));
         try
         {
-            var result = await ExecuteWorkflowAsync(flow, budget.Token);
+            var result = flow.Graph == null ? await ExecuteWorkflowAsync(flow, budget.Token)
+                : await RunGraphAsync(flow, flow.Graph, budget.Token);
             budget.Token.ThrowIfCancellationRequested();
             return result;
         }
@@ -112,13 +113,13 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
     }
 
     private async Task<(bool Passed, string Report)> VerdictAsync(AgentProfile role, string context,
-        CancellationToken token)
+        CancellationToken token, bool parallel = false)
     {
         var text = await RoleAsync(role, $"""
             Inspect the current checkout against the requested work. Return a JSON object with boolean passed
             and nonempty string summary. Fail on unresolved issues or missing evidence for required checks.
             {context}
-            """, token, verdict: true);
+            """, token, verdict: true, parallel: parallel);
         try
         {
             using var json = JsonDocument.Parse(text);
@@ -140,11 +141,13 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
     }
 
     private Task<string> RoleAsync(AgentProfile role, string context, CancellationToken token,
-        bool primary = false, bool verdict = false)
+        bool primary = false, bool verdict = false, bool parallel = false)
     {
-        BeginTurn(role.Name, token);
+        lock (_turnGate) BeginTurn(role.Name, token);
         var stage = attempt with
         {
+            Ask = parallel ? (_, _) => throw new TurnFailedException("Parallel checks cannot ask questions.")
+                : attempt.Ask,
             Profile = role, RequireVerdict = verdict, StageThread = primary ? _thread : null,
             Thread = id =>
             {
@@ -240,6 +243,7 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
         return notes;
     }
 
+    private readonly object _turnGate = new();
     private const int VERDICT_FIELDS = 2;
     private string? _thread = attempt.Item.ThreadId;
     private string _verification = "";

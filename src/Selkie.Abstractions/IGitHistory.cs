@@ -1,0 +1,60 @@
+using Selkie.Models.Projects;
+
+namespace Selkie.Abstractions;
+
+/// <summary>
+/// Read-only access to the project graph and the selected changes.
+/// </summary>
+public interface IGitHistory
+{
+    /// <summary>
+    /// Loads reachable commits with one extra row to detect older history.
+    /// </summary>
+    /// <param name="path">
+    /// Registered checkout root.
+    /// </param>
+    /// <param name="current">
+    /// Restrict to the current branch.
+    /// </param>
+    /// <param name="skip">
+    /// Number of commits to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Requested row count.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<GitTimeline> TimelineAsync(RepositoryPath path, bool current, int skip, int limit, CancellationToken token);
+
+    /// <summary>
+    /// Lists changes compared with the first parent or the empty tree.
+    /// </summary>
+    /// <param name="path">
+    /// Registered checkout root.
+    /// </param>
+    /// <param name="commit">
+    /// Selected history entry.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<GitChange[]> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token);
+
+    /// <summary>
+    /// Loads one unified patch with external diff drivers disabled.
+    /// </summary>
+    /// <param name="path">
+    /// Registered checkout root.
+    /// </param>
+    /// <param name="commit">
+    /// Selected history entry.
+    /// </param>
+    /// <param name="file">
+    /// File selected from the commit.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> PatchAsync(RepositoryPath path, GitCommit commit, GitChange file, CancellationToken token);
+}

@@ -8,7 +8,7 @@ namespace Selkie.Persistence;
 /// <summary>
 /// Runs Git with discrete arguments and verifies linked worktrees before reuse.
 /// </summary>
-public sealed partial class GitWorkspace : IGitWorkspace
+public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
 {
     /// <summary>
     /// Uses the built-in pull request provider.

@@ -78,6 +78,10 @@
                             </DockPanel>
                         </StackPanel>
                     </Expander>
+                    <Expander Header="Usage and delivery trends" Expanded="Analyze" Margin="0,10,0,0">
+                        <TextBox x:Name="Report" MaxHeight="370" IsReadOnly="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" Margin="0,10"/>
+                    </Expander>
                     <Expander Header="Local release" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="Pause this project and finish reviews. Preview a stable tag on the current clean branch. No push or file version changes."

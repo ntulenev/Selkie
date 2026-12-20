@@ -612,6 +612,18 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public Task PlanTasksAsync(WorkItem[] items, string route, Priority priority) =>
         WriteAsync(() => _board.PlanTasks(items, route, priority));
 
+    /// <summary>
+    /// Builds a project usage comparison on a background worker.
+    /// </summary>
+    /// <param name="token">
+    /// Window cancellation.
+    /// </param>
+    public Task<string> AnalyticsAsync(CancellationToken token)
+    {
+        var items = Roadmap;
+        return Task.Run(() => ProjectReport.Create(items, _board, token), token);
+    }
+
     public IReadOnlyList<WorkItem> Roadmap => Project == null ? [] : _board.Tasks(Project.Id);
 
     [RelayCommand]

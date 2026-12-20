@@ -58,6 +58,7 @@ public sealed partial class BoardEditor : ObservableObject
         AllowNewSource = policy.AllowNewSource;
         AutoMerge = policy.AutoMerge;
         CleanMerged = policy.CleanMerged;
+        TokenBudget = policy.TokenBudget;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -96,6 +97,7 @@ public sealed partial class BoardEditor : ObservableObject
                 AllowNewSource = AllowNewSource,
                 AutoMerge = AutoMerge,
                 CleanMerged = CleanMerged,
+                TokenBudget = TokenBudget,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -192,6 +194,7 @@ public sealed partial class BoardEditor : ObservableObject
     public bool AllowNewSource { get; set; }
     public bool AutoMerge { get; set; }
     public bool CleanMerged { get; set; }
+    public int TokenBudget { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

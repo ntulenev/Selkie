@@ -565,6 +565,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         var id = item.Id;
         var sourceProject = project;
         var token = session.Token;
+        var usage = new UsageCounter();
         var delivered = false;
         var merged = false;
         string? result = null;
@@ -608,6 +609,15 @@ public sealed class Board : IBoard, IAsyncDisposable
                     _store.Save([], Event(_items[id], source, text, context));
                     if (source == "Agent") session.LastMessage = text;
                     session.Touch();
+                    if (context?.Total != null && project.Policy.TokenBudget > 0)
+                    {
+                        usage.Add(context);
+                        if (usage.Total >= project.Policy.TokenBudget)
+                        {
+                            session.BudgetReached = true;
+                            session.Cancel();
+                        }
+                    }
                     _revision++;
                 }
             }
@@ -748,7 +758,8 @@ public sealed class Board : IBoard, IAsyncDisposable
                     "Inspect the delivery log and merged revision before resuming. " + failure?.Message, "Delivery");
             }
             else if (delivered) Commit(_items[id].Complete(result!).Accept(), "Merged and verified.", "Delivery");
-            else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted, "Execution stopped.");
+            else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted,
+                session.BudgetReached ? "Reported token budget reached." : "Execution stopped.");
             else if (failure != null)
             {
                 _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);

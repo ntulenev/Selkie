@@ -44,6 +44,7 @@ internal sealed class Session : IDisposable
         _stop.Dispose();
     }
 
+    internal bool BudgetReached { get; set; }
     internal bool Resume { get; init; }
     internal Func<Task<string?>>? Fingerprint { get; set; }
     internal Queue<EventContext> Completed { get; set; } = new();

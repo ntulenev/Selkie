@@ -10,6 +10,75 @@ namespace Selkie.Tests;
 
 public sealed class PresentationTests
 {
+    [Fact]
+    public async Task MemoryEditorPreviewsChangesAndRestoresHistoryWithoutChangingOriginalAnswers()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var logs = new LoggerFactory();
+            var desktop = new TestDesktop { Folder = folder.FullName };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "board.db") }));
+            var project = new Selkie.Models.Projects.Project("Rates",
+                new Selkie.Models.Projects.RepositoryPath(folder.FullName));
+            store.Save(project);
+            var done = new WorkItem(project.Id, "Read ECB rates").Start().Complete("Original answer").Accept();
+            store.Save([done, new WorkItem(project.Id, "Skip").Start().Complete("Pending")]);
+            desktop.Data.LastProject = project.Id.Value;
+            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
+            var editor = screen.EditMemory();
+            Assert.False(editor.Changed);
+            editor.Architecture = "Read-only MCP adapter";
+            editor.Stack = ".NET 10";
+            editor.Notes = "Legacy notes";
+            editor.Guidelines = "Use async";
+            editor.AddDecisionCommand.Execute(null);
+            Assert.False(await editor.SaveAsync());
+            var decision = Assert.Single(editor.Decisions);
+            decision.Title = "Single snapshot";
+            decision.Reason = "Readers never see partial updates";
+            var row = Assert.Single(editor.Outcomes);
+            Assert.Equal("Automatic", row.State);
+            row.Text = "Hourly updates";
+            Assert.True(editor.Changed);
+            editor.Filter = "ECB";
+            Assert.Same(row, editor.Selected);
+            await editor.PreviewCommand.ExecuteAsync(null);
+            Assert.Contains(".NET 10", editor.Context);
+            Assert.Contains("Single snapshot", editor.Context);
+            Assert.DoesNotContain("Hourly updates", editor.Context);
+            decision.ToggleCommand.Execute(null);
+            editor.ShareSummaries = true;
+            await editor.PreviewCommand.ExecuteAsync(null);
+            Assert.DoesNotContain("Single snapshot", editor.Context);
+            Assert.Contains("Hourly updates", editor.Context);
+            Assert.DoesNotContain("Pending", editor.Context);
+            Assert.Empty(Assert.Single(store.Projects()).Policy.Knowledge.Architecture);
+            Assert.True(await editor.SaveAsync(), editor.Status);
+            screen.RefreshIfChanged();
+            var reopened = screen.EditMemory();
+            Assert.False(reopened.Changed);
+            Assert.Equal("Read-only MCP adapter", reopened.Architecture);
+            Assert.NotNull(Assert.Single(reopened.Decisions).Retired);
+            var saved = Assert.Single(reopened.Outcomes);
+            Assert.Equal("Edited", saved.State);
+            Assert.Equal("Original answer", saved.Task.Result);
+            saved.AutomaticCommand.Execute(null);
+            Assert.Equal("Original answer", saved.Text);
+            saved.Excluded = true;
+            await reopened.PreviewCommand.ExecuteAsync(null);
+            Assert.DoesNotContain("Original answer", reopened.Context);
+            reopened.RemoveDecisionCommand.Execute(reopened.Decisions.Single());
+            Assert.True(await reopened.SaveAsync());
+            Assert.Empty(Assert.Single(store.Projects()).Policy.Knowledge.Decisions);
+            Assert.Equal("", store.Tasks().Single(t => t.Id == done.Id).SummaryOverride);
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

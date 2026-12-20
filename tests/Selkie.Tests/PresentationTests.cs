@@ -49,6 +49,12 @@ public sealed class PresentationTests
             screen.SaveCommand.Execute(null);
             Assert.False(screen.Editing);
             Assert.True(screen.HasProject);
+            var owner = screen.Project!;
+            Assert.True(new BoardViewModel(board, desktop, desktop, desktop).HasProject);
+            screen.ShowOverviewCommand.Execute(null);
+            Assert.True(new BoardViewModel(board, desktop, desktop, desktop).Overview);
+            Assert.Single(screen.Dashboard.Projects);
+            screen.ChooseCommand.Execute(owner);
 
             screen.EditCommand.Execute("New");
             var taskPicker = screen.Editor.Picker;

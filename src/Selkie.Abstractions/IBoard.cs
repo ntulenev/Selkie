@@ -9,6 +9,13 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     IReadOnlyList<RateWindow> Limits { get; }
+    long StateRevision { get; }
+
+    /// <summary>
+    /// Returns every task snapshot without opening execution history.
+    /// </summary>
+    IReadOnlyList<WorkItem> Snapshot();
+
     long Revision { get; }
     bool Running { get; }
 

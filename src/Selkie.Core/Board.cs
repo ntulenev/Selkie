@@ -87,6 +87,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                 throw new InvalidOperationException("Create a new project for a different repository.");
             _store.Save(project);
             _projects[project.Id] = project;
+            _stateRevision++;
             _revision++;
             Dispatch();
         }
@@ -152,6 +153,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             var items = drafts.Select(t => t.Place(checked(++position))).ToArray();
             _store.Save(items);
             foreach (var item in items) _items.Add(item.Id, item);
+            _stateRevision++;
             _revision++;
             Dispatch();
         }
@@ -217,6 +219,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             var changes = band.Select((t, i) => t.Place(positions[i])).Where(t => t != _items[t.Id]).ToArray();
             _store.Save(changes);
             foreach (var task in changes) _items[task.Id] = task;
+            _stateRevision++;
             _revision++;
         }
     }
@@ -244,6 +247,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                 throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
             _store.Delete(_items[id]);
             _items.Remove(id);
+            _stateRevision++;
             _revision++;
             Dispatch();
         }
@@ -542,12 +546,21 @@ public sealed class Board : IBoard, IAsyncDisposable
     {
         _store.Save([item], Event(item, source, message));
         _items[item.Id] = item;
+        _stateRevision++;
         _revision++;
     }
 
     private static Entry Event(WorkItem item, string source, string text, EventContext? context = null) =>
         new() { WorkItemId = item.Id, Attempt = item.Attempt, Source = source, Text = text, Context = context };
 
+    /// <inheritdoc/>
+    public IReadOnlyList<WorkItem> Snapshot()
+    {
+        lock (_gate) return _items.Values.ToArray();
+    }
+
+    public long StateRevision { get { lock (_gate) return _stateRevision; } }
+    private long _stateRevision;
     public IReadOnlyList<RateWindow> Limits { get { lock (_gate) return _limits; } }
     private IReadOnlyList<RateWindow> _limits = [];
     public long Revision { get { lock (_gate) return _revision; } }

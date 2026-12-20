@@ -37,6 +37,9 @@ internal static class Composition
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IModelCatalog, CodexAgent>();
         services.AddSingleton<IVerifier, DotNetVerifier>();
+        services.AddSingleton<ICheckProvider>(p => p.GetRequiredService<IVerifier>());
+        services.AddSingleton<IPullRequestProvider, PullRequests>();
+        services.AddSingleton<ICredentialStore, WindowsCredentials>();
         services.AddSingleton<IGitWorkspace, GitWorkspace>();
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();

@@ -10,6 +10,19 @@ namespace Selkie.Persistence;
 /// </summary>
 public sealed partial class GitWorkspace : IGitWorkspace
 {
+    /// <summary>
+    /// Uses the built-in pull request provider.
+    /// </summary>
+    public GitWorkspace() : this(new PullRequests()) { }
+
+    /// <summary>
+    /// Uses the configured pull request adapter.
+    /// </summary>
+    /// <param name="pulls">
+    /// Remote recognition and draft operations.
+    /// </param>
+    public GitWorkspace(IPullRequestProvider pulls) => _pulls = pulls;
+
     /// <inheritdoc/>
     public async Task<(RepositoryPath Path, string Revision)> PrepareAsync(Project project, WorkItem item,
         CancellationToken token)
@@ -85,7 +98,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
         var root = project.Path.Value;
         if (item.ProjectId != project.Id) throw new ArgumentException("Wrong project.");
         var origin = item.Isolated ? await RunGit(root, token, "remote", "get-url", "origin") : default;
-        var repository = item.Isolated && origin.ExitCode == 0 ? PullRequests.Repository(origin.Output) : null;
+        var repository = item.Isolated && origin.ExitCode == 0 ? _pulls.Identify(origin.Output) : null;
         if (action is GitAction.Inspect or GitAction.PullStatus && item.Isolated && item.BaseRevision != null &&
             !Directory.Exists(path))
         {
@@ -95,7 +108,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 { Removed = true, Repository = repository };
             if (action == GitAction.Inspect) return removed;
             if (!removed.Matches(expected)) throw new InvalidOperationException("Refresh the branch first.");
-            return await PullRequests.QueryAsync(removed, null, Gh);
+            return await _pulls.QueryAsync(removed, null, Gh);
         }
         await Verify(project, item, token);
         var snapshot = await Inspect();
@@ -107,14 +120,14 @@ public sealed partial class GitWorkspace : IGitWorkspace
         switch (action)
         {
             case GitAction.PullStatus:
-                return await PullRequests.QueryAsync(snapshot, null, Gh);
+                return await _pulls.QueryAsync(snapshot, null, Gh);
             case GitAction.CreatePull:
                 if (repository == null || snapshot.Target.Length == 0 || !await Clean(path, token))
                     throw new InvalidOperationException("Commit your changes and select a GitHub origin first.");
                 var remote = await Git(root, token, "ls-remote", "--heads", "origin", $"refs/heads/{item.Branch}");
                 if (!remote.StartsWith(snapshot.Commit + "\t", StringComparison.Ordinal))
                     throw new InvalidOperationException("Push the reviewed branch before creating a draft PR.");
-                return await PullRequests.QueryAsync(snapshot, item.Title, Gh);
+                return await _pulls.QueryAsync(snapshot, item.Title, Gh);
             case GitAction.Commit:
             case GitAction.CommitSelected:
                 var dirty = snapshot.Files.Where(f => f.Pending).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
@@ -290,6 +303,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
         return text.ToString();
     }
 
+    private readonly IPullRequestProvider _pulls;
     private const int BUFFER_SIZE = 8192;
     private const int MAX_FILES = 500;
     private const int MAX_PATCH_SIZE = 2_000_000;

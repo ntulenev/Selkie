@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Input;
+using Selkie.Models.Board;
+using Selkie.Presentation.ViewModels;
 using Selkie.Presentation;
 
 namespace Selkie.App;
@@ -39,6 +42,32 @@ public partial class MainWindow : Window
 
     private void CloseWindow(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
 
+    private void StartDrag(object sender, MouseButtonEventArgs e)
+    {
+        _origin = e.GetPosition(this);
+        _dragged = (e.OriginalSource as FrameworkElement)?.DataContext as Card;
+    }
+
+    private void DragCard(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragged?.Task.Stage != Stage.Todo) return;
+        var distance = e.GetPosition(this) - _origin;
+        if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        var card = _dragged;
+        _dragged = null;
+        DragDrop.DoDragDrop((DependencyObject)sender, card, DragDropEffects.Move);
+    }
+
+    private void DropCard(object sender, DragEventArgs e)
+    {
+        if (DataContext is BoardViewModel board && e.Data.GetData(typeof(Card)) is Card source &&
+            (e.OriginalSource as FrameworkElement)?.DataContext is Card target)
+            board.DropCard(source.Task, target.Task);
+    }
+
+    private Card? _dragged;
+    private Point _origin;
     private static readonly TimeSpan _refreshInterval = TimeSpan.FromMilliseconds(350);
     private readonly DispatcherTimer _timer = new() { Interval = _refreshInterval };
 }

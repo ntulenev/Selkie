@@ -99,5 +99,14 @@ public sealed class SqliteStore : IBoardStore
         db.SaveChanges();
     }
 
+    /// <inheritdoc/>
+    public IReadOnlySet<WorkItemId> SearchHistory(string text)
+    {
+        using var db = new BoardContext(_settings);
+        var phrase = text.ToLowerInvariant();
+        return db.Set<Entry>().Where(e => e.Text.ToLower().Contains(phrase))
+            .Select(e => e.WorkItemId).Distinct().ToHashSet();
+    }
+
     private readonly DbContextOptions<BoardContext> _settings;
 }

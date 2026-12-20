@@ -13,6 +13,36 @@
             <Button Content="App settings" Command="{Binding EditCommand}" CommandParameter="Defaults"
                     Background="Transparent" Foreground="{StaticResource Muted}" Padding="4,3"/>
         </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="12,16,12,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="&#xE721;" FontFamily="Segoe MDL2 Assets" Padding="9,5"
+                        ToolTip="Search projects, tasks and logs" Command="{Binding SearchCommand}" Margin="4,0,0,0"/>
+                <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search all tasks"
+                         ToolTip="Search across projects, tasks and logs">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding SearchCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
+            <TextBlock Text="{Binding SearchStatus}" Style="{StaticResource Caption}"/>
+            <ScrollViewer MaxHeight="158" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Matches}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.PickMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}" Padding="6,4" Margin="0,2" HorizontalContentAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Project.Name}" Style="{StaticResource Caption}"/>
+                                    <TextBlock Text="{Binding Item.Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Item.Title}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <CheckBox Content="Show archived" Foreground="{StaticResource Muted}" FontSize="13" Margin="6,8,0,0"
+                      IsChecked="{Binding ShowArchived}"/>
+        </StackPanel>
         <DockPanel DockPanel.Dock="Top" Margin="20,20,14,14">
             <Button DockPanel.Dock="Right" Content="＋" Padding="7,2" ToolTip="Add project"
                     Command="{Binding EditCommand}" CommandParameter="Add"/>

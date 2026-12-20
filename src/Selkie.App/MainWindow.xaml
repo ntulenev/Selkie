@@ -130,7 +130,8 @@
                     <RowDefinition/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <ItemsControl ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}">
+                <ItemsControl PreviewMouseLeftButtonDown="StartDrag" PreviewMouseMove="DragCard" AllowDrop="True"
+                              Drop="DropCard" ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>

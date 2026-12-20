@@ -37,8 +37,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _catalog = catalog;
         _desktop = desktop;
         Projects = board.Projects();
-        if (Projects.Count > 0) Choose(Projects[0]);
-        else Refresh();
+        Project = Projects.FirstOrDefault(p => p.Id.Value == library.Data.LastProject);
+        Refresh();
     }
 
     /// <inheritdoc/>
@@ -64,9 +64,18 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     private void RefreshAlerts()
     {
-        var current = Projects.SelectMany(p => _board.Tasks(p.Id)
-            .Where(t => t.Stage is Stage.Blocked or Stage.Review)
-            .Select(t => new TaskAlert(p, t))).ToDictionary(a => a.Item.Id);
+        var current = _alerts;
+        if (_stateRevision != _board.StateRevision)
+        {
+            _stateRevision = _board.StateRevision;
+            Projects = _board.Projects();
+            Project = Projects.FirstOrDefault(p => p.Id == Project?.Id);
+            var owners = Projects.ToDictionary(p => p.Id);
+            var items = _board.Snapshot().Where(t => owners.ContainsKey(t.ProjectId)).ToArray();
+            Dashboard.Update(Projects, items);
+            current = items.Where(t => t.Stage is Stage.Blocked or Stage.Review)
+                .ToDictionary(t => t.Id, t => new TaskAlert(owners[t.ProjectId], t));
+        }
         _unread.RemoveWhere(id => !current.ContainsKey(id));
         foreach (var (id, alert) in current)
         {
@@ -121,7 +130,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         }
         History = _transcript.Read(_board, selected?.Id);
         HasProject = Project != null;
-        Welcome = !HasProject;
+        Welcome = Projects.Count == 0;
+        Overview = !Welcome && !HasProject;
+        Connected = !Welcome;
         HasTask = selected != null;
         Queued = selected?.Stage == Stage.Todo;
         Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
@@ -253,9 +264,20 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         !string.IsNullOrWhiteSpace(value) ? value : string.IsNullOrWhiteSpace(inherited) ? fallback : inherited;
 
     [RelayCommand]
-    private void Choose(Project project)
+    private void OpenTask(TaskAlert alert) => OpenAlert(alert);
+
+    [RelayCommand]
+    private void ShowOverview() => Choose(null);
+
+    [RelayCommand]
+    private void Choose(Project? project)
     {
         Project = project;
+        if (_library.Data.LastProject != project?.Id.Value)
+        {
+            _library.Data.LastProject = project?.Id.Value;
+            Guard(_library.Save);
+        }
         _selection = null;
         Refresh();
     }
@@ -599,6 +621,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool ShowArchived { get; set; }
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
+    public DashboardViewModel Dashboard { get; } = new();
+    [ObservableProperty] public partial bool Overview { get; set; }
+    [ObservableProperty] public partial bool Connected { get; set; }
     public AttemptHistory Attempts => _transcript.Attempts;
     public IEnumerable<ConversationMessage> Conversation => _transcript.Conversation;
     [ObservableProperty] public partial bool CanContinue { get; set; }
@@ -637,5 +662,6 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private WorkItemId? _selection;
     private WorkItemId? _feedbackTask;
     private WorkItemId? _shown;
+    private long _stateRevision = -1;
     private long _revision;
 }

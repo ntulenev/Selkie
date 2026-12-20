@@ -87,7 +87,7 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                             Style="{StaticResource BoardAvailable}" WindowChrome.IsHitTestVisibleInChrome="True"
-                            Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
+                            Visibility="{Binding Connected, Converter={StaticResource Visible}}">
                     <Button Command="{Binding ToggleCommand}" Margin="0,0,10,0" VerticalAlignment="Center"
                             ToolTip="Controls automatic dispatch across all projects. Pausing leaves active tasks running.">
                         <Button.Style>
@@ -102,8 +102,8 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="0,0,10,0"/>
-                    <Button Content="＋  New task" Style="{StaticResource Primary}"
+                    <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="0,0,10,0"/>
+                    <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="＋  New task" Style="{StaticResource Primary}"
                             Command="{Binding EditCommand}" CommandParameter="New"/>
                 </StackPanel>
                 <DockPanel Visibility="{Binding HasProject, Converter={StaticResource Visible}}" VerticalAlignment="Center">
@@ -120,6 +120,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
+            <views:Overview Grid.Column="1" Visibility="{Binding Overview, Converter={StaticResource Visible}}"/>
             <views:ProjectSidebar x:Name="Projects" Width="212"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding Welcome, Converter={StaticResource Visible}}">

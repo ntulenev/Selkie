@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Ideas;
@@ -71,9 +72,9 @@ public sealed partial class Board
             {
                 lock (_gate)
                 {
-                    _limits = windows;
+                    _limits = windows.ToImmutableArray();
                     ScheduleReset();
-                    _revision++;
+                    Interlocked.Increment(ref _revision);
                 }
             }
         };
@@ -124,8 +125,7 @@ public sealed partial class Board
             _store.SaveIdea(accepted, cards, change);
             if (change != null) _projects[project.Id] = change;
             foreach (var item in cards) _items.Add(item.Id, item);
-            _stateRevision++;
-            _revision++;
+            Publish();
             if (start)
             {
                 _running = true;

@@ -772,10 +772,18 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                 && next with { Files = _lastDraft.Files, Dependencies = _lastDraft.Dependencies } == _lastDraft)
                 return true;
             _library.Data.Drafts[_draftKey] = next;
-            _library.Save();
-            _lastDraft = next;
-            CollectScreenshots();
-            Editor.DraftStatus = "Draft saved";
+            if (force)
+            {
+                _library.Save();
+                _lastDraft = next;
+                CollectScreenshots();
+                Editor.DraftStatus = "Draft saved";
+            }
+            else
+            {
+                _lastDraft = next;
+                _ = AutosaveAsync(Editor, next);
+            }
             return true;
         }
         catch (Exception error)
@@ -784,6 +792,33 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             Editor.Error = error.GetBaseException().Message;
             return false;
         }
+    }
+
+    private async Task AutosaveAsync(BoardEditor editor, TaskPreset snapshot)
+    {
+        try
+        {
+            editor.DraftStatus = "Saving…";
+            await _library.SaveAsync();
+            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
+            CollectScreenshots();
+            editor.DraftStatus = "Draft saved";
+        }
+        catch (Exception error)
+        {
+            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
+            _lastDraft = null;
+            editor.DraftStatus = "";
+            editor.Error = error.GetBaseException().Message;
+        }
+    }
+
+    /// <summary>
+    /// Persists the latest open task draft before the window closes.
+    /// </summary>
+    public void FlushDraft()
+    {
+        if (Editing && Editor.EditingTask) SaveDraft(true);
     }
 
     [RelayCommand]

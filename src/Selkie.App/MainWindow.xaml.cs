@@ -67,7 +67,11 @@ public partial class MainWindow : Window
                 args.Cancel = true;
                 return;
             }
-            if (screen is BoardViewModel board) board.GenerateCommand.Cancel();
+            if (screen is BoardViewModel board)
+            {
+                board.GenerateCommand.Cancel();
+                if (!args.Cancel) board.FlushDraft();
+            }
             screen.RefreshIfChanged();
         };
         Closed += (_, _) => _timer.Stop();

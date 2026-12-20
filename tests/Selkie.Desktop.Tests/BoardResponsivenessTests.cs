@@ -1,0 +1,74 @@
+using System.IO;
+using System.Reflection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.Abstractions;
+using Selkie.App.Hosting;
+using Selkie.Core;
+using Selkie.Models.Projects;
+using Selkie.Persistence;
+using Selkie.App.Views;
+using Xunit;
+
+namespace Selkie.Desktop.Tests;
+
+public sealed class BoardResponsivenessTests
+{
+    [Fact]
+    public async Task ReadsLastCommittedBoardDuringWrite()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var store = DispatchProxy.Create<IBoardStore, SlowStore>();
+            var delay = (SlowStore)store;
+            delay.Inner = new SqliteStore(options);
+            var project = new Project("Backup", new RepositoryPath(folder.FullName));
+            using var logs = new LoggerFactory();
+            var desktop = new SampleWorkspace();
+            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop,
+                new GitWorkspace(), new DotNetVerifier());
+            var write = Task.Run(() => board.Save(project));
+            await delay.Inside.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var read = Task.Run(() => { reading.TrySetResult(); return board.Revision; });
+            try
+            {
+                await reading.Task;
+                Assert.Equal(0, await read.WaitAsync(TimeSpan.FromSeconds(2)));
+                Assert.Empty(board.Projects());
+                Assert.Empty(board.Snapshot());
+            }
+            finally { delay.Release.Set(); }
+            await write;
+            Assert.Equal(1, board.Revision);
+            Assert.Equal(project.Id, Assert.Single(board.Projects()).Id);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task PersistsNewestQueuedSnapshotWithoutSharingMutableData()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            var id = Guid.NewGuid();
+            var saves = new List<Task>();
+            for (var index = 0; index < 100; index++)
+            {
+                library.Data.Scenarios[id] = index.ToString();
+                saves.Add(library.SaveAsync());
+            }
+            library.Data.Scenarios.Clear();
+            await Task.WhenAll(saves);
+            var recovered = new WorkspaceLibrary(options, new AttachmentStore(options));
+            Assert.Equal("99", recovered.Data.Scenarios[id]);
+            Assert.Empty(folder.GetFiles("*.tmp"));
+        }
+        finally { folder.Delete(true); }
+    }
+}

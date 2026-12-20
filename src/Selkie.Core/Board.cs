@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
@@ -57,6 +58,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         _projects = store.Projects().ToDictionary(p => p.Id);
         foreach (var project in _projects.Values) project.ValidateScheduling();
         _items = store.Tasks().ToDictionary(t => t.Id);
+        _published = Capture(0);
         foreach (var task in _items.Values.ToArray())
             if (task.Stage == Stage.InProgress || task.AwaitingInput)
                 Fail(task, Block.Interrupted, "Session interrupted. Retry to resume the saved thread.");
@@ -65,13 +67,13 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <inheritdoc/>
     public IReadOnlyList<Project> Projects()
     {
-        lock (_gate) return _projects.Values.OrderBy(p => p.Name).ToArray();
+        return _published.Projects;
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<WorkItem> Tasks(ProjectId project)
     {
-        lock (_gate) return _items.Values.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
+        return _published.Tasks.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
             .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
     }
 
@@ -99,8 +101,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 throw new InvalidOperationException("Create a new project for a different repository.");
             _store.Save(project);
             _projects[project.Id] = project;
-            _stateRevision++;
-            _revision++;
+            Publish();
             Dispatch();
         }
     }
@@ -199,8 +200,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             var items = drafts.Select(t => t.Place(checked(++position))).ToArray();
             _store.Save(items);
             foreach (var item in items) _items.Add(item.Id, item);
-            _stateRevision++;
-            _revision++;
+            Publish();
             Dispatch();
         }
     }
@@ -218,8 +218,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 t.Effort, t.Instructions)).ToArray();
             _store.Save(changes);
             foreach (var item in changes) _items[item.Id] = item;
-            _stateRevision++;
-            _revision++;
+            Publish();
             Dispatch();
         }
     }
@@ -284,8 +283,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             var changes = band.Select((t, i) => t.Place(positions[i])).Where(t => t != _items[t.Id]).ToArray();
             _store.Save(changes);
             foreach (var task in changes) _items[task.Id] = task;
-            _stateRevision++;
-            _revision++;
+            Publish();
         }
     }
 
@@ -312,8 +310,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
             _store.Delete(_items[id]);
             _items.Remove(id);
-            _stateRevision++;
-            _revision++;
+            Publish();
             Dispatch();
         }
     }
@@ -628,7 +625,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                             session.Cancel();
                         }
                     }
-                    _revision++;
+                    Interlocked.Increment(ref _revision);
                 }
             }
 
@@ -676,9 +673,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                     lock (_gate)
                     {
                         RequireCurrent(id, session);
-                        _limits = windows;
+                        _limits = windows.ToImmutableArray();
                         ScheduleReset();
-                        _revision++;
+                        Interlocked.Increment(ref _revision);
                     }
                 }
             };
@@ -801,23 +798,29 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         _store.Save([item], Event(item, source, message));
         _items[item.Id] = item;
-        _stateRevision++;
-        _revision++;
+        Publish();
     }
 
     private static Entry Event(WorkItem item, string source, string text, EventContext? context = null) =>
         new() { WorkItemId = item.Id, Attempt = item.Attempt, Source = source, Text = text, Context = context };
 
-    /// <inheritdoc/>
-    public IReadOnlyList<WorkItem> Snapshot()
+    private BoardSnapshot Capture(long version) => new(version,
+        _projects.Values.OrderBy(project => project.Name).ToImmutableArray(), _items.Values.ToImmutableArray());
+
+    private void Publish()
     {
-        lock (_gate) return _items.Values.ToArray();
+        // The writer holds the board gate. Only expose state after its transaction succeeded.
+        _published = Capture(_published.Version + 1);
+        Interlocked.Increment(ref _revision);
     }
 
-    public long StateRevision { get { lock (_gate) return _stateRevision; } }
-    public IReadOnlyList<RateWindow> Limits { get { lock (_gate) return _limits; } }
-    public long Revision { get { lock (_gate) return _revision; } }
-    public bool Running { get { lock (_gate) return _running; } }
+    /// <inheritdoc/>
+    public IReadOnlyList<WorkItem> Snapshot() => _published.Tasks;
+
+    public long StateRevision => _published.Version;
+    public IReadOnlyList<RateWindow> Limits => _limits;
+    public long Revision => Interlocked.Read(ref _revision);
+    public bool Running => _running;
 
     private const int AUTO_FILES = 5;
     private const int AUTO_SIZE = 32000;
@@ -838,9 +841,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private readonly Dictionary<ProjectId, Project> _projects;
     private readonly Dictionary<WorkItemId, WorkItem> _items;
     private readonly Dictionary<WorkItemId, Session> _active = [];
-    private long _stateRevision;
-    private IReadOnlyList<RateWindow> _limits = [];
+    private volatile BoardSnapshot _published;
+    private volatile IReadOnlyList<RateWindow> _limits = [];
     private long _revision;
-    private bool _running;
+    private volatile bool _running;
     private bool _closing;
 }

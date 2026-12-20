@@ -73,9 +73,12 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <inheritdoc/>
     public IReadOnlyList<WorkItem> Tasks(ProjectId project)
     {
-        return _published.Tasks.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
-            .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
+        return OrderedTasks(_published.Tasks, project);
     }
+
+    private static WorkItem[] OrderedTasks(IEnumerable<WorkItem> items, ProjectId project) =>
+        items.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
+            .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
 
     /// <inheritdoc/>
     public IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue) =>
@@ -93,6 +96,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             throw new ArgumentException("Select the root directory of a local Git repository.");
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");
             if (_projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
@@ -112,6 +116,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(draft);
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (!_projects.ContainsKey(draft.ProjectId)) throw new ArgumentException("Select a project.");
             ValidateDependencies([draft]);
             if (_items.TryGetValue(draft.Id, out var current))
@@ -191,6 +196,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(drafts);
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (drafts.Count == 0 || drafts.Any(t => t.ProjectId != drafts[0].ProjectId || t.Attempt != 0 ||
                     t.FullAccess || t.Stage != Stage.Todo || _items.ContainsKey(t.Id)) ||
                 !_projects.ContainsKey(drafts[0].ProjectId))
@@ -210,6 +216,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (items.Count == 0 || items.DistinctBy(t => t.Id).Count() != items.Count ||
                 items.Any(t => t.ProjectId != items[0].ProjectId || t.Stage != Stage.Todo ||
                     !ReferenceEquals(_items.GetValueOrDefault(t.Id), t)))
@@ -304,6 +311,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         lock (_gate)
         {
+            using var batch = GroupChanges();
             RequireIdle(_items[id]);
             if (_items.Values.Any(t => t.Dependencies.Contains(id)))
                 throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
@@ -319,6 +327,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         lock (_gate)
         {
+            using var batch = GroupChanges();
             var item = _items[id];
             RequireIdle(item);
             Commit(item.Accept(), "Accepted");
@@ -531,6 +540,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
 
     private void Dispatch()
     {
+        using var batch = GroupChanges();
         if (!_running || _closing) return;
         if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
         foreach (var project in _projects.Values)
@@ -538,7 +548,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (project.QueuePaused || _gitBusy.Contains(project.Id)) continue;
             var slots = project.MaxConcurrency - _active.Keys.Count(id => _items[id].ProjectId == project.Id);
             if (slots <= 0) continue;
-            var tasks = Tasks(project.Id);
+            var tasks = OrderedTasks(_items.Values, project.Id);
             if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
             foreach (var next in tasks.Where(t => t.Stage == Stage.Todo && Ready(t)))
             {
@@ -751,6 +761,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         // Publish the terminal state and release the slot together, so an immediate retry is valid.
         lock (_gate)
         {
+            using var batch = GroupChanges();
             if (session.Waiting || result == null && failure == null)
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
             _active.Remove(id);
@@ -806,8 +817,22 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private BoardSnapshot Capture(long version) => new(version,
         _projects.Values.OrderBy(project => project.Name).ToImmutableArray(), _items.Values.ToImmutableArray());
 
+    private PublicationScope GroupChanges()
+    {
+        _publicationDepth++;
+        return new PublicationScope(EndGroup);
+    }
+
+    private void EndGroup()
+    {
+        if (--_publicationDepth == 0 && _publicationPending) Publish();
+    }
+
     private void Publish()
     {
+        // A completion can immediately start its successor. Readers must not see an idle gap between them.
+        _publicationPending = _publicationDepth != 0;
+        if (_publicationPending) return;
         // The writer holds the board gate. Only expose state after its transaction succeeded.
         _published = Capture(_published.Version + 1);
         Interlocked.Increment(ref _revision);
@@ -840,6 +865,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private readonly Dictionary<ProjectId, Project> _projects;
     private readonly Dictionary<WorkItemId, WorkItem> _items;
     private readonly Dictionary<WorkItemId, Session> _active = [];
+    private int _publicationDepth;
+    private bool _publicationPending;
     private volatile BoardSnapshot _published;
     private volatile IReadOnlyList<RateWindow> _limits = [];
     private long _revision;

@@ -8,6 +8,39 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed class WorkspaceData
 {
+    /// <summary>
+    /// Checks persisted collections and nested records without reading files or running commands.
+    /// </summary>
+    public void Validate()
+    {
+        if (Drafts == null || Templates == null || Archived == null || Agents == null ||
+            Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
+            Screenshots.Any(pair => string.IsNullOrWhiteSpace(pair.Value)) ||
+            Scenarios == null || Scenarios.Values.Any(s => s == null) ||
+            Starters == null || Starters.Any(s => string.IsNullOrWhiteSpace(s?.Label)) ||
+            Launches == null || Launches.Values.Any(list => list == null ||
+                list.Any(p => string.IsNullOrWhiteSpace(p?.Name) || string.IsNullOrWhiteSpace(p.Command))))
+            throw new ArgumentException("Invalid workspace state.");
+        if (!double.IsFinite(SidebarWidth) || !double.IsFinite(InspectorHeight) ||
+            !double.IsFinite(DetailsShare) || RetentionDays < 0)
+            throw new ArgumentException("Invalid workspace preferences.");
+        if (Standards == null || Standards.Values.Any(s => s == null))
+            throw new ArgumentException("Invalid development standards.");
+        foreach (var standard in Standards.Values) standard.Validate();
+        Agents.Validate();
+        if (VisualWorkflows == null || VisualWorkflows.Any(w => w?.Graph == null))
+            throw new ArgumentException("Invalid graph library.");
+        foreach (var graph in VisualWorkflows) graph.Validate();
+        foreach (var preset in Drafts.Values.Concat(Templates.Values))
+        {
+            if (preset?.Files == null || preset.Files.Any(f => f == null) ||
+                preset.Title == null || preset.Description == null || preset.Instructions == null ||
+                preset.Model == null || preset.Effort == null || !Enum.IsDefined(preset.Priority))
+                throw new ArgumentException("Invalid task preset.");
+            preset.Workflow?.Validate();
+        }
+    }
+
     public Dictionary<Guid, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<Guid, List<LaunchProfile>> Launches { get; set; } = [];

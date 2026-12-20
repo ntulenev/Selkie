@@ -141,8 +141,11 @@ internal sealed class WorkspaceArchive
             throw new InvalidDataException("Backup must include the database and workspace settings.");
         var path = Path.Combine(directory, DATABASE);
         DatabaseSnapshot.Validate(path);
-        _ = new WorkspaceLibrary(Options.Create(new StorageOptions { FilePath = path }));
-        if (!File.Exists(Path.Combine(directory, SETTINGS))) throw new InvalidDataException("Invalid workspace.");
+        try { WorkspaceLibrary.ReadValidated(Path.Combine(directory, SETTINGS)); }
+        catch (Exception error) when (error is System.Text.Json.JsonException or ArgumentException)
+        {
+            throw new InvalidDataException("Invalid workspace.", error);
+        }
     }
 
     private static void RequireRegular(string path)

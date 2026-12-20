@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 using Selkie.Persistence;
 using Xunit;
 
@@ -52,6 +53,7 @@ public sealed class LegacyDatabaseTests
             Assert.Equal(project.Id, task.ProjectId);
             Assert.Equal(new WorkItemId(id), task.Id);
             Assert.Equal(Stage.Review, task.Stage);
+            Assert.Null(task.Workflow);
             Assert.False(task.FullAccess);
             Assert.Empty(task.Attachments);
             Assert.Equal("saved", task.ThreadId);
@@ -73,6 +75,11 @@ public sealed class LegacyDatabaseTests
             Assert.Equal(context, Assert.Single(reopened.History(task.Id, original.Id)).Context);
             Assert.Equal(original.Id, Assert.Single(reopened.History(task.Id, limit: 1)).Id);
             Assert.Equal(Stage.Done, Assert.Single(reopened.Tasks()).Stage);
+            var profile = new AgentProfile { Name = "Plan", Instructions = "Design", Skills = "design" };
+            var plan = new Workflow { Name = "Design", Developer = profile };
+            var queued = new WorkItem(project.Id, "Next").WithWorkflow(plan);
+            reopened.Save([queued], new Entry { WorkItemId = queued.Id, Source = "Board", Text = "Added" });
+            Assert.Equal(plan, new SqliteStore(options).Tasks().Single(t => t.Id == queued.Id).Workflow);
         }
         finally
         {

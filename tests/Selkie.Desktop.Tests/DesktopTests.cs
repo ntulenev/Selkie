@@ -522,6 +522,10 @@ public sealed class DesktopTests
             studio.FeedbackTab.IsSelected = true;
             studio.UpdateLayout();
             Assert.True(studio.Message.IsVisible);
+            studio.ExplorerTab.IsSelected = true;
+            studio.FilterPath.Text = "Program.cs";
+            Render(studio, "explorer");
+            Assert.True(studio.SourceCode.IsVisible);
             studio.Close();
             screen.Project = originalProject;
             try { CheckMemory(window, screen); }

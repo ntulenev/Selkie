@@ -38,6 +38,12 @@ public sealed class SqliteStore : IBoardStore
         const string followUp = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FollowUp'";
         if (db.Database.SqlQueryRaw<int>(followUp).Single() == 0)
             db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FollowUp TEXT");
+        const string paused = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'QueuePaused'";
+        if (db.Database.SqlQueryRaw<int>(paused).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN QueuePaused INTEGER NOT NULL DEFAULT 0");
+        const string review = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'WaitForReview'";
+        if (db.Database.SqlQueryRaw<int>(review).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN WaitForReview INTEGER NOT NULL DEFAULT 0");
         transaction.Commit();
     }
 

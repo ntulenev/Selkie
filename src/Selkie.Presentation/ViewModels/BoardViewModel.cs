@@ -40,6 +40,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void RefreshIfChanged()
     {
         if (_revision != _board.Revision) Guard(Refresh);
+        else if (Active) UpdateActivity();
     }
 
     private void Guard(Action action)
@@ -90,9 +91,41 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             _feedbackTask = selected?.Id;
             Feedback = "";
         }
+        UpdateActivity();
         Running = _board.Running;
+        ProjectAction = Project?.QueuePaused == true ? "Resume project" : "Pause project";
+        QueueStatus = Project?.QueuePaused == true ? "Project paused" :
+            Project?.WaitForReview == true && tasks.Any(t => t.Stage == Stage.Review) ? "Waiting for review" : "";
         Summary = $"{tasks.Count} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
+
+    private void UpdateActivity()
+    {
+        if (Selected?.StartedAt is not { } start)
+        {
+            Activity = "";
+            return;
+        }
+        var now = DateTime.UtcNow;
+        var duration = (Selected.CompletedAt ?? now) - start;
+        var elapsed = $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}";
+        var state = Selected.AwaitingInput ? "Waiting for you" : _transcript.Activity;
+        if (Selected.Stage == Stage.InProgress && now - (_transcript.LastActivity ?? start) >= _quietThreshold)
+            state = "No output for 5+ min";
+        Activity = Active ? $"{state}   {elapsed}" : elapsed;
+    }
+
+    [RelayCommand]
+    private void ToggleProject() => Guard(() =>
+    {
+        if (Project == null) return;
+        var changed = Project with { QueuePaused = !Project.QueuePaused };
+        _board.Save(changed);
+        Projects = _board.Projects();
+        Project = changed;
+        Sidebar = Projects.Select(p => new ProjectLink(p, p.Id == changed.Id)).ToArray();
+        Refresh();
+    });
 
     private static string Default(string value, string inherited, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value : string.IsNullOrWhiteSpace(inherited) ? fallback : inherited;
@@ -235,6 +268,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null);
     private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
+    [ObservableProperty] public partial string Activity { get; set; } = "";
+    [ObservableProperty] public partial string ProjectAction { get; set; } = "";
+    [ObservableProperty] public partial string QueueStatus { get; set; } = "";
     [ObservableProperty] public partial string Execution { get; set; } = "";
     [ObservableProperty] public partial Project? Project { get; set; }
     [ObservableProperty] public partial WorkItem? Selected { get; set; }
@@ -263,6 +299,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";
 
+    private static readonly TimeSpan _quietThreshold = TimeSpan.FromMinutes(5);
     private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
     private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
     private readonly IModelCatalog _catalog;

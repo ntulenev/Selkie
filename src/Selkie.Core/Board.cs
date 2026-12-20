@@ -74,6 +74,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             _store.Save(project);
             _projects[project.Id] = project;
             _revision++;
+            Dispatch();
         }
     }
 
@@ -130,6 +131,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             _store.Delete(_items[id]);
             _items.Remove(id);
             _revision++;
+            Dispatch();
         }
     }
 
@@ -140,6 +142,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             var item = _items[id];
             Commit(item.Accept(), "Accepted");
+            Dispatch();
         }
     }
 
@@ -231,9 +234,13 @@ public sealed class Board : IBoard, IAsyncDisposable
     private void Dispatch()
     {
         if (!_running || _closing) return;
-        foreach (var id in _projects.Keys)
-            if (!Busy(id) && Tasks(id).FirstOrDefault(t => t.Stage == Stage.Todo) is { } next)
-                Launch(next);
+        foreach (var project in _projects.Values)
+        {
+            if (project.QueuePaused || Busy(project.Id)) continue;
+            var tasks = Tasks(project.Id);
+            if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
+            if (tasks.FirstOrDefault(t => t.Stage == Stage.Todo) is { } next) Launch(next);
+        }
     }
 
     private void Launch(WorkItem item, bool fresh = false) => BeginAttempt(item.Start(fresh), "Started", "Board");

@@ -179,6 +179,26 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains(entries, e => e.Source == "Agent" && e.Text == "First answer");
     }
 
+    [Fact]
+    public async Task PausedProjectsCanRunManuallyAndWaitForEveryReviewBeforeDispatch()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Ready");
+        var paused = _project with { QueuePaused = true, WaitForReview = true };
+        _board.Save(paused);
+        _board.Schedule(true);
+        var first = NewTask("First");
+        _board.Save(first);
+        _board.Save(NewTask("Next"));
+        Assert.All(Items(), t => Assert.Equal(Stage.Todo, t.Stage));
+        _board.Start(first.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Save(paused with { QueuePaused = false });
+        Assert.True(Assert.Single(_store.Projects()).WaitForReview);
+        Assert.Contains(Items(), t => t.Title == "Next" && t.Stage == Stage.Todo);
+        _board.Accept(first.Id);
+        await WaitFor(t => t.Title == "Next" && t.Stage == Stage.Review);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

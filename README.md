@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.5.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.6.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -41,6 +41,13 @@ Choose **Request changes** on a reviewed card. Write your feedback and choose **
 - Select a task to see its current activity and elapsed time. Five minutes of silence triggers a hint. Selkie leaves the task running.
 - Right-click the Selkie icon in the Windows notification area for **Hide to tray**, optional **Minimize to tray**, notifications and an extra chime. Double-click to restore. Closing the main window exits the app.
 - A notification opens the task unless an editor or modal window is open. The project badge counts unseen requests, failures and results this session. Select the corresponding card to clear it. Windows notification settings can suppress banners.
+
+### Task tools
+
+- **Attach files** accepts up to five local PNG, JPEG or WebP images (4 MiB each) or UTF-8 documents (128 KiB each). The app saves file paths and fingerprints. Keep files available until execution. If contents change, reattach the file. Approved contents go to Codex with the task.
+- Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and choices without files, permissions or conversation history.
+- Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
+- **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
 ## Run on Windows
 

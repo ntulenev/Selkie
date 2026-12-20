@@ -40,7 +40,7 @@
             <Setter Property="Margin" Value="0,2,0,22"/>
         </Style>
     </Window.Resources>
-    <DockPanel>
+    <DockPanel IsEnabled="{Binding Available}">
         <Border DockPanel.Dock="Top" Background="{StaticResource Sidebar}" Height="64" Padding="24,0"
                 BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
             <DockPanel>

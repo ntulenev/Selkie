@@ -12,7 +12,7 @@ namespace Selkie.App;
 public partial class App : Application
 {
     /// <inheritdoc/>
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         // A desktop test host can supply a window with isolated services before the dispatcher starts.
@@ -28,6 +28,7 @@ public partial class App : Application
         {
             _provider = Composition.Build();
             _provider.GetRequiredService<IStartupValidator>().Validate();
+            await Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
             var library = _provider.GetRequiredService<IWorkspaceLibrary>();

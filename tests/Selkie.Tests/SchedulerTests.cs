@@ -44,7 +44,7 @@ public sealed class SchedulerTests : IAsyncLifetime
             return first.Text + second.Text;
         };
         var desktop = new TestDesktop { Folder = _folder.FullName };
-        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
         _board.Start(item.Id);
         var original = await WaitFor(t => t.AwaitingInput);
         screen.RefreshIfChanged();
@@ -76,7 +76,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _board.Start(item.Id);
         await WaitFor(t => t.Stage == Stage.Review);
         var desktop = new TestDesktop { Folder = _folder.FullName };
-        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
         _agent.Run = (attempt, _) =>
         {
             attempt.Progress!("Usage", "thread total", new EventContext
@@ -475,7 +475,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _board.Start(task.Id);
         var reviewed = await WaitFor(t => t.Stage == Stage.Review);
         var desktop = new TestDesktop { Folder = _folder.FullName };
-        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
         screen.ChooseCommand.Execute(_project);
         screen.SelectCommand.Execute(reviewed);
         Assert.Contains("90 tokens", screen.Attempts.Usage.TaskUsage);

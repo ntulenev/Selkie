@@ -1,13 +1,22 @@
+using Selkie.Abstractions;
+using Selkie.Models.Projects;
 using Selkie.Presentation;
 
 namespace Selkie.Tests;
 
-internal sealed class TestDesktop : IDesktopActions
+internal sealed class TestDesktop : IModelCatalog, IDesktopActions
 {
+    public Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token) =>
+        Offline ? throw new IOException("Codex offline") : Task.FromResult<IReadOnlyList<AgentModel>>([
+            new("gpt-5.4", "GPT-5.4", ["low", "medium", "high", "xhigh"], "medium", true),
+            new("other", "Other model", ["low", "high"], "low", false)
+        ]);
+
     public string? PickRepository() => Folder;
     public bool ConfirmDeletion(string title) => Confirm;
     public void ReportError(string message) => throw new InvalidOperationException(message);
 
     internal required string Folder { get; init; }
+    internal bool Offline { get; set; }
     internal bool Confirm { get; set; }
 }

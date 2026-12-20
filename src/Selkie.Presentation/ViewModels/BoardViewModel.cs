@@ -20,11 +20,16 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <param name="desktop">
     /// Native interactions for this workspace.
     /// </param>
-    public BoardViewModel(IBoard board, IDesktopActions desktop)
+    /// <param name="catalog">
+    /// Locally available execution choices.
+    /// </param>
+    public BoardViewModel(IBoard board, IDesktopActions desktop, IModelCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(desktop);
         _board = board;
+        ArgumentNullException.ThrowIfNull(catalog);
+        _catalog = catalog;
         _desktop = desktop;
         Projects = board.Projects();
         if (Projects.Count > 0) Choose(Projects[0]);
@@ -149,7 +154,28 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Edit(string mode)
     {
         Editor = new BoardEditor(mode, Project, Selected);
+        Editor.Picker.Populate(_models);
         Editing = true;
+        if (_models.Count == 0 && !RefreshModelsCommand.IsRunning)
+            _ = RefreshModelsCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private async Task RefreshModelsAsync(CancellationToken token)
+    {
+        ModelError = "";
+        ModelStatus = "Loading models from Codex…";
+        try
+        {
+            _models = await _catalog.ListAsync(token);
+            Editor.Picker.Populate(_models);
+            ModelStatus = "Available through your Codex login";
+        }
+        catch (Exception error)
+        {
+            ModelStatus = "Could not load models. Check Codex and retry.";
+            ModelError = error.GetBaseException().Message;
+        }
     }
 
     [RelayCommand]
@@ -212,8 +238,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string Summary { get; set; } = "";
     [ObservableProperty] public partial string History { get; set; } = "";
     [ObservableProperty] public partial string Answer { get; set; } = "";
+    [ObservableProperty] public partial string ModelStatus { get; set; } = "";
+    [ObservableProperty] public partial string ModelError { get; set; } = "";
+
     private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
     private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
+    private readonly IModelCatalog _catalog;
+    private IReadOnlyList<AgentModel> _models = [];
     private readonly IBoard _board;
     private readonly IDesktopActions _desktop;
     private readonly Transcript _transcript = new();

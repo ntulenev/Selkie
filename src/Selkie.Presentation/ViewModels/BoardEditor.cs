@@ -25,8 +25,8 @@ public sealed partial class BoardEditor : ObservableObject
         Description = _draftTask?.Description ?? "";
         Path = _draftProject?.Path.Value ?? "";
         Limit = (_draftProject?.MaxConcurrency ?? 1).ToString();
-        Model = _draftProject?.Model ?? _draftTask?.Model ?? "";
-        Effort = _draftProject?.Effort ?? _draftTask?.Effort ?? "";
+        Picker = new ModelPicker(EditingTask ? project : null, _draftProject?.Model ?? _draftTask?.Model ?? "",
+            _draftProject?.Effort ?? _draftTask?.Effort ?? "");
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
     }
@@ -37,13 +37,14 @@ public sealed partial class BoardEditor : ObservableObject
         var root = new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {
-            Name = Title, Path = root, MaxConcurrency = max, Model = Model.Trim(),
-            Effort = Effort.Trim(), Instructions = Instructions
+            Name = Title, Path = root, MaxConcurrency = max, Model = Picker.Model.Value,
+            Effort = Picker.Effort.Value, Instructions = Instructions
         };
     }
 
     internal WorkItem TaskDraft(ProjectId project) =>
-        (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority, Model, Effort, Instructions);
+        (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
+            Picker.Model.Value, Picker.Effort.Value, Instructions);
 
     public bool EditingProject { get; }
     public bool EditingTask { get; }
@@ -51,8 +52,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Path { get; set; } = "";
     [ObservableProperty] public partial string Description { get; set; } = "";
-    [ObservableProperty] public partial string Model { get; set; } = "";
-    [ObservableProperty] public partial string Effort { get; set; } = "";
+    public ModelPicker Picker { get; }
     [ObservableProperty] public partial string Instructions { get; set; } = "";
     [ObservableProperty] public partial string Heading { get; set; } = "";
     [ObservableProperty] public partial string Label { get; set; } = "";

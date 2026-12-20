@@ -5,8 +5,14 @@ using Selkie.Presentation;
 
 namespace Selkie.Desktop.Tests;
 
-internal sealed class SampleWorkspace : IDesktopActions, ICodingAgent, IRepositoryProbe
+internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingAgent, IRepositoryProbe
 {
+    public Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token) =>
+        Task.FromResult<IReadOnlyList<AgentModel>>([
+            new("gpt-5.4", "GPT-5.4", ["low", "medium", "high", "xhigh"], "medium", true),
+            new("other", "Other model", ["low", "high"], "low", false)
+        ]);
+
     public string PickRepository() => @"C:\work\Northwind";
     public bool ConfirmDeletion(string title) => false;
     public void ReportError(string message) => throw new InvalidOperationException(message);

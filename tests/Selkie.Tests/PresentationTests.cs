@@ -33,10 +33,13 @@ public sealed class PresentationTests
                 FilePath = Path.Combine(folder.FullName, "board.db")
             }));
             await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe());
-            var screen = new BoardViewModel(board, desktop);
+            var screen = new BoardViewModel(board, desktop, desktop);
             Assert.True(screen.Welcome);
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
+            var projectPicker = screen.Editor.Picker;
+            projectPicker.Model = projectPicker.Models[1];
+            projectPicker.Effort = projectPicker.Efforts.Single(e => e.Value == "medium");
             screen.SaveCommand.Execute(null);
             Assert.True(screen.Editing);
             Assert.NotEmpty(screen.Editor.Error);
@@ -47,11 +50,24 @@ public sealed class PresentationTests
             Assert.True(screen.HasProject);
 
             screen.EditCommand.Execute("New");
+            var taskPicker = screen.Editor.Picker;
+            Assert.Equal("", taskPicker.Model.Value);
+            Assert.Contains("GPT-5.4", taskPicker.Model.Label);
+            Assert.Contains("Medium", taskPicker.Effort.Label);
+            taskPicker.Model = taskPicker.Models.Single(m => m.Value == "other");
+            Assert.Equal(["low", "high"], taskPicker.Efforts.Select(e => e.Value));
+            Assert.Equal("low", taskPicker.Effort.Value);
             screen.Editor.Title = "Update";
             screen.Editor.Priority = Priority.High;
             screen.SaveCommand.Execute(null);
             Assert.Equal(Priority.High, screen.Selected!.Priority);
             screen.EditCommand.Execute("Edit");
+            Assert.Equal("other", screen.Editor.Picker.Model.Value);
+            Assert.Equal("low", screen.Editor.Picker.Effort.Value);
+            desktop.Offline = true;
+            await screen.RefreshModelsCommand.ExecuteAsync(null);
+            Assert.NotEmpty(screen.ModelError);
+            Assert.Equal("other", screen.Editor.Picker.Model.Value);
             screen.Editor.Title = "Unsaved";
             screen.CancelCommand.Execute(null);
             Assert.Equal("Update", screen.Selected.Title);

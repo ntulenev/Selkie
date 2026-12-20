@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v4.0.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v4.1.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,9 +14,9 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.1.0`.
 
-[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.0 keeps SQLite schema 6 from 3.4. The workspace file now also stores launch profiles, starter templates and browser scenarios.
+[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.1 keeps SQLite schema 6. The local workspace remembers whether the log is pinned. Existing workspaces start with it unpinned.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -29,6 +29,24 @@ Follow the [step-by-step developer guide](docs/developer-guide.md) to create an 
 ## Desktop walkthrough
 
 The screenshots follow a sample task through the WPF app. A scripted agent supplies the commands, results and usage data. The Git review uses example changes and a simulated pull request. Click any screenshot to enlarge it.
+
+### Find your way around the board
+
+Use the title bar to switch the scheduler on or off for **all projects**. Press **Ctrl+K** to find a command, a project or a task title in the current project. Use **↑**, **↓** and **Enter** to open a result, or **Esc** to leave. **Ctrl+Enter** searches saved tasks and logs across projects, including archived tasks.
+
+| Where | What you can do |
+| --- | --- |
+| **•••** beside the project name | Pause or resume this project, open **Project tools** or change **Project settings** |
+| Arrow beside **New task** | Discuss a **New idea** or **Plan with Codex** |
+| Sidebar | Switch projects, return to **Board**, open **Memory**, browse **Git history** or open the developer **Workspace** |
+| **Settings** at the bottom of the sidebar | Open **App settings**, **Agents & workflows**, **Workflow designer** or **Reset layout** |
+| **•••** beside the task title | Find secondary actions such as Edit, Duplicate, Move up, Archive or Delete when available |
+
+Select a card to read its **Summary**. Use **Changes** to inspect file paths and open **Review diff** for the full review. **Conversation** shows the exchange with the agent. **Log** shows execution events. Choose **Pin log** to follow output beside the other tabs. Questions and approval requests stay visible as you switch tabs.
+
+| Search and commands | Pinned execution log |
+| --- | --- |
+| [![Find commands with Ctrl+K](assets/search.png)](assets/search.png) | [![Task summary with a resizable live log](assets/pinned-log.png)](assets/pinned-log.png) |
 
 ### Start a project
 
@@ -54,7 +72,7 @@ Selkie opens Overview on the first launch with existing projects, then remembers
 
 ### Design a visual workflow
 
-Open **Workflow designer** in the sidebar. Start with **Simple implementation** or **Parallel review**, choose **Copy**, and give the template a unique name. Drag an operation from the palette to add it. Move a node by dragging its body. Drag a teal output to another node for success, or an orange output for a failure or declined decision. Select a source and click an outgoing connection to remove it. Click the zoom percentage to fit the graph.
+Open **Settings → Workflow designer**. Start with **Simple implementation** or **Parallel review**, choose **Copy**, and give the template a unique name. Drag an operation from the palette to add it. Move a node by dragging its body. Drag a teal output to another node for success, or an orange output for a failure or declined decision. Select a source and click an outgoing connection to remove it. Click the zoom percentage to fit the graph.
 
 [![Visual editor with parallel review and a bounded correction loop](assets/designer.png)](assets/designer.png)
 
@@ -76,7 +94,7 @@ Choose **Graph** under **New task → Workflow or agent**. **View flow** on the 
 
 ### Configure agents and workflows
 
-Open **Agents & workflows** in the sidebar. Select a profile on the left, choose **Copy** to make a variation, then assign it to a stage on the right. **Save library** updates the shared profiles. Each saved task, draft and template keeps a copy of the selected settings.
+Open **Settings → Agents & workflows**. Select a profile on the left, choose **Copy** to make a variation, then assign it to a stage on the right. **Save library** updates the shared profiles. Each saved task, draft and template keeps a copy of the selected settings.
 
 [![Agent profiles and the Feature delivery workflow](assets/agents.png)](assets/agents.png)
 
@@ -96,7 +114,7 @@ In **New task → Workflow or agent**, choose **Standard task** for the usual si
 
 | Inspect an approval request | Review the result | Close details and return to the board |
 | --- | --- | --- |
-| [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Completed task with its execution log](assets/review.png)](assets/review.png) | [![Full board after marking the task done](assets/lanes.png)](assets/lanes.png) |
+| [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Task summary ready for review](assets/review.png)](assets/review.png) | [![Full board after marking the task done](assets/lanes.png)](assets/lanes.png) |
 
 Select a task and click the diagonal arrows beside its title or above the execution log. Switch tabs to compare the instructions, result and live output. Press **Esc** or choose **Exit fullscreen** to return to the same card.
 
@@ -124,7 +142,7 @@ Overview and task details show the last account limits supplied during execution
 
 Choose **Run** or press **F5**. Select the project or the selected task's isolated checkout. Review a detected .NET, npm, Python static server or Docker Compose command, or enter your own PowerShell command. Set a relative folder, optional loopback URL and environment. Use a unique profile name for each service. Saved values are plain text in the workspace, including backups. Keep secrets out.
 
-**Run** executes on Windows outside the agent sandbox. Trust the checkout, scripts and environment first. Keep each service in the foreground. Stop terminates the process tree and then runs the optional cleanup command. Services remain active when you close the workspace. The square in the main title bar stops running profiles across projects after confirmation.
+**Run** executes on Windows outside the agent sandbox. Trust the checkout, scripts and environment first. Keep each service in the foreground. Stop terminates the process tree and then runs the optional cleanup command. Services remain active when you close the workspace. When services are running or armed, **Stop services** appears in the title bar. It stops services across projects and disarms automatic runs after confirmation.
 
 Auto-run is off by default. Arming a profile for this session stops it when Selkie observes implementation starting in that checkout and runs it when work reaches Review or goes straight to Done. Polling is best effort. Use manual Stop before builds that require exclusive file access.
 
@@ -164,7 +182,7 @@ Choose **Run + check** on a profile with an explicit loopback URL. Review the Wi
 
 [![Developer workspace with a task snapshot](assets/workspace.png)](docs/developer-guide.md#8-run-a-supervised-release-in-30)
 
-Open a project and use **Ctrl+Shift+P** or the title bar workspace button. Filter the list, then open multiple task snapshots, a local application preview or PowerShell. Commands execute directly on Windows at the project root with a fresh process for each submission. Closing a tab stops its command. Preview requires WebView2 Runtime and permits loopback HTTP and HTTPS navigation. Use trusted applications only. Pages can load external resources.
+Open a project and use **Ctrl+Shift+P** or **Workspace** in the sidebar. Filter the list, then open multiple task snapshots, a local application preview or PowerShell. Commands execute directly on Windows at the project root with a fresh process for each submission. Closing a tab stops its command. Preview requires WebView2 Runtime and permits loopback HTTP and HTTPS navigation. Use trusted applications only. Pages can load external resources.
 
 Switch to light colors or hide the Overview count widgets for the next launch. The fullscreen reader also formats Markdown results. Simple Mermaid flowchart lines containing `-->` render as connected labels above the original diagram source.
 
@@ -175,7 +193,10 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+1 | Open Overview |
-| Ctrl+K | Focus search across projects |
+| F5 | Run and preview |
+| Ctrl+Shift+P | Open the developer workspace |
+| Ctrl+K | Find a command, project or task |
+| Ctrl+Enter in search | Search all projects and logs |
 | Ctrl+Shift+M | Edit and preview project memory |
 | Ctrl+Shift+G | Browse Git history for this project |
 | Ctrl+Shift+N | Open the project creator |
@@ -184,9 +205,9 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | Ctrl+N | Create a task on the current board |
 | Ctrl+V | Paste a screenshot in a task, follow-up or idea discussion |
 | F11 | Open the selected task fullscreen or return to its board |
-| Esc | Exit fullscreen |
+| Esc | Close search or exit fullscreen |
 
-Drag the sidebar edge or the horizontal and vertical dividers to resize the board, details and log. Selkie saves the sizes locally. Choose **Reset layout** in the sidebar to restore the defaults.
+Drag the sidebar edge or the horizontal and vertical dividers to resize the board, details and log. Selkie saves the sizes locally. Choose **Settings → Reset layout** to restore the defaults.
 
 ### Recovery
 
@@ -208,7 +229,7 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 - **Paste a screenshot** with Ctrl+V and check the thumbnail before saving or sending. Selkie stores pasted PNGs locally beside the workspace. Drafts retain images. A follow-up sends its own screenshots to the resumed thread and keeps them available for retries. Removing references lets Selkie clean up its own images. Files selected from your folders stay untouched.
 - **Attach files** accepts up to five local PNG, JPEG or WebP images (4 MiB each) or UTF-8 documents (128 KiB each). The app saves file paths and fingerprints. Keep files available until execution. If contents change, reattach the file. Approved contents go to Codex with the task.
 - Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and role choices without files, Full access grants or conversation history.
-- Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
+- Drag a TODO card onto another in the same priority band. Press **Ctrl+K**, type a query and use **Ctrl+Enter** to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
 ### Browse Git history
@@ -252,7 +273,7 @@ For a GitHub.com origin, install GitHub CLI (`gh`) and sign in with `gh auth log
 
 ### Discuss a new idea
 
-Open a project and choose **New idea** or press **Ctrl+I**. Describe the smallest prototype you want to try. The architect can read the repository and ask questions. Choose a read-only profile from **Agents & workflows**, plus a model and reasoning effort, or keep the defaults.
+Open a project and use the arrow beside **New task** to choose **New idea** or press **Ctrl+I**. Describe the smallest prototype you want to try. The architect can read the repository and ask questions. Choose a read-only profile from **Agents & workflows**, plus a model and reasoning effort, or keep the defaults.
 
 ![A discussion about displaying order totals in a customer's currency](assets/idea.png)
 
@@ -277,7 +298,7 @@ Use **Import Markdown** in the planner to load up to 128 KiB. Check the contents
 
 In **Project tools → Roadmap and dependencies**, select a card and follow **Needs** or **Unlocks** to navigate the graph. Ctrl+click TODO cards to change their group and priority together. A stale selection cancels the entire update.
 
-Choose **Plan with Codex**, describe the requirements and select **Generate tasks**. This uses a separate read-only Codex turn. Review the titles, acceptance criteria, priorities and model choices. Enter prerequisite numbers separated by commas, referencing earlier rows. Only **Add to queue** creates the tasks. If scheduling is enabled they may start immediately.
+Choose **New task ▾ → Plan with Codex**, describe the requirements and select **Generate tasks**. This uses a separate read-only Codex turn. Review the titles, acceptance criteria, priorities and model choices. Enter prerequisite numbers separated by commas, referencing earlier rows. Only **Add to queue** creates the tasks. If scheduling is enabled they may start immediately.
 
 [![Editable task plan](assets/planner.png)](assets/planner.png)
 
@@ -291,7 +312,7 @@ In **Project settings**, choose **dotnet build**, **dotnet test** or both. These
 
 ### Back up and maintain your board
 
-Find the running version under the logo. Open **App settings → Data & diagnostics** to create a private ZIP, schedule a restore on next launch, change log retention or export a local diagnostic report.
+Find the running version under the Selkie name. Open **App settings → Data & diagnostics** to create a private ZIP, schedule a restore on next launch, change log retention or export a local diagnostic report.
 
 [![Workspace backup and restore, log retention and diagnostics](assets/data.png)](assets/data.png)
 
@@ -321,7 +342,7 @@ Enable **Choose model and effort** to use an available mini model and low effort
 
 ### Project memory and context
 
-Choose **Project memory** in the sidebar or press **Ctrl+Shift+M**. Describe the architecture, stack, coding conventions and working notes. The stack, conventions and notes are the same fields used in Project settings. Architecture and notes each allow 4,000 characters. Use **Save memory** or **Ctrl+S** to apply the draft to future agent turns.
+Choose **Memory** in the sidebar or press **Ctrl+Shift+M**. Describe the architecture, stack, coding conventions and working notes. The stack, conventions and notes are the same fields used in Project settings. Architecture and notes each allow 4,000 characters. Use **Save memory** or **Ctrl+S** to apply the draft to future agent turns.
 
 ![Architecture, stack and working conventions for Northwind](assets/memory.png)
 
@@ -377,7 +398,7 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 ## First board
 
 1. Choose **New project → Open existing** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
-2. Choose **New task** in the title bar. Write the goal and acceptance criteria in **Description** and working rules in **Agent instructions**. Both fields scroll independently. Set the priority on the right. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
+2. Choose **New task** above the board. Write the goal and acceptance criteria in **Description** and working rules in **Agent instructions**. Both fields scroll independently. Set the priority on the right. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
 3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
 4. Choose **Start scheduler** to dispatch work across all projects. Shared checkouts run one task at a time. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
 5. Select a card for its transcript. **Blocked** can mean a question, approval, failed turn, technical problem or interruption. Answer or explicitly approve or decline live requests. A waiting task holds the project slot.

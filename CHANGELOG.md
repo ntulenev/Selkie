@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/ntulenev/Selkie/tree/v4.1.0)
+
+- Give maximized windows more breathing room. Keep the original seal artwork in the title bar and the new icon on the Windows executable and tray.
+- Separate project actions from the global scheduler. Open ideas and plans from the arrow beside **New task**. Find project options under **•••** and app preferences under **Settings**.
+- Press **Ctrl+K** to find commands, projects and task titles. Use **Ctrl+Enter** to include saved tasks and logs across projects.
+- Inspect **Summary**, **Changes**, **Conversation** and **Log** in place. Pin the log alongside another tab and keep the split across sessions. Task actions follow the selected stage.
+
 ## [4.0.0](https://github.com/ntulenev/Selkie/tree/v4.0.0)
 
 - Connect local launch, browser acceptance, feedback and delivery in the prototype workspace.

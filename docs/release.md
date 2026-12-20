@@ -4,6 +4,8 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+Version 1.3.0 adds a nullable workflow column to the board. Old tasks continue as standard tasks. Keep the workspace JSON in your backup because it holds the shared profile library and workflow templates. Queued tasks retain their own copy of the selected roles.
+
 ## Install
 
 1. Check that the installer or ZIP came from the expected build. Compare its digest with the corresponding line in `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256 .\Selkie-win-Setup.exe` or the ZIP filename. A matching digest checks file integrity. The packages are unsigned.

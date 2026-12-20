@@ -444,7 +444,8 @@ public sealed class SchedulerTests : IAsyncLifetime
         var role = new AgentProfile { Name = "Dev", Instructions = "Implement", Access = ProfileAccess.Workspace };
         var task = NewTask("Counters").WithWorkflow(new Workflow
         {
-            Name = "Delivery", Developer = role, Reviewer = role with { Name = "Review", Access = ProfileAccess.ReadOnly }
+            Name = "Delivery", Developer = role,
+            Reviewer = role with { Name = "Review", Access = ProfileAccess.ReadOnly }
         });
         _board.Save(task);
         var turn = 0;
@@ -455,7 +456,8 @@ public sealed class SchedulerTests : IAsyncLifetime
             stage.Thread(thread);
             stage.Progress!("Usage", "counts", new EventContext
             {
-                Kind = EventKind.Usage, ThreadId = thread, TurnId = turn.ToString(), Resumed = stage.Conversation != null,
+                Kind = EventKind.Usage, ThreadId = thread, TurnId = turn.ToString(),
+                Resumed = stage.Conversation != null,
                 Total = new TokenCounts { Total = turn * 10 }
             });
             return Task.FromResult(turn == 2 ? """{"passed":false,"summary":"Fix"}"""

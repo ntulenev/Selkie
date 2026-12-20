@@ -14,7 +14,7 @@ The desktop composes a single board per application instance. All views share th
 | Presentation | Editor drafts, commands, selection and log display | Abstractions |
 | App | WPF views, dialogs, dispatcher, configuration and composition | Presentation, Core, Persistence, Codex |
 
-[ProjectBoundaryTests](../tests/Selkie.Tests/Architecture/ProjectBoundaryTests.cs) check the reference graph and constructor dependencies. [Composition](../src/Selkie.App/Hosting/Composition.cs) selects implementations and validates options on startup. The board and adapters live for the application lifetime. Each database operation creates a short-lived context. Each attempt owns its own cancellation source and Codex process.
+[ProjectBoundaryTests](../tests/Selkie.Tests/Architecture/ProjectBoundaryTests.cs) check the reference graph and constructor dependencies. [Composition](../src/Selkie.App/Hosting/Composition.cs) selects implementations and validates options on startup. The board and adapters live for the application lifetime. Each database operation creates a short-lived context. Each attempt owns a cancellation source. The adapter opens a fresh Codex process for each turn.
 
 ## Validation and state changes
 
@@ -25,6 +25,14 @@ The desktop composes a single board per application instance. All views share th
 5. Review feedback requires the displayed snapshot and a saved thread. A follow-up opens a new attempt on that thread and persists the message with the transition. A failed retry keeps that goal. Reopening accepted work only returns it to Review. Manual starts bypass queue pauses and review holds but always respect dependencies, project limits and checkout isolation.
 6. An outstanding question or approval keeps its project slot. A reply must match the displayed snapshot and request kind. Typing “Approve” in a text box cannot grant access. [ServerRequests](../src/Selkie.Codex/ServerRequests.cs) translates explicit decisions into protocol responses. Unknown requests and secret questions fail closed. An explicit Full access grant requests the Codex danger-full-access sandbox and never approval policy for the selected task. Returning to defaults clears the old thread reference.
 7. A successful turn or a reopened task can enter Review, and only a reviewed task can enter Done. A failure, cancellation or interrupted request ends the attempt in Blocked. Restarting the application never treats abandoned work as successful.
+
+## Agent workflows
+
+[Workflow](../src/Selkie.Models/Workflows/Workflow.cs) validates the ordered role assignments, access levels and bounds. The editor keeps references to shared profiles while editing. Saving a task pins an immutable value in the nullable SQLite `WorkItem.Workflow` column. A null value selects standard execution. Editing a workflow on a stopped task clears its previous conversation when the snapshot differs.
+
+[WorkflowRunner](../src/Selkie.Core/WorkflowRunner.cs) holds the same board slot and checkout until the attempt ends. It links a timeout to the session cancellation token. The primary profile can resume its thread. Other stages receive the task and relevant stage output in separate sessions. A failed verdict or failed project command consumes a correction. Provider errors, invalid verdicts and budget exhaustion stop the attempt. The runner reserves enough turns for a full pass before starting or correcting work. An approval uses the board's existing waiting state and exact request identity.
+
+[Protocol](../src/Selkie.Codex/Protocol.cs) resolves skill names for the actual checkout and checks the returned session policy before starting each role. Review and QA turns request structured output. Token counters are cumulative per thread. History keeps the latest counter per thread and subtracts the previous attempt's baseline only for resumed conversations.
 
 ## Storage and upgrade
 

@@ -34,7 +34,8 @@ public sealed partial class AttemptSummary(int number, DateTime started) : Obser
         Log.Add(entry);
         if (entry.Source is "Text" or "Output") return;
         Timeline.Add(entry);
-        if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer" or "Workflow") Messages.Add(entry);
+        if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer" or "Workflow")
+            Messages.Add(entry);
     }
 
     internal Dictionary<string, EventContext> Checkpoints { get; } = [];

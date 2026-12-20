@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.6.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.7.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -49,6 +49,12 @@ Choose **Request changes** on a reviewed card. Write your feedback and choose **
 - Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
+### Isolated Git work
+
+Under **Project settings**, turn on **Isolate new tasks in Git worktrees** before setting a limit above one. New attempts branch from the committed HEAD into a sibling `.selkie-worktrees` directory. Existing tasks keep their original execution location. Worktrees isolate files, not OS permissions, databases, network ports or build caches.
+
+Open a task fullscreen and select **Changes**. A shared checkout shows all local changes. An isolated task shows the patch from its original commit. **Commit all** includes non-ignored untracked files. **Merge into project** checks for clean working trees and preflights the merge. **Push branch** sends the task commit to its branch on origin. Each write requires confirmation. Marking done and deleting cards leave Git history and worktrees intact. Use Git to remove worktrees once you no longer need to resume them.
+
 ## Run on Windows
 
 Install the .NET 10 SDK, Git and a native Codex CLI executable with [App Server](https://developers.openai.com/codex/app-server/) support. The desktop app uses your existing Codex login. It needs no separate API key or backend service.
@@ -67,7 +73,7 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 1. Choose **Add project** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
 2. Choose **New task** in the title bar. Write the goal and acceptance criteria in **Description** and working rules in **Agent instructions**. Both fields scroll independently. Set the priority on the right. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
 3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
-4. Choose **Start scheduler** to dispatch work across all projects. One task runs at a time in each project. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
+4. Choose **Start scheduler** to dispatch work across all projects. Shared checkouts run one task at a time. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
 5. Select a card for its transcript. **Blocked** can mean a question, approval, failed turn, technical problem or interruption. Answer or explicitly approve or decline live requests. A waiting task holds the project slot.
 6. Use **Stop** to interrupt an attempt. **Retry** resumes its saved thread where available. **New thread** retries without the old conversation. Neither action reverts repository changes.
 7. Successful turns enter **Review**. Check the response, local diff and tests, then choose **Mark done**. The scheduler can continue while earlier results await review.
@@ -86,7 +92,7 @@ The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores 
 
 Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
 
-Tasks operate directly on the working tree. Selkie does not run Git commit, merge or push steps. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
+Tasks use the registered checkout or an isolated worktree. Selkie requires confirmation for each Git write in the Changes tab. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
 
 ## Architecture
 
@@ -140,7 +146,7 @@ try {
 
 ## Current limits
 
-- Windows desktop, one local user and one active task per project. Projects can run concurrently. No worktree isolation, dependency graph or hosted scheduler.
+- Windows desktop, one local user. Projects can run concurrently. No hosted scheduler.
 - Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
 - Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
-- Review uses the transcript and your local Git tools. There is no built-in diff editor, automatic release or source-control integration.
+- The Changes tab shows unified text diffs. Review binary files and resolve conflicts with your local tools.

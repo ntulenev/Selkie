@@ -10,6 +10,17 @@ namespace Selkie.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Registers a new checkout and its optional first discussion in one transaction.
+    /// </summary>
+    /// <param name="project">
+    /// New project.
+    /// </param>
+    /// <param name="idea">
+    /// Optional unsent idea.
+    /// </param>
+    void Register(Project project, Idea? idea);
+
+    /// <summary>
     /// Loads project discussions, most recently updated first.
     /// </summary>
     /// <param name="project">

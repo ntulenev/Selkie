@@ -20,6 +20,28 @@ public sealed record RepositoryPath
         Value = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
     }
 
+    /// <summary>
+    /// Resolves one new Windows folder directly below an absolute parent.
+    /// </summary>
+    /// <param name="parent">
+    /// Folder containing the new repository.
+    /// </param>
+    /// <param name="name">
+    /// Single project directory name.
+    /// </param>
+    public static RepositoryPath NewChild(string parent, string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var root = new RepositoryPath(parent);
+        var leaf = name.Trim();
+        if (leaf.EndsWith('.') || leaf.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            leaf.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
+            System.Text.RegularExpressions.Regex.IsMatch(leaf.Split('.')[0].TrimEnd(),
+                @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            throw new ArgumentException("Choose a valid project folder name without path separators.");
+        return new RepositoryPath(Path.Combine(root.Value, leaf));
+    }
+
     /// <inheritdoc/>
     public bool Equals(RepositoryPath? other) => _comparer.Equals(Value, other?.Value);
 

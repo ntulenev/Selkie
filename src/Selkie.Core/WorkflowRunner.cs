@@ -234,7 +234,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
     {
         var project = attempt.Project;
         _verification = "";
-        if (!project.VerifyBuild && !project.VerifyTests) return;
+        if (!project.VerifyBuild && !project.VerifyTests && project.Policy.CheckPreset == 0) return;
         await verifier.VerifyAsync(project, (source, text) =>
         {
             attempt.Log(source, text);

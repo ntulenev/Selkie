@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.7.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.8.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.7.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.8.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -334,6 +334,18 @@ try {
     Remove-Item Env:SELKIE_LIVE
 }
 ```
+
+## Local extensions
+
+In **Project settings**, choose an extra verification preset for trusted repositories. It runs on the host. **Plugin** in the designer runs this project-owned check and can route failures. Imported graphs cannot supply a command. The first presets cover .NET formatting, Go tests, Rust tests and Python unittest discovery.
+
+**Log configured MCP server and tool names** requests the first page of the [Codex App Server tool inventory](https://learn.chatgpt.com/docs/app-server) before a turn. Server configuration stays with Codex. Turn this off if the installed CLI lacks inventory support.
+
+The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and schema 4. Enable **Share card titles and status** for each project you want to expose. This filter is intended for the bridge. Any program with access to the database can still read it directly.
+
+- From the checkout, run `node build/bridge/selkie.mjs projects` or `node build/bridge/selkie.mjs tasks 0`. Use the next offset for later pages.
+- For an [MCP stdio client](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports), launch `node` with the absolute script path and `mcp` as arguments. The [tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) are `projects` and `tasks`.
+- For REST, set `SELKIE_API_TOKEN` to a private random value of at least 32 characters and run `node build/bridge/selkie.mjs serve`. Use authenticated GET requests to `http://127.0.0.1:47361/tasks?offset=0` or `/projects` with an Authorization Bearer header. Stop the bridge with Ctrl+C. Set `SELKIE_BOARD` to use an alternate database.
 
 ## Current limits
 

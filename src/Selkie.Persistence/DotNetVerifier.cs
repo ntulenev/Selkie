@@ -14,6 +14,7 @@ public sealed class DotNetVerifier : IVerifier
     {
         if (project.VerifyBuild) await Run("build");
         if (project.VerifyTests) await Run("test");
+        if (project.Policy.CheckPreset > 0) await Run(EXTRA);
 
         async Task Run(string verb)
         {
@@ -32,16 +33,17 @@ public sealed class DotNetVerifier : IVerifier
         async Task Execute(string verb, DirectoryInfo? results)
         {
             token.ThrowIfCancellationRequested();
-            log("Verification", $"dotnet {verb}");
-            var start = new ProcessStartInfo("dotnet")
+            var command = verb == EXTRA ? _checks[project.Policy.CheckPreset] : ["dotnet", verb, "--nologo"];
+            var label = verb == EXTRA ? string.Join(" ", command) : $"dotnet {verb}";
+            log("Verification", label);
+            var start = new ProcessStartInfo(command.First())
             {
                 WorkingDirectory = project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
             // Reusable MSBuild workers can inherit the pipes and delay EOF long after dotnet exits.
             start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-            start.ArgumentList.Add(verb);
-            start.ArgumentList.Add("--nologo");
+            foreach (var argument in command.Skip(1)) start.ArgumentList.Add(argument);
             if (results != null)
             {
                 start.ArgumentList.Add("--logger");
@@ -67,14 +69,14 @@ public sealed class DotNetVerifier : IVerifier
                 }
                 if (process.ExitCode != 0)
                     throw new TurnFailedException(
-                        $"dotnet {verb} failed (exit {process.ExitCode}). See execution log.");
-                log("Verification", $"dotnet {verb} passed");
+                        $"{label} failed (exit {process.ExitCode}). See execution log.");
+                log("Verification", $"{label} passed");
             }
             catch (OperationCanceledException)
             {
                 if (!process.HasExited) process.Kill(entireProcessTree: true);
                 token.ThrowIfCancellationRequested();
-                throw new TimeoutException($"dotnet {verb} exceeded {_limit.TotalMinutes} minutes.");
+                throw new TimeoutException($"{label} exceeded {_limit.TotalMinutes} minutes.");
             }
         }
     }
@@ -127,6 +129,12 @@ public sealed class DotNetVerifier : IVerifier
         return text.ToString();
     }
 
+    private const string EXTRA = "additional";
+    private static readonly string[][] _checks =
+    [
+        [], ["dotnet", "format", "--verify-no-changes"], ["go", "test", "./..."],
+        ["cargo", "test", "--locked"], ["python", "-m", "unittest", "discover"]
+    ];
     private const int REPORT_LIMIT = 64 * 1024 * 1024;
     private const int MAX_FAILURES = 20;
     private const int MAX_DETAIL = 2000;

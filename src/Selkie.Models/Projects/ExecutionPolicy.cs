@@ -17,6 +17,7 @@ public sealed record ExecutionPolicy
         if (Memory == null || Memory.Length > MAX_MEMORY)
             throw new ArgumentException($"Limit project notes to {MAX_MEMORY} characters.");
         if (!Enum.IsDefined(Access)) throw new ArgumentException("Choose a valid project access limit.");
+        if (CheckPreset is < 0 or > MAX_CHECK) throw new ArgumentException("Choose a verification preset.");
         if (TokenBudget is < 0 or > MAX_TOKENS)
             throw new ArgumentException("Choose a reported attempt budget from 0 to 10,000,000.");
         if (IdleLimit is < 0 or > MAX_IDLE_OPTION) throw new ArgumentException("Choose a valid idle limit.");
@@ -35,6 +36,9 @@ public sealed record ExecutionPolicy
     public bool AutoMerge { get; init; }
     public bool CleanMerged { get; init; }
     public int TokenBudget { get; init; }
+    public bool ExposeBoard { get; init; }
+    public bool ListMcp { get; init; }
+    public int CheckPreset { get; init; }
     public bool RequireSandbox { get; init; }
     public bool AutoCommit { get; init; }
     public bool FastForwardOnly { get; init; }
@@ -44,6 +48,7 @@ public sealed record ExecutionPolicy
     public const int MAX_MEMORY = 4000;
     public int Corrections { get; init; }
 
+    private const int MAX_CHECK = 4;
     private const int MAX_TOKENS = 10000000;
     private const int MAX_IDLE_OPTION = 3;
     private const int MAX_BRANCH = 200;

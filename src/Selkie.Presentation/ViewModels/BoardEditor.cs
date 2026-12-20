@@ -59,6 +59,9 @@ public sealed partial class BoardEditor : ObservableObject
         AutoMerge = policy.AutoMerge;
         CleanMerged = policy.CleanMerged;
         TokenBudget = policy.TokenBudget;
+        ExposeBoard = policy.ExposeBoard;
+        ListMcp = policy.ListMcp;
+        CheckPreset = policy.CheckPreset;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -98,6 +101,9 @@ public sealed partial class BoardEditor : ObservableObject
                 AutoMerge = AutoMerge,
                 CleanMerged = CleanMerged,
                 TokenBudget = TokenBudget,
+                ExposeBoard = ExposeBoard,
+                ListMcp = ListMcp,
+                CheckPreset = CheckPreset,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -195,6 +201,9 @@ public sealed partial class BoardEditor : ObservableObject
     public bool AutoMerge { get; set; }
     public bool CleanMerged { get; set; }
     public int TokenBudget { get; set; }
+    public bool ExposeBoard { get; set; }
+    public bool ListMcp { get; set; }
+    public int CheckPreset { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

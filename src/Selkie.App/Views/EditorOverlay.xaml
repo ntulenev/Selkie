@@ -52,7 +52,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,14,30,0" Visibility="{Binding IsDefaults, Converter={StaticResource Visible}}">
                         <StackPanel.Resources>
-                            <Style TargetType="CheckBox">
+                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
                                 <Setter Property="Foreground" Value="{StaticResource Ink}"/>
                                 <Setter Property="Margin" Value="0,0,0,16"/>
                             </Style>

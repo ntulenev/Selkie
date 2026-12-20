@@ -185,7 +185,7 @@
                 <ListBox Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          HorizontalContentAlignment="Stretch" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.Style>
-                        <Style TargetType="ListBox">
+                        <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
                             <Setter Property="ItemsSource" Value="{Binding Selected.Log}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsChecked, ElementName=EventsMode}" Value="True">

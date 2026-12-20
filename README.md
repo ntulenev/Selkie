@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.4.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.5.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,9 +14,15 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.4.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.5.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
+
+## Build a real .NET app
+
+Follow the [step-by-step developer guide](docs/developer-guide.md) to create an ASP.NET Core MCP server with live ECB rates. Start from a clean Git folder, queue four dependent cards, inspect the actual review checkpoints and call the finished tool from PowerShell.
+
+[![All four currency tasks accepted on the isolated Selkie board](docs/images/rates-done4.png)](docs/developer-guide.md)
 
 ## Desktop walkthrough
 
@@ -167,7 +173,15 @@ In **Project settings**, choose **dotnet build**, **dotnet test** or both. These
 
 **Independent read-only Codex review** uses a separate turn after successful checks. Read its findings in **Conversation** before accepting the work. Findings are advisory and cannot mark a task done. All three options default to off.
 
-Before upgrading a database schema Selkie creates a timestamped SQLite backup in the data directory. Keep this file private. Malformed workspace JSON is retained with a `.invalid` suffix.
+### Back up and maintain your board
+
+Find the running version under the logo. Open **App settings → Data & diagnostics** to create a private ZIP, schedule a restore on next launch, change log retention or export a local diagnostic report.
+
+[![Workspace backup and restore, log retention and diagnostics](assets/data.png)](assets/data.png)
+
+The backup includes the board, settings, templates and pasted screenshots. Keep your Git checkouts, linked worktrees, external attachments and Codex session store separately. [Read the recovery steps](docs/release.md#restore-a-workspace-zip) before replacing data.
+
+Long execution logs show up to 256 events at a time. Use **Older**, **Newer** and **Latest** in the fullscreen reader. Attempt lists and usage totals reflect the current page. By default Selkie keeps all execution history. Optional cleanup removes older commands, command output, verification traces and streamed fragments from Done tasks on startup and daily. Local crash and warning records expire after 14 days. Selkie sends no automatic crash report.
 
 ## Run from source
 
@@ -236,7 +250,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the seventeen sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eighteen sample PNG files in the chosen directory. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
@@ -262,5 +276,5 @@ try {
 
 - Windows desktop, one local user. Projects can run concurrently. No hosted scheduler.
 - Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
-- Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
+- Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading.
 - Current changes supports text comparisons. Use Git for reviews above 500 changes or two million output characters. Review binary files and resolve conflicts with your local tools.

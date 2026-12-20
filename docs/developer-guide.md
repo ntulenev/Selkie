@@ -1,0 +1,211 @@
+# Build an ASP.NET Core currency tool with Selkie
+
+Start with an empty Git repository and finish with a working MCP tool. You will run four dependent tasks, review each change and check the result against the [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). The tool answers “How many GBP is one USD worth?” from the last successful refresh. Reference rates are for information. The publication date can precede today's date, especially at weekends.
+
+[Setup](#1-create-the-project) · [Queue](#3-build-the-queue) · [Review](#4-run-and-review) · [Live check](#5-call-the-tool) · [Automation](#6-automate-the-repeatable-work)
+
+**How this was recorded.** We ran the four cards using Selkie's scheduler, Codex App Server, a local Git checkout and .NET verification. A test harness drove an isolated SQLite board and saved checkpoints. The screenshots are WPF views of those checkpoints, reopened with the scheduler paused. The project path and model catalogue in the editor are illustrative. No live conversation IDs or personal directories are shown. Each review, Git merge and acceptance was a separate decision. Your code, timings and test counts can vary.
+
+## 1. Create the project
+
+Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK and the native Codex CLI. Sign in with `codex login` if needed. Follow [Install and update](../README.md#install-and-update) for Selkie. Real turns consume your Codex allowance.
+
+If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
+
+```powershell
+git clone --branch v1.5.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+Set-Location Selkie-lab
+```
+
+From the Selkie checkout, choose a **new** sibling folder. To use the commands below unchanged, keep this shell open throughout the lab.
+
+```powershell
+git --version
+dotnet --list-sdks
+codex --version
+codex login status
+$selkie = (Get-Location).Path
+$repo = Join-Path (Split-Path $selkie) CurrencyRatesMcp
+pwsh -NoProfile -File ./docs/examples/New-RatesLab.ps1 -Destination $repo
+if ($LASTEXITCODE) { throw 'Fix the setup error before continuing.' }
+Set-Location $repo
+git status -sb
+```
+
+[New-RatesLab.ps1](examples/New-RatesLab.ps1) creates a solution with a minimal web host, a placeholder xUnit test and Selkie's build analyzers. It restores the [ASP.NET Core MCP SDK](https://www.nuget.org/packages/ModelContextProtocol.AspNetCore/2.5.0), checks the build rules, commits the baseline on `main` and switches to `feature/rate-domain`. Expect one passing test and a clean branch. No remote or API key is required. NuGet access is needed for restore. The script refuses an existing directory.
+
+## 2. Configure Selkie
+
+1. Confirm the version under the Selkie logo. Leave the scheduler paused. Choose **Add project** or **+** beside Projects. Browse to the folder containing `CurrencyRatesMcp.slnx`.
+2. Name it **CurrencyRatesMcp**. Choose one concurrent task, leave worktrees off and use **Codex default** for model and effort. The lab uses one shared checkout, so you control the active branch.
+3. Enable **Wait for review before the next task**, **dotnet build** and **dotnet test**. Leave independent review off for this run. These checks execute repository code under your Windows account outside the Codex sandbox. Enable them only in a checkout you trust.
+4. Paste the following into **Agent instructions** and save. These rules apply to all four cards.
+
+```text
+Work only in this checkout, on the current branch. No Git writes or external services.
+Implement only this task. .NET 10 Minimal API. Use typed interfaces and constructor DI,
+separate domain, application, hosting and adapters by folder. Follow the existing analyzer rules.
+One type per file, methods before fields. For every production type and public method include
+English XML summaries and param tags for each parameter. Put XML opening and closing tags
+on separate lines. Inherit interface docs where suitable. Guard required ILogger parameters
+with ArgumentNullException.ThrowIfNull before use. Inject typed options with ValidateOnStart.
+Do not modify analyzers, shared build rules or disable warnings. Run dotnet test --no-restore.
+Use the preinstalled dependencies. Selkie also runs build and test outside this turn.
+Keep final answer short with test results, no local paths or personal data.
+```
+
+![Project settings with one worker, review gate, build and test enabled](images/rates-project.png)
+
+## 3. Build the queue
+
+Open **Workflow designer → Import** and select [rates-workflow.json](examples/rates-workflow.json) from this checkout. Inspect the Developer profile and choose **Save**. This is the recorded graph, renamed **Rates lab** to keep your built-in template intact. To build it yourself, copy **Simple implementation** and set one turn, zero retries and 20 minutes. The graph takes task input, runs a developer and returns the result for human review. The project settings run build and test before the card reaches Review.
+
+Create four **New task** cards in the order below. Use each heading as the title and copy its text block into **Description**. Select your graph under **Workflow or agent**, keep **Normal** priority and leave **Full access for this task** off. Use the right-hand scrollbar to expand **Prerequisite tasks**, tick the previous card and choose **Save**. Leave card 1 without dependencies.
+
+![Second task with its ECB reader prompt and saved workflow](images/rates-task.png)
+
+![Selecting the first task as a prerequisite of the second](images/rates-dependency.png)
+
+### 1. Model the exchange rate snapshot
+
+```text
+Replace the placeholder test. Implement immutable dated EUR-based reference rates and cross-rate lookup using decimal arithmetic. Normalize three-letter codes, reject missing, duplicate or nonpositive quotes and unknown codes. Cover EUR, USD to GBP, invalid input and snapshot isolation with deterministic xUnit tests. Keep HTTP, hosting and MCP for later tasks.
+```
+
+Check the direction of the division. For 1.25 USD and 0.85 GBP per EUR, one USD buys 0.68 GBP. Mutating the input dictionary must leave existing snapshots unchanged.
+
+### 2. Read the ECB daily reference feed
+
+```text
+Implement an HTTP adapter and separate XML reader behind typed interfaces for the official ECB eurofxref-daily.xml feed at https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml. Use bounded, cancellable HTTP and safe XML parsing. Return the snapshot from task 1. Test representative XML and malformed responses offline. Do not start a hosted service yet.
+```
+
+Use the [daily XML feed](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml). Inspect fixtures for the real namespaces and verify that bad XML, duplicate quotes and network failures cannot become valid snapshots.
+
+### 3. Refresh rates in a background service
+
+```text
+Publish immutable snapshots atomically in memory. Add a BackgroundService with immediate refresh and configurable interval, cancellation, timeout, logging and last-good retention after failures. Wire DI and validated options in Hosting/Composition.cs or ServiceCollectionExtensions. Replace the placeholder endpoint with /health/ready returning 503 before data and 200 with the rate date afterwards. Add deterministic tests for success, failure and cancellation.
+```
+
+The first good response changes readiness from 503 to 200. A failed refresh must keep the previous rate and its original date. Cancelling the host must stop the worker promptly.
+
+### 4. Expose cached rates through HTTP MCP
+
+```text
+Map the installed official MCP SDK streamable HTTP endpoint at /mcp. Expose a read-only get_rate tool with string parameters from and to. Include the decimal quote, pair, ECB source and publication date. Return useful tool errors for invalid codes and empty cache. Tool calls must use only the cache. Add tests, including a real HTTP MCP handshake and tool call against a deterministic local fixture, and a concise README with localhost run instructions.
+```
+
+Use a deterministic feed for the integration test. Confirm that two tool calls can read the same snapshot without starting two HTTP requests to the ECB.
+
+![Four tasks queued before the first start](images/rates-queued.png)
+
+## 4. Run and review
+
+Choose **Start scheduler**. This affects all eligible projects, so pause unrelated projects first. Only the first card is eligible here. Select it to see activity. Expand the execution log to follow commands. **Older** pauses following on long runs. **Latest** returns to the live page.
+
+If a card enters **Blocked**, read the reason before acting. In this run the nested CLI could not start its command sandbox and asked for several individual approvals. Inspect the command, working directory and files before approving. Decline anything unexpected. A failed build also blocks the queue. Read the first error, correct it and choose **Retry**. A retry can reuse the conversation and keeps existing file edits.
+
+When the card reaches **Review**, pause the scheduler. Read **Result**, inspect **Current changes** and verify that the expected tests ran. Use **Request changes** for a correction. For example, ask for a failing test that proves the last good date survives a timeout. Wait for checks to pass again.
+
+### Accept one change at a time
+
+Keep the scheduler paused until the correct branch is ready. From the lab checkout, inspect the files and run the checks. On card 4, [run the live check](#5-call-the-tool) before the merge. The final card may add a README. Stage only the intended changes.
+
+```powershell
+git status --short
+git diff
+dotnet test --no-restore
+if ($LASTEXITCODE) { throw 'Fix failing tests before merging.' }
+git add -- src tests
+if (Test-Path README.md) { git add -- README.md }
+git diff --cached --check
+git diff --cached
+```
+
+Check new files in the staged diff. Once satisfied, use the row for the current card. Keep these arrays in the same PowerShell session.
+
+```powershell
+$branches = 'feature/rate-domain','feature/ecb-feed','feature/background-refresh','feature/mcp-endpoint'
+$subjects = 'Model exchange rates','Parse the ECB daily feed','Refresh the cache','Expose get_rate over MCP'
+$card = 1  # change to 2, 3 and 4 on subsequent reviews
+$branch = $branches[$card - 1]
+if ((git branch --show-current) -ne $branch) { throw 'Check the active branch.' }
+git commit -m ($subjects[$card - 1]) && git switch main && git merge --no-ff $branch -m "Merge $branch"
+if ($LASTEXITCODE) { throw 'Resolve the Git error before accepting.' }
+if ($card -lt 4) { git switch -c ($branches[$card]) }
+git status -sb
+```
+
+Confirm a clean checkout on the next branch, or on `main` after card 4. In Selkie choose **Mark done**. Choose **Start scheduler** again for the next eligible card. After card 3 you can check readiness before moving on.
+
+| Review checkpoint | What to look for |
+| --- | --- |
+| [![First review](images/rates-review1.png)](images/rates-review1.png) | **1 · Domain.** Three cards wait. The first run replaced the placeholder with 19 tests. Check invalid codes, precision and snapshot isolation. |
+| [![Second review](images/rates-review2.png)](images/rates-review2.png) | **2 · Feed.** One card is Done. A valid indented XML fixture initially failed because whitespace was treated as a quote. The parser was corrected and all 52 tests passed. |
+| [![Third review](images/rates-review3.png)](images/rates-review3.png) | **3 · Cache.** Two cards are Done and 60 tests passed. Check that the clock and feed can be controlled in tests and that cancellation ends the loop. |
+| [![Fourth review](images/rates-review4.png)](images/rates-review4.png) | **4 · MCP.** Three cards are Done and 64 tests passed, including a real HTTP handshake with a local fixture. Confirm that the tool reads the cache, reports the publication date and handles unknown currencies. |
+
+Click a checkpoint to inspect the full board.
+
+## 5. Call the tool
+
+For the last review, run the web project from the lab root in a second PowerShell window. Keep the listener on loopback. The sample has no user authentication.
+
+```powershell
+dotnet run --project src/CurrencyRatesMcp --no-launch-profile -- --urls http://127.0.0.1:5077
+```
+
+Return to your original shell. The service requests fresh XML on startup. A 503 is expected while the cache is empty. Wait for the worker to log a successful refresh, then run these commands.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:5077/health/ready
+$client = Join-Path $selkie docs/examples/Get-LabRate.ps1
+& $client -From USD -To GBP
+& $client -From GBP -To USD
+```
+
+[Get-LabRate.ps1](examples/Get-LabRate.ps1) initializes an MCP session, sends the initialized notification, checks `tools/list` and sends `tools/call` for `get_rate`. It accepts JSON or an event stream from the local .NET SDK. You can also connect an MCP client using Streamable HTTP at `http://127.0.0.1:5077/mcp`.
+
+**Check the result.** On the recorded run, readiness returned `{"rateDate":"2026-12-18"}`. The [ECB feed](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) listed 1.0704 USD and 0.83648 GBP per EUR. Dividing 0.83648 by 1.0704 gives approximately **0.781465 GBP per USD**. Use quotes from the same publication date when repeating the check. Here is the actual reply from the local service.
+
+```json
+{
+  "from": "USD",
+  "to": "GBP",
+  "rate": 0.7814648729446935724962630792,
+  "source": "ECB",
+  "publicationDate": "2026-12-18"
+}
+```
+
+The inverse call should return the reciprocal. Multiply the two rates and check for a result close to one. The service log should show the initial ECB download and no additional download for either tool call. Finally, exercise the error path.
+
+```powershell
+& $client -From USD -To ZZZ
+```
+
+Expect a tool error. A made-up currency must never return a zero price. If the date is old, check the service log. The worker keeps the last successful snapshot on refresh failure. The default interval is one hour. For local troubleshooting you can restart the demo service after fixing connectivity. Stopping the process clears its in-memory cache.
+
+Stop the service with **Ctrl+C**. Finish the Git and **Mark done** steps for the last card. Run `git log --first-parent --oneline` on main to verify the four merges. The queue should be empty.
+
+![All four real currency tasks in Done](images/rates-done4.png)
+
+## 6. Automate the repeatable work
+
+For the next feature, try adding a second tool that lists available codes. Use **Plan with Codex** and paste this goal.
+
+```text
+Add list_currencies to the existing MCP server. Return the snapshot date and sorted codes,
+including EUR. Split the work into a domain change, a cache-only MCP tool and an HTTP test.
+Make each task depend on the previous one. Preserve get_rate and do not call the ECB from tests.
+```
+
+1. **Generate tasks** uses an additional read-only turn. Review the rows and set prerequisite numbers to blank, 1 and 2. Choose **Add to queue** only after checking the project and branches.
+2. To let Selkie handle branches for future cards, enable **Isolate new tasks in Git worktrees** before starting them. Keep one slot for dependent work. Commit and merge each prerequisite into the base branch before marking it done. Use [the worktree procedure](../README.md#isolated-branches-and-merging) instead of the shared-checkout commands above.
+3. For automatic review, copy **Parallel review** in the designer. Inspect the read-only reviewer, QA and architecture profiles. Set enough turns for all branches, keep retries bounded and check the approval step. Save the graph, then choose it in the task editor while the task is still in TODO. Saved tasks retain a snapshot of their workflow.
+4. Start the scheduler. Selkie dispatches eligible work, runs configured checks, records results and pauses for requested decisions. Enable notifications in **App settings** and monitor **Overview → Needs attention**. You still approve sensitive operations, review diffs, merge and choose **Mark done**. A dependency becomes eligible only after acceptance. Fully unattended acceptance and deployment are outside this workflow.
+
+[![Workflow designer showing a parallel review example](../assets/designer.png)](../assets/designer.png)
+
+Before a larger run, create a private ZIP under **App settings → Data & diagnostics**. Keep the Git repository separately. See [backup and recovery](release.md#restore-a-workspace-zip) for the restore procedure.

@@ -83,7 +83,7 @@
                     <TextBlock Text="Agent instructions" Style="{StaticResource Caption}"/>
                     <TextBox Text="{Binding Selected.Instructions, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
                     <TextBlock Text="Result" Style="{StaticResource Caption}"/>
-                    <TextBox Text="{Binding Selected.Result, Mode=OneWay}" Style="{StaticResource Paragraph}"/>
+                    <views:MarkdownText SourceText="{Binding Selected.Result, Mode=OneWay}"/>
                     <TextBlock Text="Thread ID" Style="{StaticResource Caption}"/>
                     <TextBox Text="{Binding Selected.ThreadId, Mode=OneWay, TargetNullValue='No thread yet'}"
                              Style="{StaticResource Paragraph}"/>
@@ -237,6 +237,11 @@
                         <StackPanel>
                             <TextBlock Text="Resolve these files on the task branch, then refresh and check again."
                                        TextWrapping="Wrap" Foreground="{StaticResource RequestText}" FontSize="14"/>
+                            <ComboBox x:Name="Strategy" AutomationProperties.Name="Resolution preference" SelectedIndex="0">
+                                <ComboBoxItem Content="Combine both sets of changes"/>
+                                <ComboBoxItem Content="Prefer project behavior where the changes overlap"/>
+                                <ComboBoxItem Content="Prefer task behavior where the changes overlap"/>
+                            </ComboBox>
                             <TextBox Text="{Binding Changes.Conflicts, Mode=OneWay}" IsReadOnly="True" MaxHeight="76"
                                      FontSize="13" FontFamily="Consolas" Margin="0,6,10,0"/>
                         </StackPanel>

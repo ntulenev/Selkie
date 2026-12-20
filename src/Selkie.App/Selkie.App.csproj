@@ -13,6 +13,7 @@
     <ProjectReference Include="../Selkie.Persistence/Selkie.Persistence.csproj" />
     <ProjectReference Include="../Selkie.Codex/Selkie.Codex.csproj" />
     <ProjectReference Include="../Selkie.Presentation/Selkie.Presentation.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
     <PackageReference Include="Velopack" />
     <PackageReference Include="Markdig" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />

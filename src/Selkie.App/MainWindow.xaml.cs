@@ -99,6 +99,12 @@ public partial class MainWindow : Window
         if (DataContext is BoardViewModel board) board.SaveLayout();
     }
 
+    private void Workspace(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
+        new DeveloperWindow(this, board).ShowDialog();
+    }
+
     private void HandleShortcut(object sender, KeyEventArgs e)
     {
         if (e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
@@ -106,6 +112,9 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
         switch (Keyboard.Modifiers, e.Key)
         {
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.P) when board.HasProject:
+                Workspace(this, e);
+                break;
             case (ModifierKeys.Control, Key.K):
                 if (!Projects.IsVisible) ToggleProjects(this, e);
                 Projects.UpdateLayout();

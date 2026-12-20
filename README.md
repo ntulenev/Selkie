@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.5.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.6.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.5.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.6.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -104,6 +104,12 @@ Open **History** in the fullscreen reader and choose an attempt. Switch between 
 
 Overview and task details show the last account limits supplied during execution, with reset times in local time when available. Selkie does not estimate costs.
 
+### Developer workspace
+
+Open a project and use **Ctrl+Shift+P** or the title bar workspace button. Filter the list, then open multiple task snapshots, a local application preview or PowerShell. Commands execute directly on Windows at the project root with a fresh process for each submission. Closing a tab stops its command. Preview requires WebView2 Runtime and permits loopback HTTP and HTTPS navigation. Use trusted applications only. Pages can load external resources.
+
+Switch to light colors or hide the Overview count widgets for the next launch. The fullscreen reader also formats Markdown results. Simple Mermaid flowchart lines containing `-->` render as connected labels above the original diagram source.
+
 ### Workspace shortcuts
 
 | Shortcut | Action |
@@ -156,7 +162,7 @@ Under **Project settings**, enable **Isolate new tasks in Git worktrees** before
 
 New worktrees branch from committed HEAD into a sibling `.selkie-worktrees` directory. They isolate files. OS privileges, ports, databases and caches remain shared.
 
-1. Commit the task changes. **Check merge** checks the task tip against the currently checked-out project branch. Both checkouts must be clean. The merge check lists conflicting paths without starting a merge. **Draft resolution request** prepares a follow-up when the task has a Codex thread. Inspect the result, commit any corrections and check again.
+1. Commit the task changes. **Check merge** checks the task tip against the currently checked-out project branch. Both checkouts must be clean. The merge check lists conflicting paths without starting a merge. Choose a resolution preference for overlapping behavior. **Draft resolution request** prepares a follow-up when the task has a Codex thread. Inspect the result, commit any corrections and check again.
 2. **Merge into project** checks prerequisites, verifies the reviewed revisions and repeats the conflict check before merging. **Push branch** publishes the reviewed task commit to its branch on origin. It does not publish the project branch.
 3. After the branch tip is merged, **Remove worktree** removes a clean task checkout on confirmation. Ignored or untracked files block cleanup. The local branch and task history remain. A subsequent follow-up can reattach the merged branch. Completing or deleting a card never triggers cleanup.
 

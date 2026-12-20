@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         {
             var count = _services.Running;
             var armed = _services.ArmedCount;
+            StopAll.Visibility = armed > 0 || count > 0 ? Visibility.Visible : Visibility.Collapsed;
             StudioButton.Content = armed > 0 ? $"Auto · {armed}" : count > 0 ? $"▷  Run · {count}" : "▷  Run";
             if (_services.Notice.Length > 0) StudioButton.ToolTip = _services.Notice;
         };
@@ -184,15 +185,49 @@ public partial class MainWindow : Window
         catch (Exception ex) { MessageBox.Show(this, ex.Message); }
     }
 
-    private void Workspace(object sender, RoutedEventArgs e)
+    private void OpenTools(object sender, RoutedEventArgs e) => Projects.OpenTools(sender, e);
+
+    internal void Workspace(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
         new DeveloperWindow(this, board).ShowDialog();
     }
 
+    private void OpenSearch(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Editing: false, Planning: false } board) return;
+        var entries = new List<PaletteEntry>();
+        void Add(string label, Action run, string hint = "Command") => entries.Add(new(label, hint, run));
+        if (board.HasProject)
+        {
+            Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
+            Add("New idea", () => Ideas(this, e), "Ctrl+I");
+            Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
+            Add("Run and preview", () => OpenStudio(this, e), "F5");
+            Add("Project memory", OpenMemory, "Ctrl+Shift+M");
+            Add("Git history", OpenHistory, "Ctrl+Shift+G");
+            Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
+            Add("Project settings", () => board.EditCommand.Execute("Settings"));
+            Add("Project tools", () => OpenTools(this, e));
+            if (board.HasTask) Add("Read task fullscreen", () => new TaskReader(this, false).ShowDialog(), "F11");
+        }
+        Add("New project", () => board.EditCommand.Execute("Add"), "Ctrl+Shift+N");
+        if (board.Connected) Add("Overview", () => board.ShowOverviewCommand.Execute(null), "Ctrl+1");
+        Add("App settings", () => board.EditCommand.Execute("Defaults"));
+        Add("Agents & workflows", () => Projects.OpenAgents(this, e));
+        Add("Workflow designer", () => Projects.OpenDesigner(this, e));
+        Add("Reset layout", ResetLayout);
+        foreach (var link in board.Sidebar)
+            Add(link.Project.Name, () => board.ChooseCommand.Execute(link.Project), "Project");
+        if (board.Project is { } project)
+            foreach (var item in board.Roadmap)
+                Add(item.Title, () => board.PickMatchCommand.Execute(new TaskAlert(project, item)), project.Name);
+        Palette.Open(entries);
+    }
+
     private void HandleShortcut(object sender, KeyEventArgs e)
     {
-        if (e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
+        if (Palette.IsVisible || e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
             return;
         if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
         switch (Keyboard.Modifiers, e.Key)
@@ -201,10 +236,7 @@ public partial class MainWindow : Window
                 Workspace(this, e);
                 break;
             case (ModifierKeys.Control, Key.K):
-                if (!Projects.IsVisible) ToggleProjects(this, e);
-                Projects.UpdateLayout();
-                Projects.SearchBox.Focus();
-                Projects.SearchBox.SelectAll();
+                OpenSearch(this, e);
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.M) when board.HasProject:
                 OpenMemory();
@@ -281,7 +313,7 @@ public partial class MainWindow : Window
     private const double MIN_SIDE = 186;
     private const double MIN_BOARD = 754;
     private const double MIN_INSPECTOR = 236;
-    private const double BOARD_RESERVE = 310;
+    private const double BOARD_RESERVE = 365;
     private Card? _dragged;
     private Point _origin;
     private static readonly TimeSpan _refreshInterval = TimeSpan.FromMilliseconds(350);

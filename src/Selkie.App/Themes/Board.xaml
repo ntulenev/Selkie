@@ -35,13 +35,14 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding Status}" Foreground="#C3D0E2" FontSize="12" FontWeight="Normal"/>
+                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="Normal"/>
                 </WrapPanel>
             </StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="Lane">
-        <Grid Margin="5,0" Background="{DynamicResource LaneSurface}">
+        <Border Margin="5,0" Background="{DynamicResource LaneSurface}" CornerRadius="9">
+            <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition/>
@@ -54,6 +55,7 @@
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="7,0">
                 <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource Card}"/>
             </ScrollViewer>
-        </Grid>
+            </Grid>
+        </Border>
     </DataTemplate>
 </ResourceDictionary>

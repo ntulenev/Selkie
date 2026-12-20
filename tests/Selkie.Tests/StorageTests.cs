@@ -15,7 +15,7 @@ public sealed class StorageTests
         var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "test.db") });
         var store = new SqliteStore(options);
         var project = new Project("Example", new RepositoryPath(folder.FullName));
-        var task = new WorkItem(project.Id, "Run").Start().Attach("thread").Complete("Ready");
+        var task = new WorkItem(project.Id, "Run").WithFullAccess(true).Start().Attach("thread").Complete("Ready");
         store.Save(project);
         store.Save([task], new Entry { WorkItemId = task.Id, Source = "agent", Text = "Ready" });
 

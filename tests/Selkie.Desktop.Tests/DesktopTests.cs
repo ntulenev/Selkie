@@ -109,6 +109,11 @@ public sealed class DesktopTests
             screen.Editor.Priority = Priority.Urgent;
             screen.Editor.Instructions = "Use the local test database only.";
             Render(window, "editor");
+            var access = Assert.Single(Descendants(window).OfType<CheckBox>(), b => b.IsVisible);
+            Assert.False(access.IsChecked);
+            access.IsChecked = true;
+            Assert.True(screen.Editor.FullAccess);
+            access.IsChecked = false;
             Click(window, "Save");
             WaitUntil(() => !screen.Editing);
             screen.ToggleCommand.Execute(null);

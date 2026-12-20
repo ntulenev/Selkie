@@ -25,7 +25,17 @@ public sealed class SqliteStore : IBoardStore
         var connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, Pooling = false };
         _settings = new DbContextOptionsBuilder<BoardContext>().UseSqlite(connection.ToString()).Options;
         using var db = new BoardContext(_settings);
-        db.Database.EnsureCreated();
+        if (!db.Database.EnsureCreated()) UpgradeExistingBoard(db);
+    }
+
+    private static void UpgradeExistingBoard(BoardContext db)
+    {
+        // Pre-0.3 databases were created without EF migration metadata.
+        using var transaction = db.Database.BeginTransaction();
+        const string inspect = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FullAccess'";
+        if (db.Database.SqlQueryRaw<int>(inspect).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FullAccess INTEGER NOT NULL DEFAULT 0");
+        transaction.Commit();
     }
 
     /// <inheritdoc/>

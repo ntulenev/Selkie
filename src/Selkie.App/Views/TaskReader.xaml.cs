@@ -40,6 +40,7 @@ public partial class TaskReader : Window
         var prompt = action switch
         {
             "Merge" => $"Merge commit {changes.Commit} into {changes.Target} in the main checkout?",
+            "Cleanup" => $"Remove the merged worktree at {changes.Directory}? The branch will be retained.",
             "Push" => $"Push commit {changes.Commit} to origin/{changes.Branch}?",
             "CommitSelected" => "Commit the current contents of these files?\n\n" +
                 string.Join(Environment.NewLine, board.SelectedPaths()),

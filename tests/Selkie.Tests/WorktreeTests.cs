@@ -102,7 +102,20 @@ public sealed class WorktreeTests
             next = board.Tasks(project.Id).Single(t => t.Id == next.Id);
             await board.GitAsync(next, GitAction.Push, committed, timeout.Token);
             Git(remote, "rev-parse", "--verify", next.Branch);
-            await board.GitAsync(next, GitAction.Merge, committed, timeout.Token);
+            var merged = await board.GitAsync(next, GitAction.Merge, committed, timeout.Token);
+            Assert.True(merged.CanCleanup);
+            var ignore = Path.Combine(root, ".git", "info", "exclude");
+            File.AppendAllText(ignore, "\nlocal.tmp\n");
+            var ignored = Path.Combine(next.Result!, "local.tmp");
+            File.WriteAllText(ignored, "keep");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.GitAsync(next, GitAction.Cleanup, merged, timeout.Token));
+            Assert.True(File.Exists(ignored));
+            File.Delete(ignored);
+            var removed = await board.GitAsync(next, GitAction.Cleanup, merged, timeout.Token);
+            Assert.True(removed.Removed);
+            Assert.False(Directory.Exists(next.Result));
+            Git(root, "rev-parse", "--verify", next.Branch);
             Assert.Equal(next.Title, File.ReadAllText(Path.Combine(root, "base.txt")));
             Assert.Equal("added", File.ReadAllText(Path.Combine(root, "added.txt")));
             board.Accept(next.Id);
@@ -111,6 +124,12 @@ public sealed class WorktreeTests
             var resumed = board.Tasks(project.Id).Single(t => t.Id == dependent.Id);
             Assert.Equal(Stage.Review, resumed.Stage);
             Assert.Equal("added", File.ReadAllText(Path.Combine(resumed.Result!, "added.txt")));
+            board.Reopen(next.Id);
+            var reopened = board.Tasks(project.Id).Single(t => t.Id == next.Id);
+            board.RequestChanges(reopened, "Another pass");
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            Assert.True(Directory.Exists(next.Result));
+            Assert.Equal(Stage.Review, board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage);
         }
         finally
         {

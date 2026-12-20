@@ -253,7 +253,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var snapshot = await _board.GitAsync(item, action, expected, token);
             if (!ReferenceEquals(item, Selected)) return;
             Changes = snapshot;
-            GitStatus = snapshot.HasConflicts ? $"Merge stopped   ·   conflicts with {snapshot.Target}" :
+            GitStatus = snapshot.Removed ? $"Merged worktree removed   ·   branch retained   ·   {snapshot.Branch}" :
+                snapshot.HasConflicts ? $"Merge stopped   ·   conflicts with {snapshot.Target}" :
                 action == GitAction.CheckMerge ? $"No conflicts with {snapshot.Target} at {snapshot.TargetCommit[..SHORT_SHA]}" :
                 item.Isolated
                 ? $"{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit[..SHORT_SHA]}"

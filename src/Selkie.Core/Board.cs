@@ -367,7 +367,8 @@ public sealed class Board : IBoard, IAsyncDisposable
             project = _projects[item.ProjectId];
             prerequisites = action is GitAction.Merge or GitAction.CheckMerge ? Dependencies(item) : [];
             if (!ReferenceEquals(_items[item.Id], item) || _active.ContainsKey(item.Id) ||
-                action != GitAction.Inspect && (item.Stage != Stage.Review || !item.Isolated))
+                action != GitAction.Inspect && (!item.Isolated ||
+                    item.Stage != Stage.Review && !(item.Stage == Stage.Done && action == GitAction.Cleanup)))
                 throw new InvalidOperationException("Review a finished isolated task before changing Git.");
             if (action is GitAction.Merge or GitAction.CheckMerge &&
                 _active.Keys.Any(id => _items[id].ProjectId == project.Id))
@@ -454,6 +455,8 @@ public sealed class Board : IBoard, IAsyncDisposable
             if (item.Isolated)
             {
                 var workspace = await _git.PrepareAsync(project, item, token);
+                if (dependencies.Length > 0 && item.BaseRevision != null)
+                    await _git.CheckDependenciesAsync(project, item, dependencies, token);
                 project = project with { Path = workspace.Path };
                 lock (_gate)
                 {

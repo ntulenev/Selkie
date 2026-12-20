@@ -60,6 +60,20 @@ public interface IBoard
     void EnqueuePlan(IReadOnlyList<WorkItem> drafts);
 
     /// <summary>
+    /// Generates a read-only plan proposal without modifying the queue.
+    /// </summary>
+    /// <param name="project">
+    /// Registered project.
+    /// </param>
+    /// <param name="goal">
+    /// Requirements to decompose.
+    /// </param>
+    /// <param name="token">
+    /// Cancels generation.
+    /// </param>
+    Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token);
+
+    /// <summary>
     /// Swaps adjacent tasks of equal priority.
     /// </summary>
     /// <param name="id">

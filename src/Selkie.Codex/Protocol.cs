@@ -36,9 +36,12 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var thread = await CallAsync(task.ThreadId == null ? "thread/start" : "thread/resume", new
         {
             threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user",
-            sandbox = task.FullAccess ? FULL_SANDBOX : null,
-            approvalPolicy = task.FullAccess ? NO_APPROVAL_PROMPTS : null
+            sandbox = attempt.ReadOnly ? "read-only" : task.FullAccess ? FULL_SANDBOX : null,
+            approvalPolicy = attempt.ReadOnly || task.FullAccess ? NO_APPROVAL_PROMPTS : null
         }, token);
+        if (attempt.ReadOnly && (thread["sandbox"]?["type"]?.ToString() != "readOnly" ||
+            thread["approvalPolicy"]?.ToString() != NO_APPROVAL_PROMPTS))
+            throw new InvalidOperationException("Codex did not confirm a read-only analysis session.");
         if (task.FullAccess)
         {
             if (thread["sandbox"]?["type"]?.ToString() != FULL_POLICY ||
@@ -57,6 +60,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
             "Do not commit, merge or push without explicit user authorization. " +
             "When blocked on a human decision, use request_user_input."
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (attempt.ReadOnly) text = task.Title;
         var input = new List<object> { TextInput(text) };
         if (includeOriginal)
         {

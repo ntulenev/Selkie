@@ -21,6 +21,13 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
 
     public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
+        if (attempt.ReadOnly)
+            return """
+                [
+                  {"title":"Add a filter","description":"Support date ranges.","priority":"High"},
+                  {"title":"Document date ranges","description":"Include two examples.","dependsOn":[1]}
+                ]
+                """;
         if (attempt.Item.FollowUp != null)
             return "Added a **regression test** for duplicate addresses. All nine tests passed.";
         if (attempt.Item.Title != Migration)

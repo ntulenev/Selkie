@@ -11,6 +11,9 @@
     <Window.Resources>
         <Style x:Key="BoardAvailable" TargetType="FrameworkElement">
             <Style.Triggers>
+                <DataTrigger Binding="{Binding Planning}" Value="True">
+                    <Setter Property="IsEnabled" Value="False"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Editing}" Value="True">
                     <Setter Property="IsEnabled" Value="False"/>
                 </DataTrigger>
@@ -99,6 +102,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="0,0,10,0"/>
                     <Button Content="＋  New task" Style="{StaticResource Primary}"
                             Command="{Binding EditCommand}" CommandParameter="New"/>
                 </StackPanel>
@@ -139,6 +143,7 @@
                 <views:TaskInspector Grid.Row="1"/>
             </Grid>
         </Grid>
+        <views:PlanOverlay Grid.Row="1" Visibility="{Binding Planning, Converter={StaticResource Visible}}"/>
         <views:EditorOverlay Grid.Row="1" Visibility="{Binding Editing, Converter={StaticResource Visible}}"/>
     </Grid>
 </Window>

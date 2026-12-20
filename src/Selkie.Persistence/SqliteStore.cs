@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Selkie.Abstractions;
+using Selkie.Models.Ideas;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 
@@ -109,6 +110,22 @@ public sealed class SqliteStore : IBoardStore
                 db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Roadmap TEXT NOT NULL DEFAULT ''");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 4");
         }
+        if (version < IDEA_VERSION)
+        {
+            if (!created)
+            {
+                db.Database.ExecuteSqlRaw("""
+                    CREATE TABLE IF NOT EXISTS Idea (
+                        Id TEXT NOT NULL PRIMARY KEY, ProjectId TEXT NOT NULL, Draft TEXT NOT NULL,
+                        Revision INTEGER NOT NULL, Updated TEXT NOT NULL,
+                        FOREIGN KEY(ProjectId) REFERENCES Project(Id) ON DELETE CASCADE
+                    )
+                    """);
+                db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_Idea_ProjectId_Updated " +
+                    "ON Idea(ProjectId, Updated)");
+            }
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 5");
+        }
         transaction.Commit();
     }
 
@@ -207,6 +224,34 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<Idea> Ideas(ProjectId project)
+    {
+        using var db = new BoardContext(_settings);
+        return db.Set<Idea>().AsNoTracking().Where(i => i.ProjectId == project)
+            .OrderByDescending(i => i.Updated).ToArray();
+    }
+
+    /// <inheritdoc/>
+    public void SaveIdea(Idea idea, IReadOnlyList<WorkItem> cards, Project? queue)
+    {
+        using var db = new BoardContext(_settings);
+        if (idea.Revision == 1) db.Add(idea);
+        else
+        {
+            var entry = db.Entry(idea);
+            entry.State = EntityState.Modified;
+            entry.Property(i => i.Revision).OriginalValue = idea.Revision - 1;
+        }
+        if (queue != null) db.Entry(queue).State = EntityState.Modified;
+        db.AddRange(cards);
+        try { db.SaveChanges(); }
+        catch (DbUpdateConcurrencyException error)
+        {
+            throw new InvalidOperationException("This idea has changed. Reopen it before saving.", error);
+        }
+    }
+
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         using var db = new BoardContext(_settings);
@@ -247,6 +292,7 @@ public sealed class SqliteStore : IBoardStore
     private const int LOG_INDEX_VERSION = 2;
     private const int POLICY_VERSION = 3;
     private const int ROADMAP_VERSION = 4;
-    internal const int SCHEMA_VERSION = ROADMAP_VERSION;
+    private const int IDEA_VERSION = 5;
+    internal const int SCHEMA_VERSION = IDEA_VERSION;
     private readonly DbContextOptions<BoardContext> _settings;
 }

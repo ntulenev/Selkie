@@ -1,3 +1,4 @@
+using Selkie.Models.Ideas;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 
@@ -8,6 +9,28 @@ namespace Selkie.Abstractions;
 /// </summary>
 public interface IBoardStore
 {
+    /// <summary>
+    /// Loads project discussions, most recently updated first.
+    /// </summary>
+    /// <param name="project">
+    /// Registered repository.
+    /// </param>
+    IReadOnlyList<Idea> Ideas(ProjectId project);
+
+    /// <summary>
+    /// Commits a revised conversation with optional approved cards and queue change.
+    /// </summary>
+    /// <param name="idea">
+    /// Next idea revision.
+    /// </param>
+    /// <param name="cards">
+    /// New tasks linked to this revision.
+    /// </param>
+    /// <param name="queue">
+    /// Project scheduling change, when needed.
+    /// </param>
+    void SaveIdea(Idea idea, IReadOnlyList<WorkItem> cards, Project? queue);
+
     /// <summary>
     /// Loads saved role results for one earlier attempt without reading streamed output.
     /// </summary>

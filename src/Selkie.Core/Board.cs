@@ -49,7 +49,7 @@ public sealed partial class Board
     /// <param name="project">
     /// Selected project.
     /// </param>
-    public WorkItem[] Tasks(Guid project)
+    public WorkItem[] Tasks(ProjectId project)
     {
         lock (gate) return items.Values.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
             .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
@@ -61,7 +61,7 @@ public sealed partial class Board
     /// <param name="id">
     /// Task identifier.
     /// </param>
-    public Entry[] History(Guid id) => store.History(id);
+    public Entry[] History(WorkItemId id) => store.History(id);
 
     /// <summary>
     /// Validates the worktree and saves its execution defaults.
@@ -71,20 +71,16 @@ public sealed partial class Board
     /// </param>
     public void Save(Project project)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(project.Name);
-        if (!Path.IsPathFullyQualified(project.Path) || !IsRepository(project.Path))
+        ArgumentNullException.ThrowIfNull(project);
+        if (!IsRepository(project.Path.Value))
             throw new ArgumentException("Select the root directory of a local Git repository.");
-        if (project.MaxConcurrency != 1)
-            throw new ArgumentException("The MVP supports one active task per project.");
-        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project.Path));
         lock (gate)
         {
-            if (projects.Values.Any(p => p.Id != project.Id && SamePath(p.Path, path)))
+            if (projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
-            if (projects.TryGetValue(project.Id, out var previous) && !SamePath(path, previous.Path) &&
+            if (projects.TryGetValue(project.Id, out var previous) && project.Path != previous.Path &&
                 items.Values.Any(t => t.ProjectId == project.Id))
                 throw new InvalidOperationException("Create a new project for a different repository.");
-            project = project with { Name = project.Name.Trim(), Path = path };
             store.Save(project);
             projects[project.Id] = project;
             revision++;
@@ -99,24 +95,23 @@ public sealed partial class Board
     /// </param>
     public void Save(WorkItem draft)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(draft.Title);
+        ArgumentNullException.ThrowIfNull(draft);
         lock (gate)
         {
-            var exists = items.TryGetValue(draft.Id, out var current);
             if (!projects.ContainsKey(draft.ProjectId)) throw new ArgumentException("Select a project.");
-            current ??= new WorkItem
+            if (items.TryGetValue(draft.Id, out var current))
             {
-                Id = draft.Id, ProjectId = draft.ProjectId, Title = draft.Title,
-                Position = items.Values.Select(t => t.Position).DefaultIfEmpty().Max() + 1
-            };
-            RequireIdle(current);
-            if (current.Stage is not (Stage.Todo or Stage.Blocked) || current.ProjectId != draft.ProjectId)
-                throw new InvalidOperationException("Only queued or stopped tasks can be edited.");
-            Commit(current with
+                RequireIdle(current);
+                if (current.ProjectId != draft.ProjectId)
+                    throw new InvalidOperationException("A task cannot change its owner.");
+                Commit(current.Edit(draft.Title, draft.Description, draft.Priority, draft.Model, draft.Effort,
+                    draft.Instructions), "Task updated");
+            }
+            else
             {
-                Title = draft.Title.Trim(), Description = draft.Description, Priority = draft.Priority,
-                Model = draft.Model, Effort = draft.Effort, Instructions = draft.Instructions
-            }, exists ? "Task updated" : "Queued");
+                var last = items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
+                Commit(draft.Place(checked(last + 1)), "Queued");
+            }
             Dispatch();
         }
     }
@@ -130,7 +125,7 @@ public sealed partial class Board
     /// <param name="up">
     /// Move toward the front of the queue.
     /// </param>
-    public void Move(Guid id, bool up)
+    public void Move(WorkItemId id, bool up)
     {
         lock (gate)
         {
@@ -140,8 +135,8 @@ public sealed partial class Board
             var index = Array.IndexOf(band, item) + (up ? -1 : 1);
             if (index < 0 || index >= band.Length) return;
             var neighbor = band[index];
-            var moved = item with { Position = neighbor.Position };
-            var swapped = neighbor with { Position = item.Position };
+            var moved = item.Place(neighbor.Position);
+            var swapped = neighbor.Place(item.Position);
             store.Save([moved, swapped]);
             items[id] = moved;
             items[neighbor.Id] = swapped;
@@ -155,7 +150,7 @@ public sealed partial class Board
     /// <param name="id">
     /// Task to remove.
     /// </param>
-    public void Delete(Guid id)
+    public void Delete(WorkItemId id)
     {
         lock (gate)
         {
@@ -172,17 +167,14 @@ public sealed partial class Board
     /// <param name="id">
     /// Task awaiting review.
     /// </param>
-    public void Accept(Guid id)
+    public void Accept(WorkItemId id)
     {
         lock (gate)
         {
             var item = items[id];
-            if (item.Stage != Stage.Review) throw new InvalidOperationException("Review a successful task first.");
-            Commit(item with { Stage = Stage.Done }, "Accepted");
+            Commit(item.Accept(), "Accepted");
         }
     }
-
-    private static bool SamePath(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRepository(string path)
     {
@@ -212,9 +204,9 @@ public sealed partial class Board
     private readonly IBoardStore store;
     private readonly ICodingAgent agent;
     private readonly ILogger<Board> logger;
-    private readonly Dictionary<Guid, Project> projects;
-    private readonly Dictionary<Guid, WorkItem> items;
-    private readonly Dictionary<Guid, Session> active = [];
+    private readonly Dictionary<ProjectId, Project> projects;
+    private readonly Dictionary<WorkItemId, WorkItem> items;
+    private readonly Dictionary<WorkItemId, Session> active = [];
     private long revision;
     private bool running;
     private bool closing;

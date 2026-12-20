@@ -34,14 +34,14 @@ public sealed partial class Board : IAsyncDisposable
     /// <param name="fresh">
     /// Discard a broken thread reference and start a new session.
     /// </param>
-    public void Start(Guid id, bool fresh = false)
+    public void Start(WorkItemId id, bool fresh = false)
     {
         lock (gate)
         {
             var item = items[id];
-            if (closing || Busy(item.ProjectId) || item.Stage is not (Stage.Todo or Stage.Blocked))
+            if (closing || Busy(item.ProjectId) || !item.CanRun)
                 throw new InvalidOperationException("The project is busy or this task cannot be started.");
-            Launch(fresh ? item with { ThreadId = null } : item);
+            Launch(item, fresh);
         }
     }
 
@@ -51,7 +51,7 @@ public sealed partial class Board : IAsyncDisposable
     /// <param name="id">
     /// Active task.
     /// </param>
-    public void Stop(Guid id)
+    public void Stop(WorkItemId id)
     {
         lock (gate)
         {
@@ -78,7 +78,7 @@ public sealed partial class Board : IAsyncDisposable
                 throw new InvalidOperationException("This request is no longer active.");
             if (prompt.Block == Block.Approval && answer is not (Approve or Decline))
                 throw new ArgumentException("Choose Approve or Decline.");
-            Commit(prompt with { Stage = Stage.InProgress, Block = Block.None, Reason = null }, answer, "You");
+            Commit(prompt.Resume(), answer, "You");
             session.Pending.SetResult(answer);
             session.Pending = null;
         }
@@ -98,7 +98,7 @@ public sealed partial class Board : IAsyncDisposable
         await Task.WhenAll(workers).ConfigureAwait(false);
     }
 
-    private bool Busy(Guid project) => active.Keys.Any(id => items[id].ProjectId == project);
+    private bool Busy(ProjectId project) => active.Keys.Any(id => items[id].ProjectId == project);
 
     private void Dispatch()
     {
@@ -108,14 +108,10 @@ public sealed partial class Board : IAsyncDisposable
                 Launch(next);
     }
 
-    private void Launch(WorkItem item)
+    private void Launch(WorkItem item, bool fresh = false)
     {
         var project = projects[item.ProjectId];
-        var started = item with
-        {
-            StartedAt = DateTime.UtcNow, CompletedAt = null, Stage = Stage.InProgress,
-            Attempt = item.Attempt + 1, Reason = null, Block = Block.None, Result = null
-        };
+        var started = item.Start(fresh);
         Commit(started, "Started");
         var session = new Session();
         active.Add(item.Id, session);
@@ -131,10 +127,10 @@ public sealed partial class Board : IAsyncDisposable
         try
         {
             token.ThrowIfCancellationRequested();
-            if (!IsRepository(project.Path)) throw new DirectoryNotFoundException(project.Path);
+            if (!IsRepository(project.Path.Value)) throw new DirectoryNotFoundException(project.Path.Value);
             var attempt = new Attempt(project, item, thread =>
             {
-                lock (gate) Commit(items[id] with { ThreadId = thread }, $"Thread {thread}");
+                lock (gate) Commit(items[id].Attach(thread), $"Thread {thread}");
             }, (source, text) =>
             {
                 lock (gate)
@@ -148,7 +144,7 @@ public sealed partial class Board : IAsyncDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     session.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    var waiting = items[id] with { Stage = Stage.Blocked, Block = kind, Reason = message };
+                    var waiting = items[id].Wait(kind, message);
                     Commit(waiting, message, "Request");
                     return session.Pending.Task.WaitAsync(token);
                 }
@@ -171,19 +167,13 @@ public sealed partial class Board : IAsyncDisposable
                 logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
                 Fail(items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, failure.Message);
             }
-            else Commit(items[id] with
-            {
-                Stage = Stage.Review, CompletedAt = DateTime.UtcNow, Result = result
-            }, "Ready for review");
+            else Commit(items[id].Complete(result!), "Ready for review");
             Dispatch();
         }
     }
 
     private void Fail(WorkItem item, Block kind, string reason) =>
-        Commit(item with
-        {
-            Stage = Stage.Blocked, Block = kind, Reason = reason, CompletedAt = DateTime.UtcNow
-        }, reason);
+        Commit(item.Fail(kind, reason), reason);
 
     public const string Approve = "Approve";
     public const string Decline = "Decline";

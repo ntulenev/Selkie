@@ -41,7 +41,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var model = Prefer(task.Model, project.Model);
         var thread = await CallAsync(task.ThreadId == null ? "thread/start" : "thread/resume", new
         {
-            threadId = task.ThreadId, cwd = project.Path, model, approvalsReviewer = "user"
+            threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user"
         }, token);
         threadId = thread["thread"]!["id"]!.GetValue<string>();
         attempt.Thread(threadId);

@@ -170,7 +170,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
         Label = EditingProject ? "Project name" : "Task title";
         Title = draftProject?.Name ?? draftTask?.Title ?? "";
         Description = draftTask?.Description ?? "";
-        Path = draftProject?.Path ?? "";
+        Path = draftProject?.Path.Value ?? "";
         Limit = (draftProject?.MaxConcurrency ?? 1).ToString();
         Model = draftProject?.Model ?? draftTask?.Model ?? "";
         Effort = draftProject?.Effort ?? draftTask?.Effort ?? "";
@@ -201,10 +201,11 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
             if (EditingProject)
             {
                 if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
-                var project = (draftProject ?? new Project { Name = Title, Path = Path }) with
+                var root = new RepositoryPath(Path);
+                var project = (draftProject ?? new Project(Title, root)) with
                 {
-                    Name = Title, Path = Path.Trim(), MaxConcurrency = max, Model = Model,
-                    Effort = Effort, Instructions = Instructions
+                    Name = Title, Path = root, MaxConcurrency = max, Model = Model.Trim(),
+                    Effort = Effort.Trim(), Instructions = Instructions
                 };
                 board.Save(project);
                 Projects = board.Projects();
@@ -212,11 +213,8 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
             }
             else
             {
-                var item = (draftTask ?? new WorkItem { ProjectId = Project!.Id, Title = Title }) with
-                {
-                    Title = Title, Description = Description, Model = Model, Effort = Effort,
-                    Instructions = Instructions, Priority = Priority
-                };
+                var item = (draftTask ?? new WorkItem(Project!.Id, Title))
+                    .Edit(Title, Description, Priority, Model, Effort, Instructions);
                 board.Save(item);
                 Select(item);
             }
@@ -271,7 +269,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     private Project? draftProject;
     private WorkItem? draftTask;
     private WorkItem[] previous = [];
-    private Guid? selection;
-    private Guid? shown;
+    private WorkItemId? selection;
+    private WorkItemId? shown;
     private long revision;
 }

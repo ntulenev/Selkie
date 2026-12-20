@@ -24,7 +24,7 @@ public interface IBoardStore
     /// <param name="id">
     /// Task identifier.
     /// </param>
-    Entry[] History(Guid id);
+    Entry[] History(WorkItemId id);
 
     /// <summary>
     /// Registers a repository or updates its defaults.

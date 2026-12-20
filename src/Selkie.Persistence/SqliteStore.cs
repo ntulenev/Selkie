@@ -43,7 +43,7 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public Entry[] History(Guid id)
+    public Entry[] History(WorkItemId id)
     {
         using var db = new BoardContext(settings);
         return db.Set<Entry>().Where(e => e.WorkItemId == id).OrderBy(e => e.Id).ToArray();

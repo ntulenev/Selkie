@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Controls.Primitives;
+using Selkie.App.Views;
 using System.Windows.Input;
 using Selkie.Models.Board;
 using Selkie.Presentation.ViewModels;
@@ -24,7 +26,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = screen;
         _timer.Tick += (_, _) => screen.RefreshIfChanged();
-        Loaded += (_, _) => _timer.Start();
+        Loaded += (_, _) =>
+        {
+            ApplyLayout();
+            _timer.Start();
+        };
+        SizeChanged += (_, _) => ApplyLayout();
         Closing += (_, _) =>
         {
             if (screen is BoardViewModel board) board.GenerateCommand.Cancel();
@@ -33,8 +40,84 @@ public partial class MainWindow : Window
         Closed += (_, _) => _timer.Stop();
     }
 
-    private void ToggleProjects(object sender, RoutedEventArgs e) =>
-        Projects.Visibility = Projects.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+    private void ToggleProjects(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        board.Workspace.SidebarHidden = Projects.IsVisible;
+        ApplyLayout();
+        board.SaveLayout();
+    }
+
+    internal void ResetLayout()
+    {
+        if (DataContext is not BoardViewModel board) return;
+        var defaults = new WorkspaceData();
+        board.Workspace.SidebarWidth = defaults.SidebarWidth;
+        board.Workspace.InspectorHeight = defaults.InspectorHeight;
+        board.Workspace.DetailsShare = defaults.DetailsShare;
+        board.Workspace.SidebarHidden = false;
+        ApplyLayout();
+        board.SaveLayout();
+    }
+
+    private void ApplyLayout()
+    {
+        if (DataContext is not BoardViewModel board) return;
+        var data = board.Workspace;
+        Projects.Visibility = data.SidebarHidden ? Visibility.Collapsed : Visibility.Visible;
+        Projects.Width = Math.Clamp(data.SidebarWidth, MIN_SIDE, Math.Max(MIN_SIDE, ActualWidth - MIN_BOARD));
+        Inspector.Height = Math.Clamp(data.InspectorHeight, MIN_INSPECTOR,
+            Math.Max(MIN_INSPECTOR, ActualHeight - BOARD_RESERVE));
+        Inspector.RestoreSplit(data.DetailsShare);
+    }
+
+    private void ResizeSidebar(object sender, DragDeltaEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        board.Workspace.SidebarWidth = Math.Clamp(Projects.Width + e.HorizontalChange, MIN_SIDE, ActualWidth - MIN_BOARD);
+        ApplyLayout();
+    }
+
+    private void ResizeInspector(object sender, DragDeltaEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        board.Workspace.InspectorHeight = Math.Clamp(Inspector.Height - e.VerticalChange, MIN_INSPECTOR,
+            ActualHeight - BOARD_RESERVE);
+        ApplyLayout();
+    }
+
+    private void RememberLayout(object sender, DragCompletedEventArgs e)
+    {
+        if (DataContext is BoardViewModel board) board.SaveLayout();
+    }
+
+    private void HandleShortcut(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
+            return;
+        if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
+        switch (Keyboard.Modifiers, e.Key)
+        {
+            case (ModifierKeys.Control, Key.K):
+                if (!Projects.IsVisible) ToggleProjects(this, e);
+                Projects.UpdateLayout();
+                Projects.SearchBox.Focus();
+                Projects.SearchBox.SelectAll();
+                break;
+            case (ModifierKeys.Control, Key.N) when board.HasProject:
+                board.EditCommand.Execute("New");
+                break;
+            case (ModifierKeys.Control, Key.D1) when board.Connected:
+                board.ShowOverviewCommand.Execute(null);
+                break;
+            case (ModifierKeys.None, Key.F11) when board.HasTask:
+                new TaskReader(this, false).ShowDialog();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
 
     private void MinimizeWindow(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
 
@@ -70,6 +153,10 @@ public partial class MainWindow : Window
             board.DropCard(source.Task, target.Task);
     }
 
+    private const double MIN_SIDE = 186;
+    private const double MIN_BOARD = 754;
+    private const double MIN_INSPECTOR = 236;
+    private const double BOARD_RESERVE = 310;
     private Card? _dragged;
     private Point _origin;
     private static readonly TimeSpan _refreshInterval = TimeSpan.FromMilliseconds(350);

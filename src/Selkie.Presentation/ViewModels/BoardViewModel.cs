@@ -112,6 +112,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Refresh();
     });
 
+    /// <summary>
+    /// Saves the current pane sizes and sidebar preference.
+    /// </summary>
+    public void SaveLayout() => Guard(_library.Save);
+
     private void Guard(Action action)
     {
         try { action(); }
@@ -651,6 +656,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
     public System.Collections.ObjectModel.ObservableCollection<AttentionRequest> Requests { get; } = [];
+    public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }
     [ObservableProperty] public partial bool Connected { get; set; }

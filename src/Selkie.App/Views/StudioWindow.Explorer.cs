@@ -78,7 +78,7 @@ public partial class StudioWindow
             }
         }
         var shown = Math.Min(paths.Length, DISPLAY_LIMIT);
-        Notice.Text = $"{shown} of {paths.Length} files · Filter by path to narrow results";
+        FileCount.Text = $"{shown} of {paths.Length} files · Filter by path";
     }
 
     internal static string ReadSource(string root, string relative)

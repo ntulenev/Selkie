@@ -536,7 +536,13 @@ public sealed class DesktopTests
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);
             studio.DeliveryTab.IsSelected = true;
-            studio.Notes.Text = "Northwind API\n\n## Run\n\nExtract the ZIP and launch Northwind.Api.exe.";
+            var dist = directory.CreateSubdirectory("dist");
+            File.WriteAllText(Path.Combine(dist.FullName, "index.html"), "<main>Northwind</main>");
+            studio.UpdateLayout();
+            Descendants(studio).OfType<Button>().Single(b => Equals(b.Content, "Scan files"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(() => studio.Manifest.Text.Contains("index.html"));
+            studio.Notes.Text = "Northwind status page\n\n## Run\n\nExtract the ZIP and open index.html in your browser.";
             Render(studio, "delivery");
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);

@@ -137,20 +137,24 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         Project project;
         lock (_gate) project = _projects[id];
-        return ContextAsync(project, goal, token);
+        return PreviewAsync(project, goal, Tasks(id), token);
     }
 
-    private async Task<string> ContextAsync(Project project, string goal, CancellationToken token)
+    private async Task<string> ContextAsync(Project project, string goal, CancellationToken token,
+        IReadOnlyList<WorkItem>? tasks = null)
     {
+        token.ThrowIfCancellationRequested();
         string[] paths = [];
         if (project.Policy.IncludeMap || project.Policy.IncludeSymbols)
             paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
         var context = ProjectContext.Compose(project, goal, paths);
+        if (project.Policy.Knowledge.ShareSummaries)
+            context += ProjectContext.Outcomes(tasks ??= Tasks(project.Id), goal);
         if (project.Policy.IncludeSymbols)
             context += await Task.Run(() => SourceMap.Describe(project.Path.Value, paths, goal, token), token);
         if (project.Policy.LearnCorrections)
         {
-            var examples = Tasks(project.Id).Where(t => t.Stage == Stage.Done && t.FollowUp != null)
+            var examples = (tasks ?? Tasks(project.Id)).Where(t => t.Stage == Stage.Done && t.FollowUp != null)
                 .OrderByDescending(t => t.CompletedAt).Select(t => (t.Title, t.FollowUp!));
             context += ProjectContext.Examples(examples, goal);
         }

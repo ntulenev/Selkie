@@ -35,6 +35,104 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SharedMemoryIsPreviewableAndReachesPlanningAndExecutionOnlyAfterSave()
+    {
+        var task = NewTask("Currency");
+        _agent.Run = (_, _) => Task.FromResult("Original result");
+        _board.Save(task);
+        _board.Start(task.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(task.Id);
+        var accepted = Assert.Single(Items());
+        Assert.Empty(await _board.PreviewContextAsync(_project.Id, "Currency", default));
+        var active = new ArchitectureDecision { Title = "UTC", Reason = "Avoid timezone bugs" };
+        var retired = new ArchitectureDecision
+        {
+            Title = "Outdated", Reason = "Replaced", Retired = DateTimeOffset.UtcNow.AddMinutes(1)
+        };
+        var draft = new MemoryChange
+        {
+            Original = _project, Stack = ".NET 10", Notes = "Rates", Guidelines = "Use async",
+            Knowledge = new ProjectMemory
+            {
+                Architecture = "Hosted service", ShareSummaries = true, Decisions = [retired, active]
+            },
+            Summaries = new Dictionary<WorkItem, string?> { [accepted] = "Hourly refresh" }
+        };
+        var preview = await _board.PreviewMemoryAsync(draft, "Currency", default);
+        Assert.Contains("Hosted service", preview);
+        Assert.Contains("Avoid timezone bugs", preview);
+        Assert.Contains("Hourly refresh", preview);
+        Assert.DoesNotContain("Original result", preview);
+        Assert.DoesNotContain("Outdated", preview);
+        Assert.Empty(await _board.PreviewContextAsync(_project.Id, "Currency", default));
+        _board.SaveMemory(draft);
+        Assert.Equal(preview, await _board.PreviewContextAsync(_project.Id, "Currency", default));
+        Assert.Throws<InvalidOperationException>(() => _board.SaveMemory(draft));
+        var calls = new List<string>();
+        _agent.Run = (attempt, _) =>
+        {
+            calls.Add(attempt.AnalysisOnly ? attempt.Item.Title : attempt.Project.Instructions);
+            return Task.FromResult("Ready");
+        };
+        await _board.PlanAsync(_project.Id, "Currency", default);
+        var idea = Idea.Start(_project.Id, new AgentProfile { Name = "Architect", Instructions = "Ask" });
+        await _board.DiscussAsync(idea with { Draft = idea.Draft with { Input = "Currency" } }, null, default);
+        var next = NewTask("Use currency");
+        _board.Save(next);
+        _board.Start(next.Id);
+        await WaitFor(t => t.Id == next.Id && t.Stage == Stage.Review);
+        Assert.Equal(3, calls.Count);
+        Assert.All(calls, text =>
+        {
+            Assert.Contains("Hourly refresh", text);
+            Assert.Contains("Hosted service", text);
+            Assert.DoesNotContain("Outdated", text);
+        });
+        _board.Reopen(task.Id);
+        Assert.DoesNotContain("Hourly refresh", await _board.PreviewContextAsync(_project.Id, "", default));
+        _board.Delete(task.Id);
+        Assert.DoesNotContain("Currency", await _board.PreviewContextAsync(_project.Id, "", default));
+    }
+
+    [Fact]
+    public async Task SharedMemoryRejectsChangedOrUnrelatedSummariesAndPreservesCurrentQueueState()
+    {
+        var task = NewTask("Store rates");
+        _agent.Run = (_, _) => Task.FromResult("Cached result");
+        _board.Save(task);
+        _board.Start(task.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(task.Id);
+        var done = Assert.Single(Items());
+        var change = new MemoryChange
+        {
+            Original = _project, Stack = "", Guidelines = "", Notes = "Notes",
+            Knowledge = new ProjectMemory { ShareSummaries = true }
+        };
+        var other = new WorkItem(ProjectId.New(), "Private").Start().Complete("Secret").Accept();
+        Assert.Throws<InvalidOperationException>(() => _board.SaveMemory(change with
+            { Summaries = new Dictionary<WorkItem, string?> { [other] = "Other project" } }));
+        _board.Reopen(task.Id);
+        _board.Accept(task.Id);
+        Assert.Throws<InvalidOperationException>(() => _board.SaveMemory(change with
+            { Summaries = new Dictionary<WorkItem, string?> { [done] = "Outdated" } }));
+        Assert.Empty(await _board.PreviewContextAsync(_project.Id, "", default));
+        _board.Save(_project with { QueuePaused = true });
+        _board.SaveMemory(change);
+        Assert.True(Assert.Single(_board.Projects()).QueuePaused);
+        var visible = await _board.PreviewContextAsync(_project.Id, "", default);
+        Assert.Contains("Cached result", visible);
+        Assert.DoesNotContain("Secret", visible);
+        _board.SaveMemory(change with
+        {
+            Original = Assert.Single(_board.Projects()),
+            Summaries = new Dictionary<WorkItem, string?> { [Assert.Single(Items())] = "" }
+        });
+        Assert.DoesNotContain("Cached result", await _board.PreviewContextAsync(_project.Id, "", default));
+    }
+
+    [Fact]
     public async Task ProjectCreationRegistersCleanMainWithUnsentIdeaAndNoCards()
     {
         var path = RepositoryPath.NewChild(_folder.FullName, "Rates demo");

@@ -69,7 +69,7 @@ public sealed class TaskAccessTests
             {"id":2,"result":{"data":[{"skills":[{"name":"audit","path":"/audit/SKILL.md","enabled":FLAG}]}]}}
             {"id":3,"result":{"thread":{"id":"a"},"sandbox":{"type":"readOnly"},"approvalPolicy":"never"}}
             {"id":4,"result":{"turn":{"id":"b"}}}
-            {"method":"item/completed","params":{"threadId":"a","turnId":"b","item":{"type":"agentMessage","text":"ok"}}}
+            {"method":"item/completed","params":{"threadId":"a","item":{"type":"agentMessage","text":"ok"}}}
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
             """.Replace("FLAG", JsonSerializer.Serialize(enabled)));
         var output = new StringWriter();
@@ -115,7 +115,7 @@ public sealed class TaskAccessTests
             {"id":1,"result":{}}
             {"id":2,"result":{"thread":{"id":"a"},"sandbox":{"type":"POLICY"},"approvalPolicy":"APPROVAL"}}
             {"id":3,"result":{"turn":{"id":"b"}}}
-            {"method":"item/completed","params":{"threadId":"a","turnId":"b","item":{"type":"agentMessage","text":"ok"}}}
+            {"method":"item/completed","params":{"threadId":"a","item":{"type":"agentMessage","text":"ok"}}}
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
             """.Replace("POLICY", policy).Replace("APPROVAL", approval));
         var output = new StringWriter();

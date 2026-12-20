@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/ntulenev/Selkie/tree/v1.3.0)
+
+- Configure reusable agents with their own model, reasoning effort, instructions, Codex skills and permissions. Start from six editable profiles and two workflows.
+- Choose one agent or a workflow for a task. Drafts, templates and queued tasks retain their selected settings when the library changes.
+- Require plan approval, return failed reviews, QA findings and failed project checks to the developer, and approve read-only release preparation. Set per-attempt limits on corrections, turns and elapsed time.
+- Follow role changes and verdicts in the transcript. Token totals combine reported usage across role conversations.
+- Existing tasks keep standard execution. The SQLite upgrade adds an optional workflow snapshot.
+
 ## [1.2.0](https://github.com/ntulenev/Selkie/tree/v1.2.0)
 
 - Compare highlighted code side by side or switch to unified patches. Select individual pending files for a commit and open changed files in Zed, Rider, Visual Studio or VS Code.

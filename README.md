@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.2.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.3.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.2.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.3.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -29,6 +29,20 @@ Choose **Overview** above Projects to see active work, queue counts and project 
 [![Overview showing two repositories, an active task and three requests](assets/overview.png)](assets/overview.png)
 
 Selkie opens Overview on the first launch with existing projects, then remembers the last board or Overview. With no projects it starts on the repository setup screen.
+
+### Configure agents and workflows
+
+Open **Agents & workflows** in the sidebar. Select a profile on the left, choose **Copy** to make a variation, then assign it to a stage on the right. **Save library** updates the shared profiles. Each saved task, draft and template keeps a copy of the selected settings.
+
+[![Agent profiles and the Feature delivery workflow](assets/agents.png)](assets/agents.png)
+
+In **New task → Workflow or agent**, choose **Standard task** for the usual single-agent run, one named agent for a focused task, or a workflow. **Implement and review** pairs a developer with a read-only reviewer. **Feature delivery** starts with a plan, asks for approval, runs implementation, review and QA, then asks before preparing release notes. Assign **Documentation** to include a writing step before review. Use **Skip** to omit optional steps.
+
+- Each role can override the task model and effort. Blank choices inherit task and project defaults. Enter exact enabled Codex skill names separated by commas. A missing or ambiguous skill stops that role.
+- Planning, review, QA and release preparation run read-only. Writing roles request workspace access with human approvals. Unrestricted access requires both **Workspace · allow task full access** on the profile and **Full access for this task**. Changing the workflow clears the grant.
+- Review and QA return a pass or a failure with findings. A failed check sends feedback to the developer and repeats the checks. Enable project **dotnet build** or **dotnet test** only for trusted repositories. These commands run on the host on each applicable pass. QA inspects available evidence and does not enable host commands. The separate project review remains advisory.
+- Corrections, total agent turns and elapsed minutes are limited per attempt. Waiting for approval counts toward elapsed time. The independent project review costs an extra turn. Selkie stops before a round that cannot fit. A decline, invalid verdict or exhausted budget leaves the task **Blocked**. **Retry** starts a new attempt from the first stage and can resume the developer thread.
+- **Conversation** and **History** show role changes and verdicts. Successful workflows end in **Review**. Release preparation drafts notes and recommends a version. Publishing and marking work done remain manual.
 
 ### Set up and run a task
 
@@ -58,7 +72,7 @@ Open **History** in the fullscreen reader and choose an attempt. Switch between 
 
 [![History with a selected attempt, token breakdown and verification events](assets/history.png)](assets/history.png)
 
-**Task details** shows total task usage. **History** shows the selected attempt's input, cached input, output and reasoning tokens. Cached and reasoning counts are included in other totals. Missing counters or a missing baseline on a resumed thread can leave usage unavailable or partial. Independent reviews and planning are excluded.
+**Task details** shows total task usage. **History** shows the selected attempt's input, cached input, output and reasoning tokens. Cached and reasoning counts are included in other totals. Missing counters or a missing baseline on a resumed thread can leave usage unavailable or partial. Workflow totals include reported counters for all role turns, including any independent project review. Planning proposals and advisory reviews on standard tasks are excluded.
 
 Overview and task details show the last account limits supplied during execution, with reset times in local time when available. Selkie does not estimate costs.
 
@@ -87,7 +101,7 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 
 - **Paste a screenshot** with Ctrl+V and check the thumbnail before saving or sending. Selkie stores pasted PNGs locally beside the workspace. Drafts retain images. A follow-up sends its own screenshots to the resumed thread and keeps them available for retries. Removing references lets Selkie clean up its own images. Files selected from your folders stay untouched.
 - **Attach files** accepts up to five local PNG, JPEG or WebP images (4 MiB each) or UTF-8 documents (128 KiB each). The app saves file paths and fingerprints. Keep files available until execution. If contents change, reattach the file. Approved contents go to Codex with the task.
-- Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and choices without files, permissions or conversation history.
+- Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and role choices without files, Full access grants or conversation history.
 - Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
@@ -168,7 +182,7 @@ Selkie checks the returned session policy before starting a privileged turn. If 
 
 The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores projects, tasks, thread IDs, attempts, requests, replies and logs in SQLite. The scheduler starts paused. After a restart, abandoned attempts appear as interrupted and can be retried. Deleting a task deletes its local history. Codex maintains its own session data separately.
 
-Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
+Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per agent turn. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
 
 Tasks use the registered checkout or an isolated worktree. Selkie requires confirmation for each Git write in the Current changes tab. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
 
@@ -200,7 +214,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the fourteen sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the fifteen sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path

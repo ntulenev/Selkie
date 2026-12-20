@@ -41,9 +41,9 @@ public sealed record WorkflowChoice(string Label, Workflow? Plan)
         }
     }
 
-    // Reserve room for the optional independent project review.
-    private const int SINGLE_ROLE_BUDGET = 2;
-
     public bool CanGrant => Plan == null || Plan.Developer.Access == ProfileAccess.Task ||
         Plan.Documentation?.Access == ProfileAccess.Task;
+
+    // Reserve room for the optional independent project review.
+    private const int SINGLE_ROLE_BUDGET = 2;
 }

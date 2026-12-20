@@ -76,12 +76,23 @@ public sealed class PresentationTests
             screen.CancelCommand.Execute(null);
             Assert.Equal("Update", screen.Selected.Title);
 
+            var alerts = new List<Selkie.Presentation.TaskAlert>();
+            screen.Attention += alerts.Add;
             screen.RunCommand.Execute(null);
             await WaitForAsync(screen, () => screen.Approval);
+            var alert = Assert.Single(alerts);
+            Assert.Equal("Approval needed", alert.Status);
+            Assert.Equal(1, Assert.Single(screen.Sidebar).Unread);
+            screen.SelectCommand.Execute(null);
+            screen.OpenAlert(alert);
+            Assert.True(screen.Approval);
+            Assert.False(Assert.Single(screen.Sidebar).HasUnread);
             Assert.Contains("pending", screen.History);
             Assert.False(screen.Editable);
             screen.DeclineCommand.Execute(null);
             await WaitForAsync(screen, () => screen.Review);
+            Assert.Equal("Ready for review", alerts.Last().Status);
+            Assert.Equal(2, alerts.Count);
             Assert.Equal("Decline", screen.Selected.Result);
             Assert.DoesNotContain("pending", screen.History);
             Assert.Contains("Apply change?", screen.History);

@@ -5,6 +5,7 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="../../assets/selkie.png" Link="Assets/selkie.png" />
     <ProjectReference Include="../Selkie.Core/Selkie.Core.csproj" />
     <ProjectReference Include="../Selkie.Persistence/Selkie.Persistence.csproj" />

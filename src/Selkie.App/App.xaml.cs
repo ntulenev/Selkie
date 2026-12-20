@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
+using Selkie.Presentation;
 
 namespace Selkie.App;
 
@@ -29,6 +30,7 @@ public partial class App : Application
             _provider.GetRequiredService<IStartupValidator>().Validate();
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
+            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>());
         }
         catch (Exception error)
         {
@@ -40,11 +42,13 @@ public partial class App : Application
     /// <inheritdoc/>
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
         if (_provider != null) Task.Run(async () => await _provider.DisposeAsync()).GetAwaiter().GetResult();
         _instance?.Dispose();
         base.OnExit(e);
     }
 
+    private DesktopTray? _tray;
     private Mutex? _instance;
     private ServiceProvider? _provider;
 }

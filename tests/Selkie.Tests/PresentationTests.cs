@@ -11,6 +11,79 @@ namespace Selkie.Tests;
 public sealed class PresentationTests
 {
     [Fact]
+    public async Task ReopensIdeasPreservesEditsRemapsNumbersAndTracksNewRounds()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var logs = new LoggerFactory();
+            var desktop = new TestDesktop { Folder = folder.FullName };
+            File.WriteAllText(Path.Combine(folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    Assert.True(attempt.ReadOnly);
+                    Assert.Equal("other", attempt.Profile!.Model);
+                    Assert.Equal("high", attempt.Profile.Effort);
+                    Assert.Single(attempt.Item.Attachments);
+                    return Task.FromResult("""
+                        [{"title":"Setup","description":"Bootstrap","criteria":"Builds","model":"invalid"},
+                         {"title":"Readme","description":"Describe","criteria":"Readable"},
+                         {"title":"Run","description":"Serve","criteria":"Ready","dependsOn":[1],
+                          "workflow":"Feature delivery"}]
+                        """);
+                }
+            };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "board.db") }));
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
+            screen.EditCommand.Execute("Add");
+            screen.BrowseCommand.Execute(null);
+            screen.SaveCommand.Execute(null);
+            var editor = screen.EditIdeas();
+            await editor.InitializeAsync();
+            editor.Title = "Demo";
+            editor.Input = "Create a demo";
+            editor.Picker.Model = editor.Picker.Models.Single(m => m.Value == "other");
+            editor.Picker.Effort = editor.Picker.Efforts.Single(e => e.Value == "high");
+            editor.Paste([1, 2, 3]);
+            Assert.True(await editor.SaveAsync());
+            editor = screen.EditIdeas();
+            await editor.InitializeAsync();
+            await editor.OpenCommand.ExecuteAsync(Assert.Single(editor.Saved));
+            Assert.Equal("Create a demo", editor.Input);
+            await editor.GenerateCommand.ExecuteAsync(null);
+            Assert.True(editor.HasPlan, editor.Status);
+            Assert.Equal("", editor.Rows[0].Picker.Model.Value);
+            editor.DownCommand.Execute(editor.Rows[0]);
+            Assert.Equal("2", editor.Rows[2].Prerequisites);
+            editor.RemoveCommand.Execute(editor.Rows[1]);
+            Assert.Equal(3, editor.Rows.Count);
+            editor.RemoveCommand.Execute(editor.Rows[0]);
+            Assert.Equal("1", editor.Rows[1].Prerequisites);
+            editor.Rows[0].Title = "First edited task";
+            Assert.True(await editor.SaveAsync());
+            await editor.NewCommand.ExecuteAsync(null);
+            await editor.OpenCommand.ExecuteAsync(Assert.Single(editor.Saved));
+            Assert.Equal("First edited task", editor.Rows[0].Title);
+            Assert.True(await editor.ApproveAsync(false), editor.Status);
+            Assert.Equal(2, editor.Linked.Count);
+            Assert.Equal("Feature delivery", editor.Linked.Last().Workflow!.Name);
+            Assert.False(editor.HasPlan);
+            editor.AddCommand.Execute(null);
+            editor.Rows[0].Title = "New feature";
+            editor.Rows[0].Description = "Extend";
+            editor.Rows[0].Criteria = "Verified";
+            Assert.True(await editor.ApproveAsync(false));
+            Assert.Equal(3, editor.Linked.Count);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task ValidatesDraftAndDrivesApprovalThroughReviewAndDeletion()
     {
         var folder = Directory.CreateTempSubdirectory();

@@ -52,6 +52,8 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
             if (flow.ApprovePlan) await ApproveAsync("Approve this plan and start implementation?", plan, token);
         }
 
+        if (attempt.Project.Policy.DelegateReviews)
+            plan += await DelegateAsync(flow, plan, token);
         var feedback = "";
         for (var retry = 0; ; retry++)
         {

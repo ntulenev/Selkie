@@ -33,6 +33,36 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DelegationSharesOnlyBoundedReadOnlyAdvice()
+    {
+        _board.Save(_project with { Policy = new ExecutionPolicy { DelegateReviews = true } });
+        var item = NewTask("Work").WithWorkflow(new Workflow
+        {
+            Name = "Team", Turns = 5,
+            Developer = new AgentProfile { Name = "Dev", Instructions = "Code", Access = ProfileAccess.Workspace }
+        });
+        var count = 0;
+        _agent.Run = (stage, _) =>
+        {
+            Interlocked.Increment(ref count);
+            if (stage.Profile!.Name == "Dev")
+            {
+                Assert.Contains("Use the fixture", stage.StagePrompt);
+                return Task.FromResult("Ready");
+            }
+            Assert.True(stage.ReadOnly);
+            return Task.FromResult(stage.Profile.Name != "Coordinator" ? "Needs fixture" :
+                stage.StagePrompt.Contains("Needs fixture") ? "Use the fixture" :
+                """{"Architecture":"Which service?","Testing":"Which fixture?"}""");
+        };
+        _board.Save(item);
+        _board.Start(item.Id);
+        var result = await WaitFor(t => t.Stage == Stage.Review || t.Stage == Stage.Blocked);
+        Assert.True(result.Stage == Stage.Review, result.Reason);
+        Assert.Equal(5, count);
+    }
+
+    [Fact]
     public void BulkPlanningRejectsStaleCardsAndPersistsSchedule()
     {
         _board.EnqueuePlan([NewTask("One"), NewTask("Two")]);

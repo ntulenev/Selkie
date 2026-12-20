@@ -34,14 +34,18 @@ public sealed class Board : IBoard, IAsyncDisposable
     /// <param name="probe">
     /// Optional host preflight for interactive desktop sessions.
     /// </param>
+    /// <param name="catalog">
+    /// Optional provider models for adaptive task defaults.
+    /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
-        IGitWorkspace git, IVerifier verifier, IEnvironmentProbe? probe = null)
+        IGitWorkspace git, IVerifier verifier, IEnvironmentProbe? probe = null, IModelCatalog? catalog = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(repositories);
         ArgumentNullException.ThrowIfNull(git);
+        _catalog = catalog;
         _probe = probe;
         _git = git;
         ArgumentNullException.ThrowIfNull(verifier);
@@ -488,6 +492,8 @@ public sealed class Board : IBoard, IAsyncDisposable
         if (_gitBusy.Contains(project.Id)) return true;
         var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
         if (active.Length == 0) return false;
+        if (candidate.Roadmap.Length > 0 && active.Any(t => t.Roadmap.Equals(candidate.Roadmap,
+            StringComparison.OrdinalIgnoreCase))) return true;
         var isolated = candidate.Attempt == 0 ? project.UseWorktrees : candidate.Isolated;
         return !isolated || !project.UseWorktrees || active.Length >= project.MaxConcurrency ||
             active.Any(t => !t.Isolated);
@@ -523,7 +529,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
             foreach (var next in tasks.Where(t => t.Stage == Stage.Todo && Ready(t)))
             {
-                if (Busy(next)) break;
+                if (Busy(next)) continue;
                 Launch(next);
             }
         }
@@ -595,6 +601,23 @@ public sealed class Board : IBoard, IAsyncDisposable
                 }
             }
 
+            if (project.Policy.RouteModels && _catalog != null && item.Model == "" && item.Effort == "" &&
+                project.Model == "" && project.Effort == "")
+            {
+                var choices = await _catalog.ListAsync(token);
+                var complex = item.Dependencies.Length > 0 || item.Workflow != null ||
+                    item.Description.Length >= DETAILED_TASK;
+                var model = complex ? choices.FirstOrDefault(m => m.IsDefault) :
+                    choices.FirstOrDefault(m => m.Id.Contains("mini", StringComparison.OrdinalIgnoreCase));
+                model ??= choices.FirstOrDefault(m => m.IsDefault);
+                if (model != null)
+                {
+                    var effort = complex ? "high" : "low";
+                    project = project with { Model = model.Id, Effort = model.Efforts.Contains(effort)
+                        ? effort : model.DefaultEffort };
+                    Record("Routing", $"{project.Model} · {project.Effort}");
+                }
+            }
             var notes = await ContextAsync(project, item.Title + " " + item.Description, token);
             if (notes.Length > 0)
                 project = project with { Instructions = (project.Instructions + "\n\n" + notes).Trim() };
@@ -717,10 +740,12 @@ public sealed class Board : IBoard, IAsyncDisposable
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
+    private const int DETAILED_TASK = 800;
     private const int EXHAUSTED = 100;
     private static readonly TimeSpan _day = TimeSpan.FromDays(1);
     private Timer? _reset;
     private readonly HashSet<ProjectId> _gitBusy = [];
+    private readonly IModelCatalog? _catalog;
     private readonly IEnvironmentProbe? _probe;
     private readonly IVerifier _verifier;
     private readonly IGitWorkspace _git;

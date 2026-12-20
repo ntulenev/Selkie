@@ -109,6 +109,7 @@ public sealed class DesktopTests
             screen.Editor.Priority = Priority.Urgent;
             screen.Editor.Instructions = "Use the local test database only.";
             Render(window, "editor");
+            CheckWritingSpace(window);
             var access = Assert.Single(Descendants(window).OfType<CheckBox>(), b => b.IsVisible);
             Assert.False(access.IsChecked);
             access.IsChecked = true;
@@ -142,6 +143,35 @@ public sealed class DesktopTests
             directory.Delete(true);
             app.Shutdown();
         }
+    }
+
+    private static void CheckWritingSpace(Window window)
+    {
+        var fields = Descendants(window).OfType<TextBox>().Where(box => box.IsVisible && box.AcceptsReturn).ToList();
+        Assert.Equal(2, fields.Count);
+        Assert.All(fields, box => Assert.True(box.ActualHeight >= 190));
+        var original = window.RenderSize;
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        window.UpdateLayout();
+        foreach (var box in fields)
+        {
+            Assert.True(box.ActualHeight >= 120);
+            var text = box.Text;
+            var paragraphs = string.Join(Environment.NewLine, Enumerable.Repeat(text, 80));
+            box.SetCurrentValue(TextBox.TextProperty, paragraphs);
+            box.ScrollToEnd();
+            window.UpdateLayout();
+            Assert.True(box.VerticalOffset > 0);
+            Assert.Equal(paragraphs, box.Text);
+            box.SetCurrentValue(TextBox.TextProperty, text);
+            box.ScrollToHome();
+        }
+        var save = Assert.Single(Descendants(window).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "Save"));
+        Assert.True(save.TranslatePoint(new Point(0, save.ActualHeight), window).Y <= window.ActualHeight);
+        window.Width = original.Width;
+        window.Height = original.Height;
+        window.UpdateLayout();
     }
 
     private static void Click(Window window, string label)

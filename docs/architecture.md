@@ -84,6 +84,12 @@ The scheduler serializes updates under the board lock. It skips busy roadmap pat
 
 Checkpoint records share the task history transaction model. Only matching isolated workflows reuse prior sequential stage outputs. The Git adapter fingerprints visible checkout state while the core hashes the effective stage settings and prompt. No authorization decision is restored from a checkpoint.
 
+## Project creation and Git history
+
+Creating a project initializes a fresh sibling directory, records one empty commit and moves the completed repository into its requested destination. A single SQLite transaction registers the project and any first idea. If registration fails after the move, the checkout stays available to open through the existing repository option. Development standards live in the project policy and reusable presets stay in the local workspace.
+
+The history reader asks Git for topologically ordered, NUL-delimited metadata. It checks the overlapping commit when requesting another page. The presentation layer assigns lanes to pending parent IDs and keeps the graph intact during search. File lists and literal-path patches are loaded separately with cancellation on selection changes. The WPF graph only draws visible rows.
+
 Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
 
 The optional Node bridge reads schemas 4 and 5 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.

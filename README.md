@@ -4,9 +4,9 @@
 
 # Selkie
 
-Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
+Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review changes and browse the project’s Git history from the same board.
 
-**Stable · v3.2.0 · Windows x64** · [Install](#install-and-update) · [New idea](#discuss-a-new-idea) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.3.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.2.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.3.0`.
 
 Before opening a workspace in 3.1, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 5 on first use.
 
@@ -35,7 +35,7 @@ The screenshots follow a sample task through the WPF app. A scripted agent suppl
 Choose **New project** on the welcome screen, press **Ctrl+Shift+N** or use **+** above the project list.
 
 - **Open existing** registers a local checkout or a linked worktree. Select the repository root.
-- **New repository** creates a fresh subfolder under the parent you choose. Its name comes from the project name. Selkie initializes Git with one empty commit on `main` using the identity `Selkie <selkie@localhost>` for that commit only. It leaves existing folders untouched and creates no remote.
+- **New repository** creates a fresh subfolder under the parent you choose. Its name comes from the project name. Selkie initializes Git with one empty commit on `main` using the identity `Selkie <selkie@localhost>` for that commit only. It leaves existing folders untouched and creates no remote. Use **New idea** or **New task** on the empty board to begin.
 - **From idea** creates the same checkout and saves your starting text. **Create and discuss** opens the read-only architect with the message ready to edit. Only sending or generating a plan starts a Codex turn.
 
 ![Creating a new Northwind repository from an idea](assets/new-project.png)
@@ -136,6 +136,7 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | --- | --- |
 | Ctrl+1 | Open Overview |
 | Ctrl+K | Focus search across projects |
+| Ctrl+Shift+G | Browse Git history for this project |
 | Ctrl+Shift+N | Open the project creator |
 | Ctrl+I | Start an idea or reopen a saved discussion |
 | Ctrl+Enter | Send a message in the idea discussion |
@@ -168,6 +169,19 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 - Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and role choices without files, Full access grants or conversation history.
 - Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
+
+### Browse Git history
+
+Open a project and select **Git history** or press **Ctrl+Shift+G**. The graph follows the local repository, including changes made outside Selkie. Each dot is a commit. Lines connect it to its parents. Ringed dots mark merges. Branch names, remote-tracking references and tags show where those references point locally. Selkie does not fetch from remotes.
+
+![Northwind commit graph with merged branches, changed files and a pricing patch](assets/git-history.png)
+
+- Select **Current branch only** to show the history reachable from HEAD. Use **Load older** for the next 200 commits.
+- Press **Ctrl+F** to find a subject, author, branch, tag or commit hash in the loaded rows. Use the arrows to jump between matches without hiding the graph.
+- Select a commit to inspect its changed files. Select a path to load the unified diff. Merge changes use the first parent as their baseline. Root commits compare against an empty tree.
+- Expand **Working tree changes** for the checkout's pending paths and Git status codes. Press **F5** after commits or branch changes. Closing the window cancels pending reads.
+
+The screenshot uses a temporary Git repository with sample commits. Git history is read-only. Use the task review for staging and delivery operations.
 
 ### Review Git changes
 
@@ -303,7 +317,7 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 
 ## First board
 
-1. Choose **Add project** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
+1. Choose **New project → Open existing** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
 2. Choose **New task** in the title bar. Write the goal and acceptance criteria in **Description** and working rules in **Agent instructions**. Both fields scroll independently. Set the priority on the right. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
 3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
 4. Choose **Start scheduler** to dispatch work across all projects. Shared checkouts run one task at a time. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
@@ -355,7 +369,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-four sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-five sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName

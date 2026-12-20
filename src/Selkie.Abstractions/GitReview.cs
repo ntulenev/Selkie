@@ -22,4 +22,19 @@ namespace Selkie.Abstractions;
 /// Status and unified patch.
 /// </param>
 public sealed record GitReview(string Directory, string Branch, string Target, string Commit, string TargetCommit,
-    string Diff);
+    string Diff)
+{
+    /// <summary>
+    /// Compares the exact reviewed state independently of the operator's selection.
+    /// </summary>
+    /// <param name="previous">
+    /// Snapshot presented for confirmation.
+    /// </param>
+    public bool Matches(GitReview? previous) => previous != null &&
+        Directory == previous.Directory && Branch == previous.Branch && Target == previous.Target &&
+        Commit == previous.Commit && TargetCommit == previous.TargetCommit && Diff == previous.Diff &&
+        Files.SequenceEqual(previous.Files);
+
+    public IReadOnlyList<GitFile> Files { get; init; } = [];
+    public IReadOnlyList<string> SelectedPaths { get; init; } = [];
+}

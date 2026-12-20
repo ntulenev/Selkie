@@ -82,7 +82,7 @@ public partial class TaskReader : Window
         DraftFeedback(board, $"Inspect the merge conflicts with {review.Target} at {review.TargetCommit}. " +
             "Reconcile the affected files in this task checkout, preserve both intended changes and run tests. " +
             "Leave the project checkout untouched. Do not commit or push. Report anything requiring a decision.\n" +
-            review.Conflicts);
+            $"Requested approach: {((ComboBoxItem)Strategy.SelectedItem).Content}.\n" + review.Conflicts);
     }
 
     private void DraftNotes(object sender, RoutedEventArgs e)

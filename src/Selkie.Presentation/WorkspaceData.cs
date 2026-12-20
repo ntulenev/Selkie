@@ -22,6 +22,8 @@ public sealed class WorkspaceData
     public List<ReviewNote> ReviewNotes { get; set; } = [];
     public string EditorPath { get; set; } = "";
     public Guid? LastProject { get; set; }
+    public bool Light { get; set; }
+    public bool ShowStats { get; set; } = true;
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }

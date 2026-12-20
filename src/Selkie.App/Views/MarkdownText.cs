@@ -49,6 +49,25 @@ public sealed class MarkdownText : RichTextBox
                     paragraph.FontFamily = _mono;
                     paragraph.Background = (Brush)FindResource("ConsoleSurface");
                     var snippet = code.Lines.ToString();
+                    if (code is FencedCodeBlock { Info: "mermaid" })
+                    {
+                        foreach (var line in snippet.Split('\n').Take(MAX_EDGES))
+                        {
+                            var nodes = line.Split("-->", StringSplitOptions.TrimEntries);
+                            if (nodes.Length < EDGE_ENDPOINTS) continue;
+                            var row = new WrapPanel();
+                            foreach (var node in nodes)
+                            {
+                                if (row.Children.Count > 0) row.Children.Add(new TextBlock { Text = "  →  " });
+                                row.Children.Add(new Border
+                                {
+                                    Background = (Brush)FindResource("SelectedProject"), Padding = new Thickness(NODE_PADDING),
+                                    CornerRadius = new CornerRadius(NODE_RADIUS), Child = new TextBlock { Text = node.Trim(';') }
+                                });
+                            }
+                            blocks.Add(new BlockUIContainer(row));
+                        }
+                    }
                     var copy = new Button
                     {
                         Content = "Copy code", FontSize = COPY_SIZE, HorizontalAlignment = HorizontalAlignment.Right
@@ -184,6 +203,10 @@ public sealed class MarkdownText : RichTextBox
         set => SetValue(SourceTextProperty, value);
     }
 
+    private const int EDGE_ENDPOINTS = 2;
+    private const int NODE_PADDING = 6;
+    private const int NODE_RADIUS = 4;
+    private const int MAX_EDGES = 40;
     private const int COPY_SIZE = 12;
     private const int PREVIEW_WIDTH = 900;
     private const int PREVIEW_HEIGHT = 600;

@@ -43,9 +43,14 @@ public partial class App : Application
                 }
             }
             await Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
+            var library = _provider.GetRequiredService<IWorkspaceLibrary>();
+            if (library.Data.Light)
+                Resources.MergedDictionaries[0] = new ResourceDictionary
+                {
+                    Source = new Uri("/Selkie.App;component/Themes/Light.xaml", UriKind.Relative)
+                };
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
-            var library = _provider.GetRequiredService<IWorkspaceLibrary>();
             _retention.Tick += async (_, _) => await PruneAsync(library);
             _retention.Start();
             _ = PruneAsync(library);

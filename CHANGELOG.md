@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.6.0](https://github.com/ntulenev/Selkie/tree/v2.6.0)
+
+- Open local preview, PowerShell and Markdown task tabs from a keyboard command palette.
+
 ## [2.5.0](https://github.com/ntulenev/Selkie/tree/v2.5.0)
 
 - Gate small local fast-forwards on explicit project policy, worktree checks and post-merge verification.

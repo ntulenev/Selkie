@@ -22,6 +22,15 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class DesktopTests
 {
+    [Theory]
+    [InlineData("https://localhost:5000/", true)]
+    [InlineData("http://127.0.0.1:4000/", true)]
+    [InlineData("file:///C:/", false)]
+    [InlineData("http://localhost.example.com/", false)]
+    [InlineData("https://user@localhost/", false)]
+    public void PreviewRestrictsNavigation(string address, bool expected) =>
+        Assert.Equal(expected, Selkie.App.Views.DeveloperWindow.Local(address));
+
     [Fact]
     public async Task ChecksToolsInTemporaryFolderWithoutStartingATurn()
     {
@@ -409,6 +418,11 @@ public sealed class DesktopTests
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             Render(window, "review");
+            var workspace = new DeveloperWindow(window, screen) { ShowActivated = false, ShowInTaskbar = false };
+            workspace.Show();
+            workspace.UpdateLayout();
+            Render(workspace, "workspace");
+            workspace.Close();
             CheckReaders(window, screen);
             CheckScaledLayout(window);
             Click(window, "Mark done");
@@ -673,7 +687,8 @@ public sealed class DesktopTests
             }
             else
             {
-                Assert.Contains(boxes, b => b.Text == selected!.Result);
+                Assert.Contains(Descendants(reader).OfType<MarkdownText>(),
+                    b => b.IsVisible && b.SourceText == selected!.Result);
                 Assert.Contains(boxes, b => b.Text == selected!.Instructions);
                 Assert.Contains(boxes, b => b.Text == selected!.Description);
                 var exit = Descendants(reader).OfType<Button>().Single(b => Equals(b.Content, "Exit fullscreen   Esc"));

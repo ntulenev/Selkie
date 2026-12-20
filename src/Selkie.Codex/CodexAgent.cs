@@ -45,19 +45,26 @@ public sealed class CodexAgent : ICodingAgent
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
         {
+            process.Exited += OnExit;
             process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => lifetime.Cancel();
             return await session.RunAsync(lifetime.Token);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new IOException(process.HasExited
+                ? $"Codex exited unexpectedly (code {process.ExitCode})."
+                : "Codex did not respond in time.");
         }
         finally
         {
+            process.Exited -= OnExit;
             if (!process.HasExited)
             {
                 try
                 {
-                    if (token.IsCancellationRequested) await session.InterruptAsync();
-                    process.StandardInput.Close();
                     using var grace = new CancellationTokenSource(ExitTimeout);
+                    if (token.IsCancellationRequested) await session.InterruptAsync(grace.Token);
+                    process.StandardInput.Close();
                     await process.WaitForExitAsync(grace.Token);
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException or InvalidOperationException)
@@ -69,6 +76,12 @@ public sealed class CodexAgent : ICodingAgent
                     if (!process.HasExited) process.Kill(entireProcessTree: true);
                 }
             }
+        }
+
+        void OnExit(object? sender, EventArgs e)
+        {
+            try { lifetime.Cancel(); }
+            catch (ObjectDisposedException) { /* Process exited during disposal. */ }
         }
     }
 

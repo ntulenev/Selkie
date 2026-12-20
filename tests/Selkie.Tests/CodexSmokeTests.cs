@@ -17,7 +17,8 @@ public sealed class CodexSmokeTests
         var folder = Directory.CreateTempSubdirectory("selkie-smoke-");
         try
         {
-            using var git = Process.Start(new ProcessStartInfo("git", "init -q") { WorkingDirectory = folder.FullName });
+            var start = new ProcessStartInfo("git", "init -q") { WorkingDirectory = folder.FullName };
+            using var git = Process.Start(start);
             await git!.WaitForExitAsync();
             Assert.Equal(0, git.ExitCode);
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Program.cs"), "Console.WriteLine(12345);");
@@ -56,4 +57,3 @@ public sealed class CodexSmokeTests
         }
     }
 }
-

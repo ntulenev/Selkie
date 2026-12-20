@@ -37,7 +37,10 @@ public sealed partial class Board : IAsyncDisposable
     /// <param name="id">Active task.</param>
     public void Stop(Guid id)
     {
-        lock (gate) active[id].Stop.Cancel();
+        lock (gate)
+        {
+            if (active.TryGetValue(id, out var session)) session.Stop.Cancel();
+        }
     }
 
     /// <summary>Responds to the displayed prompt only, including explicit one-time approval decisions.</summary>
@@ -68,7 +71,7 @@ public sealed partial class Board : IAsyncDisposable
             closing = true;
             running = false;
             workers = active.Values.Select(s => s.Worker).ToArray();
-            foreach (var session in active.Values) session.Stop.Cancel();
+            foreach (var session in active.Values.ToArray()) session.Stop.Cancel();
         }
         await Task.WhenAll(workers).ConfigureAwait(false);
     }
@@ -101,6 +104,8 @@ public sealed partial class Board : IAsyncDisposable
     {
         var id = item.Id;
         var token = session.Stop.Token;
+        string? result = null;
+        Exception? failure = null;
         try
         {
             token.ThrowIfCancellationRequested();
@@ -121,46 +126,42 @@ public sealed partial class Board : IAsyncDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     session.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    Commit(items[id] with { Stage = Stage.Blocked, Block = kind, Reason = message }, message, "Request");
+                    var waiting = items[id] with { Stage = Stage.Blocked, Block = kind, Reason = message };
+                    Commit(waiting, message, "Request");
                     return session.Pending.Task.WaitAsync(token);
                 }
             });
-            var result = await agent.ExecuteAsync(attempt, token);
-            lock (gate)
-            {
-                token.ThrowIfCancellationRequested();
-                Commit(items[id] with
-                {
-                    Stage = Stage.Review, CompletedAt = DateTime.UtcNow, Result = result
-                }, "Ready for review");
-            }
+            result = await agent.ExecuteAsync(attempt, token);
         }
         catch (Exception error)
         {
-            lock (gate)
-            {
-                if (token.IsCancellationRequested) Fail(items[id], Block.Interrupted, "Execution stopped.");
-                else
-                {
-                    logger.LogWarning(error, "Attempt failed for {TaskId}", id);
-                    Fail(items[id], error is TurnFailedException ? Block.Failure : Block.Technical, error.Message);
-                }
-            }
+            failure = error;
         }
-        finally
+
+        // Publish the terminal state and release the slot together, so an immediate retry is valid.
+        lock (gate)
         {
-            lock (gate)
+            active.Remove(id);
+            session.Stop.Dispose();
+            if (token.IsCancellationRequested) Fail(items[id], Block.Interrupted, "Execution stopped.");
+            else if (failure != null)
             {
-                active.Remove(id);
-                session.Stop.Dispose();
-                revision++;
-                Dispatch();
+                logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
+                Fail(items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, failure.Message);
             }
+            else Commit(items[id] with
+            {
+                Stage = Stage.Review, CompletedAt = DateTime.UtcNow, Result = result
+            }, "Ready for review");
+            Dispatch();
         }
     }
 
     private void Fail(WorkItem item, Block kind, string reason) =>
-        Commit(item with { Stage = Stage.Blocked, Block = kind, Reason = reason, CompletedAt = DateTime.UtcNow }, reason);
+        Commit(item with
+        {
+            Stage = Stage.Blocked, Block = kind, Reason = reason, CompletedAt = DateTime.UtcNow
+        }, reason);
 
     /// <summary>Lifetime and current input channel for a single running task.</summary>
     private sealed class Session

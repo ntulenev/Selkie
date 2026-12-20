@@ -20,7 +20,7 @@ public sealed class ProtocolTests
             {"id":3,"result":{"turn":{"id":"b"}}}
             {"method":"item/started","params":{"item":{"type":"commandExecution","command":"dir"}}}
             {"id":7,"method":"item/commandExecution/requestApproval","params":{"threadId":"a","command":"dir"}}
-            {"id":"q","method":"item/tool/requestUserInput","params":{"threadId":"a","questions":[{"id":"color","question":"Color?"}]}}
+            {"id":"q","method":"item/tool/requestUserInput","params":{"threadId":"a","questions":[{"id":"c","question":"?"}]}}
             {"method":"item/agentMessage/delta","params":{"delta":"O"}}
             {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"OK"}}}
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
@@ -45,6 +45,6 @@ public sealed class ProtocolTests
         Assert.Equal("thread/resume", lines[2]["method"]!.ToString());
         Assert.Equal("user", lines[2]["params"]!["approvalsReviewer"]!.ToString());
         Assert.Equal(decision, lines[4]["result"]!["decision"]!.ToString());
-        Assert.Equal("blue", lines[5]["result"]!["answers"]!["color"]!["answers"]![0]!.ToString());
+        Assert.Equal("blue", lines[5]["result"]!["answers"]!["c"]!["answers"]![0]!.ToString());
     }
 }

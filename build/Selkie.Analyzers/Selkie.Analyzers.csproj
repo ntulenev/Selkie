@@ -3,4 +3,12 @@
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>
+  <!-- The analyzer can check its own sources only after the first compilation. -->
+  <Target Name="CheckAnalyzerSources" AfterTargets="Build"
+          Inputs="@(Compile);$(TargetPath);@(EditorConfigFiles)" Outputs="$(IntermediateOutputPath)SourceCheck.dll">
+    <Csc Sources="@(Compile)" References="@(ReferencePathWithRefAssemblies)"
+         Analyzers="$(TargetPath)" AnalyzerConfigFiles="@(EditorConfigFiles)"
+         DocumentationFile="$(IntermediateOutputPath)SourceCheck.xml" NoStandardLib="true" TargetType="library" LangVersion="$(LangVersion)" Nullable="$(Nullable)"
+         OutputAssembly="$(IntermediateOutputPath)SourceCheck.dll" />
+  </Target>
 </Project>

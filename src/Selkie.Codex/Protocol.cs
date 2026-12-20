@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -13,6 +15,12 @@ namespace Selkie.Codex;
 internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter writer)
 {
     internal async Task<string> RunAsync(CancellationToken token)
+    {
+        try { return await RunTurnAsync(token); }
+        finally { FlushStream(); }
+    }
+
+    private async Task<string> RunTurnAsync(CancellationToken token)
     {
         var project = attempt.Project;
         var task = attempt.Item;
@@ -44,7 +52,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         turnId = turn["turn"]!["id"]!.GetValue<string>();
         while (true)
         {
-            var message = await ReadAsync(token);
+            var message = earlyCompletion ?? await ReadAsync(token);
+            earlyCompletion = null;
             var data = message["params"];
             if (message["method"]?.ToString() == "turn/completed" &&
                 data?["threadId"]?.ToString() == threadId && data["turn"]?["id"]?.ToString() == turnId)
@@ -59,9 +68,9 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }
     }
 
-    internal Task InterruptAsync() => turnId == null ? Task.CompletedTask :
+    internal Task InterruptAsync(CancellationToken token) => turnId == null ? Task.CompletedTask :
         SendAsync(new { id = ++sequence, method = "turn/interrupt", @params = new { threadId, turnId } },
-            CancellationToken.None);
+            token);
 
     private async Task<JsonNode> CallAsync(string method, object parameters, CancellationToken token)
     {
@@ -77,7 +86,9 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
                 if (response["error"] is { } error) throw new IOException($"{method}: {error["message"]}");
                 return response["result"] ?? throw new InvalidDataException($"Missing {method} result.");
             }
-            await HandleAsync(response, token);
+            if (method == "turn/start" && response["method"]?.ToString() == "turn/completed")
+                earlyCompletion = response;
+            else await HandleAsync(response, token);
         }
     }
 
@@ -86,6 +97,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var method = message["method"]?.ToString();
         if (method == null) return;
         var data = message["params"] ?? new JsonObject();
+        if (method is not ("item/agentMessage/delta" or "item/commandExecution/outputDelta"))
+            FlushStream();
         if (message["id"] is { } id)
         {
             var result = await RespondAsync(method, data).WaitAsync(token);
@@ -100,10 +113,10 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
                 attempt.Log("Command", item["command"]!.ToString());
                 break;
             case "item/agentMessage/delta":
-                attempt.Log("Text", data["delta"]!.ToString());
+                AppendStream("Text", data["delta"]!.ToString());
                 break;
             case "item/commandExecution/outputDelta":
-                attempt.Log("Output", data["delta"]!.ToString());
+                AppendStream("Output", data["delta"]!.ToString());
                 break;
             case "item/completed" when item["type"]?.ToString() == "agentMessage":
                 final = item["text"]!.ToString();
@@ -121,6 +134,22 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }
     }
 
+    private void AppendStream(string source, string delta)
+    {
+        if (streamSource != source) FlushStream();
+        streamSource = source;
+        stream.Append(delta);
+        if (clock.Elapsed >= FlushInterval) FlushStream();
+    }
+
+    private void FlushStream()
+    {
+        if (stream.Length == 0) return;
+        attempt.Log(streamSource, stream.ToString());
+        stream.Clear();
+        clock.Restart();
+    }
+
     private async Task<object> RespondAsync(string method, JsonNode data)
     {
         if (data["threadId"]?.ToString() != threadId || threadId == null)
@@ -129,7 +158,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         {
             case "item/commandExecution/requestApproval":
             case "item/fileChange/requestApproval":
-                var decision = await attempt.Ask(Block.Approval, $"{method}\n{data}");
+                var operation = data["command"]?.ToString() ?? data["grantRoot"]?.ToString() ?? method;
+                var decision = await attempt.Ask(Block.Approval, $"{operation}\n{data["reason"]}\n\n{data}");
                 return new { decision = decision == "Approve" ? "accept" : "decline" };
             case "item/permissions/requestApproval":
                 var permissions = data["permissions"] ?? throw new InvalidDataException("Missing permissions.");
@@ -168,11 +198,16 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
 
     private static readonly string Version = typeof(Protocol).Assembly.GetName().Version!.ToString();
+    private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(200);
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly StringBuilder stream = new();
+    private string streamSource = "";
+    private JsonNode? earlyCompletion;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(2);
-    private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    private static readonly JsonSerializerOptions Json = new()
+        { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private int sequence;
     private string? threadId;
     private string? turnId;
     private string? final;
 }
-

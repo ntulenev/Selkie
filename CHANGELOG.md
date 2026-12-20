@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1](https://github.com/ntulenev/Selkie/tree/v0.4.1)
+
+- Keep a visible margin below the board when task details are closed. The columns and execution log now share the same bottom spacing at normal, minimum and maximized window sizes.
+
 ## [0.4.0](https://github.com/ntulenev/Selkie/tree/v0.4.0)
 
 - Write longer descriptions and instructions in a two-column editor with independently scrolling fields.

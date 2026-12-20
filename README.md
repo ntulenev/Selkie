@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.4.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.4.1** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -18,9 +18,9 @@ The screenshots follow one sample task through the WPF app. A scripted agent sup
 | --- | --- | --- |
 | [![Welcome screen](assets/welcome.png)](assets/welcome.png) | [![Repository and default model](assets/project.png)](assets/project.png) | [![New task and priority](assets/editor.png)](assets/editor.png) |
 
-| Inspect an approval request | Review the result |
-| --- | --- |
-| [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Completed task with its execution log](assets/review.png)](assets/review.png) |
+| Inspect an approval request | Review the result | Close details and return to the board |
+| --- | --- | --- |
+| [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Completed task with its execution log](assets/review.png)](assets/review.png) | [![Full board after marking the task done](assets/lanes.png)](assets/lanes.png) |
 
 Select a task and click the diagonal arrows beside its title or above the execution log. Switch tabs to compare the instructions, result and live output. Press **Esc** or choose **Exit fullscreen** to return to the same card.
 
@@ -95,7 +95,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eight sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the nine sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path

@@ -79,19 +79,37 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _unread.RemoveWhere(id => !current.ContainsKey(id));
         foreach (var (id, alert) in current)
         {
-            if (_alerts.TryGetValue(id, out var previous) &&
-                previous.Item.Attempt == alert.Item.Attempt && previous.Item.Block == alert.Item.Block &&
-                previous.Item.Reason == alert.Item.Reason && previous.Item.Stage == alert.Item.Stage) continue;
+            if (_alerts.TryGetValue(id, out var previous) && ReferenceEquals(previous.Item, alert.Item)) continue;
             if (!_initialized && !alert.Item.AwaitingInput) continue;
             _unread.Add(id);
             if (_initialized) Attention?.Invoke(alert);
         }
         _initialized = true;
-        _alerts = current;
+        if (current != _alerts)
+        {
+            foreach (var request in Requests.ToArray())
+                if (!current.TryGetValue(request.Alert.Item.Id, out var alert) ||
+                    !ReferenceEquals(request.Alert.Item, alert.Item) || request.Alert.Project != alert.Project)
+                    Requests.Remove(request);
+            var shown = Requests.Select(r => r.Alert.Item.Id).ToHashSet();
+            foreach (var alert in current.Values.Where(a => !shown.Contains(a.Item.Id)))
+            {
+                var request = new AttentionRequest(alert, RespondInline);
+                if (alert.Item.AwaitingInput) Requests.Insert(0, request);
+                else Requests.Add(request);
+            }
+            _alerts = current;
+        }
         var links = Projects.Select(p => new ProjectLink(p, p.Id == Project?.Id,
             current.Values.Count(a => a.Project.Id == p.Id && _unread.Contains(a.Item.Id)))).ToArray();
         if (!Sidebar.SequenceEqual(links)) Sidebar = links;
     }
+
+    private void RespondInline(WorkItem prompt, Func<HumanReply> reply) => Guard(() =>
+    {
+        _board.Respond(prompt, reply());
+        Refresh();
+    });
 
     private void Guard(Action action)
     {
@@ -621,6 +639,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool ShowArchived { get; set; }
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
+    public System.Collections.ObjectModel.ObservableCollection<AttentionRequest> Requests { get; } = [];
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }
     [ObservableProperty] public partial bool Connected { get; set; }

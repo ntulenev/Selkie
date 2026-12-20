@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -8,6 +9,36 @@ namespace Selkie.Tests;
 
 public sealed class StorageTests
 {
+    [Fact]
+    public void UpgradesOnceAndRejectsFutureSchemasWithoutEditingThem()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "test.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            _ = new SqliteStore(options);
+            using var db = new SqliteConnection($"Data Source={path};Pooling=False");
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "PRAGMA user_version";
+            Assert.Equal(2L, command.ExecuteScalar());
+            command.CommandText = "DROP INDEX IX_Selkie_History; PRAGMA user_version = 1";
+            command.ExecuteNonQuery();
+            _ = new SqliteStore(options);
+            _ = new SqliteStore(options);
+            Assert.Single(folder.GetFiles("*.bak"));
+            command.CommandText = "SELECT COUNT(*) FROM pragma_index_list('Entry') WHERE name = 'IX_Selkie_History'";
+            Assert.Equal(1L, command.ExecuteScalar());
+            command.CommandText = "PRAGMA user_version = 99";
+            command.ExecuteNonQuery();
+            Assert.Throws<InvalidDataException>(() => new SqliteStore(options));
+            command.CommandText = "PRAGMA user_version";
+            Assert.Equal(99L, command.ExecuteScalar());
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public void ReopensBoardWithHistoryAndCascadesDeletion()
     {

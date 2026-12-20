@@ -46,7 +46,8 @@ internal static class IdeaPlanner
             """;
     }
 
-    internal static ImmutableArray<IdeaTask> Parse(string answer, IReadOnlyDictionary<string, Workflow> workflows)
+    internal static ImmutableArray<IdeaTask> Parse(string answer, IReadOnlyDictionary<string, Workflow> workflows,
+        Workflow? fallback)
     {
         var start = answer.IndexOf('[');
         var end = answer.LastIndexOf(']');
@@ -67,7 +68,7 @@ internal static class IdeaPlanner
             var card = new IdeaTask
             {
                 Title = Text("title"), Description = Text("description"), Criteria = Text("criteria"),
-                Instructions = Text("instructions"), Priority = priority, Workflow = workflow,
+                Instructions = Text("instructions"), Priority = priority, Workflow = workflow ?? fallback,
                 Model = Text("model"), Effort = Text("effort"), Prerequisites = string.Join(", ", numbers)
             };
             if (card.Title.Length == 0 || card.Description.Length == 0 || card.Criteria.Length == 0 ||

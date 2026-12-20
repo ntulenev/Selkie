@@ -12,6 +12,9 @@ public sealed record ExecutionPolicy
     /// </summary>
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Standards);
+        Standards.Validate();
+        DefaultWorkflow?.Validate();
         if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
             throw new ArgumentException("Enter a branch name without spaces or leave it empty.");
         if (Memory == null || Memory.Length > MAX_MEMORY)
@@ -25,6 +28,8 @@ public sealed record ExecutionPolicy
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
+    public DevelopmentStandards Standards { get; init; } = new();
+    public Workflow? DefaultWorkflow { get; init; }
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;
     public int IdleLimit { get; init; }
     public bool RequireTests { get; init; }

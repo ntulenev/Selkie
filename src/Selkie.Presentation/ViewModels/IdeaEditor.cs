@@ -235,7 +235,7 @@ public sealed partial class IdeaEditor : ObservableObject
     private void Add()
     {
         if (Rows.Count >= IdeaDraft.MAX_TASKS) { Status = "This plan already contains 50 tasks."; return; }
-        AddRow(new IdeaTask(), false);
+        AddRow(new IdeaTask { Workflow = _project.Policy.DefaultWorkflow }, false);
         HasPlan = true;
         Tab = PLAN;
     }

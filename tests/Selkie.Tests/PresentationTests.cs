@@ -11,6 +11,48 @@ namespace Selkie.Tests;
 public sealed class PresentationTests
 {
     [Fact]
+    public async Task ProjectStandardsAreReusableAndNewTasksInheritTheSavedWorkflow()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var logs = new LoggerFactory();
+            var desktop = new TestDesktop { Folder = folder.FullName };
+            File.WriteAllText(Path.Combine(folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "board.db") }));
+            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
+            screen.EditCommand.Execute("Add");
+            screen.BrowseCommand.Execute(null);
+            var editor = screen.Editor;
+            editor.PresetName = "Desktop";
+            editor.Stack = "WPF";
+            editor.Guidelines = "Use MVVM";
+            editor.Skills = "bad skill";
+            screen.SaveStandardsCommand.Execute(null);
+            Assert.Empty(editor.Presets);
+            editor.Skills = "design, design";
+            screen.SaveStandardsCommand.Execute(null);
+            editor.Workflow = editor.Workflows.First(w => w.Label == "Implement and review");
+            await screen.SaveCommand.ExecuteAsync(null);
+            Assert.False(screen.Editing, editor.Error);
+            var policy = Assert.Single(store.Projects()).Policy;
+            Assert.Equal("design", Assert.Single(policy.Standards.SkillNames()));
+            screen.EditCommand.Execute("New");
+            Assert.Equal(policy.DefaultWorkflow, screen.Editor.Workflow.Plan);
+            screen.CancelCommand.Execute(null);
+            screen.EditCommand.Execute("Add");
+            screen.UseStandardsCommand.Execute("Desktop");
+            Assert.Equal("WPF", screen.Editor.Stack);
+            Assert.Equal("Use MVVM", screen.Editor.Guidelines);
+            Assert.Null(screen.Editor.Workflow.Plan);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task ReopensIdeasPreservesEditsRemapsNumbersAndTracksNewRounds()
     {
         var folder = Directory.CreateTempSubdirectory();

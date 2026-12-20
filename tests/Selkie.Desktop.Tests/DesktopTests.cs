@@ -69,6 +69,18 @@ public sealed class DesktopTests
             window.Show();
             Render(window, "welcome");
             CheckTitleBar(window);
+            var side = Descendants(window).OfType<ProjectSidebar>().Single();
+            var handle = Descendants(window).OfType<System.Windows.Controls.Primitives.Thumb>()
+                .Single(t => Equals(t.ToolTip, "Resize projects"));
+            var width = side.Width;
+            handle.RaiseEvent(new System.Windows.Controls.Primitives.DragDeltaEventArgs(40, 0)
+                { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
+            handle.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(40, 0, false)
+                { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
+            Assert.Equal(width + 40, new WorkspaceLibrary(settings).Data.SidebarWidth);
+            Descendants(window).OfType<Button>().Single(b => Equals(b.Content, "Reset layout"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(width, side.Width);
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();

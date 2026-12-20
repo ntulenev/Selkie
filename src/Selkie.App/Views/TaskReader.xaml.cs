@@ -77,7 +77,7 @@ public partial class TaskReader : Window
     {
         if (FeedbackBox.IsKeyboardFocusWithin && DataContext is BoardViewModel board)
             ScreenshotPaste.Handle(e, board, true);
-        if (e.Key != Key.Escape) return;
+        if (e.Key is not (Key.Escape or Key.F11)) return;
         e.Handled = true;
         Close();
     }

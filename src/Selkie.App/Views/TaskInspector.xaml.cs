@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using Selkie.Presentation.ViewModels;
 
 namespace Selkie.App.Views;
 
@@ -12,6 +14,22 @@ public partial class TaskInspector : UserControl
     /// Loads the view resources and bindings.
     /// </summary>
     public TaskInspector() => InitializeComponent();
+
+    private void RememberSplit(object sender, DragCompletedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        var width = DetailColumn.ActualWidth + OutputColumn.ActualWidth;
+        if (width <= 0) return;
+        board.Workspace.DetailsShare = DetailColumn.ActualWidth / width;
+        board.SaveLayout();
+    }
+
+    internal void RestoreSplit(double share)
+    {
+        var ratio = Math.Clamp(share, MIN_SHARE, 1 - MIN_SHARE);
+        DetailColumn.Width = new GridLength(ratio, GridUnitType.Star);
+        OutputColumn.Width = new GridLength(1 - ratio, GridUnitType.Star);
+    }
 
     private void OpenConversation(object sender, RoutedEventArgs e)
     {
@@ -29,6 +47,9 @@ public partial class TaskInspector : UserControl
     private void FollowLog(object sender, TextChangedEventArgs e)
     {
         var box = (TextBox)sender;
-        if (!box.IsKeyboardFocusWithin) box.ScrollToEnd();
+        if (box.SelectionLength == 0 && box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight)
+            box.ScrollToEnd();
     }
+
+    private const double MIN_SHARE = 0.1;
 }

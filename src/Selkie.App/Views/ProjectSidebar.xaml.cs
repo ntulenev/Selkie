@@ -11,4 +11,7 @@ public partial class ProjectSidebar : UserControl
     /// Loads the view resources and bindings.
     /// </summary>
     public ProjectSidebar() => InitializeComponent();
+
+    private void ResetLayout(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.ResetLayout();
 }

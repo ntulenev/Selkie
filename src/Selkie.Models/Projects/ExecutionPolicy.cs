@@ -25,6 +25,8 @@ public sealed record ExecutionPolicy
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;
     public int IdleLimit { get; init; }
     public bool RequireTests { get; init; }
+    public bool DelegateReviews { get; init; }
+    public bool RouteModels { get; init; }
     public bool RequireSandbox { get; init; }
     public bool AutoCommit { get; init; }
     public bool FastForwardOnly { get; init; }

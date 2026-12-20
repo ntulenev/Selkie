@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.3.0](https://github.com/ntulenev/Selkie/tree/v2.3.0)
+
+- Delegate bounded read-only tasks to specialists, route models and serialize tasks sharing a planning path.
+
 ## [2.2.0](https://github.com/ntulenev/Selkie/tree/v2.2.0)
 
 - Plan up to 50 cards from Markdown and track milestones, dependencies and scheduling priority. Schema 4 adds a roadmap path.

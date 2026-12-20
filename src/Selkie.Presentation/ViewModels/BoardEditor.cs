@@ -51,6 +51,8 @@ public sealed partial class BoardEditor : ObservableObject
         AccessIndex = (int)policy.Access;
         IdleLimit = policy.IdleLimit;
         RequireTests = policy.RequireTests;
+        DelegateReviews = policy.DelegateReviews;
+        RouteModels = policy.RouteModels;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -82,6 +84,8 @@ public sealed partial class BoardEditor : ObservableObject
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
                 IdleLimit = IdleLimit,
                 RequireTests = RequireTests,
+                DelegateReviews = DelegateReviews,
+                RouteModels = RouteModels,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -171,6 +175,8 @@ public sealed partial class BoardEditor : ObservableObject
     public int AccessIndex { get; set; }
     public int IdleLimit { get; set; }
     public bool RequireTests { get; set; }
+    public bool DelegateReviews { get; set; }
+    public bool RouteModels { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.3.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.4.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.3.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.4.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -29,6 +29,28 @@ Choose **Overview** above Projects to see active work, queue counts and project 
 [![Overview showing two repositories, an active task and three requests](assets/overview.png)](assets/overview.png)
 
 Selkie opens Overview on the first launch with existing projects, then remembers the last board or Overview. With no projects it starts on the repository setup screen.
+
+### Design a visual workflow
+
+Open **Workflow designer** in the sidebar. Start with **Simple implementation** or **Parallel review**, choose **Copy**, and give the template a unique name. Drag an operation from the palette to add it. Move a node by dragging its body. Drag a teal output to another node for success, or an orange output for a failure or declined decision. Select a source and click an outgoing connection to remove it. Click the zoom percentage to fit the graph.
+
+[![Visual editor with parallel review and a bounded correction loop](assets/designer.png)](assets/designer.png)
+
+| Operation | Behavior |
+| --- | --- |
+| Start, Implement, Finish | Use exactly one of each. Implement retains the primary conversation. Finish submits the result for human review. |
+| Agent, Check | Agent performs a role. A read-only Check returns a structured verdict that determines the route. |
+| Parallel, Join | Connect two to six read-only Agent or Check nodes to the same Join. All branches receive the same prior context. Join waits for every answer and follows its failure route if any check fails. Interactive requests in parallel branches stop the attempt. |
+| Approval, Release | Approval waits for an explicit decision. Release requires a direct approval success connection and produces read-only preparation notes. |
+| Build, Test | Run the fixed .NET commands on the host. Enable the corresponding checks in trusted project settings first. Remaining project checks run before Finish. |
+
+Use **Validate** to check routes and permissions, then **Save**. Success links must be acyclic. A failure route consumes one retry at its source and one from the workflow budget. The remaining agent turns must cover the entire next successful pass. Missing routes and exhausted budgets stop the attempt.
+
+Choose **Graph** under **New task → Workflow or agent**. **View flow** on the task displays progress from the execution history. Return to the board to answer a pending approval.
+
+[![Workflow waiting for a human decision](assets/progress.png)](assets/progress.png)
+
+**Export** saves the template with the selected profile snapshots, instructions and skills. Review these fields before sharing. **Import** opens one JSON or YAML document up to 1 MiB as a draft. Review imported instructions and permissions before saving. Templates carry no task grants. Changes to shared profiles require reselecting the updated profile in an existing graph.
 
 ### Configure agents and workflows
 
@@ -214,7 +236,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the fifteen sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the seventeen sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path

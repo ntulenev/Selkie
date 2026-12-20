@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/ntulenev/Selkie/tree/v1.4.0)
+
+- Design reusable workflows on a zoomable canvas. Drag nodes and wire success and failure routes.
+- Run parallel read-only agents, combine their findings at a Join and control corrections with local and global limits.
+- Add human decisions, project-authorized .NET checks and read-only release preparation.
+- Watch individual nodes run from a task and exchange validated templates as JSON or YAML.
+
 ## [1.3.0](https://github.com/ntulenev/Selkie/tree/v1.3.0)
 
 - Configure reusable agents with their own model, reasoning effort, instructions, Codex skills and permissions. Start from six editable profiles and two workflows.

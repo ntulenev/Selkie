@@ -35,6 +35,35 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SharedMemoryBoundsHistoryAndRanksMultilingualMatchesAheadOfRecency()
+    {
+        var decisions = Enumerable.Range(0, 10).Select(i => new ArchitectureDecision
+        {
+            Title = $"Decision {i}", Reason = i == 0 ? "Курсы валют" : "Nonmatching topic",
+            Recorded = DateTimeOffset.UtcNow.AddDays(i - 10)
+        }).ToArray();
+        var memory = new ProjectMemory { ShareSummaries = true, Decisions = [.. decisions] };
+        _board.Save(_project with { Policy = _project.Policy with { Knowledge = memory } });
+        var done = Enumerable.Range(0, 10).Select(i =>
+            NewTask($"Card {i}").Place(i + 1).Start().Complete(i == 0 ? "Курсы" : $"Result {i}").Accept()).ToList();
+        done.Add(NewTask("Курсы hidden").Start().Complete("Excluded outcome").Accept().Annotate(""));
+        _store.Save(done);
+        await using var reloaded = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+        var preview = await reloaded.PreviewContextAsync(_project.Id, "КУРСЫ", default);
+        Assert.Equal(6, preview.Split("Decision ").Length - 1);
+        Assert.Equal(5, preview.Split("Card ").Length - 1);
+        Assert.Contains("Decision 0", preview);
+        Assert.Contains("Card 0", preview);
+        Assert.Contains("Card 9", preview);
+        Assert.DoesNotContain("Card 1", preview);
+        Assert.DoesNotContain("Excluded outcome", preview);
+        var recent = await reloaded.PreviewContextAsync(_project.Id, "", default);
+        Assert.DoesNotContain("Card 0", recent);
+        Assert.DoesNotContain("Decision 0", recent);
+    }
+
+    [Fact]
     public async Task SharedMemoryIsPreviewableAndReachesPlanningAndExecutionOnlyAfterSave()
     {
         var task = NewTask("Currency");

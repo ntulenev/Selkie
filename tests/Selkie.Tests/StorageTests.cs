@@ -62,6 +62,9 @@ public sealed class StorageTests
             .Complete("# Result\n~~~\ncode\n~~~\n- **Cached** rates\n> feedback\nTests passed");
         Assert.Throws<InvalidOperationException>(() => review.Annotate("early"));
         var done = review.Accept();
+        var threaded = new WorkItem(ProjectId.New(), "Quotes").Start().Attach("thread").Complete("Result").Accept();
+        Assert.Null(threaded.Annotate("First answer").Reopen().RequestChanges("Revise").SummaryOverride);
+        Assert.Equal("", threaded.Annotate("").Reopen().RequestChanges("Revise").SummaryOverride);
         Assert.Equal("Cached rates Tests passed", TaskSummary.Automatic(done));
         Assert.Throws<ArgumentException>(() => done.Annotate(new string('a', TaskSummary.MAX_LENGTH + 1)));
         Assert.Throws<ArgumentException>(() => new ArchitectureDecision { Title = "Use UTC", Reason = "" }.Validate());

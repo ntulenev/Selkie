@@ -12,6 +12,7 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLi
             new("other", "Other model", ["low", "high"], "low", false)
         ]);
 
+    public string ScreenshotFolder => Path.Combine(Folder, "screenshots");
     public WorkspaceData Data { get; } = new();
     public void Save() { }
     public string? PickRepository() => Folder;

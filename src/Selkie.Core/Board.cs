@@ -272,7 +272,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public void RequestChanges(WorkItem review, string message)
+    public void RequestChanges(WorkItem review, string message, IReadOnlyList<TaskAttachment>? files = null)
     {
         ArgumentNullException.ThrowIfNull(review);
         lock (_gate)
@@ -282,7 +282,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             if (!Ready(review)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
             if (_closing || Busy(review))
                 throw new InvalidOperationException("Wait for the running task in this project to finish.");
-            var started = review.RequestChanges(message);
+            var started = review.RequestChanges(message, files);
             BeginAttempt(started, started.FollowUp!, "Follow-up");
         }
     }

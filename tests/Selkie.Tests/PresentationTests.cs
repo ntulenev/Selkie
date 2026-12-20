@@ -64,6 +64,15 @@ public sealed class PresentationTests
             taskPicker.Model = taskPicker.Models.Single(m => m.Value == "other");
             Assert.Equal(["low", "high"], taskPicker.Efforts.Select(e => e.Value));
             Assert.Equal("low", taskPicker.Effort.Value);
+            screen.PasteScreenshot([1, 2, 3], false);
+            var image = Assert.Single(screen.Editor.Attachments);
+            Assert.True(File.Exists(image.Path));
+            screen.KeepDraftCommand.Execute(null);
+            screen.EditCommand.Execute("New");
+            Assert.Equal(image, Assert.Single(screen.Editor.Attachments));
+            screen.RemoveFileCommand.Execute(image);
+            screen.RefreshIfChanged();
+            Assert.False(File.Exists(image.Path));
             screen.Editor.Title = "Update";
             Assert.False(screen.Editor.FullAccess);
             screen.Editor.FullAccess = true;

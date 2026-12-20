@@ -62,19 +62,17 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
         if (attempt.ReadOnly) text = task.Title;
         var input = new List<object> { TextInput(text) };
-        if (includeOriginal)
+        var files = includeOriginal ? task.Attachments.AsEnumerable() : [];
+        foreach (var file in files.Concat(task.FollowUpFiles))
         {
-            foreach (var file in task.Attachments)
-            {
-                if (new FileInfo(file.Path).Length > TaskAttachment.MAX_BYTES)
-                    throw new InvalidDataException($"Attachment too large: {file.Name}");
-                var bytes = await File.ReadAllBytesAsync(file.Path, token);
-                file.Verify(bytes);
-                if (file.ImageType is { } type)
-                    input.Add(new { type = "image",
-                        url = $"data:image/{type};base64,{Convert.ToBase64String(bytes)}" });
-                else input.Add(TextInput($"Attached reference file {file.Name}:\n{Encoding.UTF8.GetString(bytes)}"));
-            }
+            if (new FileInfo(file.Path).Length > TaskAttachment.MAX_BYTES)
+                throw new InvalidDataException($"Attachment too large: {file.Name}");
+            var bytes = await File.ReadAllBytesAsync(file.Path, token);
+            file.Verify(bytes);
+            if (file.ImageType is { } type)
+                input.Add(new { type = "image",
+                    url = $"data:image/{type};base64,{Convert.ToBase64String(bytes)}" });
+            else input.Add(TextInput($"Attached reference file {file.Name}:\n{Encoding.UTF8.GetString(bytes)}"));
         }
         var turn = await CallAsync("turn/start", new
         {

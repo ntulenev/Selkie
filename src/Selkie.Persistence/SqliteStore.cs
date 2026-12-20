@@ -51,6 +51,8 @@ public sealed class SqliteStore : IBoardStore
             updates.Add("ALTER TABLE WorkItem ADD COLUMN FullAccess INTEGER NOT NULL DEFAULT 0");
         if (!workitem.Contains(nameof(WorkItem.FollowUp)))
             updates.Add("ALTER TABLE WorkItem ADD COLUMN FollowUp TEXT");
+        if (!workitem.Contains(nameof(WorkItem.FollowUpFiles)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN FollowUpFiles TEXT NOT NULL DEFAULT '[]'");
         if (!workitem.Contains(nameof(WorkItem.Attachments)))
             updates.Add("ALTER TABLE WorkItem ADD COLUMN Attachments TEXT NOT NULL DEFAULT '[]'");
         if (!workitem.Contains(nameof(WorkItem.Isolated)))

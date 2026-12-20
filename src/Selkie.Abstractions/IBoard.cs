@@ -147,7 +147,10 @@ public interface IBoard
     /// <param name="message">
     /// New instructions for this turn.
     /// </param>
-    void RequestChanges(WorkItem review, string message);
+    /// <param name="files">
+    /// Screenshots for the new request.
+    /// </param>
+    void RequestChanges(WorkItem review, string message, IReadOnlyList<TaskAttachment>? files = null);
 
     /// <summary>
     /// Controls automatic dispatch without interrupting existing work.

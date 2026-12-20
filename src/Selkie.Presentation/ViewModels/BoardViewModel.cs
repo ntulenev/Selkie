@@ -38,6 +38,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _desktop = desktop;
         Projects = board.Projects();
         Project = Projects.FirstOrDefault(p => p.Id.Value == library.Data.LastProject);
+        CollectScreenshots();
         Refresh();
     }
 
@@ -171,6 +172,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             _feedbackTask = selected?.Id;
             Feedback = "";
+            if (FeedbackFiles.Count > 0)
+            {
+                FeedbackFiles.Clear();
+                CollectScreenshots();
+            }
         }
         UpdateActivity();
         Limits = UsageViewModel.DescribeLimits(_board.Limits);
@@ -352,8 +358,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void RequestChanges() => Apply(item =>
     {
-        _board.RequestChanges(item, Feedback);
+        _board.RequestChanges(item, Feedback, FeedbackFiles);
         Feedback = "";
+        FeedbackFiles.Clear();
+        CollectScreenshots();
     });
 
     [RelayCommand]
@@ -364,6 +372,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         if (!_desktop.ConfirmDeletion(item.Title)) return;
         _board.Delete(item.Id);
+        CollectScreenshots();
         _selection = null;
     });
 
@@ -505,6 +514,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void DiscardDraft()
     {
         if (Editor.EditingTask && _library.Data.Drafts.Remove(_draftKey)) _library.Save();
+        CollectScreenshots();
     }
 
     private bool SaveDraft(bool force = false)
@@ -519,6 +529,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             _library.Data.Drafts[_draftKey] = next;
             _library.Save();
             _lastDraft = next;
+            CollectScreenshots();
             Editor.DraftStatus = "Draft saved";
             return true;
         }

@@ -6,6 +6,7 @@ using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
+using Selkie.Presentation.ViewModels;
 using Selkie.Persistence;
 using Xunit;
 
@@ -13,6 +14,28 @@ namespace Selkie.Tests;
 
 public sealed class WorktreeTests
 {
+    [Fact]
+    public void GraphPreservesBothSidesOfAMergeAndReusesTheLaneAfterJoining()
+    {
+        static GitCommit Commit(string id, params string[] parents) => new()
+        {
+            Id = id, Parents = parents, Subject = "Change " + id, Author = "Developer",
+            Authored = DateTimeOffset.UtcNow, References = ""
+        };
+        var rows = CommitGraph.Layout([Commit("D", "B", "C"), Commit("C", "A"),
+            Commit("B", "A"), Commit("A"), Commit("E")]);
+        Assert.Equal([0, 1], rows[0].Outgoing);
+        Assert.True(rows[1].Incoming);
+        Assert.Equal([0], rows[1].Through);
+        Assert.Equal([1], rows[2].Outgoing);
+        Assert.Equal([1], rows[2].Through);
+        Assert.Equal(1, rows[3].Lane);
+        Assert.Empty(rows[3].Outgoing);
+        Assert.False(rows[4].Incoming);
+        Assert.Equal(0, rows[4].Lane);
+        Assert.True(rows[1].Matches("change c"));
+    }
+
     [Fact]
     public async Task GitTimelineReadsMergeParentsTagRenameAndUntrackedFilesInPages()
     {
@@ -58,6 +81,16 @@ public sealed class WorktreeTests
             var added = Assert.Single(await git.FilesAsync(path, initial, default));
             Assert.Contains("+initial value", await git.PatchAsync(path, initial, added, default));
             await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));
+            var history = new ProjectHistory(git, new Project("Demo", path));
+            await history.RefreshCommand.ExecuteAsync(null);
+            Assert.Equal(4, history.Rows.Length);
+            history.Query = "rename";
+            Assert.Equal("Rename", history.Selected!.Commit.Subject);
+            history.Query = "first";
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            while (!history.Patch.Contains("+initial value")) await Task.Delay(20, timeout.Token);
+            Assert.Equal("before.txt", history.File!.Path);
+            history.Close();
             Assert.True(File.Exists(Path.Combine(root, "pending.txt")));
         }
         finally

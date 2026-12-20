@@ -719,6 +719,18 @@ public sealed class DesktopTests
         void CheckSpacing()
         {
             window.UpdateLayout();
+            var header = ((MainWindow)window).TitleBar;
+            var buttons = Descendants(header).OfType<Button>().Where(b => b.IsVisible).ToArray();
+            var create = Assert.Single(buttons, b => Equals(b.CommandParameter, "New"));
+            var run = ((MainWindow)window).StudioButton;
+            var stop = Assert.Single(buttons, b => Equals(b.ToolTip, "Stop running services"));
+            var top = create.TranslatePoint(new Point(), header).Y;
+            var left = run.TranslatePoint(new Point(), header).X;
+            Assert.True(top >= (window.WindowState == WindowState.Maximized ? 20 : 10));
+            Assert.True(left - create.TranslatePoint(new Point(create.ActualWidth, 0), header).X >= 10);
+            Assert.True(stop.TranslatePoint(new Point(), header).X - left - run.ActualWidth >= 8);
+            Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(), header).X,
+                0, header.ActualWidth - b.ActualWidth));
             var board = Assert.Single(Descendants(window).OfType<ItemsControl>(),
                 control => ReferenceEquals(control.ItemsSource, screen.Lanes));
             var inspector = Assert.Single(Descendants(window).OfType<TaskInspector>());

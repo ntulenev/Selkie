@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review changes and browse the project’s Git history from the same board.
 
-**Stable · v3.8.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.9.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.8.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.9.0`.
 
 Before opening a workspace in 3.4, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 6 on first use.
 
@@ -141,6 +141,10 @@ In **Run → Templates**, choose a .NET 10 API, console utility or static web ap
 ### Browser acceptance checks
 
 Load a trusted local page in **Preview**. In **Checks**, enter one operation per line, for example `exists main`, `fill #name|Selkie`, `click #go` and `text Welcome`. Save a scenario per project. Review every step before running against disposable test data. These steps can change the application. The run stops at the first failure and captures the final page. **Review with AI** prepares a draft containing results and a screenshot. **Draft scenario with AI** prepares a request for a test plan that you can review and paste here.
+
+### Prototype delivery
+
+Use **Run → Delivery** after building into a dedicated folder such as `dist` or `publish`. Scan the files, review their contents and remove secrets. Common private file extensions and dotfiles block export. Links are skipped. The list is checked again on export. **Generate notes** uses the project stack and recent completed task titles. Edit the Markdown and add run steps. Pick a stable version and destination. Each new version creates a folder with a ZIP, README and SHA-256 digests. Nothing is uploaded or tagged.
 
 ### Developer workspace
 

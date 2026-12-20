@@ -36,6 +36,7 @@ public partial class StudioWindow : Window
         ListKits();
         Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id.Value, "exists body");
         Closed += (_, _) => _check?.Cancel();
+        Closed += (_, _) => _package?.Cancel();
         _timer.Tick += (_, _) => RefreshRun();
         Loaded += (_, _) => _timer.Start();
         Closed += (_, _) =>

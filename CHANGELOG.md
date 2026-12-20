@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.9.0](https://github.com/ntulenev/Selkie/tree/v3.9.0)
+
+- Export a reviewed build folder as a local versioned ZIP with release notes and checksums.
+
 ## [3.8.0](https://github.com/ntulenev/Selkie/tree/v3.8.0)
 
 - Run bounded WebView2 acceptance scenarios, capture evidence and prepare an AI review.

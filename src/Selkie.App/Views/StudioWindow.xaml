@@ -130,6 +130,42 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
+            <TabItem Header="Templates" x:Name="TemplatesTab">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <ScrollViewer Padding="0,0,14,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <ComboBox x:Name="Kits" SelectionChanged="LoadKit"/>
+                            <TextBlock Text="Template name" Margin="0,12,0,4"/>
+                            <TextBox x:Name="KitName"/>
+                            <TextBlock Text="Technology stack" Margin="0,12,0,4"/>
+                            <TextBox x:Name="KitStack"/>
+                            <TextBlock Text="Architecture" Margin="0,12,0,4"/>
+                            <TextBox x:Name="KitArchitecture" AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Text="Conventions" Margin="0,12,0,4"/>
+                            <TextBox x:Name="KitRules" AcceptsReturn="True" TextWrapping="Wrap" Height="100" VerticalScrollBarVisibility="Auto"/>
+                            <WrapPanel Margin="0,14,0,0">
+                                <Button Content="Save template" Click="StoreKit"/>
+                                <Button Content="Remove saved" Click="DeleteKit" Margin="6,0"/>
+                            </WrapPanel>
+                            <Button Content="Review in Project memory" Click="UseGuidance" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Create a starter in a new subfolder" FontWeight="SemiBold" FontSize="18"/>
+                        <TextBlock DockPanel.Dock="Top" Text="New folder name" Margin="0,12,0,4"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="KitFolder" Text="Prototype"/>
+                        <TextBlock DockPanel.Dock="Top" Text="File name" Margin="0,12,0,4"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="KitFile"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Run command" Margin="0,12,0,4"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="KitCommand"/>
+                        <Button DockPanel.Dock="Bottom" Content="Create files and prepare run" HorizontalAlignment="Right"
+                                Click="CreateStarter" Margin="0,12,0,0" Style="{StaticResource Primary}"/>
+                        <TextBox x:Name="KitSource" FontFamily="Consolas" Margin="0,12,0,0" AcceptsReturn="True" AcceptsTab="True"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
     </DockPanel>
     </Border>

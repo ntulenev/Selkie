@@ -55,3 +55,76 @@ internal class MisplacedConfiguration
     }
     Write-Output "$project passed"
 }
+
+# These examples must compile or fail for the intended symbol, regardless of spelling or aliases.
+$delegated = @'
+using Microsoft.Extensions.Logging;
+
+/// <summary>
+/// Forwards its logger to a checked constructor.
+/// </summary>
+internal sealed class Delegated
+{
+    internal Delegated(ILogger logger) : this(saved: logger, started: true) { }
+    private Delegated(ILogger saved, bool started)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+    }
+}
+'@
+$unchecked = @'
+using Microsoft.Extensions.Logging;
+
+/// <summary>
+/// Incorrectly forwards the logger as an unchecked object.
+/// </summary>
+internal sealed class Unchecked
+{
+    internal Unchecked(ILogger logger) : this(logger, true) { }
+    private Unchecked(object saved, bool started) { _saved = saved; }
+
+    private readonly object _saved;
+}
+'@
+$fakeRegistration = @'
+/// <summary>
+/// Has a familiar name but does not register services.
+/// </summary>
+internal static class ServiceCollectionExtensions
+{
+    internal static string? Read() => Environment.GetEnvironmentVariable("EXAMPLE");
+}
+'@
+$directIo = @'
+using Disk = System.IO.File;
+
+/// <summary>
+/// Attempts to read the disk without an adapter.
+/// </summary>
+internal static class DirectRead
+{
+    internal static string Read(string path) => Disk.ReadAllText(path);
+}
+'@
+foreach ($probe in @(
+    @{ Project = 'Core'; Source = $delegated; Rule = '' }
+    @{ Project = 'Core'; Source = $unchecked; Rule = 'SEL003' }
+    @{ Project = 'Core'; Source = $fakeRegistration; Rule = 'SEL004' }
+    @{ Project = 'Presentation'; Source = $directIo; Rule = 'SEL007' }
+)) {
+    $project = "Selkie.$($probe.Project)"
+    $directory = Join-Path $root "src/$project"
+    $path = Join-Path $directory "Probe_$([guid]::NewGuid().ToString('N')).cs"
+    try {
+        Set-Content -LiteralPath $path -Value $probe.Source
+        $file = Join-Path $directory "$project.csproj"
+        if ($MSBuild) { $result = & $MSBuild $file -m:1 -v:q -nologo 2>&1 }
+        else { $result = dotnet build $file --no-restore -m:1 -v:q 2>&1 }
+        if ($probe.Rule) {
+            if ($LASTEXITCODE -eq 0 -or !($result -match "error $($probe.Rule)")) {
+                throw "Expected $($probe.Rule). $result"
+            }
+        } elseif ($LASTEXITCODE) { throw "Valid logger delegation failed. $result" }
+    } finally { Remove-Item -LiteralPath $path }
+}
+Write-Output 'Logger delegation, configuration and presentation probes passed'

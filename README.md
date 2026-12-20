@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.8.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.9.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.8.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.9.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -200,6 +200,12 @@ For trusted projects, choose one or two automatic fixes after a failed build or 
 Save durable architecture notes and working conventions in **Project settings → Project memory**. Keep secrets out of the 4,000-character notes. **Include relevant tracked paths** adds an on-demand index of up to 48 matching source and solution paths. This optional index uses Git names only, excludes hidden directories and limits the path list to about 3,800 characters. No source contents are copied by the indexer.
 
 Choose a card and open **Project tools → Project context preview** to see the saved notes and ranked paths. Planning uses the project root and execution uses the actual task checkout. Notes and names are sent to Codex when enabled. The preview does not require a model turn.
+
+### Local delivery
+
+Project settings can restrict the merge and release branch and require fast-forward merges. Optional **Auto-commit tracked source edits** requires isolated worktrees, build and test. It applies only to first attempts in new worktrees with an unchanged branch tip, and only if all changes are modifications of tracked text source files of supported types. New files, deletions and mixed changes require manual review. Local Git hooks may run. Review the diff before merging.
+
+Pause scheduling, finish reviews and choose **Project tools → Local release**. Select Patch, Minor or Major and preview the next stable version from the highest reachable canonical `vX.Y.Z` tag. The preview includes first-parent commit summaries. Confirming creates an annotated local tag at the reviewed revision. Selkie checks the branch, clean checkout and preview again. This operation does not edit version files, push or publish binaries.
 
 ## Run from source
 

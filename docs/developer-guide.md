@@ -1,5 +1,7 @@
 # Build an ASP.NET Core currency tool with Selkie
 
+Try [New idea in 3.1](#9-plan-a-prototype-with-new-idea-in-31) to turn a conversation into the next batch of tasks.
+
 The original four-card run and its screenshots use Selkie 1.5.0. The [3.0 automation exercise](#8-run-a-supervised-release-in-30) extends the example. The [2.0 follow-up](#7-use-the-local-delivery-controls-in-20) covers project tools and local delivery. The tutorial does not require an external issue tracker or CI service.
 
 Start with an empty Git repository and finish with a working MCP tool. You will run four dependent tasks, review each change and check the result against the [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). The tool answers “How many GBP is one USD worth?” from the last successful refresh. Reference rates are for information. The publication date can precede today's date, especially at weekends.
@@ -15,7 +17,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v3.0.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v3.1.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -256,3 +258,21 @@ Keep changes local. Do not commit, tag, push or edit credentials.
 8. To rehearse automatic delivery, stay on the disposable `lab/rates` branch. Set that exact target, require fast-forward, enable automatic commits and automatic merge, and turn off the review hold and independent advisory review. Use these settings only when you trust the repository and accept automatic changes. Optional new-file handling is separate. Start the scheduler. Human questions, failed checks and policy exceptions still need attention.
 9. An eligible change must fit the [local delivery rules](../README.md#local-delivery). A change in a separate `tests/` folder should stop in Review. Examine the patch and merge manually. Do not move tests to bypass review. When a project check fails after merging, the project pauses. Inspect the logged revision, restore or revert as appropriate, and verify again before accepting or restarting the queue.
 10. After both cards reach Done, repeat the live MCP query. Open **Project tools → Usage and delivery trends**. Pause scheduling, inspect the release notes and confirm a local minor tag only when ready. The [project exporter](../build/Export-Project.ps1) can package an individual trusted .NET project from that tag. Publishing remains a separate decision.
+
+## 9. Plan a prototype with New idea in 3.1
+
+Open the currency server project from section 5. Press **Ctrl+I** and give the idea a short title such as **Explain a stale rate**. Send this message.
+
+> A client calling our MCP tool needs to know when cached rates are stale. I want a small change that keeps existing clients working. Inspect our current response and ask me about the failure cases before proposing work.
+
+The architect runs read-only. Decide whether to use the date of the ECB quote or the last successful refresh. They can differ over a weekend. An example follow-up is below.
+
+> Use the time of the last successful refresh. After 36 hours, keep returning the last good rate and report that it is stale. Use TimeProvider so we can test the boundary without waiting. Keep the existing fields and avoid new infrastructure.
+
+Select **Generate implementation plan**. Look for a testable cache change followed by the MCP response change. Ask for revisions with **Continue discussion** or edit the rows directly. Set the second row's prerequisite to `1`. Include checks for a failed refresh, the exact 36-hour boundary and a server with no cached data.
+
+![Example proposal in the scripted Northwind project](../assets/idea-plan.png)
+
+Choose **Create tasks** for a manual first run. Verify the cards in **Linked tasks**, open the first one and review its instructions. Start it manually and run the checks from section 5 before accepting the changes. Reopen the idea to follow progress and plan another iteration. When you want automatic starts, **Create tasks and start** enables scheduling for all eligible projects.
+
+The image above illustrates the same controls with the scripted Northwind sample. Your Codex session will generate its own proposal.

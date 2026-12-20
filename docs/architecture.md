@@ -44,7 +44,7 @@ The public C# contracts changed in 0.2.0. Project and task keys now use separate
 
 Version 0.5 adds the nullable FollowUp field and the QueuePaused and WaitForReview project flags. The default for both flags is false.
 
-Later schema upgrades add file references, prerequisite IDs, isolation and base revision metadata, plus verification settings. The startup path creates a SQLite backup before applying missing columns in one transaction. Drafts, templates, archives and desktop preferences use a separate local JSON file.
+Later schema upgrades add file references, prerequisite IDs, isolation and base revision metadata, plus verification settings. The startup path creates a SQLite backup before applying missing columns in one transaction. Task editor drafts, templates, archives and desktop preferences use a separate local JSON file.
 
 Plans run in a separate read-only thread. Accepting a proposal validates the entire graph and inserts the tasks together. Both manual and automatic starts require accepted prerequisites. The original workspace decision survives retries. Isolated work uses a linked checkout whose top level, branch and common Git directory must match. Review writes recheck the selected snapshot, source commit, destination revision and displayed diff.
 
@@ -56,7 +56,13 @@ The host resolves the SQLite-backed board off the dispatcher. The presentation l
 
 History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
 
-SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3) and roadmap paths (4). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3), roadmap paths (4) and project ideas (5). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+
+## Project ideas
+
+Each project owns its own discussions. SQLite stores the title, architect profile, local transcript, thread identifier, draft input, file references, editable proposal and linked task IDs. A revision check rejects stale writes. The Codex thread itself stays with Codex.
+
+The board sends discussion and planning turns through a read-only analysis session. It supplies project instructions, context, the current proposal and linked task state. Workflow names resolve against local choices. Approval validates prerequisites and commits the new cards, any project pause change and the consumed proposal together. Only after that commit can the scheduler dispatch work.
 
 The diagnostic journal records startup, shutdown, warnings and exception metadata. Application-domain, dispatcher and unobserved task events share the local journal. No crash upload service is configured.
 
@@ -80,4 +86,4 @@ Checkpoint records share the task history transaction model. Only matching isola
 
 Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
 
-The optional Node bridge reads schema 4 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.
+The optional Node bridge reads schemas 4 and 5 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.

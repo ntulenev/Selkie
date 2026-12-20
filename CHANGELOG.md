@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/ntulenev/Selkie/tree/v3.1.0)
+
+- Discuss ideas with a read-only architect and turn approved plans into linked tasks.
+- Save conversations, attachments and editable drafts per project. Reopen an idea to track progress and add more work.
+- Review priorities, dependencies, acceptance criteria, workflows and model choices before creating cards. Choose whether to start scheduling.
+- Upgrade SQLite to schema 5 with a pre-migration backup and retain bridge support for schema 4.
+
 ## [3.0.0](https://github.com/ntulenev/Selkie/tree/v3.0.0)
 
 - Chain specification planning, bounded implementation, verified local delivery and release review. Read the updated walkthrough before enabling automatic merges.

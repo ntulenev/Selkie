@@ -79,11 +79,29 @@ public sealed class WorktreeTests
                 board.GitAsync(next, GitAction.Merge, committed, timeout.Token));
             Assert.Equal("unrelated", File.ReadAllText(dirty));
             File.Delete(dirty);
+            var dependent = new WorkItem(project.Id, "After one").WithDependencies([next.Id.Value]);
+            board.Schedule(false);
+            board.Save(dependent);
+            board.Accept(next.Id);
+            board.Start(dependent.Id);
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var held = board.Tasks(project.Id).Single(t => t.Id == dependent.Id);
+            Assert.Equal(Block.Technical, held.Block);
+            Assert.Contains("Merge prerequisite", held.Reason);
+            Assert.False(Directory.Exists(GitWorkspace.Location(project, held)));
+            board.Reopen(next.Id);
+            next = board.Tasks(project.Id).Single(t => t.Id == next.Id);
             await board.GitAsync(next, GitAction.Push, committed, timeout.Token);
             Git(remote, "rev-parse", "--verify", next.Branch);
             await board.GitAsync(next, GitAction.Merge, committed, timeout.Token);
             Assert.Equal(next.Title, File.ReadAllText(Path.Combine(root, "base.txt")));
             Assert.Equal("added", File.ReadAllText(Path.Combine(root, "added.txt")));
+            board.Accept(next.Id);
+            board.Start(dependent.Id);
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var resumed = board.Tasks(project.Id).Single(t => t.Id == dependent.Id);
+            Assert.Equal(Stage.Review, resumed.Stage);
+            Assert.Equal("added", File.ReadAllText(Path.Combine(resumed.Result!, "added.txt")));
         }
         finally
         {

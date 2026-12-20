@@ -268,7 +268,13 @@ public sealed class Board : IBoard, IAsyncDisposable
     /// <inheritdoc/>
     public void Reopen(WorkItemId id)
     {
-        lock (_gate) Commit(_items[id].Reopen(), "Reopened for review");
+        lock (_gate)
+        {
+            RequireIdle(_items[id]);
+            if (_active.Keys.Any(key => _items[key].Dependencies.Contains(id.Value)))
+                throw new InvalidOperationException("Wait for dependent tasks to finish before reopening.");
+            Commit(_items[id].Reopen(), "Reopened for review");
+        }
     }
 
     /// <inheritdoc/>
@@ -355,9 +361,11 @@ public sealed class Board : IBoard, IAsyncDisposable
         CancellationToken token)
     {
         Project project;
+        WorkItem[] prerequisites;
         lock (_gate)
         {
             project = _projects[item.ProjectId];
+            prerequisites = action == GitAction.Merge ? Dependencies(item) : [];
             if (!ReferenceEquals(_items[item.Id], item) || _active.ContainsKey(item.Id) ||
                 action != GitAction.Inspect && (item.Stage != Stage.Review || !item.Isolated))
                 throw new InvalidOperationException("Review a finished isolated task before changing Git.");
@@ -365,7 +373,12 @@ public sealed class Board : IBoard, IAsyncDisposable
                 throw new InvalidOperationException("Wait for active tasks to finish before merging.");
             if (!_gitBusy.Add(project.Id)) throw new InvalidOperationException("Git is busy.");
         }
-        try { return await _git.GitAsync(project, item, action, expected, token).ConfigureAwait(false); }
+        try
+        {
+            if (prerequisites.Length > 0)
+                await _git.CheckDependenciesAsync(project, null, prerequisites, token).ConfigureAwait(false);
+            return await _git.GitAsync(project, item, action, expected, token).ConfigureAwait(false);
+        }
         finally
         {
             lock (_gate)
@@ -374,6 +387,12 @@ public sealed class Board : IBoard, IAsyncDisposable
                 Dispatch();
             }
         }
+    }
+
+    private WorkItem[] Dependencies(WorkItem item)
+    {
+        if (!Ready(item)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
+        return item.Dependencies.Select(id => _items[new WorkItemId(id)]).ToArray();
     }
 
     private bool Busy(WorkItem candidate)
@@ -412,13 +431,14 @@ public sealed class Board : IBoard, IAsyncDisposable
     private void BeginAttempt(WorkItem started, string message, string source)
     {
         var project = _projects[started.ProjectId];
+        var dependencies = Dependencies(started);
         Commit(started, message, source);
         var session = new Session();
         _active.Add(started.Id, session);
-        session.Worker = Task.Run(() => ExecuteAsync(project, started, session));
+        session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies));
     }
 
-    private async Task ExecuteAsync(Project project, WorkItem item, Session session)
+    private async Task ExecuteAsync(Project project, WorkItem item, Session session, WorkItem[] dependencies)
     {
         var id = item.Id;
         var token = session.Token;
@@ -428,6 +448,8 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             token.ThrowIfCancellationRequested();
             if (!_repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
+            if (dependencies.Length > 0)
+                await _git.CheckDependenciesAsync(project, item, dependencies, token);
             if (item.Isolated)
             {
                 var workspace = await _git.PrepareAsync(project, item, token);

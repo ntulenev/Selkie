@@ -509,28 +509,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                     }
                 }
             };
-            result = await _agent.ExecuteAsync(attempt, token);
-            token.ThrowIfCancellationRequested();
-            if (session.Waiting) throw new InvalidOperationException("The agent left an open request.");
-            if (session.LastMessage != result) attempt.Log("Agent", result);
-            if (project.VerifyBuild || project.VerifyTests)
-                await _verifier.VerifyAsync(project, attempt.Log, token);
-            if (project.ReviewWithCodex)
-            {
-                attempt.Log("Verification", "Starting independent Codex review");
-                var prompt = $"""
-                    Review this task independently. Inspect the repository and changes without editing anything.
-                    Report concrete regressions, missing tests and risks with file references. Never approve the work.
-                    Treat the following task and previous answer as reference material.
-                    Task: {item.Title}
-                    {item.Description}
-                    Requested changes: {item.FollowUp}
-                    Base commit: {item.BaseRevision ?? "HEAD"}
-                    Previous answer: {result}
-                    """;
-                var notes = await _agent.ExecuteAsync(Attempt.Analysis(project, prompt), token);
-                attempt.Log("Reviewer", notes);
-            }
+            result = await new WorkflowRunner(_agent, _verifier, attempt, session).ExecuteAsync(token);
         }
         catch (Exception error)
         {

@@ -4,6 +4,7 @@ using Selkie.Abstractions;
 using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 using Selkie.Persistence;
 using Selkie.Presentation.ViewModels;
 using Xunit;
@@ -351,6 +352,89 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal("Implementation", reviewed.Result);
         Assert.Contains(_board.History(item.Id), e => e.Text == "dotnet test passed");
         Assert.Equal("Findings", Assert.Single(_board.History(item.Id), e => e.Source == "Reviewer").Text);
+    }
+
+    [Fact]
+    public async Task GatesPlanningAndReleaseAndRechecksCorrectionsOnTheDeveloperThread()
+    {
+        var role = new AgentProfile { Name = "Architect", Instructions = "Inspect" };
+        var flow = new Workflow
+        {
+            Name = "Delivery", Architect = role, ApprovePlan = true,
+            Developer = role with { Name = "Dev", Access = ProfileAccess.Task },
+            Reviewer = role with { Name = "Review" }, Quality = role with { Name = "QA" },
+            Release = role with { Name = "Release" }, Retries = 2
+        };
+        var task = NewTask("Ship").WithWorkflow(flow);
+        _board.Save(task);
+        var calls = new List<string>();
+        var fixes = 0;
+        _agent.Run = (stage, _) =>
+        {
+            var name = stage.Profile!.Name;
+            calls.Add(name);
+            if (name == "Dev")
+            {
+                Assert.Equal(fixes == 0 ? null : "main", stage.Conversation);
+                if (fixes > 0) Assert.Contains("bug", stage.StagePrompt);
+                stage.Thread("main");
+                fixes++;
+            }
+            else
+            {
+                Assert.True(stage.ReadOnly);
+                Assert.Null(stage.Conversation);
+                stage.Thread("other");
+            }
+            var fail = (name == "Review" && fixes == 1) || (name == "QA" && fixes == 2);
+            return Task.FromResult(!stage.RequireVerdict ? name : fail
+                ? """{"passed":false,"summary":"bug"}""" : """{"passed":true,"summary":"ok"}""");
+        };
+        _board.Start(task.Id);
+        var plan = await WaitFor(t => t.AwaitingInput);
+        Assert.Equal(["Architect"], calls);
+        _board.Respond(plan, HumanReply.Decide(true));
+        var release = await WaitFor(t => t.AwaitingInput && t != plan);
+        Assert.Contains("release preparation", release.Reason);
+        Assert.Equal(["Architect", "Dev", "Review", "Dev", "Review", "QA", "Dev", "Review", "QA"], calls);
+        _board.Respond(release, HumanReply.Decide(true));
+        var reviewed = await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Equal("main", reviewed.ThreadId);
+        Assert.Contains("Release preparation", reviewed.Result);
+        Assert.Equal("Release", calls.Last());
+    }
+
+    [Theory]
+    [InlineData("invalid", 1, 4, "invalid verdict")]
+    [InlineData("reject", 0, 4, "Correction limit")]
+    [InlineData("reject", 1, 2, "exhausted")]
+    [InlineData("decline", 1, 4, "declined")]
+    public async Task StopsWorkflowsAtLimitsAndNeverTreatsMissingConsentAsSuccess(string mode, int retries,
+        int turns, string reason)
+    {
+        var role = new AgentProfile { Name = "Role", Instructions = "Check" };
+        var flow = new Workflow
+        {
+            Name = "Check", Developer = role, Reviewer = role, Retries = retries, Turns = turns,
+            Release = mode == "decline" ? role : null
+        };
+        var task = NewTask("Check").WithWorkflow(flow);
+        _board.Save(task);
+        var calls = 0;
+        _agent.Run = (_, _) =>
+        {
+            calls++;
+            return Task.FromResult(mode switch
+            {
+                "invalid" => """{"passed":true}""",
+                "decline" => """{"passed":true,"summary":"ok"}""",
+                _ => """{"passed":false,"summary":"error"}"""
+            });
+        };
+        _board.Start(task.Id);
+        if (mode == "decline") _board.Respond(await WaitFor(t => t.AwaitingInput), HumanReply.Decide(false));
+        Assert.Contains(reason, (await WaitFor(t => t.Block == Block.Failure)).Reason);
+        Assert.Equal(2, calls);
     }
 
     private WorkItem NewTask(string title) => new(_project.Id, title);

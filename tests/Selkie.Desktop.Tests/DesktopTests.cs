@@ -215,6 +215,17 @@ public sealed class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            Assert.NotNull(window.Icon);
+            using var trayIcon = DesktopTray.LoadIcon();
+            Assert.True(trayIcon.Width >= 16);
+            var appIcon = Application.GetResourceStream(
+                new Uri("/Selkie.App;component/Assets/selkie.ico", UriKind.Relative));
+            using (var stream = appIcon.Stream)
+            {
+                var decoder = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                Assert.Equal(new[] { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 },
+                    decoder.Frames.Select(f => f.PixelWidth));
+            }
             var version = typeof(MainWindow).Assembly.GetName().Version!;
             Assert.Equal($"v{version.Major}.{version.Minor}.{version.Build}", window.VersionLabel.Text);
             Render(window, "welcome");
@@ -536,7 +547,13 @@ public sealed class DesktopTests
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);
             studio.DeliveryTab.IsSelected = true;
-            studio.Notes.Text = "Northwind API\n\n## Run\n\nExtract the ZIP and launch Northwind.Api.exe.";
+            var dist = directory.CreateSubdirectory("dist");
+            File.WriteAllText(Path.Combine(dist.FullName, "index.html"), "<main>Northwind</main>");
+            studio.UpdateLayout();
+            Descendants(studio).OfType<Button>().Single(b => Equals(b.Content, "Scan files"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(() => studio.Manifest.Text.Contains("index.html"));
+            studio.Notes.Text = "Northwind status page\n\n## Run\n\nExtract the ZIP and open index.html in your browser.";
             Render(studio, "delivery");
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);

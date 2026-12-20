@@ -115,6 +115,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <DockPanel Margin="0,0,14,0">
+                        <TextBlock DockPanel.Dock="Bottom" x:Name="FileCount" Foreground="{DynamicResource Muted}" Margin="0,6"/>
                         <Button Content="Refresh files" DockPanel.Dock="Bottom" Click="RefreshFiles" Margin="0,10,0,0"/>
                         <TextBox DockPanel.Dock="Top" x:Name="FilterPath" TextChanged="FilterFiles" ToolTip="Filter by relative path" Margin="0,0,0,10"/>
                         <TreeView x:Name="Files" Background="{DynamicResource Sidebar}" Foreground="{DynamicResource Ink}"

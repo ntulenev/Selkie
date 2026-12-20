@@ -24,10 +24,16 @@ public sealed class RunProfileTests
             session.Observe([project], [reviewed]);
             Assert.Empty(session.Services);
             session.Arm(root.FullName, profile, true);
+            var history = new WorkItem(project.Id, "Older").Start().Complete("historical").Accept();
+            await Task.Delay(20);
+            session.Arm(root.FullName, profile, true);
+            session.Observe([project], [history, reviewed]);
+            Assert.Empty(session.Services);
             session.Observe([project], [reviewed.Accept()]);
             session.Observe([project], [reviewed]);
             Assert.Empty(session.Services);
             var next = new WorkItem(project.Id, "Two").Start();
+            await Task.Delay(20);
             session.Observe([project], [reviewed, next]);
             session.Observe([project], [reviewed, next.Complete("OK")]);
             var service = Assert.Single(session.Services);

@@ -289,3 +289,28 @@ Open the currency project and press **Ctrl+Shift+M**. In **Overview**, describe 
 4. Save the draft, open **New idea** and discuss adding freshness information. When you change a design, retire the old decision before recording its replacement.
 
 See the [project memory screenshots](../README.md#project-memory-and-context). These images use the Northwind sample.
+
+## 11. Run, check and package a prototype
+
+Suppose you want a small status page for the currency service before connecting it to live data. Use a disposable checkout or **New repository**. This exercise uses the static web template, Python 3 available as `python`, and the WebView2 Runtime. It works without a Codex turn until you submit feedback.
+
+1. Press **F5** and choose **Templates → Static web app**. Set the folder to `RateStatus`. Change the heading to `Currency rates` and the paragraph to `Waiting for first refresh`. Choose **Create files and prepare run**. Inspect the new folder in **Explorer**. Use **Refresh files** if the tree was already open.
+2. In **Run**, check the folder and command. Use a free port, for example 8000, and set the matching URL to `http://127.0.0.1:8000/`. Keep the server bound to the loopback interface. Save the profile for next time.
+3. In **Checks**, replace the scenario with the steps below and choose **Save scenario**.
+
+   ```text
+   exists main
+   text Currency rates
+   text Waiting for first refresh
+   ```
+
+4. Return to **Run** and select **Run + check**. Review the prompt. After the page loads, expect three passes. Replace the last check with `text Updated today` and use **Run checks**. The static page should fail this check. **Review with AI** puts the results and screenshot in **Feedback**.
+5. Mark the status area with a rectangle. Ask for the change below, review the screenshot and choose **New task**. Selkie opens the editor. Set permissions, checks and workflow before saving. To give feedback on a reviewed card, select that card before opening the workspace and choose **Request changes**. Only send the draft once the contents look right.
+
+   > Show the time of the last successful rate refresh. Keep the waiting state until the first success. Never show a fresh timestamp after an outage. Include a deterministic fixture for each state.
+
+6. Stop the service and run the changed checkout. For isolated work, select the task checkout before launch. Replace the demonstration failure with the actual expected timestamp from your fixture. Run the checks again and inspect desktop and mobile layouts in **Preview**.
+7. For the one-file static prototype, scan `RateStatus` in **Delivery**. For a compiled .NET service, publish to a dedicated folder first, for example with `dotnet publish path/to/App.csproj -c Release -o publish`, then scan `publish`. Review settings files and remove credentials, logs and local data.
+8. Generate and edit the notes. Specify prerequisites and the exact launch command. Choose a stable version, then create the local release outside the build folder. Verify both files against `SHA256SUMS.txt` and test the extracted ZIP before handing it to someone else.
+
+The [workspace screenshots](../README.md#run-and-preview) show a separate Northwind sample. These checks cover browser behavior. Keep backend tests and Git review enabled for the actual rates service.

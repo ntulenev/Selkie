@@ -23,7 +23,7 @@ public partial class StudioWindow
             _manifest = files;
             _reviewedSource = source;
             Manifest.Text = string.Join(Environment.NewLine, files);
-            Notice.Text = $"{files.Length} files · Check configuration and remove secrets before packaging.";
+            Notice.Text = "Check the selected files for secrets before packaging.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
     }

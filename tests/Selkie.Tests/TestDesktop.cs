@@ -13,7 +13,9 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLi
             new("other", "Other model", ["low", "high"], "low", false)
         ]);
 
-    public string ScreenshotFolder => Path.Combine(Folder, "screenshots");
+    public IAttachmentStore Attachments => new Persistence.AttachmentStore(
+        Microsoft.Extensions.Options.Options.Create(new Persistence.StorageOptions
+            { FilePath = Path.Combine(Folder, "board.db") }));
     public WorkspaceData Data { get; } = new();
     public void Save() { }
     public string? PickRepository() => Folder;

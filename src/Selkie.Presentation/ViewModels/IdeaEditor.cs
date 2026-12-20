@@ -90,6 +90,15 @@ public sealed partial class IdeaEditor : ObservableObject
 
     private async Task PersistAsync()
     {
+        await SaveSnapshotAsync();
+        if (_pendingImages.Count == 0) return;
+        foreach (var (id, digest) in _pendingImages) _library.Data.Screenshots[id] = digest;
+        _library.Save();
+        _pendingImages.Clear();
+    }
+
+    private async Task SaveSnapshotAsync()
+    {
         if (_idea.Revision == 0 && string.IsNullOrWhiteSpace(Input) && Files.Count == 0 && Rows.Count == 0 &&
             string.IsNullOrWhiteSpace(Title)) return;
         var title = Title.Trim();
@@ -304,9 +313,9 @@ public sealed partial class IdeaEditor : ObservableObject
             foreach (var path in _desktop.PickFiles())
             {
                 if (Files.Any(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
-                if (Files.Count >= TaskAttachment.MAX_COUNT || new FileInfo(path).Length > TaskAttachment.MAX_BYTES)
-                    throw new ArgumentException("Attach up to five files of at most 4 MiB each.");
-                Files.Add(TaskAttachment.Create(path, File.ReadAllBytes(path)));
+                if (Files.Count >= TaskAttachment.MAX_COUNT)
+                    throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
+                Files.Add(_library.Attachments.Read(path));
             }
         }
         catch (Exception error) { Status = error.Message; }
@@ -322,11 +331,9 @@ public sealed partial class IdeaEditor : ObservableObject
     {
         if (Busy) return;
         if (Files.Count >= TaskAttachment.MAX_COUNT) throw new ArgumentException("Attach up to five files.");
-        var folder = Directory.CreateDirectory(_library.ScreenshotFolder);
-        if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Invalid screenshot folder.");
-        var path = Path.Combine(folder.FullName, $"Screenshot-{Guid.NewGuid():N}.png");
-        var file = TaskAttachment.Create(path, png);
-        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) stream.Write(png);
+        var id = Guid.NewGuid();
+        var file = _library.Attachments.Create(id, png);
+        _pendingImages.Add(id, file.Digest);
         Files.Add(file);
     }
 
@@ -374,6 +381,7 @@ public sealed partial class IdeaEditor : ObservableObject
     private readonly IBoard _board;
     private readonly IBoardWorker _worker;
     private readonly IDesktopActions _desktop;
+    private readonly Dictionary<Guid, string> _pendingImages = [];
     private readonly IWorkspaceLibrary _library;
     private readonly IModelCatalog _catalog;
     private IReadOnlyList<AgentModel> _models;

@@ -27,11 +27,7 @@ public sealed partial class BoardViewModel
         if (files.Count >= TaskAttachment.MAX_COUNT)
             throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
         var id = Guid.NewGuid();
-        var file = TaskAttachment.Create(ScreenshotPath(id), png);
-        var folder = Directory.CreateDirectory(_library.ScreenshotFolder);
-        if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("The screenshot folder cannot be a link.");
-        using (var stream = new FileStream(file.Path, FileMode.CreateNew, FileAccess.Write)) stream.Write(png);
+        var file = _library.Attachments.Create(id, png);
         _library.Data.Screenshots.Add(id, file.Digest);
         files.Add(file);
         if (feedback) _library.Save();
@@ -45,39 +41,23 @@ public sealed partial class BoardViewModel
         CollectScreenshots();
     }
 
-    private string ScreenshotPath(Guid id) => Path.Combine(_library.ScreenshotFolder, $"Screenshot-{id:N}.png");
-
     private void CollectScreenshots()
     {
-        if (_library.Data.Screenshots.Count == 0) return;
-        try
+        var registered = _library.Data.Screenshots;
+        if (registered.Count == 0) return;
+        var keep = AttachmentReferences.Paths(_library.Data, _board.Snapshot(), []);
+        keep.UnionWith(FeedbackFiles.Select(file => file.Path));
+        var pending = registered.Keys.Where(id => !keep.Contains(_library.Attachments.PathFor(id))).ToArray();
+        if (pending.Length == 0) return;
+        var ideas = _board.Projects().SelectMany(project => _board.Ideas(project.Id));
+        keep.UnionWith(AttachmentReferences.IdeaFiles(ideas).Select(file => file.Path));
+        var changed = false;
+        foreach (var id in pending)
         {
-            if (Directory.Exists(_library.ScreenshotFolder) &&
-                File.GetAttributes(_library.ScreenshotFolder).HasFlag(FileAttributes.ReparsePoint)) return;
-            var keep = _board.Snapshot().SelectMany(t => t.Attachments.Concat(t.FollowUpFiles))
-                .Concat(_library.Data.Drafts.Values.SelectMany(d => d.Files))
-                .Concat(FeedbackFiles).Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var changed = false;
-            foreach (var (id, digest) in _library.Data.Screenshots.ToArray())
-            {
-                var path = ScreenshotPath(id);
-                if (keep.Contains(path)) continue;
-                if (File.Exists(path))
-                {
-                    var info = new FileInfo(path);
-                    if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > TaskAttachment.MAX_BYTES)
-                        continue;
-                    if (TaskAttachment.Create(path, File.ReadAllBytes(path)).Digest != digest) continue;
-                    File.Delete(path);
-                }
-                changed |= _library.Data.Screenshots.Remove(id);
-            }
-            if (changed) _library.Save();
+            if (keep.Contains(_library.Attachments.PathFor(id))) continue;
+            if (_library.Attachments.TryRemove(id, registered[id])) changed |= registered.Remove(id);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            // A locked image can be collected during a later save or startup.
-        }
+        if (changed) Guard(_library.Save);
     }
 
     public ObservableCollection<TaskAttachment> FeedbackFiles { get; } = [];

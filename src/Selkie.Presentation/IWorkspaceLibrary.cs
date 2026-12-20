@@ -5,7 +5,7 @@ namespace Selkie.Presentation;
 /// </summary>
 public interface IWorkspaceLibrary
 {
-    string ScreenshotFolder { get; }
+    Abstractions.IAttachmentStore Attachments { get; }
     WorkspaceData Data { get; }
 
     /// <summary>

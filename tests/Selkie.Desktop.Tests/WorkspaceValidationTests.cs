@@ -19,7 +19,7 @@ public sealed class WorkspaceValidationTests
             var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
             using var journal = new DiagnosticJournal(options);
             var service = new WorkspaceArchive(options, journal);
-            var library = new WorkspaceLibrary(options);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
             library.Data.Launches = null!;
             library.Save();
             var store = new SqliteStore(options);
@@ -31,7 +31,7 @@ public sealed class WorkspaceValidationTests
             library.Save();
             Assert.Throws<InvalidDataException>(() => service.Stage(backup));
             Assert.False(service.Pending);
-            Assert.Empty(new WorkspaceLibrary(options).Data.Launches);
+            Assert.Empty(new WorkspaceLibrary(options, new AttachmentStore(options)).Data.Launches);
             Assert.Equal(project.Id, Assert.Single(store.Projects()).Id);
         }
         finally { folder.Delete(true); }
@@ -49,7 +49,8 @@ public sealed class WorkspaceValidationTests
         {
             var path = Path.Combine(folder.FullName, "board.db");
             File.WriteAllText(Path.ChangeExtension(path, "workspace.json"), json);
-            var data = new WorkspaceLibrary(Options.Create(new StorageOptions { FilePath = path })).Data;
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            var data = new WorkspaceLibrary(options, new AttachmentStore(options)).Data;
             Assert.Empty(data.Starters);
             Assert.Empty(data.Scenarios);
             Assert.Empty(data.Launches);

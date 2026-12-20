@@ -187,6 +187,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// </param>
     public void ReturnFromIdeas(WorkItem? linked)
     {
+        CollectScreenshots();
         Projects = _board.Projects();
         Project = Projects.First(p => p.Id == Project!.Id);
         if (linked != null && linked.ProjectId == Project.Id) Select(linked);
@@ -731,9 +732,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                     continue;
                 if (Editor.Attachments.Count >= TaskAttachment.MAX_COUNT)
                     throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
-                if (new FileInfo(path).Length > TaskAttachment.MAX_BYTES)
-                    throw new ArgumentException("Choose files up to 4 MiB each.");
-                Editor.Attachments.Add(TaskAttachment.Create(path, File.ReadAllBytes(path)));
+                Editor.Attachments.Add(_library.Attachments.Read(path));
             }
         }
         catch (Exception error) { Editor.Error = error.GetBaseException().Message; }

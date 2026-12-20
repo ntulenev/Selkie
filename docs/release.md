@@ -8,7 +8,8 @@ Let active tasks finish or stop them, then exit Selkie from the main window or t
 
 1. Check that the installer or ZIP came from the expected build. Compare its digest with the corresponding line in `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256 .\Selkie-win-Setup.exe` or the ZIP filename. A matching digest checks file integrity. The packages are unsigned.
 2. Run the setup executable or extract the portable ZIP and open the top-level `Selkie.exe`. The app includes the .NET runtime. Git for Windows and a signed-in Codex CLI must be available separately. Install the SDK if you enable local .NET verification.
-3. Start with a trusted repository, confirm the selected project and permission defaults, then start the scheduler. The scheduler always starts paused.
+3. For optional GitHub integration, install GitHub CLI, sign in with `gh auth login` and configure the project's GitHub.com origin. Local worktree review and merging require only Git.
+4. Start with a trusted repository, confirm the selected project and permission defaults, then start the scheduler. The scheduler always starts paused.
 
 ## Updates
 
@@ -20,7 +21,7 @@ The tray command checks GitHub for newer stable releases. The optional automatic
 2. Restore the complete backup taken with the app closed. Alternatively, restore the selected timestamped SQLite backup as `board.db` in a fresh data directory. Keep old journal, WAL and SHM files separate from the restored database.
 3. Restore a compatible `board.workspace.json` if needed. If the file contains malformed JSON, Selkie preserves it as a file ending in `.invalid` and starts with default preferences.
 4. Launch the matching application version. Inspect interrupted tasks and any local Git changes before retrying. Do not mix a newer database with an older app.
-5. For isolated tasks, use `git worktree list` in the project root to locate the linked directory. An existing task expects its original branch and directory. Restore those before retrying. To keep prerequisite changes available for subsequent tasks, merge them before marking the prerequisite done.
+5. For isolated tasks, use `git worktree list` in the project root to locate the linked directory. An existing task expects its original branch and directory. Restore those before retrying. When you removed a clean merged worktree through Selkie, retrying can reattach its retained branch. Keep branch refs for prerequisites until dependent tasks finish. To keep prerequisite changes available for subsequent tasks, merge them before marking the prerequisite done.
 
 ## Reproduce the packages
 

@@ -266,7 +266,8 @@
                             </Style>
                         </DockPanel.Style>
                         <Button DockPanel.Dock="Right" FontSize="13" Content="Add comment" Command="{Binding AddNoteCommand}"/>
-                        <ComboBox Width="108" ItemsSource="{Binding Sides}" SelectedItem="{Binding NoteSide}" FontSize="13"
+                        <ComboBox Width="108" ItemsSource="{Binding Sides}" SelectedValuePath="Value"
+                                  SelectedValue="{Binding NoteSide}" FontSize="13"
                                   AutomationProperties.Name="Comment side"/>
                         <TextBox Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0" FontSize="14"
                                  AutomationProperties.Name="Line comment" ToolTip="Select a line and leave a local review comment"/>

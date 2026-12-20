@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.1.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.2.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,13 +14,13 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.1.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.2.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
 ## Desktop walkthrough
 
-The screenshots follow a sample task through the WPF app. A scripted agent supplies the commands, results and usage data. Click any screenshot to enlarge it.
+The screenshots follow a sample task through the WPF app. A scripted agent supplies the commands, results and usage data. The Git review uses example changes and a simulated pull request. Click any screenshot to enlarge it.
 
 ### Monitor all projects
 
@@ -91,11 +91,31 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 - Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
-### Isolated Git work
+### Review Git changes
 
-Under **Project settings**, turn on **Isolate new tasks in Git worktrees** before setting a limit above one. New attempts branch from the committed HEAD into a sibling `.selkie-worktrees` directory. Existing tasks keep their original execution location. Worktrees isolate files, not OS permissions, databases, network ports or build caches.
+Open a task fullscreen and select **Current changes**. The file list separates pending changes from changes already committed on the task branch. Select a file to compare numbered lines with syntax highlighting or switch to **Unified** to copy the patch. A shared checkout shows local changes across the repository. Renames appear as removal plus addition.
 
-Open a task fullscreen and select **Current changes**. A shared checkout shows all local changes. An isolated task shows the patch from its original commit. **Commit all** includes non-ignored untracked files. **Merge into project** checks for clean working trees and preflights the merge. **Push branch** sends the task commit to its branch on origin. Each write requires confirmation. Marking done and deleting cards leave Git history and worktrees intact. Use Git to remove worktrees once you no longer need to resume them.
+[![Side-by-side code review with a line comment, file selection and GitHub controls](assets/diff.png)](assets/diff.png)
+
+- **Choose editor** selects a local Zed, Rider, Visual Studio or VS Code executable. **Open in editor** opens the current file on disk. Choose a trusted installation. Removed files remain available in the diff.
+- Select a numbered row, choose **Before** or **After**, type your comment and choose **Add comment**. Selkie saves the path, reviewed revision, line text and note locally. **Draft feedback** appends the notes to the conversation draft. Review them before sending. Notes stay local until you send feedback and remain listed until removed.
+- In an isolated task in Review, check pending files and choose **Commit selected** to commit their complete current contents. Previously staged files outside the selection remain staged. **Commit all** includes all pending files, including non-ignored untracked files. Git writes require confirmation and a fresh review.
+
+### Isolated branches and merging
+
+Under **Project settings**, enable **Isolate new tasks in Git worktrees** before allowing multiple workers. The branch template defaults to `feature/selkie-{task-id}`. Try `feature/{task-id}-{title}` for readable names. The identifier is required. The optional title becomes a lowercase slug. Each task retains the name assigned at first launch even after edits and retries.
+
+New worktrees branch from committed HEAD into a sibling `.selkie-worktrees` directory. They isolate files. OS privileges, ports, databases and caches remain shared.
+
+1. Commit the task changes. **Check merge** checks the task tip against the currently checked-out project branch. Both checkouts must be clean. The merge check lists conflicting paths without starting a merge. **Draft resolution request** prepares a follow-up when the task has a Codex thread. Inspect the result, commit any corrections and check again.
+2. **Merge into project** checks prerequisites, verifies the reviewed revisions and repeats the conflict check before merging. **Push branch** publishes the reviewed task commit to its branch on origin. It does not publish the project branch.
+3. After the branch tip is merged, **Remove worktree** removes a clean task checkout on confirmation. Ignored or untracked files block cleanup. The local branch and task history remain. A subsequent follow-up can reattach the merged branch. Completing or deleting a card never triggers cleanup.
+
+### GitHub pull requests
+
+For a GitHub.com origin, install GitHub CLI (`gh`) and sign in with `gh auth login`. Push the task branch, then use **Create draft PR** and verify the repository, base, head and task title. Selkie checks the pushed revision and reuses an existing open PR for the same branch pair. The draft uses the title and a short generic body. Local notes, prompts and transcripts are not included.
+
+**PR status** requests the latest state, review decision and mergeability on demand. A different remote revision is flagged. Click the repository name after checking status to open the PR. Ordinary local review works without GitHub CLI.
 
 ### Plan a sequence
 
@@ -103,7 +123,7 @@ Choose **Plan with Codex**, describe the requirements and select **Generate task
 
 [![Editable task plan](assets/planner.png)](assets/planner.png)
 
-Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missing tasks and links across projects are rejected. Prerequisites must be Done before work starts. For isolated branches, merge the prerequisite changes into the project before marking them done so new worktrees include those changes.
+Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missing tasks and links across projects are rejected. Prerequisites must be Done before work starts. Merge isolated prerequisites into the project before marking them done. Selkie also checks Git ancestry before starting a dependent task and before merging it. A missing commit or dirty prerequisite blocks execution with a reason. Merge the required work, then retry. An existing dependent worktree must contain the prerequisite commit too. A squash or cherry-pick alone does not establish Git ancestry.
 
 ### Verify work
 
@@ -150,7 +170,7 @@ The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores 
 
 Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per attempt. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
 
-Tasks use the registered checkout or an isolated worktree. Selkie requires confirmation for each Git write in the Changes tab. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
+Tasks use the registered checkout or an isolated worktree. Selkie requires confirmation for each Git write in the Current changes tab. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
 
 ## Architecture
 
@@ -180,7 +200,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the thirteen sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the fourteen sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
@@ -207,4 +227,4 @@ try {
 - Windows desktop, one local user. Projects can run concurrently. No hosted scheduler.
 - Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
 - Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
-- The Current changes tab shows unified text diffs. Review binary files and resolve conflicts with your local tools.
+- Current changes supports text comparisons. Use Git for reviews above 500 changes or two million output characters. Review binary files and resolve conflicts with your local tools.

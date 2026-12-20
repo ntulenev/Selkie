@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/ntulenev/Selkie/tree/v1.2.0)
+
+- Compare highlighted code side by side or switch to unified patches. Select individual pending files for a commit and open changed files in Zed, Rider, Visual Studio or VS Code.
+- Keep local comments on either side of a diff and turn them into a follow-up draft.
+- Configure task branch naming per project. Existing task branches keep their original names.
+- Check prerequisite commits before starting dependent tasks or merging them. Preview conflicting paths and draft a resolution request without starting a merge.
+- Remove clean merged worktrees on confirmation, retain the branches and reattach them for follow-ups.
+- Create draft pull requests and check review status on GitHub.com using the local GitHub CLI.
+
 ## [1.1.0](https://github.com/ntulenev/Selkie/tree/v1.1.0)
 
 - Monitor all projects on Overview and answer live questions or make one-time approval decisions inline.

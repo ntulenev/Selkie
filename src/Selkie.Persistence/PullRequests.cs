@@ -38,7 +38,10 @@ internal static class PullRequests
             if (!url.StartsWith($"https://github.com/{repo}/pull/", StringComparison.OrdinalIgnoreCase)
                 || !int.TryParse(url.Split('/').Last(), out var number))
                 throw new IOException("Check PR status before trying again.");
-            return review with { PullUrl = $"https://github.com/{repo}/pull/{number}", PullStatus = $"Draft #{number}" };
+            return review with
+            {
+                PullUrl = $"https://github.com/{repo}/pull/{number}", PullStatus = $"Draft #{number}"
+            };
         }
         if (current == null) return review with { PullStatus = "No pull request for this branch pair" };
         var id = current["number"]!.GetValue<int>();

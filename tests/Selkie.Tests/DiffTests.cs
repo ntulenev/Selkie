@@ -5,6 +5,15 @@ namespace Selkie.Tests;
 
 public sealed class DiffTests
 {
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void NormalizesLineEndingsBeforeLabelingCode(string newline)
+    {
+        var patch = string.Join(newline, "@@ -1 +1 @@", "-old", "+new", "");
+        Assert.Equal(new DiffRow(1, "old", 1, "new", true), DiffRow.Parse(patch).Last());
+    }
+
     [Fact]
     public void AlignsUnequalRunsAndResetsCoordinatesAtHunks()
     {

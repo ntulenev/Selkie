@@ -9,16 +9,21 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class BoardEditor : ObservableObject
 {
-    internal BoardEditor(string mode, Project? project, WorkItem? selected)
+    internal BoardEditor(string mode, Project? project, WorkItem? selected, WorkspaceData data)
     {
         EditingProject = mode is "Add" or "Settings";
-        EditingTask = !EditingProject;
+        IsDefaults = mode == "Defaults";
+        EditingTask = !EditingProject && !IsDefaults;
+        LargeText = data.LargeText;
+        Notifications = data.Notifications;
+        MinimizeToTray = data.MinimizeToTray;
+        Chime = data.Chime;
         _draftProject = mode == "Settings" ? project : null;
         _draftTask = mode == "Edit" ? selected : null;
         Heading = mode switch
         {
             "Settings" => "Project settings", "Add" => "Add project",
-            "Edit" => "Edit task", _ => "New task"
+            "Edit" => "Edit task", "Duplicate" => "Duplicate task", "Defaults" => "App settings", _ => "New task"
         };
         Label = EditingProject ? "Project name" : "Task title";
         Title = _draftProject?.Name ?? _draftTask?.Title ?? "";
@@ -33,6 +38,15 @@ public sealed partial class BoardEditor : ObservableObject
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         WaitForReview = _draftProject?.WaitForReview ?? false;
+        if (mode == "Add" || IsDefaults) Picker = new ModelPicker(null, data.DefaultModel, data.DefaultEffort);
+        if (mode == "Duplicate" && selected != null)
+        {
+            Title = selected.Title + " (copy)";
+            Description = selected.Description;
+            Priority = selected.Priority;
+            Instructions = selected.Instructions;
+            Picker = new ModelPicker(project, selected.Model, selected.Effort);
+        }
     }
 
     internal Project ProjectDraft()
@@ -51,6 +65,30 @@ public sealed partial class BoardEditor : ObservableObject
             Picker.Model.Value, Picker.Effort.Value, Instructions)
             .WithFullAccess(FullAccess).WithAttachments(Attachments);
 
+    internal TaskPreset Snapshot(bool template = false) => new(Title, Description, Instructions, Priority,
+        Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray());
+
+    internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
+    {
+        Title = preset.Title;
+        Description = preset.Description;
+        Instructions = preset.Instructions;
+        Priority = preset.Priority;
+        Attachments.Clear();
+        foreach (var file in preset.Files) Attachments.Add(file);
+        Picker = new ModelPicker(project, preset.Model, preset.Effort);
+        Picker.Populate(models);
+    }
+
+    [ObservableProperty] public partial string DraftStatus { get; set; } = "";
+    [ObservableProperty] public partial string TemplateName { get; set; } = "";
+    [ObservableProperty] public partial string[] Templates { get; set; } = [];
+    [ObservableProperty] public partial bool LargeText { get; set; }
+    [ObservableProperty] public partial bool Notifications { get; set; }
+    [ObservableProperty] public partial bool Chime { get; set; }
+    [ObservableProperty] public partial bool MinimizeToTray { get; set; }
+    public bool IsDefaults { get; }
+    public bool HasFields => !IsDefaults;
     public System.Collections.ObjectModel.ObservableCollection<TaskAttachment> Attachments { get; } = [];
 
     [ObservableProperty] public partial bool WaitForReview { get; set; }
@@ -62,7 +100,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Path { get; set; } = "";
     [ObservableProperty] public partial string Description { get; set; } = "";
-    public ModelPicker Picker { get; }
+    [ObservableProperty] public partial ModelPicker Picker { get; set; }
     [ObservableProperty] public partial string Instructions { get; set; } = "";
     [ObservableProperty] public partial string Heading { get; set; } = "";
     [ObservableProperty] public partial string Label { get; set; } = "";

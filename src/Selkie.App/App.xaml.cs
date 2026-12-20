@@ -30,7 +30,8 @@ public partial class App : Application
             _provider.GetRequiredService<IStartupValidator>().Validate();
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
-            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>());
+            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(),
+                _provider.GetRequiredService<IWorkspaceLibrary>());
         }
         catch (Exception error)
         {

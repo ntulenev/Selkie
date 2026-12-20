@@ -10,9 +10,19 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class DesktopTray : IDisposable
 {
-    internal DesktopTray(Window window, IBoardScreen screen)
+    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library)
     {
         _window = window;
+        _library = library;
+        _menu.Opening += (_, _) =>
+        {
+            _notifications.Checked = library.Data.Notifications;
+            _sound.Checked = library.Data.Chime;
+            _minimize.Checked = library.Data.MinimizeToTray;
+        };
+        _notifications.Click += (_, _) => SavePreferences();
+        _sound.Click += (_, _) => SavePreferences();
+        _minimize.Click += (_, _) => SavePreferences();
         _screen = screen;
         _menu.Items.Add("Show Selkie", null, (_, _) => Restore());
         _menu.Items.Add("Hide to tray", null, (_, _) => _window.Hide());
@@ -32,10 +42,19 @@ internal sealed class DesktopTray : IDisposable
         _screen.Attention += Notify;
     }
 
+    private void SavePreferences()
+    {
+        _library.Data.MinimizeToTray = _minimize.Checked;
+        _library.Data.Notifications = _notifications.Checked;
+        _library.Data.Chime = _sound.Checked;
+        try { _library.Save(); }
+        catch (Exception error) { MessageBox.Show(_window, error.Message, "Selkie"); }
+    }
+
     private void OnStateChanged(object? sender, EventArgs e)
     {
         if (_window.WindowState != WindowState.Minimized) _restoreState = _window.WindowState;
-        else if (_minimize.Checked) _window.Hide();
+        else if (_library.Data.MinimizeToTray) _window.Hide();
     }
 
     private void Restore()
@@ -47,11 +66,11 @@ internal sealed class DesktopTray : IDisposable
 
     private void Notify(TaskAlert alert)
     {
-        if (!_notifications.Checked) return;
+        if (!_library.Data.Notifications) return;
         _last = alert;
         _icon.ShowBalloonTip(DISPLAY_MILLISECONDS, $"Selkie · {alert.Status}",
             $"{alert.Project.Name} — {alert.Item.Title}", Forms.ToolTipIcon.Info);
-        if (_sound.Checked) System.Media.SystemSounds.Asterisk.Play();
+        if (_library.Data.Chime) System.Media.SystemSounds.Asterisk.Play();
     }
 
     /// <inheritdoc/>
@@ -64,6 +83,7 @@ internal sealed class DesktopTray : IDisposable
     }
 
     private const int DISPLAY_MILLISECONDS = 6000;
+    private readonly IWorkspaceLibrary _library;
     private readonly Window _window;
     private readonly IBoardScreen _screen;
     private readonly Forms.ContextMenuStrip _menu = new();

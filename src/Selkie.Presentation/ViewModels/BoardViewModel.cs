@@ -23,12 +23,17 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <param name="catalog">
     /// Locally available execution choices.
     /// </param>
-    public BoardViewModel(IBoard board, IDesktopActions desktop, IModelCatalog catalog)
+    /// <param name="library">
+    /// Local drafts, preferences and reusable prompts.
+    /// </param>
+    public BoardViewModel(IBoard board, IDesktopActions desktop, IModelCatalog catalog, IWorkspaceLibrary library)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(desktop);
         _board = board;
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(library);
+        _library = library;
         _catalog = catalog;
         _desktop = desktop;
         Projects = board.Projects();
@@ -39,6 +44,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <inheritdoc/>
     public void RefreshIfChanged()
     {
+        if (Editing && Editor.EditingTask) SaveDraft();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
     }
@@ -237,8 +243,21 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void Edit(string mode)
     {
-        Editor = new BoardEditor(mode, Project, Selected);
+        Editor = new BoardEditor(mode, Project, Selected, _library.Data);
+        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
+        _draftKey = mode switch
+        {
+            "Edit" => $"task-{Selected?.Id.Value}",
+            "Duplicate" => $"copy-{Selected?.Id.Value}",
+            _ => $"new-{Project?.Id.Value}"
+        };
+        if (Editor.EditingTask && _library.Data.Drafts.TryGetValue(_draftKey, out var saved))
+        {
+            Editor.Restore(saved, Project, _models);
+            Editor.DraftStatus = "Draft restored";
+        }
         Editor.Picker.Populate(_models);
+        _lastDraft = Editor.Snapshot();
         Editing = true;
         if (_models.Count == 0 && !RefreshModelsCommand.IsRunning)
             _ = RefreshModelsCommand.ExecuteAsync(null);
@@ -294,13 +313,90 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
-    private void Cancel() => Editing = false;
+    private void Cancel() => Guard(() =>
+    {
+        DiscardDraft();
+        Editing = false;
+    });
+
+    private void DiscardDraft()
+    {
+        if (Editor.EditingTask && _library.Data.Drafts.Remove(_draftKey)) _library.Save();
+    }
+
+    private bool SaveDraft(bool force = false)
+    {
+        try
+        {
+            var next = Editor.Snapshot();
+            if (!force && _lastDraft != null && next.Files.SequenceEqual(_lastDraft.Files)
+                && next with { Files = _lastDraft.Files } == _lastDraft) return true;
+            _library.Data.Drafts[_draftKey] = next;
+            _library.Save();
+            _lastDraft = next;
+            Editor.DraftStatus = "Draft saved";
+            return true;
+        }
+        catch (Exception error)
+        {
+            Editor.DraftStatus = "";
+            Editor.Error = error.GetBaseException().Message;
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private void KeepDraft()
+    {
+        if (SaveDraft(true)) Editing = false;
+    }
+
+    [RelayCommand]
+    private void SaveTemplate() => Guard(() =>
+    {
+        var name = Editor.TemplateName.Trim();
+        if (string.IsNullOrEmpty(name) || !_library.Data.Templates.TryAdd(name, Editor.Snapshot(template: true)))
+        {
+            Editor.Error = "Enter a new template name.";
+            return;
+        }
+        Editor.Error = "";
+        _library.Save();
+        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
+        Editor.TemplateName = "";
+    });
+
+    [RelayCommand]
+    private void UseTemplate(string name) =>
+        Editor.Restore(_library.Data.Templates[name] with { Files = Editor.Attachments.ToArray() }, Project, _models);
+
+    [RelayCommand]
+    private void RemoveTemplate(string name) => Guard(() =>
+    {
+        _library.Data.Templates.Remove(name);
+        _library.Save();
+        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
+    });
 
     [RelayCommand]
     private void Save()
     {
         try
         {
+            if (Editor.IsDefaults)
+            {
+                var data = _library.Data;
+                data.DefaultModel = Editor.Picker.Model.Value;
+                data.DefaultEffort = Editor.Picker.Effort.Value;
+                data.LargeText = Editor.LargeText;
+                data.Notifications = Editor.Notifications;
+                data.MinimizeToTray = Editor.MinimizeToTray;
+                data.Chime = Editor.Chime;
+                _library.Save();
+                OnPropertyChanged(nameof(ReaderFontSize));
+                Editing = false;
+                return;
+            }
             if (string.IsNullOrWhiteSpace(Editor.Title))
                 throw new ArgumentException($"{Editor.Label} is required.");
             if (Editor.EditingProject)
@@ -315,13 +411,15 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                 var item = Editor.TaskDraft(Project!.Id);
                 _board.Save(item);
                 Select(item);
+                Editing = false;
+                DiscardDraft();
             }
             Editing = false;
         }
         catch (Exception e) { Editor.Error = e.GetBaseException().Message; }
     }
 
-    [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null);
+    [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null, new());
     private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
     [ObservableProperty] public partial string Activity { get; set; } = "";
@@ -357,6 +455,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     public event Action<TaskAlert>? Attention;
 
+    public double ReaderFontSize => _library.Data.LargeText ? LARGE_TEXT : NORMAL_TEXT;
+
+    private const int NORMAL_TEXT = 16;
+    private const int LARGE_TEXT = 20;
+    private readonly IWorkspaceLibrary _library;
+    private string _draftKey = "";
+    private TaskPreset? _lastDraft;
     private Dictionary<WorkItemId, TaskAlert> _alerts = [];
     private readonly HashSet<WorkItemId> _unread = [];
     private bool _initialized;

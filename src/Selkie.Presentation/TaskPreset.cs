@@ -1,0 +1,30 @@
+using Selkie.Models.Board;
+
+namespace Selkie.Presentation;
+
+/// <summary>
+/// Reusable task text and execution choices, without identity, permission grants or thread state.
+/// </summary>
+/// <param name="Title">
+/// Short summary.
+/// </param>
+/// <param name="Description">
+/// Task goal.
+/// </param>
+/// <param name="Instructions">
+/// Task-specific constraints.
+/// </param>
+/// <param name="Priority">
+/// Queue band.
+/// </param>
+/// <param name="Model">
+/// Optional model override.
+/// </param>
+/// <param name="Effort">
+/// Optional reasoning override.
+/// </param>
+/// <param name="Files">
+/// References saved for draft recovery only.
+/// </param>
+public sealed record TaskPreset(string Title, string Description, string Instructions, Priority Priority,
+    string Model, string Effort, TaskAttachment[] Files);

@@ -1,0 +1,16 @@
+namespace Selkie.Presentation;
+
+/// <summary>
+/// Local editor drafts, named templates and preferences separate from the execution queue.
+/// </summary>
+public sealed class WorkspaceData
+{
+    public Dictionary<string, TaskPreset> Drafts { get; set; } = [];
+    public Dictionary<string, TaskPreset> Templates { get; set; } = [];
+    public string DefaultModel { get; set; } = "";
+    public string DefaultEffort { get; set; } = "";
+    public bool LargeText { get; set; }
+    public bool Notifications { get; set; } = true;
+    public bool Chime { get; set; }
+    public bool MinimizeToTray { get; set; }
+}

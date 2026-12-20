@@ -33,6 +33,9 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             .HasConversion(id => id.Value, value => new WorkItemId(value)).ValueGeneratedNever();
         builder.Entity<WorkItem>().Property(t => t.ProjectId)
             .HasConversion(id => id.Value, value => new ProjectId(value));
+        builder.Entity<Entry>().Property(e => e.Context).HasConversion(
+            value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<EventContext>(json, JsonSerializerOptions.Default));
         builder.Entity<Entry>().Property(e => e.WorkItemId)
             .HasConversion(id => id.Value, value => new WorkItemId(value));
         builder.Entity<Project>().HasIndex(p => p.Path).IsUnique();

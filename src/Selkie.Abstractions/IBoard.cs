@@ -33,7 +33,10 @@ public interface IBoard
     /// <param name="after">
     /// Last event already observed, or zero to read from the beginning.
     /// </param>
-    IReadOnlyList<Entry> History(WorkItemId id, long after = 0);
+    /// <param name="limit">
+    /// Maximum number of events to return.
+    /// </param>
+    IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue);
 
     /// <summary>
     /// Validates the worktree and saves its execution defaults.

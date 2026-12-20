@@ -1,0 +1,38 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Selkie.Models.Board;
+
+namespace Selkie.Presentation.ViewModels;
+
+/// <summary>
+/// Groups the timeline, conversation and raw log by execution number.
+/// </summary>
+/// <param name="number">
+/// One-based execution number.
+/// </param>
+/// <param name="started">
+/// First recorded event time in UTC.
+/// </param>
+public sealed partial class AttemptSummary(int number, DateTime started) : ObservableObject
+{
+    internal void Append(Entry entry)
+    {
+        if (_end == null && entry.Source == "Board" && entry.Text is not ("Started" or "Task updated")
+            && !entry.Text.StartsWith("Thread ", StringComparison.Ordinal)
+            && !entry.Text.StartsWith("Worktree ", StringComparison.Ordinal))
+            _end = entry.At;
+        Duration = $"{started:dd MMM yyyy · HH:mm:ss} UTC    /    {(_end ?? entry.At) - started:g}";
+        Log.Add(entry);
+        if (entry.Source is "Text" or "Output") return;
+        Timeline.Add(entry);
+        if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Messages.Add(entry);
+    }
+
+    public int Number { get; } = number;
+    public string Label => $"Attempt {Number}";
+    public ObservableCollection<Entry> Timeline { get; } = [];
+    public ObservableCollection<Entry> Messages { get; } = [];
+    public ObservableCollection<Entry> Log { get; } = [];
+    [ObservableProperty] public partial string Duration { get; set; } = "";
+    private DateTime? _end;
+}

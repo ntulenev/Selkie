@@ -55,7 +55,10 @@ public sealed class LegacyDatabaseTests
             Assert.Equal("saved", task.ThreadId);
             Assert.Equal(Priority.High, task.Priority);
             var original = Assert.Single(store.History(task.Id));
-            store.Save([task.Accept()], new Entry { WorkItemId = task.Id, Source = "Board", Text = "Accepted" });
+            Assert.Null(original.Context);
+            var context = new EventContext { ThreadId = "saved", TurnId = "b", Kind = EventKind.Message };
+            store.Save([task.Accept()], new Entry
+                { WorkItemId = task.Id, Source = "Board", Text = "Accepted", Context = context });
             var reopened = new SqliteStore(options);
             var backup = Assert.Single(folder.GetFiles("*.bak"));
             using var originalDatabase = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -65,6 +68,8 @@ public sealed class LegacyDatabaseTests
             check.CommandText = "SELECT Result FROM WorkItem";
             Assert.Equal("Ready", check.ExecuteScalar());
             Assert.Equal("Accepted", Assert.Single(reopened.History(task.Id, original.Id)).Text);
+            Assert.Equal(context, Assert.Single(reopened.History(task.Id, original.Id)).Context);
+            Assert.Equal(original.Id, Assert.Single(reopened.History(task.Id, limit: 1)).Id);
             Assert.Equal(Stage.Done, Assert.Single(reopened.Tasks()).Stage);
         }
         finally

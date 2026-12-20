@@ -73,7 +73,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var includeOriginal = profile != null || attempt.Conversation == null || task.FollowUp == null;
         var text = string.Join("\n\n", new[]
         {
-            project.Instructions, task.Instructions, profile?.Instructions, attempt.StagePrompt,
+            project.Policy.Standards.Apply(project.Instructions), task.Instructions, profile?.Instructions, attempt.StagePrompt,
             includeOriginal ? task.Title : null,
             includeOriginal ? task.Description : null, task.FollowUp,
             "Do not commit, merge or push without explicit user authorization. " +
@@ -239,15 +239,17 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
     private async Task<List<object>> ResolveSkillsAsync(CancellationToken token)
     {
         var result = new List<object>();
-        if (attempt.Profile is not { } role || !role.SkillNames().Any()) return result;
+        var names = attempt.Project.Policy.Standards.SkillNames()
+            .Concat(attempt.Profile?.SkillNames() ?? []).Distinct().ToArray();
+        if (names.Length == 0) return result;
         var response = await CallAsync("skills/list", new { cwds = new[] { attempt.Project.Path.Value } }, token);
         var skills = response["data"]!.AsArray().SelectMany(d => d!["skills"]!.AsArray()).ToArray();
-        foreach (var name in role.SkillNames())
+        foreach (var name in names)
         {
             var matches = skills.Where(s => s?["name"]?.ToString() == name &&
                 s["enabled"]?.GetValue<bool>() == true).ToArray();
             if (matches.Length != 1 || string.IsNullOrWhiteSpace(matches[0]!["path"]?.ToString()))
-                throw new TurnFailedException($"{role.Name} needs one enabled Codex skill named '{name}'.");
+                throw new TurnFailedException($"Expected one enabled Codex skill named '{name}'.");
             result.Add(new { type = "skill", name, path = matches[0]!["path"]!.ToString() });
         }
         return result;

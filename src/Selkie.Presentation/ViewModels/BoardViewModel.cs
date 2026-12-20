@@ -654,7 +654,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             if (Proposal.Length == 0) throw new ArgumentException("Generate a proposal first.");
             var tasks = new List<WorkItem>();
-            foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks));
+            foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks).WithWorkflow(Project.Policy.DefaultWorkflow));
             await WriteAsync(() => _board.EnqueuePlan(tasks));
             Planning = false;
             Select(tasks[0]);
@@ -670,6 +670,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             editor.Candidates = _board.Tasks(Project.Id).Where(t => mode != "Edit" || t.Id != Selected?.Id)
                 .Select(t => new Prerequisite(t,
                     mode == "Edit" && Selected?.Dependencies.Contains(t.Id.Value) == true)).ToArray();
+        editor.Presets = _library.Data.Standards.Keys.Order().ToArray();
         editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
         // Publish only after the non-observable candidate list is populated for WPF.
         Editor = editor;
@@ -809,6 +810,30 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _library.Save();
         Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
     });
+
+    [RelayCommand]
+    private void SaveStandards()
+    {
+        try
+        {
+            var name = Editor.PresetName.Trim();
+            var standards = _library.Data.Standards;
+            if (name.Length == 0 || !standards.TryAdd(name, Editor.Standards()))
+                throw new ArgumentException("Choose a new name for these standards.");
+            try { _library.Save(); }
+            catch { standards.Remove(name); throw; }
+            Editor.Presets = standards.Keys.Order().ToArray();
+            Editor.PresetName = "";
+            Editor.Error = "";
+        }
+        catch (Exception error) { Editor.Error = error.Message; }
+    }
+
+    [RelayCommand]
+    private void UseStandards(string name)
+    {
+        if (_library.Data.Standards.TryGetValue(name, out var standards)) Editor.ApplyStandards(standards);
+    }
 
     [RelayCommand]
     private async Task Save()

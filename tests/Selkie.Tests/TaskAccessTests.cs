@@ -62,7 +62,13 @@ public sealed class TaskAccessTests
     [InlineData(false)]
     public async Task IsolatesReviewFromPrivilegedDeveloperAndResolvesSkillsBeforeStarting(bool enabled)
     {
-        var project = new Project("Example", new RepositoryPath(Path.GetTempPath()));
+        var project = new Project("Example", new RepositoryPath(Path.GetTempPath()))
+        {
+            Policy = new ExecutionPolicy
+            {
+                Standards = new DevelopmentStandards { Stack = "WPF", Guidelines = "Use MVVM", Skills = "audit" }
+            }
+        };
         var item = new WorkItem(project.Id, "Sample").WithFullAccess(true).Start().Attach("developer");
         var input = new StringReader("""
             {"id":1,"result":{}}
@@ -98,6 +104,9 @@ public sealed class TaskAccessTests
         Assert.Equal("high", turn["effort"]!.ToString());
         Assert.Contains("Inspect carefully", turn["input"]![0]!["text"]!.ToString());
         Assert.Contains("Check regression", turn["input"]![0]!["text"]!.ToString());
+        Assert.Contains("Technology stack: WPF", turn["input"]![0]!["text"]!.ToString());
+        Assert.Contains("Use MVVM", turn["input"]![0]!["text"]!.ToString());
+        Assert.Equal(2, turn["input"]!.AsArray().Count);
         Assert.Equal("/audit/SKILL.md", turn["input"]![1]!["path"]!.ToString());
         Assert.NotNull(turn["outputSchema"]!["properties"]!["passed"]);
     }

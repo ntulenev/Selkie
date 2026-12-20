@@ -174,6 +174,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             """;
         var context = await ContextAsync(target, goal, token);
         var prompt = instructions + Environment.NewLine + goal;
+        var guidance = target.Policy.Standards.Apply(target.Instructions);
+        if (guidance.Length > 0) prompt += Environment.NewLine + guidance;
         if (context.Length > 0) prompt += Environment.NewLine + context;
         return await _agent.ExecuteAsync(Attempt.Analysis(target, prompt), token);
     }

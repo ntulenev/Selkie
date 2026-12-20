@@ -38,11 +38,17 @@ public sealed partial class BoardEditor : ObservableObject
         Priority = _draftTask?.Priority ?? Priority.Normal;
         Workflows = new(WorkflowChoice.From(data));
         _workflow = Workflows.First();
-        SelectWorkflow(mode == "Duplicate" ? selected?.Workflow : _draftTask?.Workflow);
+        SelectWorkflow(mode switch
+        {
+            "Duplicate" => selected?.Workflow,
+            "New" or "Settings" => project?.Policy.DefaultWorkflow,
+            _ => _draftTask?.Workflow
+        });
         FullAccess = _draftTask?.FullAccess ?? false;
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         var policy = _draftProject?.Policy ?? new ExecutionPolicy();
+        ApplyStandards(policy.Standards);
         AutoCommit = policy.AutoCommit;
         FastForwardOnly = policy.FastForwardOnly;
         TargetBranch = policy.TargetBranch;
@@ -81,6 +87,23 @@ public sealed partial class BoardEditor : ObservableObject
         }
     }
 
+    internal DevelopmentStandards Standards()
+    {
+        var result = new DevelopmentStandards
+        {
+            Stack = Stack.Trim(), Guidelines = Guidelines.Trim(), Skills = Skills.Trim()
+        };
+        result.Validate();
+        return result;
+    }
+
+    internal void ApplyStandards(DevelopmentStandards standards)
+    {
+        Stack = standards.Stack;
+        Guidelines = standards.Guidelines;
+        Skills = standards.Skills;
+    }
+
     internal Project ProjectDraft()
     {
         if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
@@ -89,6 +112,7 @@ public sealed partial class BoardEditor : ObservableObject
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
             {
+                Standards = Standards(), DefaultWorkflow = Workflow.Plan,
                 AutoCommit = AutoCommit, FastForwardOnly = FastForwardOnly, TargetBranch = TargetBranch.Trim(),
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
                 IdleLimit = IdleLimit,
@@ -184,6 +208,11 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }
+    [ObservableProperty] public partial string Stack { get; set; } = "";
+    [ObservableProperty] public partial string Guidelines { get; set; } = "";
+    [ObservableProperty] public partial string Skills { get; set; } = "";
+    [ObservableProperty] public partial string PresetName { get; set; } = "";
+    [ObservableProperty] public partial string[] Presets { get; set; } = [];
     public bool EditingProject { get; }
     public bool AutoCommit { get; set; }
     public bool FastForwardOnly { get; set; }

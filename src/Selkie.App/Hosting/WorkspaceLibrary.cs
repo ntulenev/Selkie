@@ -29,6 +29,9 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
             if (data?.Drafts == null || data.Templates == null || data.Archived == null ||
                 data.Agents == null || data.Screenshots == null || data.ReviewNotes == null)
                 throw new JsonException("Invalid workspace state.");
+            if (data.Standards == null || data.Standards.Values.Any(s => s == null))
+                throw new JsonException("Invalid development standards.");
+            foreach (var standard in data.Standards.Values) standard.Validate();
             data.Agents.Validate();
             if (data.VisualWorkflows == null || data.VisualWorkflows.Any(w => w?.Graph == null))
                 throw new JsonException("Invalid graph library.");

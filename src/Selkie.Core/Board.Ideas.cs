@@ -53,7 +53,8 @@ public sealed partial class Board
         }
 
         var context = await ContextAsync(project, $"{draft.Title} {draft.Input}", token);
-        var prompt = IdeaPlanner.Prompt(draft, linked, project.Instructions, context, workflows?.Keys);
+        var guidance = project.Policy.Standards.Apply(project.Instructions);
+        var prompt = IdeaPlanner.Prompt(draft, linked, guidance, context, workflows?.Keys);
         var thread = draft.ThreadId;
         var analysis = Attempt.Analysis(project, prompt);
         var request = analysis with
@@ -82,7 +83,8 @@ public sealed partial class Board
         var messages = draft.Messages;
         if (!string.IsNullOrWhiteSpace(draft.Input) || !draft.Files.IsEmpty)
             messages = messages.Add(new IdeaMessage { Speaker = "You", Text = draft.Input, Files = draft.Files });
-        var proposal = workflows == null ? draft.Proposal : IdeaPlanner.Parse(answer, workflows);
+        var proposal = workflows == null ? draft.Proposal :
+            IdeaPlanner.Parse(answer, workflows, project.Policy.DefaultWorkflow);
         var response = workflows == null ? answer : $"Proposed {proposal.Length} tasks.\n\n" +
             string.Join("\n", proposal.Select((card, index) => $"{index + 1}. {card.Title}"));
         messages = messages.Add(new IdeaMessage { Speaker = draft.Architect.Name, Text = response });

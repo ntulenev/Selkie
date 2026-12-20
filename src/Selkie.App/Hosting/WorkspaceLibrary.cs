@@ -27,7 +27,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
         {
             var data = JsonSerializer.Deserialize<WorkspaceData>(File.ReadAllText(_path));
             if (data?.Drafts == null || data.Templates == null || data.Archived == null ||
-                data.Screenshots == null)
+                data.Screenshots == null || data.ReviewNotes == null)
                 throw new JsonException("Invalid workspace state.");
             Data = data;
         }

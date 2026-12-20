@@ -224,6 +224,33 @@
                     <TextBlock Text="{Binding CurrentFile.File.Path}" FontSize="15" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" FontSize="13" Content="Add comment" Command="{Binding AddNoteCommand}"/>
+                        <ComboBox Width="108" ItemsSource="{Binding Sides}" SelectedItem="{Binding NoteSide}" FontSize="13"
+                                  AutomationProperties.Name="Comment side"/>
+                        <TextBox Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0" FontSize="14"
+                                 AutomationProperties.Name="Line comment" ToolTip="Select a line and leave a local review comment"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Content="Draft feedback" FontSize="13" VerticalAlignment="Top"
+                                Click="DraftNotes" Visibility="{Binding CanContinue, Converter={StaticResource Visible}}"/>
+                        <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Notes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2,10,2">
+                                            <Button DockPanel.Dock="Right" FontSize="12" Content="Remove" CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.RemoveNoteCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                            <TextBlock Text="{Binding Label}" ToolTip="{Binding Feedback}" FontSize="14"
+                                                       Foreground="{StaticResource RequestText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </StackPanel>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="240" MinWidth="155"/>

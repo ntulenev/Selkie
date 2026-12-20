@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Selkie.Abstractions;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Selkie.Presentation.ViewModels;
 
@@ -27,6 +28,46 @@ public sealed partial class BoardViewModel
     /// </summary>
     public string[] SelectedPaths() => Files.Where(f => f.File.Pending && f.Included).Select(f => f.File.Path).ToArray();
 
+    partial void OnSelectedLineChanged(DiffRow? value)
+    {
+        NoteSide = value?.Right == null ? "Before" : "After";
+    }
+
+    [RelayCommand]
+    private void AddNote() => Guard(() =>
+    {
+        if (Selected == null || Changes == null || CurrentFile == null || SelectedLine == null)
+            throw new InvalidOperationException("Select a line in the diff.");
+        var before = NoteSide == "Before";
+        var line = before ? SelectedLine.Left : SelectedLine.Right;
+        if (line == null) throw new InvalidOperationException("Select a numbered line on this side.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(NoteText);
+        var note = new ReviewNote(Selected.Id.Value, CurrentFile.File.Path, Changes.Commit, NoteSide, line.Value,
+            before ? SelectedLine.Before : SelectedLine.After, NoteText.Trim());
+        Workspace.ReviewNotes.Add(note);
+        _library.Save();
+        NoteText = "";
+        OnPropertyChanged(nameof(Notes));
+    });
+
+    [RelayCommand]
+    private void RemoveNote(ReviewNote note) => Guard(() =>
+    {
+        Workspace.ReviewNotes.Remove(note);
+        _library.Save();
+        OnPropertyChanged(nameof(Notes));
+    });
+
+    internal void ResetNotes()
+    {
+        NoteText = "";
+        OnPropertyChanged(nameof(Notes));
+    }
+
+    public ReviewNote[] Notes => Workspace.ReviewNotes.Where(n => n.TaskId == Selected?.Id.Value).ToArray();
+    public string[] Sides { get; } = ["After", "Before"];
+    [ObservableProperty] public partial string NoteSide { get; set; } = "After";
+    [ObservableProperty] public partial string NoteText { get; set; } = "";
     [ObservableProperty] public partial ReviewFile[] Files { get; set; } = [];
     [ObservableProperty] public partial ReviewFile? CurrentFile { get; set; }
     [ObservableProperty] public partial IReadOnlyList<DiffRow> Lines { get; set; } = [];

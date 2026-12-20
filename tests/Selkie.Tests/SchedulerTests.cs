@@ -408,6 +408,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     [InlineData("invalid", 1, 4, "invalid verdict")]
     [InlineData("reject", 0, 4, "Correction limit")]
     [InlineData("reject", 1, 2, "exhausted")]
+    [InlineData("reject", 1, 3, "exhausted")]
     [InlineData("decline", 1, 4, "declined")]
     public async Task StopsWorkflowsAtLimitsAndNeverTreatsMissingConsentAsSuccess(string mode, int retries,
         int turns, string reason)
@@ -472,6 +473,60 @@ public sealed class SchedulerTests : IAsyncLifetime
         await WaitFor(t => t.Stage == Stage.Review);
         screen.RefreshIfChanged();
         Assert.Contains("170 tokens", screen.Attempts.Usage.TaskUsage);
+    }
+
+    [Fact]
+    public async Task StopsAtApprovalAndRejectsLateResponses()
+    {
+        var role = new AgentProfile { Name = "Plan", Instructions = "Inspect" };
+        var task = NewTask("Gate").WithWorkflow(new Workflow
+        {
+            Name = "Gate", Architect = role, Developer = role, ApprovePlan = true
+        });
+        _agent.Run = (_, _) => Task.FromResult("Plan");
+        _board.Save(task);
+        _board.Start(task.Id);
+        var request = await WaitFor(t => t.AwaitingInput);
+        _board.Stop(task.Id);
+        await WaitFor(t => t.Block == Block.Interrupted);
+        Assert.Throws<InvalidOperationException>(() => _board.Respond(request, HumanReply.Decide(true)));
+        Assert.Single(_board.History(task.Id), e => e.Source == "Workflow");
+    }
+
+    [Fact]
+    public async Task ForwardsFailedBuildDiagnosticsAndRechecksBeforeRelease()
+    {
+        var role = new AgentProfile { Name = "Dev", Instructions = "Implement", Access = ProfileAccess.Workspace };
+        var task = NewTask("Build").WithWorkflow(new Workflow { Name = "Build", Developer = role });
+        var path = Path.Combine(_folder.FullName, "Check.csproj");
+        File.WriteAllText(path, """
+            <Project DefaultTargets="Build">
+                <Target Name="Restore" />
+                <Target Name="Build"><Error Text="Missing artifact" /></Target>
+            </Project>
+            """);
+        _board.Save(_project with { VerifyBuild = true });
+        _board.Save(task);
+        var turns = 0;
+        _agent.Run = (stage, _) =>
+        {
+            if (++turns == 2)
+            {
+                Assert.Contains("Missing artifact", stage.StagePrompt);
+                File.WriteAllText(path, """
+                    <Project DefaultTargets="Build">
+                        <Target Name="Restore" />
+                        <Target Name="Build" />
+                    </Project>
+                    """);
+            }
+            return Task.FromResult("Implemented");
+        };
+        _board.Start(task.Id);
+        var result = await WaitFor(t => t.Stage == Stage.Review || t.Stage == Stage.Blocked);
+        Assert.True(result.Stage == Stage.Review, result.Reason);
+        Assert.Equal(2, turns);
+        Assert.Contains(_board.History(task.Id), e => e.Text == "dotnet build passed");
     }
 
     private WorkItem NewTask(string title) => new(_project.Id, title);

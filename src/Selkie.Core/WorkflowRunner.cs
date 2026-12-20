@@ -48,6 +48,7 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
 
     private async Task<string> ExecuteWorkflowAsync(Workflow flow, CancellationToken token)
     {
+        RequireRound(flow, true);
         var plan = "";
         if (flow.Architect is { } architect)
         {
@@ -81,6 +82,7 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
 
             if (retry >= flow.Retries)
                 throw new TurnFailedException($"Correction limit reached ({flow.Retries}). {report}");
+            RequireRound(flow, false);
             feedback = $"Correct the following failed check and verify your fix.\n{report}";
             attempt.Log("Workflow", $"Correction {retry + 1}/{flow.Retries} · {report}");
         }
@@ -176,6 +178,14 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
         if (reply.Approved != true) throw new TurnFailedException("Workflow approval declined.");
     }
 
+    private void RequireRound(Workflow flow, bool first)
+    {
+        var minimum = flow.MinimumTurns(first, attempt.Project.ReviewWithCodex);
+        if (flow.Turns - _turns < minimum)
+            throw new TurnFailedException($"Workflow budget exhausted. A complete round requires {minimum} turns " +
+                $"and {flow.Turns - _turns} remain. Check the workflow limit and project review settings.");
+    }
+
     private void RequireTurn(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -215,7 +225,17 @@ internal sealed class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Att
             Base commit: {item.BaseRevision ?? "HEAD"}
             Previous answer: {result}
             """;
-        var notes = await agent.ExecuteAsync(Attempt.Analysis(attempt.Project, prompt), token);
+        var analysis = Attempt.Analysis(attempt.Project, prompt);
+        if (item.Workflow != null)
+            analysis = analysis with
+            {
+                Limits = attempt.Limits,
+                Progress = (source, text, context) =>
+                {
+                    if (context.Total != null) attempt.Progress?.Invoke(source, text, context);
+                }
+            };
+        var notes = await agent.ExecuteAsync(analysis, token);
         attempt.Log("Reviewer", notes);
         return notes;
     }

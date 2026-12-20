@@ -102,6 +102,31 @@ public sealed class TaskAccessTests
         Assert.NotNull(turn["outputSchema"]!["properties"]!["passed"]);
     }
 
+    [Theory]
+    [InlineData(ProfileAccess.Workspace, true, "workspaceWrite", "on-request")]
+    [InlineData(ProfileAccess.Task, false, "workspaceWrite", "on-request")]
+    [InlineData(ProfileAccess.Task, true, "dangerFullAccess", "never")]
+    public async Task RequiresBothTaskAndProfileForUnrestrictedAccess(ProfileAccess access, bool granted,
+        string policy, string approval)
+    {
+        var project = new Project("Example", new RepositoryPath(Path.GetTempPath()));
+        var item = new WorkItem(project.Id, "Sample").WithFullAccess(granted).Start();
+        var input = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"a"},"sandbox":{"type":"POLICY"},"approvalPolicy":"APPROVAL"}}
+            {"id":3,"result":{"turn":{"id":"b"}}}
+            {"method":"item/completed","params":{"threadId":"a","turnId":"b","item":{"type":"agentMessage","text":"ok"}}}
+            {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
+            """.Replace("POLICY", policy).Replace("APPROVAL", approval));
+        var output = new StringWriter();
+        var attempt = new Attempt(project, item, _ => { }, (_, _) => { }, (_, _) => throw new Exception())
+        {
+            Profile = new AgentProfile { Name = "Dev", Instructions = "Work", Access = access }
+        };
+        Assert.Equal("ok", await new Protocol(attempt, input, output).RunAsync(CancellationToken.None));
+        Assert.Contains(approval == "never" ? "danger-full-access" : "workspace-write", output.ToString());
+    }
+
     private static Protocol Session(bool enabled, bool resume, bool granted, StringWriter output)
     {
         var project = new Project("Example", new RepositoryPath(Path.GetTempPath()));

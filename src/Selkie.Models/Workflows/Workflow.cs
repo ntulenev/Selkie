@@ -19,12 +19,25 @@ public sealed record Workflow
         if (ApprovePlan && Architect == null) throw new ArgumentException("Plan approval requires an architect.");
         if (Retries is < 0 or > MAX_RETRIES)
             throw new ArgumentException($"Choose 0 to {MAX_RETRIES} automatic corrections.");
-        var minimum = roles.Count(p => p != null);
+        var minimum = MinimumTurns(true, false);
         if (Turns < minimum || Turns > MAX_TURNS)
             throw new ArgumentException($"Choose {minimum} to {MAX_TURNS} agent turns.");
         if (Minutes is < 1 or > MAX_MINUTES)
             throw new ArgumentException($"Choose 1 to {MAX_MINUTES} minutes.");
     }
+
+    /// <summary>
+    /// Counts all turns needed for a passing round including release preparation and project review.
+    /// </summary>
+    /// <param name="first">
+    /// Include initial planning before the first round.
+    /// </param>
+    /// <param name="review">
+    /// Include the independent project review selected outside this workflow.
+    /// </param>
+    public int MinimumTurns(bool first, bool review) =>
+        new[] { first ? Architect : null, Developer, Documentation, Reviewer, Quality, Release }
+            .Count(role => role != null) + (review ? 1 : 0);
 
     public required string Name { get; init; }
     public required AgentProfile Developer { get; init; }

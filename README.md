@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.9.0 · Windows x64** · [Install](#install-and-update) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.0.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.9.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.0.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -187,6 +187,8 @@ Long execution logs show up to 256 events at a time. Use **Older**, **Newer** an
 
 Select a project and open **Project tools** to run environment checks without a model turn. Each task also checks the repository root, writable paths, free space, Git, the configured Codex CLI, local login, Windows sandbox and any required .NET SDK before dispatch. Worktrees need a base commit and a writable location. A missing required tool blocks execution. A custom provider may use alternative authentication, so login and sandbox diagnostics are advisory by default. Selkie never grants Full access to bypass an error.
 
+[![Local readiness report with sample tool and sandbox results](assets/tools.png)](assets/tools.png)
+
 The application provides extension points for local checks, pull requests, issue lookup, notifications and environment inspection. Future provider tokens can use Windows Credential Manager. Existing Codex and Git credentials stay with their respective tools.
 
 ### Permission limits and automatic fixes
@@ -204,6 +206,8 @@ Choose a card and open **Project tools → Project context preview** to see the 
 ### Local delivery
 
 Project settings can restrict the merge and release branch and require fast-forward merges. Optional **Auto-commit tracked source edits** requires isolated worktrees, build and test. It applies only to first attempts in new worktrees with an unchanged branch tip, and only if all changes are modifications of tracked text source files of supported types. New files, deletions and mixed changes require manual review. Local Git hooks may run. Review the diff before merging.
+
+For a reviewed isolated task, choose **Current changes → Merge & mark done**. Check the commit and destination in the confirmation dialog. Selkie repeats the merge check, verifies the merged commit and accepts the card before dispatching eligible dependents. If the merge conflicts, the card stays in Review. **Merge into project** still allows you to inspect the result before marking it done yourself. Neither action pushes or removes worktrees.
 
 Pause scheduling, finish reviews and choose **Project tools → Local release**. Select Patch, Minor or Major and preview the next stable version from the highest reachable canonical `vX.Y.Z` tag. The preview includes first-parent commit summaries. Confirming creates an annotated local tag at the reviewed revision. Selkie checks the branch, clean checkout and preview again. This operation does not edit version files, push or publish binaries.
 
@@ -234,7 +238,7 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 
 Open **New task** or select an idle task and choose **Edit**. Turn on **Full access for this task** and save. If a running task is waiting for approval, choose **Stop**, wait for the attempt to end, then **Edit → Full access for this task → Save → Retry**.
 
-**Use Full access only for a trusted task and checkout.** It requests unrestricted filesystem and network access with no routine command approval prompts. This includes files outside the selected repository. The grant applies to the selected task and its retries. Other tasks keep their own settings. Turning it off drops the saved privileged thread from the next attempt. The transcript stays on the board.
+**Use Full access only for a trusted task and checkout.** It requests unrestricted filesystem and network access with no routine command approval prompts. This includes files outside the selected repository. The grant applies to the selected task and its retries, subject to project and role restrictions. Other tasks keep their own settings. Turning it off drops the saved privileged thread from the next attempt. The transcript stays on the board.
 
 Selkie checks the returned session policy before starting a privileged turn. If Codex denies this mode, the task is blocked with an explanation. Agent questions and any explicit server requests still require a human response. See [Codex permissions](https://developers.openai.com/codex/permissions/) for the scope of unrestricted access.
 
@@ -242,7 +246,7 @@ Selkie checks the returned session policy before starting a privileged turn. If 
 
 The desktop creates `%LOCALAPPDATA%\Selkie\board.db` on first launch. It stores projects, tasks, thread IDs, attempts, requests, replies and logs in SQLite. The scheduler starts paused. After a restart, abandoned attempts appear as interrupted and can be retried. Deleting a task deletes its local history. Codex maintains its own session data separately.
 
-Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per agent turn. By default it keeps the configured sandbox and approval policy and requests user review. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
+Use a trusted checkout and review your local sandbox, permissions and approval policy. Selkie starts `codex app-server --listen stdio://` per agent turn. By default it keeps the configured sandbox and approval policy and requests user review. Project access limits take precedence over a Full access grant. The optional Full access override applies only to the selected session. Selkie never sends an automatic approval reply. Unsupported requests and secret questions stop execution. Normal prompts and logs are stored in plaintext. Keep secrets out of them.
 
 Tasks use the registered checkout or an isolated worktree. Selkie requires confirmation for each Git write in the Current changes tab. It instructs the agent to obtain explicit authorization for these operations. This instruction is not an OS-level restriction. Codex may send task and repository context to its configured provider.
 
@@ -274,7 +278,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eighteen sample PNG files in the chosen directory. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the nineteen sample PNG files in the chosen directory. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path

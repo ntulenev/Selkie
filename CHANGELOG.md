@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0](https://github.com/ntulenev/Selkie/tree/v2.0.0)
+
+- Merge a reviewed isolated branch and mark the task done in one confirmed action. Dependent work can start once the reviewed commit is present on the project branch.
+- Follow the [local delivery guide](docs/developer-guide.md#7-use-the-local-delivery-controls-in-20) from environment checks to an annotated tag.
+- Desktop clients and custom adapters should account for new project policy, context and release APIs. Back up the workspace before updating. Existing projects keep automatic fixes, file indexing and automatic commits off.
+- This milestone focuses on local work. New GitHub and Jira integrations and CI monitoring remain deferred.
+
 ## [1.9.0](https://github.com/ntulenev/Selkie/tree/v1.9.0)
 
 - Support local verified commits, merge restrictions and confirmed semantic version tags.

@@ -25,16 +25,19 @@ public sealed class SqliteStore : IBoardStore
         var connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, Pooling = false };
         _settings = new DbContextOptionsBuilder<BoardContext>().UseSqlite(connection.ToString()).Options;
         using var db = new BoardContext(_settings);
-        if (!db.Database.EnsureCreated()) UpgradeExistingBoard(db);
+        var created = db.Database.EnsureCreated();
+        var version = db.Database.SqlQueryRaw<int>("SELECT user_version AS Value FROM pragma_user_version").ToArray().Single();
+        if (version < 0 || version > SCHEMA_VERSION)
+            throw new InvalidDataException($"Unsupported board schema {version}. Open it in a compatible Selkie.");
+        if (version < SCHEMA_VERSION) UpgradeExistingBoard(db, version, created);
     }
 
-    private static void UpgradeExistingBoard(BoardContext db)
+    private static void AddLegacyColumns(BoardContext db, List<string> updates)
     {
         const string projects = "SELECT name AS Value FROM pragma_table_info('Project')";
         const string tasks = "SELECT name AS Value FROM pragma_table_info('WorkItem')";
         var project = db.Database.SqlQueryRaw<string>(projects).ToHashSet();
         var workitem = db.Database.SqlQueryRaw<string>(tasks).ToHashSet();
-        var updates = new List<string>();
         if (!project.Contains(nameof(Project.BranchPattern)))
         {
             var pattern = BranchTemplate.Default.Replace("{", "{{").Replace("}", "}}");
@@ -73,7 +76,30 @@ public sealed class SqliteStore : IBoardStore
         const string events = "SELECT name AS Value FROM pragma_table_info('Entry')";
         if (!db.Database.SqlQueryRaw<string>(events).ToHashSet().Contains(nameof(Entry.Context)))
             updates.Add("ALTER TABLE Entry ADD COLUMN Context TEXT");
-        if (updates.Count == 0) return;
+    }
+
+    private static void UpgradeExistingBoard(BoardContext db, int version, bool created)
+    {
+        if (!created) BackupBeforeMigration(db);
+        using var transaction = db.Database.BeginTransaction();
+        if (version < BASELINE_VERSION)
+        {
+            var updates = new List<string>();
+            AddLegacyColumns(db, updates);
+            foreach (var statement in updates) db.Database.ExecuteSqlRaw(statement);
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 1");
+        }
+        if (version < LOG_INDEX_VERSION)
+        {
+            db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_Selkie_History ON Entry(WorkItemId, Id)");
+            db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_Selkie_Retention ON Entry(At)");
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 2");
+        }
+        transaction.Commit();
+    }
+
+    private static void BackupBeforeMigration(BoardContext db)
+    {
 
         // SQLite's backup API includes committed WAL contents even when the main file is not checkpointed.
         db.Database.OpenConnection();
@@ -88,9 +114,7 @@ public sealed class SqliteStore : IBoardStore
             destination.Open();
             source.BackupDatabase(destination);
         }
-        using var transaction = db.Database.BeginTransaction();
-        foreach (var statement in updates) db.Database.ExecuteSqlRaw(statement);
-        transaction.Commit();
+
     }
 
     /// <inheritdoc/>
@@ -152,5 +176,8 @@ public sealed class SqliteStore : IBoardStore
             .Select(e => e.WorkItemId).Distinct().ToHashSet();
     }
 
+    private const int BASELINE_VERSION = 1;
+    private const int LOG_INDEX_VERSION = 2;
+    internal const int SCHEMA_VERSION = LOG_INDEX_VERSION;
     private readonly DbContextOptions<BoardContext> _settings;
 }

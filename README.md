@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v3.1.0 · Windows x64** · [Install](#install-and-update) · [New idea](#discuss-a-new-idea) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.2.0 · Windows x64** · [Install](#install-and-update) · [New idea](#discuss-a-new-idea) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.1.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.2.0`.
 
 Before opening a workspace in 3.1, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 5 on first use.
 
@@ -29,6 +29,20 @@ Follow the [step-by-step developer guide](docs/developer-guide.md) to create an 
 ## Desktop walkthrough
 
 The screenshots follow a sample task through the WPF app. A scripted agent supplies the commands, results and usage data. The Git review uses example changes and a simulated pull request. Click any screenshot to enlarge it.
+
+### Start a project
+
+Choose **New project** on the welcome screen, press **Ctrl+Shift+N** or use **+** above the project list.
+
+- **Open existing** registers a local checkout or a linked worktree. Select the repository root.
+- **New repository** creates a fresh subfolder under the parent you choose. Its name comes from the project name. Selkie initializes Git with one empty commit on `main` using the identity `Selkie <selkie@localhost>` for that commit only. It leaves existing folders untouched and creates no remote.
+- **From idea** creates the same checkout and saves your starting text. **Create and discuss** opens the read-only architect with the message ready to edit. Only sending or generating a plan starts a Codex turn.
+
+![Creating a new Northwind repository from an idea](assets/new-project.png)
+
+Set the stack, project instructions, model, effort and maximum access. Choose whether tasks work directly in the checkout or in isolated worktrees with a branch pattern. A default workflow applies to new tasks and direct plans. Ideas can also suggest a different workflow for a row. Existing tasks keep their saved choices.
+
+Expand **Reusable standards and skills** to save a named combination of stack, standards and comma-separated Codex skills. Loading a preset replaces those three fields. Each listed skill must be enabled and uniquely identifiable in the local Codex installation. Settings stay in Selkie and are sent with applicable agent turns. The new Git repository starts empty.
 
 ### Monitor all projects
 
@@ -122,6 +136,7 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | --- | --- |
 | Ctrl+1 | Open Overview |
 | Ctrl+K | Focus search across projects |
+| Ctrl+Shift+N | Open the project creator |
 | Ctrl+I | Start an idea or reopen a saved discussion |
 | Ctrl+Enter | Send a message in the idea discussion |
 | Ctrl+N | Create a task on the current board |
@@ -340,7 +355,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-three sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-four sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName

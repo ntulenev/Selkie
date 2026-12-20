@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v3.0.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.1.0 · Windows x64** · [Install](#install-and-update) · [New idea](#discuss-a-new-idea) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,9 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.1.0`.
+
+Before opening a workspace in 3.1, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 5 on first use.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -120,8 +122,10 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | --- | --- |
 | Ctrl+1 | Open Overview |
 | Ctrl+K | Focus search across projects |
+| Ctrl+I | Start an idea or reopen a saved discussion |
+| Ctrl+Enter | Send a message in the idea discussion |
 | Ctrl+N | Create a task on the current board |
-| Ctrl+V | Paste a screenshot in the task editor or follow-up box |
+| Ctrl+V | Paste a screenshot in a task, follow-up or idea discussion |
 | F11 | Open the selected task fullscreen or return to its board |
 | Esc | Exit fullscreen |
 
@@ -175,6 +179,27 @@ New worktrees branch from committed HEAD into a sibling `.selkie-worktrees` dire
 For a GitHub.com origin, install GitHub CLI (`gh`) and sign in with `gh auth login`. Push the task branch, then use **Create draft PR** and verify the repository, base, head and task title. Selkie checks the pushed revision and reuses an existing open PR for the same branch pair. The draft uses the title and a short generic body. Local notes, prompts and transcripts are not included.
 
 **PR status** requests the latest state, review decision and mergeability on demand. A different remote revision is flagged. Click the repository name after checking status to open the PR. Ordinary local review works without GitHub CLI.
+
+### Discuss a new idea
+
+Open a project and choose **New idea** or press **Ctrl+I**. Describe the smallest prototype you want to try. The architect can read the repository and ask questions. Choose a read-only profile from **Agents & workflows**, plus a model and reasoning effort, or keep the defaults.
+
+![A discussion about displaying order totals in a customer's currency](assets/idea.png)
+
+Use **Send** to discuss tradeoffs. Paste a screenshot with **Ctrl+V** or attach up to five files per turn. Images can be PNG, JPEG or WebP up to 4 MiB each. UTF-8 text files can be up to 128 KiB. Sending a message or generating a plan uses Codex and shares the attached content. **Save draft** keeps unfinished work local.
+
+Choose **Generate implementation plan** whenever you're ready. Edit titles, descriptions, acceptance criteria and instructions. Set the priority, model, effort and workflow for each task. Add, remove or move rows and use earlier task numbers for prerequisites. **Continue discussion** keeps the draft intact. Generating a replacement plan asks for confirmation.
+
+![Editable proposal with task settings and approval actions](assets/idea-plan.png)
+
+No cards are created until you confirm one of these actions.
+
+- **Create tasks** adds the cards without starting them. If scheduling is active, Selkie pauses automatic starts for this project. Active tasks continue.
+- **Create tasks and start** resumes this project and enables the global scheduler. Other eligible cards across projects can start too.
+
+Open **Linked tasks** to see progress or jump to a card. Return through **New idea → Saved ideas** to discuss a follow-up and propose another batch. Earlier cards remain linked. If the Codex thread is unavailable, choose **New thread** to continue with recent discussion text.
+
+![One completed task and two pending tasks linked to the idea](assets/idea-tasks.png)
 
 ### Plan a sequence
 
@@ -315,7 +340,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-three sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName
@@ -343,7 +368,7 @@ In **Project settings**, choose an extra verification preset for trusted reposit
 
 **Log configured MCP server and tool names** requests the first page of the [Codex App Server tool inventory](https://learn.chatgpt.com/docs/app-server) before a turn. Server configuration stays with Codex. Turn this off if the installed CLI lacks inventory support.
 
-The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and schema 4. Enable **Share card titles and status** for each project you want to expose. This filter is intended for the bridge. Any program with access to the database can still read it directly.
+The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and supports schemas 4 and 5. Enable **Share card titles and status** for each project you want to expose. This filter is intended for the bridge. Any program with access to the database can still read it directly.
 
 - From the checkout, run `node build/bridge/selkie.mjs projects` or `node build/bridge/selkie.mjs tasks 0`. Use the next offset for later pages.
 - For an [MCP stdio client](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports), launch `node` with the absolute script path and `mcp` as arguments. The [tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) are `projects` and `tasks`.

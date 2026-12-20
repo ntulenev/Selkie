@@ -15,6 +15,7 @@ public sealed class WorkspaceData
     public double InspectorHeight { get; set; } = 306;
     public double DetailsShare { get; set; } = 11d / 21;
     public bool SidebarHidden { get; set; }
+    public List<ReviewNote> ReviewNotes { get; set; } = [];
     public string EditorPath { get; set; } = "";
     public Guid? LastProject { get; set; }
     public bool LargeText { get; set; }

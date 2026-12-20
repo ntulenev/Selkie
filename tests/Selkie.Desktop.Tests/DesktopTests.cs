@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.App;
+using Selkie.Abstractions;
 using Selkie.App.Views;
 using Selkie.App.Hosting;
 using Selkie.Core;
@@ -246,6 +247,7 @@ public sealed class DesktopTests
             Assert.Contains(screen.Attempts.Selected.Timeline, row => row.Source == "Files");
             Assert.DoesNotContain(screen.Attempts.Selected.Messages, row => row.Source == "Follow-up");
             Render(chat, "history");
+            CheckGitReview(chat, screen, settings);
             Assert.Contains(screen.Conversation, e => e.Source == "Follow-up");
             Assert.Contains(Descendants(chat).OfType<MarkdownText>(), b => b.SourceText.Contains("**regression"));
             chat.Close();
@@ -279,6 +281,46 @@ public sealed class DesktopTests
             directory.Delete(true);
             app.Shutdown();
         }
+    }
+
+    private static void CheckGitReview(TaskReader reader, BoardViewModel screen, IOptions<StorageOptions> settings)
+    {
+        reader.ChangesTab.IsChecked = true;
+        const string patch = """
+            diff --git a/Data/CustomerStore.cs b/Data/CustomerStore.cs
+            --- a/Data/CustomerStore.cs
+            +++ b/Data/CustomerStore.cs
+            @@ -15,10 +15,12 @@
+             public class CustomerStore
+             {
+                 public async Task<Customer?> Find(string email)
+                 {
+            -        var all = await db.Customers.ToListAsync();
+            -        return all.FirstOrDefault(c => c.Email == email);
+            +        // Use the unique email index.
+            +        return await db.Customers
+            +            .AsNoTracking()
+            +            .SingleOrDefaultAsync(c => c.Email == email);
+                 }
+             }
+            """;
+        screen.Changes = new GitReview(@"C:\work\Northwind", "main", "main", "def", "abc", patch)
+        {
+            Files = [new GitFile("Data/CustomerStore.cs", "M", patch, true),
+                new GitFile("Tests/CustomerLookup.cs", "A", "@@ -0,0 +1 @@\n+// Test duplicate addresses", true)]
+        };
+        screen.GitStatus = "Shared checkout   ·   main   ·   All local changes since HEAD";
+        screen.SelectedLine = screen.Lines.First(row => row.Right == 22);
+        screen.NoteText = "Check that duplicate addresses are rejected.";
+        screen.AddNoteCommand.Execute(null);
+        Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings).Data.ReviewNotes).Line);
+        Render(reader, "diff");
+        Assert.Contains(Descendants(reader).OfType<DiffCode>(), c => c.Code.Contains("AsNoTracking"));
+        var draft = Descendants(reader).OfType<Button>().Single(b => Equals(b.Content, "Draft feedback"));
+        draft.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Contains("CustomerStore.cs:22", screen.Feedback);
+        screen.RemoveNoteCommand.Execute(Assert.Single(screen.Notes));
+        Assert.Empty(new WorkspaceLibrary(settings).Data.ReviewNotes);
     }
 
     private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project)

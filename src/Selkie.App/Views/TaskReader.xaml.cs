@@ -51,6 +51,24 @@ public partial class TaskReader : Window
             board.GitCommand.Execute(action);
     }
 
+    private void DraftNotes(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { CanContinue: true } board) return;
+        if (board.Notes.Length == 0)
+        {
+            board.GitStatus = "Select a diff line and add a comment first.";
+            return;
+        }
+        DraftFeedback(board, string.Join("\n\n", board.Notes.Select(n => n.Feedback)));
+    }
+
+    private void DraftFeedback(BoardViewModel board, string text)
+    {
+        board.Feedback = string.IsNullOrWhiteSpace(board.Feedback) ? text : board.Feedback + "\n\n" + text;
+        ChatTab.IsChecked = true;
+        FeedbackBox.Focus();
+    }
+
     private void ChooseEditor(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel board) return;

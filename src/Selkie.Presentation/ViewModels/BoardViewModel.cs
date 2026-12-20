@@ -176,6 +176,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         if (_feedbackTask != selected?.Id)
         {
             _feedbackTask = selected?.Id;
+            ResetNotes();
             Feedback = "";
             if (FeedbackFiles.Count > 0)
             {
@@ -379,6 +380,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         if (!_desktop.ConfirmDeletion(item.Title)) return;
         _board.Delete(item.Id);
+        if (Workspace.ReviewNotes.RemoveAll(n => n.TaskId == item.Id.Value) > 0) _library.Save();
         CollectScreenshots();
         _selection = null;
     });

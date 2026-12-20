@@ -132,7 +132,7 @@
                         </Button.Style>
                     </Button>
                 </StackPanel>
-                <Grid Grid.Column="1" Style="{StaticResource BoardAvailable}" VerticalAlignment="Center" Margin="90,0,20,0">
+                <Grid Grid.Column="1" Style="{StaticResource BoardAvailable}" VerticalAlignment="Center" Margin="130,0,10,0">
                     <Button x:Name="SearchButton" Click="OpenSearch" ToolTip="Search projects, tasks, logs and commands (Ctrl+K)"
                             WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Search and commands"
                             Background="{DynamicResource LaneSurface}" BorderBrush="{DynamicResource Line}"

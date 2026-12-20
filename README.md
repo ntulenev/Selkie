@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.4.1** · [MIT license](LICENSE)
+**Experimental MVP · v0.5.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -27,6 +27,20 @@ Select a task and click the diagonal arrows beside its title or above the execut
 | Read task details fullscreen | Follow the live execution log |
 | --- | --- |
 | [![Task description, agent instructions and result](assets/details.png)](assets/details.png) | [![Full execution log with commands and responses](assets/log.png)](assets/log.png) |
+
+### Continue a conversation
+
+Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab collects replies, requests and follow-ups, with selectable Markdown text. The execution log keeps the raw transcript.
+
+[![Reviewing a follow-up in the same conversation](assets/conversation.png)](assets/conversation.png)
+
+### Control a queue and get notified
+
+- **Pause project** lets the current task finish and holds automatic starts in that project. **Start** still runs a selected task manually. **Pause scheduler** does the same across all projects.
+- Enable **Wait for review** in project settings to hold the queue while any card is in Review. Accept the remaining results to release the queue. These project preferences survive restarts.
+- Select a task to see its current activity and elapsed time. Five minutes of silence triggers a hint. Selkie leaves the task running.
+- Right-click the Selkie icon in the Windows notification area for **Hide to tray**, optional **Minimize to tray**, notifications and an extra chime. Double-click to restore. Closing the main window exits the app.
+- A notification opens the task unless an editor or modal window is open. The project badge counts unseen requests, failures and results this session. Select the corresponding card to clear it. Windows notification settings can suppress banners.
 
 ## Run on Windows
 
@@ -95,7 +109,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the nine sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the ten sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
@@ -120,6 +134,6 @@ try {
 ## Current limits
 
 - Windows desktop, one local user and one active task per project. Projects can run concurrently. No worktree isolation, dependency graph or hosted scheduler.
-- Human interaction uses structured App Server requests. Plain text questions in a completed message appear in Review. Only command, file-change and permission approvals plus non-secret tool questions are handled.
+- Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
 - Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
 - Review uses the transcript and your local Git tools. There is no built-in diff editor, automatic release or source-control integration.

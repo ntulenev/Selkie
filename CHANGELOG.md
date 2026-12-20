@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/ntulenev/Selkie/tree/v0.5.0)
+
+- Continue an existing Codex thread from Review, reopen accepted work and read previous turns in a Markdown conversation.
+- Pause a single project, wait for review before automatic dispatch and see the current activity and elapsed time.
+- Receive Windows notifications and project badges. Use the tray menu to hide, restore or exit Selkie.
+- Upgrade existing SQLite databases in place. Both new project controls default to off.
+
 ## [0.4.1](https://github.com/ntulenev/Selkie/tree/v0.4.1)
 
 - Keep a visible margin below the board when task details are closed. The columns and execution log now share the same bottom spacing at normal, minimum and maximized window sizes.

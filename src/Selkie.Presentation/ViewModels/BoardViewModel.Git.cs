@@ -11,9 +11,11 @@ public sealed partial class BoardViewModel
 {
     partial void OnChangesChanged(GitReview? value)
     {
-        var path = CurrentFile?.File.Path;
-        Files = value?.Files.Select(file => new ReviewFile(file)).ToArray() ?? [];
-        CurrentFile = Files.FirstOrDefault(f => f.File.Path == path) ?? Files.FirstOrDefault();
+        var previous = CurrentFile?.File;
+        var included = Files.Where(f => f.Included).Select(f => f.File).ToHashSet();
+        Files = value?.Files.Select(file => new ReviewFile(file) { Included = included.Contains(file) }).ToArray() ?? [];
+        CurrentFile = Files.FirstOrDefault(f => f.File == previous) ??
+            Files.FirstOrDefault(f => f.File.Path == previous?.Path) ?? Files.FirstOrDefault();
         OnPropertyChanged(nameof(HasChanges));
     }
 
@@ -21,12 +23,14 @@ public sealed partial class BoardViewModel
     {
         Lines = value == null ? [] : DiffRow.Parse(value.File.Patch);
         SelectedLine = null;
+        OnPropertyChanged(nameof(Unified));
     }
 
     /// <summary>
     /// Returns literal names explicitly checked by the reviewer.
     /// </summary>
-    public string[] SelectedPaths() => Files.Where(f => f.File.Pending && f.Included).Select(f => f.File.Path).ToArray();
+    public string[] SelectedPaths() =>
+        Files.Where(f => f.File.Pending && f.Included).Select(f => f.File.Path).ToArray();
 
     partial void OnSelectedLineChanged(DiffRow? value)
     {
@@ -72,6 +76,7 @@ public sealed partial class BoardViewModel
     [ObservableProperty] public partial ReviewFile? CurrentFile { get; set; }
     [ObservableProperty] public partial IReadOnlyList<DiffRow> Lines { get; set; } = [];
     [ObservableProperty] public partial DiffRow? SelectedLine { get; set; }
+    public string Unified => CurrentFile?.File.Patch ?? "";
     public bool HasChanges => Changes is { Removed: false };
     private const int SHORT_SHA = 8;
 }

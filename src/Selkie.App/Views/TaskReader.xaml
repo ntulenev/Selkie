@@ -247,6 +247,8 @@
                     </WrapPanel>
                 </WrapPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <CheckBox DockPanel.Dock="Right" x:Name="UnifiedMode" Content="Unified" VerticalAlignment="Center"
+                              FontSize="14" Foreground="{StaticResource Ink}" Margin="16,0,0,0"/>
                     <Button DockPanel.Dock="Right" FontSize="13" Content="Choose editor…" Click="ChooseEditor"/>
                     <Button DockPanel.Dock="Right" FontSize="13" Content="Open in editor" Click="OpenEditor" Margin="0,0,8,0"/>
                     <TextBlock Text="{Binding CurrentFile.File.Path}" FontSize="15" FontWeight="SemiBold"
@@ -254,6 +256,15 @@
                 </DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <DockPanel>
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=UnifiedMode}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
                         <Button DockPanel.Dock="Right" FontSize="13" Content="Add comment" Command="{Binding AddNoteCommand}"/>
                         <ComboBox Width="108" ItemsSource="{Binding Sides}" SelectedItem="{Binding NoteSide}" FontSize="13"
                                   AutomationProperties.Name="Comment side"/>
@@ -332,6 +343,15 @@
                     </DockPanel>
                     <GridSplitter Grid.Column="1" Width="4" Background="{StaticResource Line}" HorizontalAlignment="Center"/>
                     <DockPanel Grid.Column="2" Background="{StaticResource ConsoleSurface}">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=UnifiedMode}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
                         <UniformGrid DockPanel.Dock="Top" Columns="2" Background="{StaticResource EditorSurface}">
                             <TextBlock Text="BEFORE" Style="{StaticResource Caption}" Margin="14"/>
                             <TextBlock Text="AFTER" Style="{StaticResource Caption}" Margin="14"/>
@@ -385,6 +405,9 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
+                    <TextBox Grid.Column="2" Text="{Binding Unified, Mode=OneWay}" FontFamily="Consolas"
+                             FontSize="14" IsReadOnly="True" AutomationProperties.Name="Unified diff"
+                             Visibility="{Binding IsChecked, ElementName=UnifiedMode, Converter={StaticResource Visible}}"/>
                 </Grid>
             </DockPanel>
             <TextBox x:Name="Log" Margin="20" Padding="16" Text="{Binding History, Mode=OneWay}" IsReadOnly="True"

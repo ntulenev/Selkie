@@ -30,7 +30,8 @@ public static class BranchTemplate
         var branch = template.Replace(ID, id.ToString("N")).Replace(TITLE, slug.Length == 0 ? "task" : slug);
         if (branch.StartsWith('-') || System.Text.Encoding.UTF8.GetByteCount(template) > MAX_TEMPLATE
             || template.IndexOf(ID, StringComparison.Ordinal) != template.LastIndexOf(ID, StringComparison.Ordinal)
-            || template.IndexOf(TITLE, StringComparison.Ordinal) != template.LastIndexOf(TITLE, StringComparison.Ordinal)
+            || template.IndexOf(TITLE, StringComparison.Ordinal) !=
+                template.LastIndexOf(TITLE, StringComparison.Ordinal)
             || branch.Contains("..", StringComparison.Ordinal)
             || branch.Split('/').Any(s => s.Length == 0 || s.StartsWith('.') || s.EndsWith('.')
                 || s.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)

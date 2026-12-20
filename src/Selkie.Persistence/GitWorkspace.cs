@@ -56,6 +56,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 continue;
             }
             var path = Location(project, task);
+            if (task.BaseRevision == null) throw new InvalidOperationException("Missing task base revision.");
             if (Directory.Exists(path))
             {
                 await Verify(project, task, token);
@@ -63,6 +64,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
                     throw new InvalidOperationException($"Commit and merge '{task.Title}' before continuing.");
             }
             var revision = (await Git(root, token, "rev-parse", "--verify", $"refs/heads/{task.Branch}")).Trim();
+            if (!Directory.Exists(path)) await MergedBranch(root, task, token);
             if (!await ContainsRevision(checkout, revision, token))
                 throw new InvalidOperationException(
                     $"Merge prerequisite '{task.Title}' ({task.Branch}) into {checkout} before retrying.");
@@ -122,16 +124,18 @@ public sealed partial class GitWorkspace : IGitWorkspace
                 if ((await Git(path, token, "ls-files", "-u")).Length != 0)
                     throw new InvalidOperationException("Resolve conflicts before committing.");
                 await Git(path, token, ["--literal-pathspecs", "add", "-A", "--", .. selected]);
-                await Git(path, token, ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
+                await Git(path, token,
+                    ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
                 break;
             case GitAction.Cleanup:
                 if (!snapshot.CanCleanup || expected?.CanCleanup != true ||
                     (await Git(path, token, "status", "--porcelain", "--ignored", "--untracked-files=all")).Length != 0)
-                    throw new InvalidOperationException("Keep the worktree until merged and clean, including ignored files.");
+                    throw new InvalidOperationException(
+                        "Keep the worktree until merged and clean, including ignored files.");
                 if (await MergedBranch(root, item, token) != snapshot.Commit)
                     throw new InvalidOperationException("The merged branch has changed. Refresh first.");
                 await Git(root, token, "worktree", "remove", "--", path);
-                return snapshot with { Removed = true, CanCleanup = false, Files = [], Diff = "" };
+                return snapshot with { Removed = true, CanCleanup = false, Files = [], Diff = "", TargetCommit = "" };
             case GitAction.CheckMerge:
             case GitAction.Merge:
                 if (snapshot.Target.Length == 0 ||
@@ -171,7 +175,8 @@ public sealed partial class GitWorkspace : IGitWorkspace
             }
             catch (System.ComponentModel.Win32Exception error)
             {
-                throw new InvalidOperationException($"Install GitHub CLI and sign in with gh auth login. {error.Message}");
+                throw new InvalidOperationException(
+                    $"Install GitHub CLI and sign in with gh auth login. {error.Message}");
             }
         }
 
@@ -258,7 +263,7 @@ public sealed partial class GitWorkspace : IGitWorkspace
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException($"Unable to start {executable}.");
         process.StandardInput.Close();
-        var output = process.StandardOutput.ReadToEndAsync(token);
+        var output = ReadBounded(process.StandardOutput, token);
         var errors = process.StandardError.ReadToEndAsync(token);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(_timeout);
@@ -271,6 +276,21 @@ public sealed partial class GitWorkspace : IGitWorkspace
         return (process.ExitCode, await output, await errors);
     }
 
+    private static async Task<string> ReadBounded(StreamReader reader, CancellationToken token)
+    {
+        var buffer = new char[BUFFER_SIZE];
+        var text = new System.Text.StringBuilder();
+        var exceeded = false;
+        while (await reader.ReadAsync(buffer, token) is var length && length > 0)
+        {
+            if (text.Length + length > MAX_PATCH_SIZE) exceeded = true;
+            if (!exceeded) text.Append(buffer, 0, length);
+        }
+        if (exceeded) throw new InvalidDataException(LARGE_DIFF);
+        return text.ToString();
+    }
+
+    private const int BUFFER_SIZE = 8192;
     private const int MAX_FILES = 500;
     private const int MAX_PATCH_SIZE = 2_000_000;
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(2);

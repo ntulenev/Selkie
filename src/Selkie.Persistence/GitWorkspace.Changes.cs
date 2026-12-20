@@ -8,7 +8,8 @@ namespace Selkie.Persistence;
 /// </summary>
 public sealed partial class GitWorkspace
 {
-    private static async Task<IReadOnlyList<GitFile>> ReadChanges(string path, string? baseline, CancellationToken token)
+    private static async Task<IReadOnlyList<GitFile>> ReadChanges(string path, string? baseline,
+        CancellationToken token)
     {
         var result = new List<GitFile>();
         var size = 0;
@@ -28,16 +29,19 @@ public sealed partial class GitWorkspace
 
         async Task Tracked(string[] revisions, bool pending)
         {
-            var names = await Git(path, token, ["diff", "--name-status", "-z", .. flags, .. revisions, "--"]);
-            if (names.Length == 0) return;
-            var parts = names.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-            var text = await Git(path, token, ["diff", "--binary", .. flags, .. revisions, "--"]);
-            if (text.Length > MAX_PATCH_SIZE) throw new InvalidDataException(LARGE_DIFF);
+            var raw = await Git(path, token,
+                ["diff", "--raw", "-z", "--patch", "--binary", .. flags, .. revisions, "--"]);
+            if (raw.Length == 0) return;
+            const string separator = "\0\0";
+            var end = raw.IndexOf(separator, StringComparison.Ordinal);
+            if (end < 0) throw new InvalidDataException("Unable to read Git file headers.");
+            var parts = raw[..end].Split('\0');
+            var text = raw[(end + separator.Length)..];
             var patches = Regex.Split(text, "(?m)(?=^diff --git )").Where(p => p.Length != 0).ToArray();
             if (parts.Length != patches.Length * FIELDS)
                 throw new InvalidDataException("Files changed or have unresolved conflicts. Refresh the review.");
             for (var index = 0; index < patches.Length; index++)
-                Add(parts[index * FIELDS + 1], parts[index * FIELDS], patches[index], pending);
+                Add(parts[index * FIELDS + 1], parts[index * FIELDS].Split(' ').Last(), patches[index], pending);
         }
 
         void Add(string name, string status, string patch, bool pending)

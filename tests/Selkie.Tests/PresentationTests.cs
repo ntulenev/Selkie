@@ -10,6 +10,61 @@ namespace Selkie.Tests;
 
 public sealed class PresentationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NewProjectCreatesTheSelectedCheckoutAndOpensOnlyAnUnsentIdea(bool discuss)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var logs = new LoggerFactory();
+            var desktop = new TestDesktop { Folder = folder.FullName };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "board.db") }));
+            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
+            IdeaEditor? opened = null;
+            screen.DiscussionRequested += value => opened = value;
+            screen.EditCommand.Execute("Add");
+            var editor = screen.Editor;
+            editor.Source = editor.Sources[discuss ? 2 : 1];
+            screen.BrowseCommand.Execute(null);
+            Assert.Empty(editor.Title);
+            editor.Title = "Demo";
+            if (discuss)
+            {
+                await screen.SaveCommand.ExecuteAsync(null);
+                Assert.True(screen.Editing);
+                Assert.False(Directory.Exists(editor.Destination));
+            }
+            editor.IdeaText = "Discuss a rates server";
+            await screen.SaveCommand.ExecuteAsync(null);
+            Assert.False(screen.Editing, editor.Error);
+            Assert.Equal(Path.Combine(folder.FullName, "Demo"), screen.Project!.Path.Value);
+            Assert.Empty(board.Tasks(screen.Project.Id));
+            if (discuss)
+            {
+                Assert.NotNull(opened);
+                Assert.True(await opened.InitializeAsync());
+                Assert.Equal(editor.IdeaText, opened.Input);
+                Assert.Empty(opened.Messages);
+                Assert.Single(opened.Saved);
+            }
+            else
+            {
+                Assert.Null(opened);
+                Assert.Empty(board.Ideas(screen.Project.Id));
+            }
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task ProjectStandardsAreReusableAndNewTasksInheritTheSavedWorkflow()
     {

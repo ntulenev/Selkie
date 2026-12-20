@@ -15,8 +15,9 @@ namespace Selkie.Presentation.ViewModels;
 public sealed partial class IdeaEditor : ObservableObject
 {
     internal IdeaEditor(IBoard board, IBoardWorker worker, IDesktopActions desktop, IModelCatalog catalog,
-        IWorkspaceLibrary library, Project project, IReadOnlyList<AgentModel> models)
+        IWorkspaceLibrary library, Project project, IReadOnlyList<AgentModel> models, Guid? initial = null)
     {
+        _initial = initial;
         _board = board;
         _worker = worker;
         _desktop = desktop;
@@ -37,8 +38,15 @@ public sealed partial class IdeaEditor : ObservableObject
     public Task<bool> InitializeAsync() => RunAsync(async () =>
     {
         Saved = await _worker.RunAsync(() => _board.Ideas(_project.Id));
+        if (_initial.HasValue && Saved.FirstOrDefault(i => i.Id == _initial) is { } draft) Load(draft);
         if (_models.Count == 0) await RefreshModelsAsync();
     });
+
+    internal Idea FirstDraft(string title, string input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) throw new ArgumentException("Describe your idea first.");
+        return _idea with { Draft = _idea.Draft with { Title = title, Input = input } };
+    }
 
     private async Task RefreshModelsAsync()
     {
@@ -358,6 +366,7 @@ public sealed partial class IdeaEditor : ObservableObject
     private const int DISCUSSION = 0;
     private const int PLAN = 1;
     private const int TASKS = 2;
+    private readonly Guid? _initial;
     private readonly Project _project;
     private readonly WorkflowChoice[] _choices;
     private readonly AgentProfile[] _profiles;

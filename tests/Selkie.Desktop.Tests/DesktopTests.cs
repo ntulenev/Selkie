@@ -286,7 +286,7 @@ public sealed class DesktopTests
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
             var pickers = Descendants(window).OfType<ComboBox>().Where(c => c.IsVisible).ToList();
-            Assert.Equal(6, pickers.Count);
+            Assert.Equal(7, pickers.Count);
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
                 "Verification preset");
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
@@ -300,6 +300,24 @@ public sealed class DesktopTests
             screen.Editor.Instructions = "Keep changes focused. Run the affected tests before review.";
             screen.Editor.UseWorktrees = true;
             screen.Editor.BranchPattern = "feature/{task-id}-{title}";
+            var source = Assert.Single(Descendants(window).OfType<ListBox>(), b => b.IsVisible &&
+                System.Windows.Automation.AutomationProperties.GetName(b) == "Project source");
+            var checkout = screen.Editor.Path;
+            source.SelectedIndex = 2;
+            screen.Editor.Path = @"C:\work";
+            screen.Editor.Title = "Northwind";
+            screen.Editor.IdeaText = "Help store managers track orders in their own currency. " +
+                "Start with a small web API and a cached exchange rate feed.";
+            screen.Editor.Stack = ".NET 10, ASP.NET Core, SQLite, xUnit";
+            Assert.True(screen.Editor.FromIdea);
+            Assert.Equal(@"C:\work\Northwind", screen.Editor.Destination);
+            var access = Assert.Single(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
+                "Maximum Codex access");
+            Assert.Equal("Use task settings", Assert.IsType<Choice>(access.SelectedItem).Label);
+            Render(window, "new-project");
+            source.SelectedIndex = 0;
+            screen.Editor.Path = checkout;
+            screen.Editor.Stack = "";
             Render(window, "project");
             screen.Editor.UseWorktrees = false;
             Click(window, "Save");

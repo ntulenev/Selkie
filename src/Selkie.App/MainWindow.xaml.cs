@@ -27,6 +27,11 @@ public partial class MainWindow : Window
         const int versionComponents = 3;
         VersionLabel.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(versionComponents)}";
         DataContext = screen;
+        if (screen is BoardViewModel model)
+        {
+            model.DiscussionRequested += OpenDiscussion;
+            Closed += (_, _) => model.DiscussionRequested -= OpenDiscussion;
+        }
         _timer.Tick += (_, _) => screen.RefreshIfChanged();
         Loaded += (_, _) =>
         {
@@ -102,7 +107,13 @@ public partial class MainWindow : Window
     private void Ideas(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
-        var window = new IdeaWindow(this, board.EditIdeas());
+        OpenDiscussion(board.EditIdeas());
+    }
+
+    private void OpenDiscussion(IdeaEditor editor)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        var window = new IdeaWindow(this, editor);
         window.ShowDialog();
         board.ReturnFromIdeas(window.LinkedTask);
     }
@@ -131,6 +142,9 @@ public partial class MainWindow : Window
                 break;
             case (ModifierKeys.Control, Key.I) when board.HasProject:
                 Ideas(this, e);
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.N):
+                board.EditCommand.Execute("Add");
                 break;
             case (ModifierKeys.Control, Key.N) when board.HasProject:
                 board.EditCommand.Execute("New");

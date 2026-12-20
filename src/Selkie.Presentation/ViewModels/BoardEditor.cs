@@ -13,6 +13,7 @@ public sealed partial class BoardEditor : ObservableObject
     internal BoardEditor(string mode, Project? project, WorkItem? selected, WorkspaceData data)
     {
         EditingProject = mode is "Add" or "Settings";
+        AddingProject = mode == "Add";
         IsDefaults = mode == "Defaults";
         EditingTask = !EditingProject && !IsDefaults;
         LargeText = data.LargeText;
@@ -24,7 +25,7 @@ public sealed partial class BoardEditor : ObservableObject
         _draftTask = mode == "Edit" ? selected : null;
         Heading = mode switch
         {
-            "Settings" => "Project settings", "Add" => "Add project",
+            "Settings" => "Project settings", "Add" => "New project",
             "Edit" => "Edit task", "Duplicate" => "Duplicate task", "Defaults" => "App settings", _ => "New task"
         };
         Label = EditingProject ? "Project name" : "Task title";
@@ -87,6 +88,21 @@ public sealed partial class BoardEditor : ObservableObject
         }
     }
 
+    partial void OnSourceChanged(string oldValue, string newValue)
+    {
+        if (oldValue == EXISTING || newValue == EXISTING) Path = "";
+        Error = "";
+        OnPropertyChanged(nameof(Creating));
+        OnPropertyChanged(nameof(FromIdea));
+        OnPropertyChanged(nameof(FolderLabel));
+        OnPropertyChanged(nameof(Destination));
+        OnPropertyChanged(nameof(SaveLabel));
+    }
+
+    partial void OnTitleChanged(string value) => OnPropertyChanged(nameof(Destination));
+
+    partial void OnPathChanged(string value) => OnPropertyChanged(nameof(Destination));
+
     internal DevelopmentStandards Standards()
     {
         var result = new DevelopmentStandards
@@ -107,7 +123,7 @@ public sealed partial class BoardEditor : ObservableObject
     internal Project ProjectDraft()
     {
         if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
-        var root = new RepositoryPath(Path);
+        var root = Creating ? RepositoryPath.NewChild(Path, Title) : new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
@@ -213,12 +229,61 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Skills { get; set; } = "";
     [ObservableProperty] public partial string PresetName { get; set; } = "";
     [ObservableProperty] public partial string[] Presets { get; set; } = [];
+    public bool AddingProject { get; }
+    public bool Creating => AddingProject && Source != EXISTING;
+    public bool FromIdea => Creating && Source == IDEA;
+    public string FolderLabel => Creating ? "Parent folder" : "Git repository";
+    public string SaveLabel => FromIdea ? "Create and discuss" : Creating ? "Create project" : "Save";
+    public string[] Sources { get; } = [EXISTING, "New repository", IDEA];
+    [ObservableProperty] public partial string Source { get; set; } = EXISTING;
+    [ObservableProperty] public partial string IdeaText { get; set; } = "";
+    public string Destination
+    {
+        get
+        {
+            if (!Creating || string.IsNullOrWhiteSpace(Path) || string.IsNullOrWhiteSpace(Title))
+                return "Choose a parent folder and a name for the new subfolder.";
+            try { return RepositoryPath.NewChild(Path, Title).Value; }
+            catch (Exception error) when (error is ArgumentException or IOException or NotSupportedException)
+            {
+                return error.Message;
+            }
+        }
+    }
+
     public bool EditingProject { get; }
     public bool AutoCommit { get; set; }
     public bool FastForwardOnly { get; set; }
     public string TargetBranch { get; set; }
     public string Memory { get; set; }
     public bool IncludeMap { get; set; }
+    public Choice[] AccessIndexChoices { get; } =
+    [
+        new("0", "Read-only"),
+        new("1", "Workspace with approvals"),
+        new("2", "Use task settings")
+    ];
+    public Choice[] IdleLimitChoices { get; } =
+    [
+        new("0", "Off"),
+        new("1", "10 minutes"),
+        new("2", "30 minutes"),
+        new("3", "60 minutes")
+    ];
+    public Choice[] CorrectionsChoices { get; } =
+    [
+        new("0", "Off"),
+        new("1", "One additional turn"),
+        new("2", "Up to two additional turns")
+    ];
+    public Choice[] CheckPresetChoices { get; } =
+    [
+        new("0", "Off"),
+        new("1", "dotnet format --verify-no-changes"),
+        new("2", "go test ./..."),
+        new("3", "cargo test --locked"),
+        new("4", "python -m unittest discover")
+    ];
     public int AccessIndex { get; set; }
     public int IdleLimit { get; set; }
     public bool RequireTests { get; set; }
@@ -248,6 +313,8 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Error { get; set; } = "";
     public Priority[] Priorities { get; } = Enum.GetValues<Priority>();
 
+    private const string EXISTING = "Open existing";
+    private const string IDEA = "From idea";
     private WorkflowChoice _workflow;
     private readonly Project? _draftProject;
     private readonly WorkItem? _draftTask;

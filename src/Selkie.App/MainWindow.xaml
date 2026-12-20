@@ -139,10 +139,10 @@
             </Thumb>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding Welcome, Converter={StaticResource Visible}}">
-                <TextBlock Text="Connect a repository" FontSize="30" FontWeight="SemiBold"/>
-                <TextBlock Text="Choose a local Git project to start your first task board."
+                <TextBlock Text="Start a project" FontSize="30" FontWeight="SemiBold"/>
+                <TextBlock Text="Open a checkout, create a repository or start with an idea."
                            Foreground="{StaticResource Muted}" Margin="0,8,0,24"/>
-                <Button Content="＋  Add project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
+                <Button Content="＋  New project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
                         Command="{Binding EditCommand}" CommandParameter="Add"/>
             </StackPanel>
             <Grid x:Name="BoardArea" Grid.Column="1" Margin="19,20" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">

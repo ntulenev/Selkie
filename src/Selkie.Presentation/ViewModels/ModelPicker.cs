@@ -8,8 +8,9 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed class ModelPicker : ObservableObject
 {
-    internal ModelPicker(Project? defaults, string model, string effort)
+    internal ModelPicker(Project? defaults, string model, string effort, bool profile = false)
     {
+        _profile = profile;
         _defaults = defaults;
         _model = new Choice(model, model);
         _effort = new Choice(effort, effort);
@@ -24,6 +25,7 @@ public sealed class ModelPicker : ObservableObject
         var name = inherited?.Label ?? _defaults?.Model;
         var choices = models.Select(m => new Choice(m.Id, m.Label)).ToList();
         choices.Insert(0, new Choice("", string.IsNullOrEmpty(name) ? label : $"{label} · {name}"));
+        if (_profile) choices[0] = new Choice("", "Use task setting");
         _model = Restore(choices, _model.Value);
         Models = choices;
         OnPropertyChanged(nameof(Models));
@@ -48,6 +50,7 @@ public sealed class ModelPicker : ObservableObject
             choices.Insert(0, new Choice("", label));
         }
         if (choices.Count == 0) choices.Add(new Choice("", "Codex default"));
+        if (_profile) choices[0] = new Choice("", "Use task setting");
         var selected = choices.FirstOrDefault(c => c.Value == _effort.Value);
         if (selected == null && preserve && _effort.Value != "")
             selected = Restore(choices, _effort.Value);
@@ -95,6 +98,7 @@ public sealed class ModelPicker : ObservableObject
         }
     }
 
+    private readonly bool _profile;
     private readonly Project? _defaults;
     private IReadOnlyList<AgentModel> _catalog = [];
     private Choice _model;

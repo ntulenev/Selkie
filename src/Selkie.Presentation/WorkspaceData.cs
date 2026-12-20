@@ -5,6 +5,7 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed class WorkspaceData
 {
+    public AgentLibrary Agents { get; set; } = AgentLibrary.Defaults();
     public Dictionary<string, TaskPreset> Drafts { get; set; } = [];
     public Dictionary<string, TaskPreset> Templates { get; set; } = [];
     public string DefaultModel { get; set; } = "";

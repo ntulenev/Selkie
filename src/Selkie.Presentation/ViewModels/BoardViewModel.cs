@@ -672,6 +672,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
     public System.Collections.ObjectModel.ObservableCollection<AttentionRequest> Requests { get; } = [];
+    /// <summary>
+    /// Opens an isolated editor for shared agents and workflow templates.
+    /// </summary>
+    public AgentsEditor EditAgents() => new(_library, _catalog, _models);
+
     public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }

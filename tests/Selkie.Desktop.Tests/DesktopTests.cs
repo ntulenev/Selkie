@@ -90,6 +90,27 @@ public sealed class DesktopTests
             app.MainWindow = window;
             window.Show();
             Render(window, "welcome");
+            var agents = screen.EditAgents();
+            var dialog = new AgentsWindow(window, agents)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                ShowActivated = false
+            };
+            dialog.Show();
+            Render(dialog, "agents");
+            Assert.Equal(0, ((ScrollViewer)dialog.FindName("Viewport")).ScrollableWidth);
+            Assert.All(Descendants(dialog).OfType<ComboBox>(), picker => Assert.NotNull(picker.SelectedItem));
+            agents.CopyProfileCommand.Execute(null);
+            agents.Profile.Label = "Custom";
+            agents.Profile.Instructions = "Inspect logs";
+            agents.CopyFlowCommand.Execute(null);
+            agents.Flow.Developer = agents.Profile;
+            agents.Flow.Turns = "0";
+            Assert.False(agents.Save());
+            agents.Flow.Turns = "12";
+            Assert.True(agents.Save(), agents.Error);
+            Assert.Equal("Custom", new WorkspaceLibrary(settings).Data.Agents.Workflows.Last().Developer.Name);
+            dialog.Close();
             CheckTitleBar(window);
             var side = Descendants(window).OfType<ProjectSidebar>().Single();
             var handle = Descendants(window).OfType<System.Windows.Controls.Primitives.Thumb>()

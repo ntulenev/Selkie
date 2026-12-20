@@ -64,13 +64,20 @@ public sealed partial class BoardEditor : ObservableObject
     internal WorkItem TaskDraft(ProjectId project) =>
         (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions)
-            .WithFullAccess(FullAccess).WithAttachments(Attachments);
+            .WithFullAccess(FullAccess).WithAttachments(Attachments).WithDependencies(RequiredIds());
+
+    private Guid[] RequiredIds() => Candidates.Where(p => p.Required).Select(p => p.Item.Id.Value).ToArray();
+
+    public Prerequisite[] Candidates { get; internal set; } = [];
 
     internal TaskPreset Snapshot(bool template = false) => new(Title, Description, Instructions, Priority,
-        Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray());
+        Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray(),
+        template ? null : RequiredIds());
 
     internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
     {
+        if (preset.Dependencies != null)
+            foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id.Value);
         Title = preset.Title;
         Description = preset.Description;
         Instructions = preset.Instructions;

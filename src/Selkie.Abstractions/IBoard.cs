@@ -52,6 +52,14 @@ public interface IBoard
     void Save(WorkItem draft);
 
     /// <summary>
+    /// Validates an entire proposed graph and enqueues it in one database transaction.
+    /// </summary>
+    /// <param name="drafts">
+    /// New tasks in the proposed queue order.
+    /// </param>
+    void EnqueuePlan(IReadOnlyList<WorkItem> drafts);
+
+    /// <summary>
     /// Swaps adjacent tasks of equal priority.
     /// </summary>
     /// <param name="id">

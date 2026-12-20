@@ -244,6 +244,22 @@ public sealed record WorkItem
         return this with { BaseRevision = revision };
     }
 
+    /// <summary>
+    /// Assigns distinct prerequisite tasks without changing the execution state.
+    /// </summary>
+    /// <param name="tasks">
+    /// Identifiers required before dispatch.
+    /// </param>
+    public WorkItem WithDependencies(IEnumerable<Guid> tasks)
+    {
+        RequireRunnable();
+        ArgumentNullException.ThrowIfNull(tasks);
+        var ids = tasks.Distinct().ToImmutableArray();
+        if (ids.Contains(Id.Value) || ids.Contains(Guid.Empty))
+            throw new ArgumentException("Choose another task as the prerequisite.");
+        return this with { Dependencies = ids };
+    }
+
     private static string CleanTitle(string title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -261,6 +277,7 @@ public sealed record WorkItem
     }
 
     public ImmutableArray<TaskAttachment> Attachments { get; private init; } = [];
+    public ImmutableArray<Guid> Dependencies { get; private init; } = [];
     public bool Isolated { get; private init; }
     public string? BaseRevision { get; private init; }
     public string Branch => $"feature/selkie-{Id.Value:N}";

@@ -22,6 +22,9 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             .HasConversion(id => id.Value, value => new ProjectId(value)).ValueGeneratedNever();
         builder.Entity<Project>().Property(p => p.Path)
             .HasConversion(path => path.Value, value => new RepositoryPath(value));
+        builder.Entity<WorkItem>().Property(t => t.Dependencies).HasConversion(
+            ids => JsonSerializer.Serialize(ids, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<ImmutableArray<Guid>>(json, JsonSerializerOptions.Default));
         builder.Entity<WorkItem>().Property(t => t.Attachments).HasConversion(
             files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<ImmutableArray<TaskAttachment>>(json, JsonSerializerOptions.Default));

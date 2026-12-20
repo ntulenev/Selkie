@@ -176,6 +176,17 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Expander Header="Prerequisite tasks" Foreground="{StaticResource Ink}" Margin="0,6">
+                                    <ItemsControl ItemsSource="{Binding Candidates}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Margin="4,4" IsChecked="{Binding Required}" Foreground="{StaticResource Ink}">
+                                                    <TextBlock Text="{Binding Item.Title}" TextWrapping="Wrap"/>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
                                 <TextBlock Text="Task templates" Style="{StaticResource Caption}" Margin="0,8,0,6"/>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Save template" Margin="6,0,0,0" FontSize="13"

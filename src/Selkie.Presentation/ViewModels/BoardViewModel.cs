@@ -122,6 +122,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Welcome = !HasProject;
         HasTask = selected != null;
         Queued = selected?.Stage == Stage.Todo;
+        Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
+            "Requires " + string.Join(", ", _board.Tasks(Project.Id)
+                .Where(t => selected.Dependencies.Contains(t.Id.Value)).Select(t => $"{t.Title} ({t.Stage})"));
         Asking = selected?.Block == Block.Question;
         Approval = selected?.Block == Block.Approval;
         Blocked = selected?.Stage == Stage.Blocked;
@@ -325,6 +328,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private void Edit(string mode)
     {
         Editor = new BoardEditor(mode, Project, Selected, _library.Data);
+        if (Editor.EditingTask && Project != null)
+            Editor.Candidates = _board.Tasks(Project.Id).Where(t => mode != "Edit" || t.Id != Selected?.Id)
+                .Select(t => new Prerequisite(t,
+                    mode == "Edit" && Selected?.Dependencies.Contains(t.Id.Value) == true)).ToArray();
         Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
         _draftKey = mode switch
         {
@@ -411,7 +418,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         {
             var next = Editor.Snapshot();
             if (!force && _lastDraft != null && next.Files.SequenceEqual(_lastDraft.Files)
-                && next with { Files = _lastDraft.Files } == _lastDraft) return true;
+                && next.Dependencies!.SequenceEqual(_lastDraft.Dependencies!)
+                && next with { Files = _lastDraft.Files, Dependencies = _lastDraft.Dependencies } == _lastDraft)
+                return true;
             _library.Data.Drafts[_draftKey] = next;
             _library.Save();
             _lastDraft = next;
@@ -513,6 +522,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool HasProject { get; set; }
     [ObservableProperty] public partial bool Welcome { get; set; }
     [ObservableProperty] public partial bool HasTask { get; set; }
+    [ObservableProperty] public partial string Prerequisites { get; set; } = "";
     [ObservableProperty] public partial bool Queued { get; set; }
     [ObservableProperty] public partial bool Asking { get; set; }
     [ObservableProperty] public partial bool Approval { get; set; }

@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v1.0.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v1.1.0 · Windows x64** · [Install](#install-and-update) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,13 +14,23 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/1.1.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
 ## Desktop walkthrough
 
-The screenshots follow one sample task through the WPF app. A scripted agent supplies the commands and results. Click a screenshot to enlarge it.
+The screenshots follow a sample task through the WPF app. A scripted agent supplies the commands, results and usage data. Click any screenshot to enlarge it.
+
+### Monitor all projects
+
+Choose **Overview** above Projects to see active work, queue counts and project progress. **Needs attention** collects outstanding questions, approval requests, failures and reviews. Answer or decide on a single request here. Choose **Open task** for the full conversation and controls. Opening a task clears its unread badge. The request stays on Overview until resolved.
+
+[![Overview showing two repositories, an active task and three requests](assets/overview.png)](assets/overview.png)
+
+Selkie opens Overview on the first launch with existing projects, then remembers the last board or Overview. With no projects it starts on the repository setup screen.
+
+### Set up and run a task
 
 | [Connect a repository](assets/welcome.png) | Set project defaults | Queue a task |
 | --- | --- | --- |
@@ -38,9 +48,32 @@ Select a task and click the diagonal arrows beside its title or above the execut
 
 ### Continue a conversation
 
-Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab collects replies, requests and follow-ups, with selectable Markdown text. The execution log keeps the raw transcript.
+Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab streams replies and groups command output into expandable rows. Select **Copy code** on a fenced snippet. Local Markdown links open a read-only text preview for regular files up to 1 MiB inside the task checkout. External links stay inactive.
 
 [![Reviewing a follow-up in the same conversation](assets/conversation.png)](assets/conversation.png)
+
+### Inspect an attempt
+
+Open **History** in the fullscreen reader and choose an attempt. Switch between its timeline, messages and raw log. The timeline includes commands, reported file paths, human decisions and checks. **Current changes** always shows the live checkout. Previous attempts have no saved Git patch.
+
+[![History with a selected attempt, token breakdown and verification events](assets/history.png)](assets/history.png)
+
+**Task details** shows total task usage. **History** shows the selected attempt's input, cached input, output and reasoning tokens. Cached and reasoning counts are included in other totals. Missing counters or a missing baseline on a resumed thread can leave usage unavailable or partial. Independent reviews and planning are excluded.
+
+Overview and task details show the last account limits supplied during execution, with reset times in local time when available. Selkie does not estimate costs.
+
+### Workspace shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+1 | Open Overview |
+| Ctrl+K | Focus search across projects |
+| Ctrl+N | Create a task on the current board |
+| Ctrl+V | Paste a screenshot in the task editor or follow-up box |
+| F11 | Open the selected task fullscreen or return to its board |
+| Esc | Exit fullscreen |
+
+Drag the sidebar edge or the horizontal and vertical dividers to resize the board, details and log. Selkie saves the sizes locally. Choose **Reset layout** in the sidebar to restore the defaults.
 
 ### Control a queue and get notified
 
@@ -52,6 +85,7 @@ Choose **Request changes** on a reviewed card. Write your feedback and choose **
 
 ### Task tools
 
+- **Paste a screenshot** with Ctrl+V and check the thumbnail before saving or sending. Selkie stores pasted PNGs locally beside the workspace. Drafts retain images. A follow-up sends its own screenshots to the resumed thread and keeps them available for retries. Removing references lets Selkie clean up its own images. Files selected from your folders stay untouched.
 - **Attach files** accepts up to five local PNG, JPEG or WebP images (4 MiB each) or UTF-8 documents (128 KiB each). The app saves file paths and fingerprints. Keep files available until execution. If contents change, reattach the file. Approved contents go to Codex with the task.
 - Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and choices without files, permissions or conversation history.
 - Drag a TODO card onto another in the same priority band. Search the sidebar with Enter to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
@@ -61,7 +95,7 @@ Choose **Request changes** on a reviewed card. Write your feedback and choose **
 
 Under **Project settings**, turn on **Isolate new tasks in Git worktrees** before setting a limit above one. New attempts branch from the committed HEAD into a sibling `.selkie-worktrees` directory. Existing tasks keep their original execution location. Worktrees isolate files, not OS permissions, databases, network ports or build caches.
 
-Open a task fullscreen and select **Changes**. A shared checkout shows all local changes. An isolated task shows the patch from its original commit. **Commit all** includes non-ignored untracked files. **Merge into project** checks for clean working trees and preflights the merge. **Push branch** sends the task commit to its branch on origin. Each write requires confirmation. Marking done and deleting cards leave Git history and worktrees intact. Use Git to remove worktrees once you no longer need to resume them.
+Open a task fullscreen and select **Current changes**. A shared checkout shows all local changes. An isolated task shows the patch from its original commit. **Commit all** includes non-ignored untracked files. **Merge into project** checks for clean working trees and preflights the merge. **Push branch** sends the task commit to its branch on origin. Each write requires confirmation. Marking done and deleting cards leave Git history and worktrees intact. Use Git to remove worktrees once you no longer need to resume them.
 
 ### Plan a sequence
 
@@ -146,7 +180,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eleven sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the thirteen sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
@@ -173,4 +207,4 @@ try {
 - Windows desktop, one local user. Projects can run concurrently. No hosted scheduler.
 - Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
 - Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
-- The Changes tab shows unified text diffs. Review binary files and resolve conflicts with your local tools.
+- The Current changes tab shows unified text diffs. Review binary files and resolve conflicts with your local tools.

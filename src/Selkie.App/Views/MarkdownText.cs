@@ -49,7 +49,10 @@ public sealed class MarkdownText : RichTextBox
                     paragraph.FontFamily = _mono;
                     paragraph.Background = (Brush)FindResource("ConsoleSurface");
                     var snippet = code.Lines.ToString();
-                    var copy = new Button { Content = "Copy code", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+                    var copy = new Button
+                    {
+                        Content = "Copy code", FontSize = COPY_SIZE, HorizontalAlignment = HorizontalAlignment.Right
+                    };
                     copy.Click += (_, _) =>
                     {
                         try { Clipboard.SetText(snippet); copy.Content = "Copied"; }
@@ -143,7 +146,10 @@ public sealed class MarkdownText : RichTextBox
     {
         if (path.Length == 0 || path.StartsWith('#') || path.Contains("://", StringComparison.Ordinal))
             return new Underline();
-        var link = new Hyperlink { Foreground = (Brush)FindResource("Accent") };
+        var link = new Hyperlink
+        {
+            Cursor = System.Windows.Input.Cursors.Hand, Foreground = (Brush)FindResource("Accent"), ToolTip = path
+        };
         link.Click += (_, _) =>
         {
             var owner = Window.GetWindow(this);
@@ -153,8 +159,9 @@ public sealed class MarkdownText : RichTextBox
                 var file = LocalReference.Resolve(GitWorkspace.Location(project, task), path);
                 var content = new TextBox
                 {
-                    IsReadOnly = true, Text = File.ReadAllText(file), FontFamily = _mono, TextWrapping = TextWrapping.NoWrap,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                    IsReadOnly = true, Text = File.ReadAllText(file), FontFamily = _mono,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto
                 };
                 new Window
                 {
@@ -177,6 +184,7 @@ public sealed class MarkdownText : RichTextBox
         set => SetValue(SourceTextProperty, value);
     }
 
+    private const int COPY_SIZE = 12;
     private const int PREVIEW_WIDTH = 900;
     private const int PREVIEW_HEIGHT = 600;
     private const int MAX_HIGHLIGHT = 32768;

@@ -5,6 +5,7 @@ using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
+using Selkie.Presentation.ViewModels;
 using Xunit;
 
 namespace Selkie.Tests;
@@ -28,6 +29,87 @@ public sealed class SchedulerTests : IAsyncLifetime
         await _board.DisposeAsync();
         _logs.Dispose();
         _folder.Delete(true);
+    }
+
+    [Fact]
+    public async Task RepeatedQuestionsRetainIdentityAndRejectStaleAnswers()
+    {
+        var item = NewTask("Two identical questions");
+        _board.Save(item);
+        _agent.Run = async (attempt, _) =>
+        {
+            var first = await attempt.Ask(Block.Question, "Which option?");
+            var second = await attempt.Ask(Block.Question, "Which option?");
+            return first.Text + second.Text;
+        };
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        _board.Start(item.Id);
+        var original = await WaitFor(t => t.AwaitingInput);
+        screen.RefreshIfChanged();
+        Assert.True(screen.Overview);
+        var first = Assert.Single(screen.Requests);
+        first.Answer = "A";
+        first.SendCommand.Execute(null);
+        await WaitFor(t => t.AwaitingInput && !ReferenceEquals(t, original));
+        screen.RefreshIfChanged();
+        var second = Assert.Single(screen.Requests);
+        Assert.NotSame(first, second);
+        Assert.Empty(second.Answer);
+        Assert.Throws<InvalidOperationException>(() => first.SendCommand.Execute(null));
+        second.Answer = "B";
+        second.SendCommand.Execute(null);
+        Assert.Equal("AB", (await WaitFor(t => t.Stage == Stage.Review)).Result);
+    }
+
+    [Fact]
+    public async Task ReplaysLargeHistoryInPagesAndMarksMissingBaselinesUnavailable()
+    {
+        var item = NewTask("Replay");
+        _board.Save(item);
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Thread("saved");
+            return Task.FromResult("old result");
+        };
+        _board.Start(item.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop);
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "thread total", new EventContext
+            {
+                Kind = EventKind.Usage, ThreadId = "saved", TurnId = "b", Resumed = true,
+                Total = new TokenCounts { Total = 500 }
+            });
+            return Task.FromResult("latest");
+        };
+        var review = Assert.Single(Items());
+        _board.RequestChanges(review, "continue");
+        await WaitFor(t => t.Stage == Stage.Review);
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false
+            }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 600)
+            INSERT INTO Entry (WorkItemId, Attempt, At, Source, Text)
+            SELECT $task, 2, datetime('now'), 'Verification', 'check ' || i FROM n
+            """;
+        command.Parameters.AddWithValue("$task", item.Id.Value);
+        command.ExecuteNonQuery();
+        screen.ChooseCommand.Execute(_project);
+        screen.SelectCommand.Execute(item);
+        Assert.DoesNotContain("check 600", screen.History);
+        screen.RefreshIfChanged();
+        screen.RefreshIfChanged();
+        Assert.Contains("check 600", screen.History);
+        Assert.Contains("unavailable", screen.Attempts.Selected!.Usage);
+        Assert.Equal(600, screen.Attempts.Selected.Log.Count(e => e.Source == "Verification"));
     }
 
     [Fact]

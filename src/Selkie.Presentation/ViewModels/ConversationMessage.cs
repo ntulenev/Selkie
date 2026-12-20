@@ -12,7 +12,7 @@ public sealed partial class ConversationMessage : ObservableObject
     {
         At = entry.At;
         Source = entry.Source switch { "Text" => "Agent", "Output" => "Command", _ => entry.Source };
-        Heading = entry.Context?.Kind == EventKind.CommandStart ? entry.Text : Source;
+        Heading = Tool ? entry.Text.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault() ?? Source : Source;
     }
 
     internal void Update(Entry entry)
@@ -28,6 +28,8 @@ public sealed partial class ConversationMessage : ObservableObject
     public string Source { get; }
     public string Heading { get; }
     public bool Tool => Source is "Command" or "Files" or "Verification";
-    public bool Message => !Tool;
+    public string Markdown => Tool ? "" : Text;
+    [NotifyPropertyChangedFor(nameof(Markdown))]
     [ObservableProperty] public partial string Text { get; set; } = "";
+    public bool Message => !Tool;
 }

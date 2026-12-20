@@ -15,7 +15,10 @@ internal static class Telemetry
             Number(data["cachedInputTokens"]) is not { } cached ||
             Number(data["reasoningOutputTokens"]) is not { } reasoning ||
             Number(data["totalTokens"]) is not { } total) return null;
-        return new TokenCounts { Input = input, Output = output, Cached = cached, Reasoning = reasoning, Total = total };
+        return new TokenCounts
+        {
+            Input = input, Output = output, Cached = cached, Reasoning = reasoning, Total = total
+        };
     }
 
     internal static IReadOnlyList<RateWindow> Limits(JsonNode? value)

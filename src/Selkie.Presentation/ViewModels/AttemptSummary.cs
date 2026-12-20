@@ -21,7 +21,9 @@ public sealed partial class AttemptSummary(int number, DateTime started) : Obser
             && !entry.Text.StartsWith("Thread ", StringComparison.Ordinal)
             && !entry.Text.StartsWith("Worktree ", StringComparison.Ordinal))
             _end = entry.At;
-        Duration = $"{started:dd MMM yyyy · HH:mm:ss} UTC    /    {(_end ?? entry.At) - started:g}";
+        var elapsed = (_end ?? entry.At) - started;
+        Duration = $"{started:dd MMM yyyy · HH:mm:ss} UTC    /    " +
+            $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
         if (entry.Context?.Total != null) Checkpoint = entry.Context;
         Log.Add(entry);
         if (entry.Source is "Text" or "Output") return;

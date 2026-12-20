@@ -560,9 +560,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     public long StateRevision { get { lock (_gate) return _stateRevision; } }
-    private long _stateRevision;
     public IReadOnlyList<RateWindow> Limits { get { lock (_gate) return _limits; } }
-    private IReadOnlyList<RateWindow> _limits = [];
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
@@ -577,6 +575,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     private readonly Dictionary<ProjectId, Project> _projects;
     private readonly Dictionary<WorkItemId, WorkItem> _items;
     private readonly Dictionary<WorkItemId, Session> _active = [];
+    private long _stateRevision;
+    private IReadOnlyList<RateWindow> _limits = [];
     private long _revision;
     private bool _running;
     private bool _closing;

@@ -214,6 +214,27 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Empty(Assert.Single(_store.Tasks()).Attachments);
     }
 
+    [Fact]
+    public async Task ValidatesTheGraphBeforeSavingAndRequiresAcceptedDependencies()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Ready");
+        var first = NewTask("First");
+        var second = NewTask("Next").WithDependencies([first.Id.Value]);
+        var cycle = first.WithDependencies([second.Id.Value]);
+        Assert.Throws<ArgumentException>(() => _board.EnqueuePlan([cycle, second]));
+        Assert.Empty(_store.Tasks());
+        _board.EnqueuePlan([second, first]);
+        Assert.Throws<ArgumentException>(() => _board.Save(cycle));
+        Assert.Throws<InvalidOperationException>(() => _board.Delete(first.Id));
+        Assert.Throws<InvalidOperationException>(() => _board.Start(second.Id));
+        _board.Schedule(true);
+        await WaitFor(t => t.Id == first.Id && t.Stage == Stage.Review);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == second.Id).Stage);
+        _board.Accept(first.Id);
+        await WaitFor(t => t.Id == second.Id && t.Stage == Stage.Review);
+        Assert.Equal(first.Id.Value, Assert.Single(_store.Tasks().Single(t => t.Id == second.Id).Dependencies));
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

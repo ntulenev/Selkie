@@ -57,6 +57,10 @@ public sealed class SqliteStore : IBoardStore
             "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'BaseRevision'";
         if (db.Database.SqlQueryRaw<int>(revision).Single() == 0)
             db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN BaseRevision TEXT");
+        const string dependencies =
+            "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Dependencies'";
+        if (db.Database.SqlQueryRaw<int>(dependencies).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Dependencies TEXT NOT NULL DEFAULT '[]'");
         transaction.Commit();
     }
 

@@ -82,6 +82,7 @@
                     <TextBlock Text="{Binding Selected.Reason}" Foreground="{DynamicResource RequestText}"
                                TextWrapping="Wrap" Visibility="{Binding Blocked, Converter={StaticResource Visible}}" Margin="0,3,6,10"/>
                     <TextBlock Text="{Binding Execution}" Style="{StaticResource Caption}" Margin="0,0,0,9"/>
+                    <TextBlock Text="{Binding Prerequisites}" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
                                Foreground="#C3D0E2" Margin="0,0,6,10"/>
                     <TextBlock Text="{Binding Selected.Result}" TextWrapping="Wrap"/>

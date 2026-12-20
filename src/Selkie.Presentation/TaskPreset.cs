@@ -26,5 +26,8 @@ namespace Selkie.Presentation;
 /// <param name="Files">
 /// References saved for draft recovery only.
 /// </param>
+/// <param name="Dependencies">
+/// Project-specific links for draft recovery.
+/// </param>
 public sealed record TaskPreset(string Title, string Description, string Instructions, Priority Priority,
-    string Model, string Effort, TaskAttachment[] Files);
+    string Model, string Effort, TaskAttachment[] Files, Guid[]? Dependencies = null);

@@ -92,13 +92,15 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             if (!_projects.ContainsKey(draft.ProjectId)) throw new ArgumentException("Select a project.");
+            ValidateDependencies([draft]);
             if (_items.TryGetValue(draft.Id, out var current))
             {
                 RequireIdle(current);
                 if (current.ProjectId != draft.ProjectId)
                     throw new InvalidOperationException("A task cannot change its owner.");
                 Commit(current.Edit(draft.Title, draft.Description, draft.Priority, draft.Model, draft.Effort,
-                    draft.Instructions).WithFullAccess(draft.FullAccess).WithAttachments(draft.Attachments),
+                    draft.Instructions).WithFullAccess(draft.FullAccess).WithAttachments(draft.Attachments)
+                    .WithDependencies(draft.Dependencies),
                     "Task updated");
             }
             else
@@ -109,6 +111,53 @@ public sealed class Board : IBoard, IAsyncDisposable
             Dispatch();
         }
     }
+
+    /// <inheritdoc/>
+    public void EnqueuePlan(IReadOnlyList<WorkItem> drafts)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+        lock (_gate)
+        {
+            if (drafts.Count == 0 || drafts.Any(t => t.ProjectId != drafts[0].ProjectId || t.Attempt != 0 ||
+                    t.FullAccess || t.Stage != Stage.Todo || _items.ContainsKey(t.Id)) ||
+                !_projects.ContainsKey(drafts[0].ProjectId))
+                throw new ArgumentException("A plan requires new tasks for one registered project.");
+            ValidateDependencies(drafts);
+            var position = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
+            var items = drafts.Select(t => t.Place(checked(++position))).ToArray();
+            _store.Save(items);
+            foreach (var item in items) _items.Add(item.Id, item);
+            _revision++;
+            Dispatch();
+        }
+    }
+
+    private void ValidateDependencies(IReadOnlyList<WorkItem> drafts)
+    {
+        var proposed = drafts.ToDictionary(t => t.Id);
+        var complete = new HashSet<WorkItemId>();
+        var visiting = new HashSet<WorkItemId>();
+        foreach (var item in drafts) Visit(item);
+
+        void Visit(WorkItem item)
+        {
+            if (complete.Contains(item.Id)) return;
+            if (!visiting.Add(item.Id)) throw new ArgumentException("Dependencies form a cycle.");
+            foreach (var key in item.Dependencies)
+            {
+                var id = new WorkItemId(key);
+                var other = proposed.GetValueOrDefault(id) ?? _items.GetValueOrDefault(id);
+                if (other == null || other.ProjectId != item.ProjectId)
+                    throw new ArgumentException("Dependencies must belong to this project.");
+                Visit(other);
+            }
+            visiting.Remove(item.Id);
+            complete.Add(item.Id);
+        }
+    }
+
+    private bool Ready(WorkItem item) =>
+        item.Dependencies.All(id => _items.TryGetValue(new WorkItemId(id), out var task) && task.Stage == Stage.Done);
 
     /// <inheritdoc/>
     public void Move(WorkItemId id, bool up)
@@ -166,6 +215,8 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             RequireIdle(_items[id]);
+            if (_items.Values.Any(t => t.Dependencies.Contains(id.Value)))
+                throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
             _store.Delete(_items[id]);
             _items.Remove(id);
             _revision++;
@@ -198,6 +249,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             if (!ReferenceEquals(_items[review.Id], review))
                 throw new InvalidOperationException("The reviewed result has changed.");
+            if (!Ready(review)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
             if (_closing || Busy(review))
                 throw new InvalidOperationException("Wait for the running task in this project to finish.");
             var started = review.RequestChanges(message);
@@ -221,6 +273,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             var item = _items[id];
+            if (!Ready(item)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
             if (_closing || Busy(item) || !item.CanRun)
                 throw new InvalidOperationException("The project is busy or this task cannot be started.");
             Launch(item, fresh);
@@ -312,7 +365,7 @@ public sealed class Board : IBoard, IAsyncDisposable
             if (project.QueuePaused) continue;
             var tasks = Tasks(project.Id);
             if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
-            foreach (var next in tasks.Where(t => t.Stage == Stage.Todo))
+            foreach (var next in tasks.Where(t => t.Stage == Stage.Todo && Ready(t)))
             {
                 if (Busy(next)) break;
                 Launch(next);

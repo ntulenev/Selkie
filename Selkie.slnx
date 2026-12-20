@@ -9,6 +9,7 @@
     <Project Path="src/Selkie.Core/Selkie.Core.csproj" />
     <Project Path="src/Selkie.Models/Selkie.Models.csproj" />
     <Project Path="src/Selkie.Persistence/Selkie.Persistence.csproj" />
+    <Project Path="src/Selkie.Presentation/Selkie.Presentation.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Selkie.Tests/Selkie.Tests.csproj" />

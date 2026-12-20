@@ -1,15 +1,4 @@
-using System.IO;
-using System.Text;
-using System.Windows;
-using System.Windows.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
-using Selkie.Core;
-using Selkie.Models.Board;
-using Selkie.Models.Projects;
-
-namespace Selkie.App.ViewModels;
+namespace Selkie.Presentation.ViewModels;
 
 /// <summary>
 /// Named board column with ordered cards.

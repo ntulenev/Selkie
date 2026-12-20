@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DataTemplate x:Key="Card">
+        <Button Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                CommandParameter="{Binding Task}" HorizontalContentAlignment="Stretch"
+                Margin="0,0,0,9" Padding="12" ToolTip="{Binding Task.Description}">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                    <Setter Property="Background" Value="{DynamicResource CardSurface}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Selected}" Value="True">
+                            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter Property="Background" Value="{DynamicResource SelectedCard}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+            <StackPanel>
+                <TextBlock Text="{Binding Task.Title}" TextWrapping="Wrap" MaxHeight="78" TextTrimming="CharacterEllipsis"/>
+                <WrapPanel Margin="0,13,0,0">
+                    <TextBlock Text="{Binding Task.Priority}" Margin="0,0,10,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Task.Priority}" Value="Urgent">
+                                        <Setter Property="Foreground" Value="#FF938E"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Task.Priority}" Value="High">
+                                        <Setter Property="Foreground" Value="#EEC182"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Status}" Foreground="#C3D0E2" FontSize="12" FontWeight="Normal"/>
+                </WrapPanel>
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="Lane">
+        <Grid Margin="5,0" Background="{DynamicResource LaneSurface}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="12,14">
+                <Ellipse Fill="{Binding Color}" Width="8" Height="8" Margin="0,1,8,0"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Cards.Length}" Style="{StaticResource Caption}"/>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+            </DockPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="7,0">
+                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource Card}"/>
+            </ScrollViewer>
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

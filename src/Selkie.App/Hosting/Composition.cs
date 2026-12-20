@@ -4,7 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.Abstractions;
-using Selkie.App.ViewModels;
+using Selkie.Presentation;
+using Selkie.Presentation.ViewModels;
 using Selkie.Codex;
 using Selkie.Core;
 using Selkie.Persistence;
@@ -30,7 +31,8 @@ internal static class Composition
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();
-        services.AddSingleton<BoardViewModel>();
+        services.AddSingleton<IDesktopActions, DesktopActions>();
+        services.AddSingleton<IBoardScreen, BoardViewModel>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider(new ServiceProviderOptions
         {

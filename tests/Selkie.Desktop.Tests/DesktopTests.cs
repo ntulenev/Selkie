@@ -52,7 +52,7 @@ public sealed class DesktopTests
         var window = new MainWindow(screen)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
-            WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false,
+            ShowInTaskbar = false, ShowActivated = false,
             Width = 1320, Height = 824
         };
         try
@@ -60,6 +60,7 @@ public sealed class DesktopTests
             app.MainWindow = window;
             window.Show();
             Render(window, "welcome");
+            CheckTitleBar(window);
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
@@ -143,6 +144,23 @@ public sealed class DesktopTests
             directory.Delete(true);
             app.Shutdown();
         }
+    }
+
+    private static void CheckTitleBar(MainWindow window)
+    {
+        Assert.NotNull(System.Windows.Shell.WindowChrome.GetWindowChrome(window));
+        var buttons = Descendants(window).OfType<Button>().Where(b => b.IsVisible).ToArray();
+        foreach (var name in new[] { "Minimize", "Maximize", "Close", "Toggle projects" })
+        {
+            var button = Assert.Single(buttons, b => Equals(b.ToolTip, name));
+            Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button));
+        }
+        var toggle = buttons.Single(b => Equals(b.ToolTip, "Toggle projects"));
+        var projects = Assert.Single(Descendants(window).OfType<Selkie.App.Views.ProjectSidebar>());
+        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(projects.IsVisible);
+        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(projects.IsVisible);
     }
 
     private static void CheckWritingSpace(Window window)

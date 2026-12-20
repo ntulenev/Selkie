@@ -1,0 +1,120 @@
+<Window x:Class="Selkie.App.Views.DesignerWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Workflow designer" Width="1340" Height="820" WindowStartupLocation="CenterOwner"
+    WindowStyle="None" ResizeMode="CanResizeWithGrip" MinWidth="780" MinHeight="480"
+    Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}" FontSize="14"
+    FontFamily="Segoe UI" UseLayoutRounding="True" PreviewKeyDown="KeyPressed">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="Margin" Value="0,10,0,6"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{StaticResource InputBorder}" BorderThickness="1">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Background="{StaticResource Sidebar}" Height="58">
+                <Button Content="✕" Click="Exit" DockPanel.Dock="Right" Margin="6,10,12,10" ToolTip="Close"/>
+                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,11">
+                    <Button Content="Import" Click="Import" Margin="0,0,6,0"/>
+                    <Button Content="Export" Click="Export" Margin="0,0,12,0"/>
+                    <Button Content="Validate" Click="Validate" Margin="0,0,6,0"/>
+                    <Button Content="Save" Click="Save" Style="{StaticResource Primary}"/>
+                </StackPanel>
+                <Border Background="Transparent" MouseLeftButtonDown="MoveWindow">
+                    <TextBlock x:Name="Heading" Text="Workflow designer" Margin="20,0" FontSize="21"
+                               VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </Border>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Background="{StaticResource Sidebar}" MinHeight="44">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="8,5,16,5">
+                    <Button Content="−" Click="ZoomOut" Padding="10,3"/>
+                    <Button x:Name="ZoomLabel" Content="100%" Click="Fit" Margin="4,0" ToolTip="Fit workflow"/>
+                    <Button Content="+" Click="ZoomIn" Padding="10,3"/>
+                </StackPanel>
+                <TextBlock x:Name="Status" VerticalAlignment="Center" Margin="18,6" TextWrapping="Wrap"
+                           Foreground="{StaticResource Accent}" MaxHeight="64"/>
+            </DockPanel>
+            <ScrollViewer x:Name="Tools" DockPanel.Dock="Left" Width="200" Background="{StaticResource LaneSurface}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="14">
+                    <TextBlock Text="TEMPLATES" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                    <ComboBox x:Name="Templates" SelectionChanged="Choose" AutomationProperties.Name="Templates"/>
+                    <UniformGrid Columns="2" Margin="0,8,0,16">
+                        <Button Content="Copy" Click="Copy" Margin="0,0,4,0"/>
+                        <Button Content="Delete" Click="Delete" Margin="4,0,0,0"/>
+                    </UniformGrid>
+                    <TextBlock Text="ADD NODE" Style="{StaticResource Caption}"/>
+                    <TextBlock Text="Click or drag onto the grid" Style="{StaticResource Hint}"/>
+                    <StackPanel x:Name="Palette"/>
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="Inspector" DockPanel.Dock="Right" Width="258" Background="{StaticResource LaneSurface}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="16,14">
+                    <TextBlock Text="WORKFLOW" Style="{StaticResource Caption}"/>
+                    <TextBlock Text="Name" Style="{StaticResource Hint}"/>
+                    <TextBox x:Name="FlowName"/>
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,4,0">
+                            <TextBlock Text="Retries" Style="{StaticResource Hint}"/>
+                            <TextBox x:Name="Retries"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,4,0">
+                            <TextBlock Text="Turns" Style="{StaticResource Hint}"/>
+                            <TextBox x:Name="Turns"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,4,0">
+                            <TextBlock Text="Minutes" Style="{StaticResource Hint}"/>
+                            <TextBox x:Name="Minutes"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <Border Background="{StaticResource Line}" Height="1" Margin="0,20"/>
+                    <TextBlock Text="SELECTED NODE" Style="{StaticResource Caption}"/>
+                    <StackPanel x:Name="Details">
+                        <TextBlock x:Name="Kind" Foreground="{StaticResource Accent}" FontSize="17" Margin="0,8,0,0"/>
+                        <TextBlock Text="Label" Style="{StaticResource Hint}"/>
+                        <TextBox x:Name="NodeLabel"/>
+                        <StackPanel x:Name="ProfilePanel">
+                            <TextBlock Text="Profile snapshot" Style="{StaticResource Hint}"/>
+                            <ComboBox x:Name="Profiles" AutomationProperties.Name="Node profile" SelectionChanged="ProfileChanged"/>
+                            <TextBlock x:Name="Permissions" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="InstructionPanel">
+                            <TextBlock Text="Instructions or approval question" Style="{StaticResource Hint}"/>
+                            <TextBox x:Name="Prompt" TextWrapping="Wrap" Height="98" AcceptsReturn="True"
+                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                        <StackPanel x:Name="Policy">
+                            <TextBlock Text="Retries on this failure route" Style="{StaticResource Hint}"/>
+                            <TextBox x:Name="RetryLimit"/>
+                        </StackPanel>
+                        <TextBlock Text="Connections · click to remove" Style="{StaticResource Hint}"/>
+                        <StackPanel x:Name="Outputs"/>
+                        <Button Content="Remove node" Click="Remove" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                          AllowDrop="True" Drop="DropNode">
+                <Canvas x:Name="Surface" MouseLeftButtonDown="Press" MouseMove="Move" MouseLeftButtonUp="Release"
+                        ClipToBounds="True">
+                    <Canvas.LayoutTransform><ScaleTransform x:Name="Scale"/></Canvas.LayoutTransform>
+                    <Canvas.Background>
+                        <DrawingBrush TileMode="Tile" Viewport="0,0,20,20" ViewportUnits="Absolute">
+                            <DrawingBrush.Drawing>
+                                <DrawingGroup>
+                                    <GeometryDrawing Brush="#101725" Geometry="M0,0 H20 V20 H0 Z"/>
+                                    <GeometryDrawing Brush="#27374F" Geometry="M1,1 H3 V3 H1 Z"/>
+                                </DrawingGroup>
+                            </DrawingBrush.Drawing>
+                        </DrawingBrush>
+                    </Canvas.Background>
+                </Canvas>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>

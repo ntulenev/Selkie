@@ -111,6 +111,25 @@ public sealed class DesktopTests
             Assert.True(agents.Save(), agents.Error);
             Assert.Equal("Custom", new WorkspaceLibrary(settings).Data.Agents.Workflows.Last().Developer.Name);
             dialog.Close();
+            var designer = new DesignerWindow(window, screen)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                ShowActivated = false
+            };
+            designer.Show();
+            Render(designer, "designer");
+            Assert.Equal(10, Descendants(designer).OfType<GraphTile>().Count());
+            var validate = Descendants(designer).OfType<Button>().Single(b => Equals(b.Content, "Validate"));
+            validate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.StartsWith("Valid workflow", designer.Status.Text);
+            designer.Close();
+            var draft = screen.Design();
+            draft.Name = "Independent copy";
+            draft.Save(true);
+            Assert.Equal(draft.Snapshot(), new WorkspaceLibrary(settings).Data.VisualWorkflows.Last());
+            draft.Remove(draft.Nodes.First().Id);
+            Assert.Throws<ArgumentException>(() => draft.Save(false));
+            draft.Delete();
             CheckTitleBar(window);
             var side = Descendants(window).OfType<ProjectSidebar>().Single();
             var handle = Descendants(window).OfType<System.Windows.Controls.Primitives.Thumb>()
@@ -302,6 +321,24 @@ public sealed class DesktopTests
             CheckPlanning(window, screen, board, project);
             screen.SelectCommand.Execute(accepted);
             CheckBoardEdges(window, screen);
+            var graphTask = new WorkItem(project.Id, "Review order validation")
+                .WithWorkflow(library.Data.VisualWorkflows.First());
+            board.Save(graphTask);
+            board.Start(graphTask.Id);
+            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == graphTask.Id).AwaitingInput);
+            screen.ChooseCommand.Execute(project);
+            screen.SelectCommand.Execute(graphTask);
+            screen.RefreshIfChanged();
+            var progress = new DesignerWindow(window, screen, true)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                Width = 1040, Height = 800, ShowActivated = false
+            };
+            progress.Show();
+            Render(progress, "progress");
+            Assert.Contains(Descendants(progress).OfType<GraphTile>(), tile => tile.Detail.Text == "Running");
+            progress.Close();
+            board.Stop(graphTask.Id);
         }
         finally
         {

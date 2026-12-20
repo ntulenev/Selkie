@@ -31,6 +31,12 @@ public partial class TaskInspector : UserControl
         OutputColumn.Width = new GridLength(1 - ratio, GridUnitType.Star);
     }
 
+    private void InspectGraph(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is BoardViewModel { Selected.Workflow.Graph: not null } board)
+            new DesignerWindow(Window.GetWindow(this), board, true).ShowDialog();
+    }
+
     private void OpenConversation(object sender, RoutedEventArgs e)
     {
         var reader = new TaskReader(Window.GetWindow(this), showLog: false);

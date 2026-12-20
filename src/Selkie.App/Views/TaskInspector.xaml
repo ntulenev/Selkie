@@ -32,6 +32,17 @@
                     <TextBox Text="{Binding Answer, UpdateSourceTrigger=PropertyChanged}" MaxHeight="64"/>
                 </DockPanel>
                 <WrapPanel>
+                    <Button Content="View flow" Click="InspectGraph" Margin="0,0,6,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Selected.Workflow.Graph}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Content="Approve" Command="{Binding ApproveCommand}"
                             Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
                     <Button Content="Decline" Command="{Binding DeclineCommand}"

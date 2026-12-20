@@ -12,6 +12,8 @@
                     IsEnabled="{Binding HasProject}" Margin="0,0,0,12"/>
             <Button Content="Agents &amp; workflows" Click="OpenAgents" Margin="0,0,0,6" Padding="4,5"
                     Foreground="{StaticResource Accent}" Background="{StaticResource SelectedProject}"/>
+            <Button Content="Workflow designer" Click="OpenDesigner" Margin="0,0,0,6" Padding="4,5"
+                    Foreground="{StaticResource Accent}" Background="{StaticResource SelectedProject}"/>
             <Button Content="Reset layout" Click="ResetLayout" Margin="0,0,0,4" Padding="4,3"
                     Background="Transparent" Foreground="{StaticResource Muted}"/>
             <Button Content="App settings" Command="{Binding EditCommand}" CommandParameter="Defaults"

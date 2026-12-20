@@ -462,7 +462,19 @@ public sealed class Board : IBoard, IAsyncDisposable
                     Commit(waiting, message, "Request");
                     return session.WaitAsync();
                 }
-            }) { Progress = Record };
+            })
+            {
+                Progress = Record,
+                Limits = windows =>
+                {
+                    lock (_gate)
+                    {
+                        RequireCurrent(id, session);
+                        _limits = windows;
+                        _revision++;
+                    }
+                }
+            };
             result = await _agent.ExecuteAsync(attempt, token);
             token.ThrowIfCancellationRequested();
             if (session.Waiting) throw new InvalidOperationException("The agent left an open request.");
@@ -536,6 +548,8 @@ public sealed class Board : IBoard, IAsyncDisposable
     private static Entry Event(WorkItem item, string source, string text, EventContext? context = null) =>
         new() { WorkItemId = item.Id, Attempt = item.Attempt, Source = source, Text = text, Context = context };
 
+    public IReadOnlyList<RateWindow> Limits { get { lock (_gate) return _limits; } }
+    private IReadOnlyList<RateWindow> _limits = [];
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 

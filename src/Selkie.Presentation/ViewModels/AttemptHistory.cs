@@ -13,6 +13,7 @@ public sealed partial class AttemptHistory : ObservableObject
     {
         Selected = null;
         Attempts.Clear();
+        Usage.TaskUsage = UsageViewModel.UNAVAILABLE;
     }
 
     internal void Append(Entry entry)
@@ -25,8 +26,10 @@ public sealed partial class AttemptHistory : ObservableObject
             if (follow) Selected = Attempts[0];
         }
         Attempts[0].Append(entry);
+        if (entry.Context?.Total != null || Attempts[0].Log.Count == 1) Usage.Update(Attempts);
     }
 
+    public UsageViewModel Usage { get; } = new();
     public ObservableCollection<AttemptSummary> Attempts { get; } = [];
     [ObservableProperty] public partial AttemptSummary? Selected { get; set; }
 }

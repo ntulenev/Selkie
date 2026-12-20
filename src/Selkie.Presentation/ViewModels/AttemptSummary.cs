@@ -22,12 +22,16 @@ public sealed partial class AttemptSummary(int number, DateTime started) : Obser
             && !entry.Text.StartsWith("Worktree ", StringComparison.Ordinal))
             _end = entry.At;
         Duration = $"{started:dd MMM yyyy · HH:mm:ss} UTC    /    {(_end ?? entry.At) - started:g}";
+        if (entry.Context?.Total != null) Checkpoint = entry.Context;
         Log.Add(entry);
         if (entry.Source is "Text" or "Output") return;
         Timeline.Add(entry);
         if (entry.Source is "Agent" or "Request" or "You" or "Follow-up" or "Reviewer") Messages.Add(entry);
     }
 
+    internal EventContext? Checkpoint { get; private set; }
+    internal TokenCounts? Counts { get; set; }
+    [ObservableProperty] public partial string Usage { get; set; } = UsageViewModel.UNAVAILABLE;
     public int Number { get; } = number;
     public string Label => $"Attempt {Number}";
     public ObservableCollection<Entry> Timeline { get; } = [];

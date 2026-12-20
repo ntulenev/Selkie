@@ -5,5 +5,5 @@ namespace Selkie.Models.Board;
 /// </summary>
 public enum EventKind
 {
-    MessageDelta, Message, CommandStart, CommandOutput, CommandEnd, FileChange, AttemptEnd
+    MessageDelta, Message, CommandStart, CommandOutput, CommandEnd, FileChange, Usage, AttemptEnd
 }

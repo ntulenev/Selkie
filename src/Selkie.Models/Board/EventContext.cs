@@ -8,5 +8,7 @@ public sealed record EventContext
     public required string ThreadId { get; init; }
     public required string TurnId { get; init; }
     public string? ItemId { get; init; }
+    public bool Resumed { get; init; }
+    public TokenCounts? Total { get; init; }
     public EventKind Kind { get; init; }
 }

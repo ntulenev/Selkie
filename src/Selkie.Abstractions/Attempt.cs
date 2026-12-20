@@ -40,5 +40,7 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
 
     public Action<string, string, EventContext>? Progress { get; init; }
 
+    public Action<IReadOnlyList<RateWindow>>? Limits { get; init; }
+
     public bool ReadOnly { get; private init; }
 }

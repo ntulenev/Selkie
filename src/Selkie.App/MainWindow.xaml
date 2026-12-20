@@ -5,40 +5,87 @@
         Title="Selkie" Width="1400" Height="870" MinWidth="1060" MinHeight="670"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="54" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="BoardAvailable" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Editing}" Value="True">
+                    <Setter Property="IsEnabled" Value="False"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource SecondaryAction}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid>
-        <Grid>
-            <Grid.Style>
-                <Style TargetType="Grid">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Editing}" Value="True">
-                            <Setter Property="IsEnabled" Value="False"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Grid.Style>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="212"/>
-                <ColumnDefinition/>
-            </Grid.ColumnDefinitions>
-            <views:ProjectSidebar/>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
-                        Visibility="{Binding Welcome, Converter={StaticResource Visible}}">
-                <TextBlock Text="Connect a repository" FontSize="30" FontWeight="SemiBold"/>
-                <TextBlock Text="Choose a local Git project to start your first task board."
-                           Foreground="{StaticResource Muted}" Margin="0,8,0,24"/>
-                <Button Content="＋  Add project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
-                        Command="{Binding EditCommand}" CommandParameter="Add"/>
-            </StackPanel>
-            <Grid Grid.Column="1" Margin="19,0" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <DockPanel Margin="6,24">
-                    <Button DockPanel.Dock="Right" Content="＋  New task" Style="{StaticResource Primary}"
-                            Command="{Binding EditCommand}" CommandParameter="New" VerticalAlignment="Center"/>
-                    <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}" Margin="10,0" VerticalAlignment="Center"
+        <Grid.RowDefinitions>
+            <RowDefinition Height="60"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,0,8,0">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" Width="202" VerticalAlignment="Center">
+                    <Grid Style="{StaticResource BoardAvailable}">
+                        <Button Style="{StaticResource CaptionButton}" Content="&#xE700;" FontSize="16"
+                                ToolTip="Toggle projects" Click="ToggleProjects"/>
+                    </Grid>
+                    <Viewbox Height="33" Margin="9,0,8,0">
+                        <Canvas Width="680" Height="430" ClipToBounds="True">
+                            <Image Width="1024" Height="1024" Canvas.Left="-172" Canvas.Top="-210"
+                                   Source="/Selkie.App;component/Assets/selkie.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="Selkie" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource Line}" Width="1" Height="22" Margin="16,0,8,0"/>
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="MinimizeWindow" ToolTip="Minimize"/>
+                    <Button Click="ToggleMaximized">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+                                <Setter Property="Content" Value="&#xE922;"/>
+                                <Setter Property="ToolTip" Value="Maximize"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                        <Setter Property="Content" Value="&#xE923;"/>
+                                        <Setter Property="ToolTip" Value="Restore"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="&#xE8BB;" Click="CloseWindow" ToolTip="Close">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#C42B36"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                            Style="{StaticResource BoardAvailable}" WindowChrome.IsHitTestVisibleInChrome="True"
+                            Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
+                    <Button Command="{Binding ToggleCommand}" Margin="0,0,10,0" VerticalAlignment="Center"
                             ToolTip="Controls automatic dispatch across all projects. Pausing leaves active tasks running.">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -52,19 +99,45 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <StackPanel>
-                        <TextBlock Text="{Binding Project.Name}" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
-                    </StackPanel>
+                    <Button Content="＋  New task" Style="{StaticResource Primary}"
+                            Command="{Binding EditCommand}" CommandParameter="New"/>
+                </StackPanel>
+                <DockPanel Visibility="{Binding HasProject, Converter={StaticResource Visible}}" VerticalAlignment="Center">
+                    <Border Width="1" Height="24" Background="{StaticResource Line}" Margin="0,0,22,0"/>
+                    <TextBlock Text="{Binding Project.Name}" FontSize="18" FontWeight="SemiBold" MaxWidth="250"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Project.Path}"/>
+                    <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" Margin="16,2,12,0"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}">
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="1" Style="{StaticResource BoardAvailable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <views:ProjectSidebar x:Name="Projects" Width="212"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding Welcome, Converter={StaticResource Visible}}">
+                <TextBlock Text="Connect a repository" FontSize="30" FontWeight="SemiBold"/>
+                <TextBlock Text="Choose a local Git project to start your first task board."
+                           Foreground="{StaticResource Muted}" Margin="0,8,0,24"/>
+                <Button Content="＋  Add project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
+                        Command="{Binding EditCommand}" CommandParameter="Add"/>
+            </StackPanel>
+            <Grid Grid.Column="1" Margin="19,20,19,0" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <ItemsControl ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-                <views:TaskInspector Grid.Row="2"/>
+                <views:TaskInspector Grid.Row="1"/>
             </Grid>
         </Grid>
-        <views:EditorOverlay Visibility="{Binding Editing, Converter={StaticResource Visible}}"/>
+        <views:EditorOverlay Grid.Row="1" Visibility="{Binding Editing, Converter={StaticResource Visible}}"/>
     </Grid>
 </Window>

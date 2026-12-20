@@ -25,6 +25,19 @@ public partial class MainWindow : Window
         Closed += (_, _) => _timer.Stop();
     }
 
+    private void ToggleProjects(object sender, RoutedEventArgs e) =>
+        Projects.Visibility = Projects.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+
+    private void MinimizeWindow(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+    private void ToggleMaximized(object sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
+        else SystemCommands.MaximizeWindow(this);
+    }
+
+    private void CloseWindow(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
     private static readonly TimeSpan _refreshInterval = TimeSpan.FromMilliseconds(350);
     private readonly DispatcherTimer _timer = new() { Interval = _refreshInterval };
 }

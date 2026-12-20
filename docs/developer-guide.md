@@ -19,7 +19,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v3.2.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v3.3.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -193,7 +193,7 @@ The inverse call should return the reciprocal. Multiply the two rates and check 
 
 Expect a tool error. A made-up currency must never return a zero price. If the date is old, check the service log. The worker keeps the last successful snapshot on refresh failure. The default interval is one hour. For local troubleshooting you can restart the demo service after fixing connectivity. Stopping the process clears its in-memory cache.
 
-Stop the service with **Ctrl+C**. Finish the Git and **Mark done** steps for the last card. Run `git log --first-parent --oneline` on main to verify the four merges. The queue should be empty.
+Stop the service with **Ctrl+C**. Finish the Git and **Mark done** steps for the last card. Run `git log --first-parent --oneline` on main to verify the four merges. The queue should be empty. In Selkie 3.3, press **Ctrl+Shift+G** to [inspect the Git graph](../README.md#browse-git-history). Select each merge and check the changed paths against its first parent.
 
 ![All four real currency tasks in Done](images/rates-done4.png)
 

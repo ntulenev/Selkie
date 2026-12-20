@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.3.0](https://github.com/ntulenev/Selkie/tree/v3.3.0)
+
+- Browse project history across local and remote-tracking branches with a commit graph, tags and merges.
+- Search the loaded history, review changed paths and read a file patch against the first parent. Inspect pending files without changing Git state.
+
 ## [3.2.0](https://github.com/ntulenev/Selkie/tree/v3.2.0)
 
 - Create a local repository on main, open an existing checkout or start from an unsent idea.

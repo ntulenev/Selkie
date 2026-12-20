@@ -72,6 +72,9 @@ public sealed class Board : IBoard, IAsyncDisposable
         _store.History(id, after, limit);
 
     /// <inheritdoc/>
+    public HistoryPage Page(WorkItemId id, long? cursor, bool forward) => _store.Page(id, cursor, forward);
+
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);

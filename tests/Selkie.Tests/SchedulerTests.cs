@@ -105,12 +105,21 @@ public sealed class SchedulerTests : IAsyncLifetime
         command.ExecuteNonQuery();
         screen.ChooseCommand.Execute(_project);
         screen.SelectCommand.Execute(item);
-        Assert.DoesNotContain("check 600", screen.History);
-        screen.RefreshIfChanged();
-        screen.RefreshIfChanged();
         Assert.Contains("check 600", screen.History);
+        Assert.True(screen.HasOlder);
+        Assert.Equal(HistoryPage.SIZE, screen.Attempts.Selected!.Log.Count);
+        var latest = screen.Attempts.Selected.Log.First().Id;
+        screen.PageLogCommand.Execute("Older");
+        Assert.True(screen.HasNewer);
+        Assert.Equal(latest - 1, screen.Attempts.Selected!.Log.Last().Id);
+        Assert.DoesNotContain("check 600", screen.History);
+        screen.PageLogCommand.Execute("Older");
+        Assert.False(screen.HasOlder);
         Assert.Contains("unavailable", screen.Attempts.Selected!.Usage);
-        Assert.Equal(600, screen.Attempts.Selected.Log.Count(e => e.Source == "Verification"));
+        screen.PageLogCommand.Execute("Newer");
+        Assert.Equal(latest - 1, screen.Attempts.Selected!.Log.Last().Id);
+        screen.PageLogCommand.Execute("Latest");
+        Assert.Contains("check 600", screen.History);
     }
 
     [Fact]

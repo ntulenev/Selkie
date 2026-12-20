@@ -140,6 +140,47 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public HistoryPage Page(WorkItemId id, long? cursor, bool forward)
+    {
+        using var db = new BoardContext(_settings);
+        var all = db.Set<Entry>().AsNoTracking().Where(e => e.WorkItemId == id);
+        var query = cursor == null ? all : forward ? all.Where(e => e.Id > cursor)
+            : all.Where(e => e.Id < cursor);
+        var ascending = forward && cursor.HasValue;
+        var rows = (ascending ? query.OrderBy(e => e.Id) : query.OrderByDescending(e => e.Id))
+            .Take(HistoryPage.SIZE).ToArray();
+        if (!ascending) Array.Reverse(rows);
+        if (rows.Length == 0) return new HistoryPage([], false, false);
+        var first = rows[0].Id;
+        var last = rows[^1].Id;
+        var latest = all.OrderByDescending(e => e.Id).Select(e => e.Attempt).First();
+        var events = all.Where(e => e.Attempt == latest && e.Source == "Workflow" && e.Context != null)
+            .OrderBy(e => e.Id).Select(e => e.Context).ToArray();
+        return new HistoryPage(rows, all.Any(e => e.Id < first), all.Any(e => e.Id > last))
+        {
+            NodeStates = events.OfType<EventContext>().Where(c => c.NodeId.HasValue && c.NodeStatus != null)
+                .GroupBy(c => c.NodeId!.Value).ToDictionary(g => g.Key, g => g.Last().NodeStatus!)
+        };
+    }
+
+    /// <summary>
+    /// Prunes verbose tool traces and streamed fragments of accepted tasks, retaining messages and audit events.
+    /// </summary>
+    /// <param name="before">
+    /// Exclusive UTC retention cutoff.
+    /// </param>
+    public int Prune(DateTime before)
+    {
+        if (before.Kind != DateTimeKind.Utc || before > DateTime.UtcNow)
+            throw new ArgumentException("Supply a past UTC retention cutoff.");
+        using var db = new BoardContext(_settings);
+        var done = db.Set<WorkItem>().Where(t => t.Stage == Stage.Done).Select(t => t.Id);
+        return db.Set<Entry>().Where(e => e.At < before && done.Contains(e.WorkItemId) &&
+            (e.Source == "Text" || e.Source == "Output" || e.Source == "Command" || e.Source == "Verification"))
+            .ExecuteDelete();
+    }
+
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         using var db = new BoardContext(_settings);

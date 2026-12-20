@@ -46,7 +46,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void RefreshIfChanged()
     {
         if (Editing && Editor.EditingTask) SaveDraft();
-        if (_transcript.Loading || _revision != _board.Revision) Guard(Refresh);
+        if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
     }
 
@@ -158,7 +158,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                 _names[(int)stage], _colors[(int)stage], tasks.Where(t => t.Stage == stage)
                     .Select(t => new Card(t, t.Id == _selection)).ToArray())).ToArray();
         }
-        History = _transcript.Read(_board, selected?.Id);
+        if (_logOwner != selected?.Id)
+        {
+            _logOwner = selected?.Id;
+            _following = true;
+        }
+        if (_following) ReadPage(null, false);
         HasProject = Project != null;
         Welcome = Projects.Count == 0;
         Overview = !Welcome && !HasProject;
@@ -198,6 +203,41 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             Project?.WaitForReview == true && tasks.Any(t => t.Stage == Stage.Review) ? "Waiting for review" : "";
         Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
+
+    private void ReadPage(long? cursor, bool forward)
+    {
+        var page = _logOwner == null ? new HistoryPage([], false, false) : _board.Page(_logOwner, cursor, forward);
+        if (page.Rows.Count == 0 && cursor != null)
+        {
+            ReadPage(null, false);
+            return;
+        }
+        _page = page;
+        _following = !page.Newer;
+        History = _transcript.Read(page, _logOwner);
+        HasOlder = page.Older;
+        HasNewer = page.Newer;
+        Paged = HasOlder || HasNewer;
+        PageNote = Paged ? $"{(_following ? "Live" : "Paused")} · {page.Rows.Count} events · page totals" : "";
+    }
+
+    [RelayCommand]
+    private void PageLog(string direction)
+    {
+        var cursor = direction switch
+        {
+            "Older" => _page.Rows.FirstOrDefault()?.Id,
+            "Newer" => _page.Rows.LastOrDefault()?.Id,
+            _ => null
+        };
+        Guard(() => ReadPage(cursor, direction == "Newer"));
+    }
+
+    public IReadOnlyDictionary<int, string> NodeStates => _page.NodeStates;
+    [ObservableProperty] public partial bool Paged { get; set; }
+    [ObservableProperty] public partial bool HasOlder { get; set; }
+    [ObservableProperty] public partial bool HasNewer { get; set; }
+    [ObservableProperty] public partial string PageNote { get; set; } = "";
 
     private bool IsArchived(WorkItem item) =>
         item.Stage == Stage.Done && _library.Data.Archived.Contains(item.Id.Value);
@@ -712,6 +752,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     private const int NORMAL_TEXT = 16;
     private const int LARGE_TEXT = 20;
+    private WorkItemId? _logOwner;
+    private bool _following = true;
+    private HistoryPage _page = new([], false, false);
     private readonly IWorkspaceLibrary _library;
     private string _draftKey = "";
     private TaskPreset? _lastDraft;

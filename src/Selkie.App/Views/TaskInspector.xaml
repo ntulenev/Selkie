@@ -108,6 +108,8 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
                 <Button DockPanel.Dock="Right" Style="{StaticResource Expand}"
                         ToolTip="Open execution log fullscreen" Click="ExpandLog"/>
+                <Button DockPanel.Dock="Right" Content="Pages" Padding="6,2" Margin="0,0,6,0"
+                        Click="ExpandLog" Visibility="{Binding Paged, Converter={StaticResource Visible}}"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Activity}" VerticalAlignment="Center"
                            Margin="0,0,8,0" FontSize="12" Foreground="{StaticResource Accent}"/>
                 <TextBlock Text="EXECUTION LOG   /   UTC" Style="{StaticResource Caption}" VerticalAlignment="Center"/>

@@ -10,6 +10,32 @@ namespace Selkie.Tests;
 public sealed class StorageTests
 {
     [Fact]
+    public void PrunesOnlyOldVerboseTracesOfAcceptedTasks()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "test.db") });
+            var store = new SqliteStore(options);
+            var project = new Project("Example", new RepositoryPath(folder.FullName));
+            var done = new WorkItem(project.Id, "Done").Start().Complete("Ready").Accept();
+            var active = new WorkItem(project.Id, "Active").Start();
+            store.Save(project);
+            store.Save([done, active]);
+            var old = DateTime.UtcNow.AddDays(-40);
+            foreach (var task in new[] { done, active })
+                foreach (var source in new[] { "Output", "Agent", "Request", "Board", "Workflow", "Usage" })
+                    store.Save([], new Entry { WorkItemId = task.Id, Source = source, At = old, Text = source });
+            store.Save([], new Entry { WorkItemId = done.Id, Source = "Output", Text = "Recent" });
+            Assert.Equal(1, store.Prune(DateTime.UtcNow.AddDays(-30)));
+            Assert.Equal(6, store.History(active.Id).Count);
+            Assert.Equal(6, store.History(done.Id).Count);
+            Assert.Equal("Recent", store.History(done.Id).Last().Text);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void UpgradesOnceAndRejectsFutureSchemasWithoutEditingThem()
     {
         var folder = Directory.CreateTempSubdirectory();

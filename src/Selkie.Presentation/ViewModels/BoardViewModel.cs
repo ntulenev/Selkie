@@ -263,6 +263,29 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     }
 
     [RelayCommand]
+    private void AttachFiles()
+    {
+        Editor.Error = "";
+        try
+        {
+            foreach (var path in _desktop.PickFiles())
+            {
+                if (Editor.Attachments.Any(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                if (Editor.Attachments.Count >= TaskAttachment.MAX_COUNT)
+                    throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
+                if (new FileInfo(path).Length > TaskAttachment.MAX_BYTES)
+                    throw new ArgumentException("Choose files up to 4 MiB each.");
+                Editor.Attachments.Add(TaskAttachment.Create(path, File.ReadAllBytes(path)));
+            }
+        }
+        catch (Exception error) { Editor.Error = error.GetBaseException().Message; }
+    }
+
+    [RelayCommand]
+    private void RemoveFile(TaskAttachment file) => Editor.Attachments.Remove(file);
+
+    [RelayCommand]
     private void Browse()
     {
         if (_desktop.PickRepository() is not { } path) return;

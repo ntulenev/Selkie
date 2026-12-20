@@ -44,6 +44,9 @@ public sealed class SqliteStore : IBoardStore
         const string review = "SELECT COUNT(*) AS Value FROM pragma_table_info('Project') WHERE name = 'WaitForReview'";
         if (db.Database.SqlQueryRaw<int>(review).Single() == 0)
             db.Database.ExecuteSqlRaw("ALTER TABLE Project ADD COLUMN WaitForReview INTEGER NOT NULL DEFAULT 0");
+        const string inputs = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'Attachments'";
+        if (db.Database.SqlQueryRaw<int>(inputs).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN Attachments TEXT NOT NULL DEFAULT '[]'");
         transaction.Commit();
     }
 

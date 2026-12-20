@@ -75,6 +75,39 @@ public sealed class ProtocolTests
         Assert.DoesNotContain("Initial goal", writer.ToString());
     }
 
+    [Fact]
+    public async Task SendsReferenceTextAndAnImageAsSeparateInputs()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var project = new Project("Local", new RepositoryPath(folder.FullName));
+            var text = Path.Combine(folder.FullName, "spec.md");
+            var image = Path.Combine(folder.FullName, "sample.png");
+            File.WriteAllText(text, "Reference text");
+            File.WriteAllBytes(image, Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+            var task = new WorkItem(project.Id, "Read files").WithAttachments([
+                TaskAttachment.Create(text, File.ReadAllBytes(text)),
+                TaskAttachment.Create(image, File.ReadAllBytes(image))]).Start();
+            var reader = new StringReader("""
+                {"id":1,"result":{}}
+                {"id":2,"result":{"thread":{"id":"a"}}}
+                {"id":3,"result":{"turn":{"id":"b"}}}
+                {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
+                """);
+            var writer = new StringWriter();
+            var attempt = new Attempt(project, task, _ => { }, (_, _) => { },
+                (_, _) => throw new InvalidOperationException());
+            await new Protocol(attempt, reader, writer).RunAsync(CancellationToken.None);
+            var turn = writer.ToString().Split(Environment.NewLine)[3];
+            var inputs = JsonNode.Parse(turn)!["params"]!["input"]!.AsArray();
+            Assert.Contains("Reference text", inputs[1]!["text"]!.ToString());
+            Assert.StartsWith("data:image/png;base64,", inputs[2]!["url"]!.ToString());
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Theory]
     [InlineData("other", "b")]
     [InlineData("a", "old")]

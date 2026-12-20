@@ -91,7 +91,8 @@ public sealed class Board : IBoard, IAsyncDisposable
                 if (current.ProjectId != draft.ProjectId)
                     throw new InvalidOperationException("A task cannot change its owner.");
                 Commit(current.Edit(draft.Title, draft.Description, draft.Priority, draft.Model, draft.Effort,
-                    draft.Instructions).WithFullAccess(draft.FullAccess), "Task updated");
+                    draft.Instructions).WithFullAccess(draft.FullAccess).WithAttachments(draft.Attachments),
+                    "Task updated");
             }
             else
             {

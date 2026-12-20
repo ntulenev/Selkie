@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.0.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.1.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.1.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -69,7 +69,7 @@ In **New task → Workflow or agent**, choose **Standard task** for the usual si
 - Each role can override the task model and effort. Blank choices inherit task and project defaults. Enter exact enabled Codex skill names separated by commas. A missing or ambiguous skill stops that role.
 - Planning, review, QA and release preparation run read-only. Writing roles request workspace access with human approvals. Unrestricted access requires both **Workspace · allow task full access** on the profile and **Full access for this task**. Changing the workflow clears the grant.
 - Review and QA return a pass or a failure with findings. A failed check sends feedback to the developer and repeats the checks. Enable project **dotnet build** or **dotnet test** only for trusted repositories. These commands run on the host on each applicable pass. QA inspects available evidence and does not enable host commands. The separate project review remains advisory.
-- Corrections, total agent turns and elapsed minutes are limited per attempt. Waiting for approval counts toward elapsed time. The independent project review costs an extra turn. Selkie stops before a round that cannot fit. A decline, invalid verdict or exhausted budget leaves the task **Blocked**. **Retry** starts a new attempt from the first stage and can resume the developer thread.
+- Corrections, total agent turns and elapsed minutes are limited per attempt. Waiting for approval counts toward elapsed time. The independent project review costs an extra turn. Selkie stops before a round that cannot fit. A decline, invalid verdict or exhausted budget leaves the task **Blocked**. **Retry** opens another attempt and can reuse completed role results in an unchanged isolated checkout. A fresh start ignores checkpoints.
 - **Conversation** and **History** show role changes and verdicts. Successful workflows end in **Review**. Release preparation drafts notes and recommends a version. Publishing and marking work done remain manual.
 
 ### Set up and run a task
@@ -116,6 +116,13 @@ Overview and task details show the last account limits supplied during execution
 | Esc | Exit fullscreen |
 
 Drag the sidebar edge or the horizontal and vertical dividers to resize the board, details and log. Selkie saves the sizes locally. Choose **Reset layout** in the sidebar to restore the defaults.
+
+### Recovery
+
+- After interruption, retry an isolated workflow. Selkie checks Git state and project inputs before reusing completed sequential role output. Reviews, compilation, tests and approvals run again. Parallel groups, attachments, Full access and large outputs are excluded. Ignored files and external services are outside the fingerprint. Start fresh if those change.
+- An optional project idle limit stops silent work after 10, 30 or 60 minutes. Time waiting for your answer is excluded. Use **Retry** after checking the log.
+- Automatic starts wait when Codex reports a fully used account window with a future reset. The queue checks again at the reset, while manual starts remain available. This depends on live reports in the current session.
+- **Project tools** rechecks a sandbox warning once after five seconds.
 
 ### Control a queue and get notified
 
@@ -169,7 +176,7 @@ Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missi
 
 ### Verify work
 
-In **Project settings**, choose **dotnet build**, **dotnet test** or both. These commands run directly in the task checkout under your Windows account outside the Codex sandbox. Enable them only for trusted projects. Each check has a 15-minute timeout. A nonzero exit blocks the task and records output in the log. A passing command only reflects the exit status. Check that the expected tests ran.
+In **Project settings**, choose **dotnet build**, **dotnet test** or both. These commands run directly in the task checkout under your Windows account outside the Codex sandbox. Enable them only for trusted projects. Each check has a 15-minute timeout. A nonzero exit blocks the task and records output in the log. Selkie requests VSTest TRX reports. **Tests** in the log lists passed, failed and skipped counts and up to 20 failures. Enable **Block verification when no executed tests are reported** to require test discovery. Use a TRX-compatible runner.
 
 **Independent read-only Codex review** uses a separate turn after successful checks. Read its findings in **Conversation** before accepting the work. Findings are advisory and cannot mark a task done. All three options default to off.
 

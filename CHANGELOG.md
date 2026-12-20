@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.0](https://github.com/ntulenev/Selkie/tree/v2.1.0)
+
+- Recover completed isolated workflow stages, wait for reported quota resets, stop inactive work on a timer and read TRX test outcomes.
+
 ## [2.0.0](https://github.com/ntulenev/Selkie/tree/v2.0.0)
 
 - Merge a reviewed isolated branch and mark the task done in one confirmed action. Dependent work can start once the reviewed commit is present on the project branch.

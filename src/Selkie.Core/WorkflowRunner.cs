@@ -157,7 +157,38 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
                 {context}
                 """
         };
-        return RunAsync(stage, token);
+        return parallel || verdict || session.Fingerprint == null
+            ? RunAsync(stage, token) : RecoverAsync(stage, token);
+    }
+
+    private async Task<string> RecoverAsync(Attempt stage, CancellationToken token)
+    {
+        var item = stage.Item;
+        var input = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            stage.Project, stage.Profile, stage.StagePrompt, item.Title, item.Description, item.Instructions,
+            item.Model, item.Effort, item.FollowUp, item.Workflow
+        });
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
+        string result;
+        if (session.Completed.TryDequeue(out var previous) && previous.CheckpointKey == key &&
+            previous.StageResult is { } saved)
+        {
+            result = saved;
+            attempt.Log("Workflow", $"Resumed completed stage · {stage.Profile!.Name}");
+        }
+        else
+        {
+            session.Completed.Clear();
+            result = await RunAsync(stage, token);
+        }
+        var checkout = await session.Fingerprint!();
+        if (checkout != null && result.Length <= MAX_CONTEXT)
+            attempt.Progress?.Invoke("Checkpoint", stage.Profile!.Name, new EventContext
+            {
+                ThreadId = "", TurnId = "", CheckpointKey = key, Checkout = checkout, StageResult = result
+            });
+        return result;
     }
 
     private async Task<string> RunAsync(Attempt stage, CancellationToken token)

@@ -37,6 +37,13 @@ public partial class ProjectTools : Window
         try
         {
             var results = await Task.Run(() => _probe.InspectAsync(_project, _lifetime.Token));
+            if (results.Any(f => f.Name == "Sandbox" && (f.Warning || f.Blocks)))
+            {
+                Findings.ItemsSource = results;
+                Status.Text = "Sandbox unavailable. Rechecking once in five seconds…";
+                await Task.Delay(_recheck, _lifetime.Token);
+                results = await Task.Run(() => _probe.InspectAsync(_project, _lifetime.Token));
+            }
             Findings.ItemsSource = results;
             Status.Text = results.Any(f => f.Blocks) ? "Resolve blocked checks before starting work." :
                 results.Any(f => f.Warning) ? "Required checks passed. Review the warnings above." :
@@ -107,6 +114,7 @@ public partial class ProjectTools : Window
 
     private ReleasePlan? _preview;
     private readonly CancellationTokenSource _lifetime = new();
+    private static readonly TimeSpan _recheck = TimeSpan.FromSeconds(5);
     private readonly BoardViewModel _board;
     private readonly Project _project;
     private readonly IEnvironmentProbe _probe;

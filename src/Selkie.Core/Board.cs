@@ -376,6 +376,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             _closing = true;
+            _reset?.Dispose();
             _running = false;
             workers = _active.Values.Select(s => s.Worker).ToArray();
             foreach (var session in _active.Values.ToArray()) session.Cancel();
@@ -473,9 +474,29 @@ public sealed class Board : IBoard, IAsyncDisposable
             active.Any(t => !t.Isolated);
     }
 
+    private void ScheduleReset()
+    {
+        _reset?.Dispose();
+        var now = DateTimeOffset.UtcNow;
+        var until = _limits.Where(w => w.UsedPercent >= EXHAUSTED && w.Resets > now)
+            .Select(w => w.Resets).Max();
+        if (until == null || _closing) return;
+        var delay = until.Value - now;
+        _reset = new Timer(_ =>
+        {
+            lock (_gate)
+            {
+                if (_closing) return;
+                ScheduleReset();
+                Dispatch();
+            }
+        }, null, delay > _day ? _day : delay, Timeout.InfiniteTimeSpan);
+    }
+
     private void Dispatch()
     {
         if (!_running || _closing) return;
+        if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
         foreach (var project in _projects.Values)
         {
             if (project.QueuePaused) continue;
@@ -492,15 +513,15 @@ public sealed class Board : IBoard, IAsyncDisposable
     private void Launch(WorkItem item, bool fresh = false)
     {
         var project = _projects[item.ProjectId];
-        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board");
+        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board", !fresh && item.Stage == Stage.Blocked);
     }
 
-    private void BeginAttempt(WorkItem started, string message, string source)
+    private void BeginAttempt(WorkItem started, string message, string source, bool resume = false)
     {
         var project = _projects[started.ProjectId];
         var dependencies = Dependencies(started);
         Commit(started, message, source);
-        var session = new Session();
+        var session = new Session { Resume = resume };
         _active.Add(started.Id, session);
         session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies));
     }
@@ -550,6 +571,7 @@ public sealed class Board : IBoard, IAsyncDisposable
                     RequireCurrent(id, session);
                     _store.Save([], Event(_items[id], source, text, context));
                     if (source == "Agent") session.LastMessage = text;
+                    session.Touch();
                     _revision++;
                 }
             }
@@ -582,10 +604,23 @@ public sealed class Board : IBoard, IAsyncDisposable
                     {
                         RequireCurrent(id, session);
                         _limits = windows;
+                        ScheduleReset();
                         _revision++;
                     }
                 }
             };
+            if (item.Workflow != null && item.Isolated && !item.FullAccess && item.Attachments.IsEmpty)
+            {
+                session.Fingerprint = () => _git.FingerprintAsync(project.Path, token);
+                if (session.Resume)
+                {
+                    var previous = _store.History(id).Where(entry => entry.Attempt == item.Attempt - 1 &&
+                        entry.Context?.CheckpointKey != null).Select(entry => entry.Context!).ToArray();
+                    if (previous.LastOrDefault()?.Checkout is { } saved && saved == await session.Fingerprint())
+                        session.Completed = new(previous);
+                }
+            }
+            session.Watch(project.Policy.IdleLimit);
             result = await new WorkflowRunner(_agent, _verifier, attempt, session).ExecuteAsync(token);
             if (sourceProject.Policy.AutoCommit && item.Isolated && item.Attempt == 1 && !attempt.ReadOnly)
             {
@@ -663,6 +698,9 @@ public sealed class Board : IBoard, IAsyncDisposable
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
+    private const int EXHAUSTED = 100;
+    private static readonly TimeSpan _day = TimeSpan.FromDays(1);
+    private Timer? _reset;
     private readonly HashSet<ProjectId> _gitBusy = [];
     private readonly IEnvironmentProbe? _probe;
     private readonly IVerifier _verifier;

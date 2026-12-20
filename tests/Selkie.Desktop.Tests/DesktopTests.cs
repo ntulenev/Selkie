@@ -277,7 +277,9 @@ public sealed class DesktopTests
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
             var pickers = Descendants(window).OfType<ComboBox>().Where(c => c.IsVisible).ToList();
-            Assert.Equal(4, pickers.Count);
+            Assert.Equal(5, pickers.Count);
+            Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
+                "Stop after inactivity");
             pickers[0].IsDropDownOpen = true;
             window.UpdateLayout();
             Assert.True(pickers[0].IsDropDownOpen);

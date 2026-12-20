@@ -17,6 +17,20 @@ public sealed class DotNetVerifier : IVerifier
 
         async Task Run(string verb)
         {
+            var results = verb == "test" ? Directory.CreateTempSubdirectory("selkie-results-") : null;
+            try { await Execute(verb, results); }
+            finally
+            {
+                if (results != null)
+                {
+                    try { results.Delete(true); }
+                    catch (IOException) { log("Tests", "Could not remove temporary test reports."); }
+                }
+            }
+        }
+
+        async Task Execute(string verb, DirectoryInfo? results)
+        {
             token.ThrowIfCancellationRequested();
             log("Verification", $"dotnet {verb}");
             var start = new ProcessStartInfo("dotnet")
@@ -28,6 +42,13 @@ public sealed class DotNetVerifier : IVerifier
             start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
             start.ArgumentList.Add(verb);
             start.ArgumentList.Add("--nologo");
+            if (results != null)
+            {
+                start.ArgumentList.Add("--logger");
+                start.ArgumentList.Add("trx");
+                start.ArgumentList.Add("--results-directory");
+                start.ArgumentList.Add(results.FullName);
+            }
             using var process = Process.Start(start) ?? throw new IOException("Unable to run the .NET SDK.");
             process.StandardInput.Close();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -38,6 +59,12 @@ public sealed class DotNetVerifier : IVerifier
                 var errors = TailAsync(process.StandardError, timeout.Token);
                 await process.WaitForExitAsync(timeout.Token);
                 log("Verification", $"{await output}{Environment.NewLine}{await errors}".Trim());
+                if (results != null)
+                {
+                    var ran = Report(results, log);
+                    if (!ran && project.Policy.RequireTests && process.ExitCode == 0)
+                        throw new TurnFailedException("No executed tests in the test reports.");
+                }
                 if (process.ExitCode != 0)
                     throw new TurnFailedException(
                         $"dotnet {verb} failed (exit {process.ExitCode}). See execution log.");
@@ -52,6 +79,42 @@ public sealed class DotNetVerifier : IVerifier
         }
     }
 
+    internal static bool Report(DirectoryInfo folder, Action<string, string> log)
+    {
+        int passed = 0, failed = 0, skipped = 0;
+        var settings = new System.Xml.XmlReaderSettings { MaxCharactersInDocument = REPORT_LIMIT };
+        foreach (var file in folder.EnumerateFiles("*.trx"))
+        {
+            if (file.LinkTarget != null) throw new InvalidDataException("Test report is a link.");
+            using var stream = file.OpenRead();
+            using var reader = System.Xml.XmlReader.Create(stream, settings);
+            while (reader.Read())
+            {
+                if (reader.NodeType != System.Xml.XmlNodeType.Element || reader.LocalName != "UnitTestResult") continue;
+                switch (reader.GetAttribute("outcome"))
+                {
+                    case "Passed": passed++; break;
+                    case "NotExecuted": skipped++; break;
+                    default:
+                        failed++;
+                        if (failed > MAX_FAILURES) break;
+                        var name = reader.GetAttribute("testName");
+                        using (var subtree = reader.ReadSubtree())
+                        {
+                            var message = System.Xml.Linq.XElement.Load(subtree).Descendants()
+                                .FirstOrDefault(n => n.Name.LocalName == "Message")?.Value ?? "Unsuccessful";
+                            log("Tests", $"{name} · {message[..Math.Min(message.Length, MAX_DETAIL)]}");
+                        }
+                        break;
+                }
+            }
+        }
+        log("Tests", $"Passed {passed} · Failed {failed} · Skipped {skipped}");
+        if (failed > 0) throw new TurnFailedException($"{failed} unsuccessful test results.");
+        if (passed == 0) log("Tests", "No executed tests reported. Check test discovery and TRX support.");
+        return passed > 0;
+    }
+
     private static async Task<string> TailAsync(StreamReader stream, CancellationToken token)
     {
         var buffer = new char[BUFFER_SIZE];
@@ -64,6 +127,9 @@ public sealed class DotNetVerifier : IVerifier
         return text.ToString();
     }
 
+    private const int REPORT_LIMIT = 64 * 1024 * 1024;
+    private const int MAX_FAILURES = 20;
+    private const int MAX_DETAIL = 2000;
     private const int BUFFER_SIZE = 4096;
     private const int OUTPUT_LIMIT = 65536;
     private static readonly TimeSpan _limit = TimeSpan.FromMinutes(15);

@@ -24,6 +24,38 @@ public sealed partial class GitWorkspace : IGitWorkspace
     public GitWorkspace(IPullRequestProvider pulls) => _pulls = pulls;
 
     /// <inheritdoc/>
+    public async Task<string?> FingerprintAsync(RepositoryPath path, CancellationToken token)
+    {
+        try
+        {
+            var root = path.Value;
+            var state = await Git(root, token, "status", "--porcelain=v1", "--branch", "-z", "-uall");
+            var head = await Git(root, token, "rev-parse", "HEAD");
+            var index = await Git(root, token, "diff", "--cached", "--raw", "--no-abbrev", "-z");
+            var others = await Git(root, token, "ls-files", "-z", "--others", "--exclude-standard");
+            var changed = await Git(root, token, "diff", "HEAD", "--name-only", "-z");
+            var names = (others + changed).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            if (names.Length > MAX_FILES) return null;
+            var hashes = new System.Text.StringBuilder();
+            foreach (var name in names)
+            {
+                var file = new FileInfo(Path.Combine(root, name));
+                if (file.LinkTarget != null || Directory.Exists(file.FullName)) return null;
+                if (!file.Exists) continue;
+                await using var stream = file.OpenRead();
+                var hash = await System.Security.Cryptography.SHA256.HashDataAsync(stream, token);
+                hashes.Append(Convert.ToHexString(hash));
+            }
+            var input = System.Text.Encoding.UTF8.GetBytes(head + state + index + others + changed + hashes);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<string[]> IndexAsync(RepositoryPath path, CancellationToken token) =>
         (await Git(path.Value, token, "ls-files", "-z", "--cached")).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 

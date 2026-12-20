@@ -9,6 +9,17 @@ namespace Selkie.Abstractions;
 public interface IGitWorkspace
 {
     /// <summary>
+    /// Identifies a reproducible worktree for resuming completed workflow stages.
+    /// </summary>
+    /// <param name="path">
+    /// Task checkout.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string?> FingerprintAsync(RepositoryPath path, CancellationToken token) => Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Previews a local release or tags a previously confirmed snapshot.
     /// </summary>
     /// <param name="project">

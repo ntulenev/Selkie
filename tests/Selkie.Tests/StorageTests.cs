@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
+using Selkie.Models.Ideas;
+using Selkie.Models.Workflows;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
@@ -9,6 +11,49 @@ namespace Selkie.Tests;
 
 public sealed class StorageTests
 {
+    [Fact]
+    public void UpgradeFromFourPreservesDraftAndRejectsDuplicateApprovalAtomically()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "test.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            var project = new Project("Lab", new RepositoryPath(folder.FullName));
+            new SqliteStore(options).Save(project);
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "DROP TABLE Idea; PRAGMA user_version=4";
+                command.ExecuteNonQuery();
+            }
+            var store = new SqliteStore(options);
+            var idea = Idea.Start(project.Id, new AgentProfile { Name = "Architect", Instructions = "Ask questions" });
+            idea = (idea with
+            {
+                Draft = idea.Draft with
+                {
+                    Input = "Unsent", Messages = [new IdeaMessage { Speaker = "You", Text = "A tool" }],
+                    Proposal = [new IdeaTask { Title = "First", Description = "Implement", Criteria = "Test" }]
+                }
+            }).Next();
+            store.SaveIdea(idea, [], null);
+            var copy = Assert.Single(new SqliteStore(options).Ideas(project.Id));
+            Assert.Equal(idea.Id, copy.Id);
+            Assert.Equal("Unsent", copy.Draft.Input);
+            Assert.Equal("A tool", copy.Draft.Messages.Single().Text);
+            var task = copy.Draft.Proposal.Single().Build(project.Id, []);
+            store.SaveIdea(copy.Next(), [task], null);
+            Assert.Throws<InvalidOperationException>(() => store.SaveIdea(idea.Next(),
+                [new WorkItem(project.Id, "Duplicate")], project with { QueuePaused = true }));
+            Assert.Equal(task.Id, Assert.Single(store.Tasks()).Id);
+            Assert.False(store.Projects().Single().QueuePaused);
+            Assert.Single(folder.GetFiles("*.bak"));
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public void PrunesOnlyOldVerboseTracesOfAcceptedTasks()
     {
@@ -48,7 +93,7 @@ public sealed class StorageTests
             db.Open();
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA user_version";
-            Assert.Equal(4L, command.ExecuteScalar());
+            Assert.Equal(5L, command.ExecuteScalar());
             command.CommandText = "DROP INDEX IX_Selkie_History; ALTER TABLE Project DROP COLUMN Policy; PRAGMA user_version = 1";
             command.ExecuteNonQuery();
             _ = new SqliteStore(options);

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Selkie.Models.Ideas;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
@@ -18,6 +19,16 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        var ideas = builder.Entity<Idea>();
+        ideas.Property(i => i.Id).ValueGeneratedNever();
+        ideas.Property(i => i.ProjectId).HasConversion(id => id.Value, id => new ProjectId(id))
+            .IsConcurrencyToken();
+        ideas.Property(i => i.Revision).IsConcurrencyToken();
+        ideas.Property(i => i.Draft).HasConversion(
+            draft => JsonSerializer.Serialize(draft, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<IdeaDraft>(json, JsonSerializerOptions.Default) ?? MissingDraft());
+        ideas.HasOne<Project>().WithMany().HasForeignKey(i => i.ProjectId);
+        ideas.HasIndex(i => new { i.ProjectId, i.Updated });
         // Value converters retain the original SQLite TEXT keys and paths.
         builder.Entity<Project>().Property(p => p.Id)
             .HasConversion(id => id.Value, value => new ProjectId(value)).ValueGeneratedNever();
@@ -54,6 +65,7 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
         builder.Entity<WorkItem>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId);
         builder.Entity<Entry>().HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId);
     }
+    private static IdeaDraft MissingDraft() => throw new JsonException("Invalid idea draft.");
     private static ExecutionPolicy MissingPolicy() => throw new JsonException("Invalid project policy.");
     private static Workflow MissingWorkflow() => throw new JsonException("Invalid stored workflow.");
 }

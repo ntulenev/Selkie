@@ -1,5 +1,6 @@
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Models.Workflows;
 
 namespace Selkie.Abstractions;
 
@@ -36,11 +37,17 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
     public static Attempt Analysis(Project project, string prompt) =>
         new(project, new WorkItem(project.Id, prompt), _ => { }, (_, _) => { },
             (_, _) => throw new InvalidOperationException("Interactive requests are unavailable during analysis."))
-            { ReadOnly = true };
+            { AnalysisOnly = true };
 
     public Action<string, string, EventContext>? Progress { get; init; }
 
     public Action<IReadOnlyList<RateWindow>>? Limits { get; init; }
 
-    public bool ReadOnly { get; private init; }
+    public bool AnalysisOnly { get; private init; }
+    public AgentProfile? Profile { get; init; }
+    public string StagePrompt { get; init; } = "";
+    public string? StageThread { get; init; }
+    public bool RequireVerdict { get; init; }
+    public bool ReadOnly => AnalysisOnly || Profile?.Access == ProfileAccess.ReadOnly;
+    public string? Conversation => Profile == null ? Item.ThreadId : StageThread;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.6.0](https://github.com/ntulenev/Selkie/tree/v3.6.0)
+
+- Browse project or worktree files and prepare AI requests from selected code.
+
 ## [3.5.0](https://github.com/ntulenev/Selkie/tree/v3.5.0)
 
 - Launch trusted services, preview local pages and annotate screenshots for a task or follow-up.

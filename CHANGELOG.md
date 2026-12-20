@@ -5,6 +5,7 @@
 - Keep removed clipboard images out of new backups. Preserve images referenced by tasks, follow-ups, saved drafts and idea conversations.
 - Validate profiles, scenarios, templates and workspace collections on startup and before scheduling or applying a restore. Older files can omit newer settings.
 - Let the board display its last committed state while storage is busy. Draft autosaves now share an ordered background writer that combines pending changes.
+- Show task completion and the start of its dependent tasks in the same board update so the queue no longer appears idle between them.
 - Separate draft editing, command search and prototype service control from WPF coordination. Cancel local readiness checks when the studio closes.
 - Keep task, project and discussion identifiers distinct through scheduling and persistence. SQLite remains at schema 6 and existing GUID strings are unchanged.
 - Enforce logger forwarding, configuration boundaries and presentation I/O rules with compiler checks.

@@ -40,7 +40,7 @@ A nullable graph inside the existing workflow snapshot selects the graph interpr
 
 ## Desktop and storage boundaries in 4.2
 
-The board holds the writer lock through persistence, then publishes immutable project and task collections with a state revision. The dispatcher reads the most recent committed collections. Log-only changes update the refresh counter without copying the entire board. A concurrent reader can see the previous state until the write succeeds.
+The board holds the writer lock through persistence, then publishes immutable project and task collections with a state revision. The dispatcher reads the most recent committed collections. The scheduler publishes completion and the resulting dependent launches together, so observers cannot see a false idle interval. Log-only changes update the refresh counter without copying the entire board. A concurrent reader can see the previous state until the write succeeds.
 
 The editor delegates draft recovery, template application and autosave to `TaskDraftSession`. The desktop captures a serialized snapshot before scheduling a file write. A single worker replaces the workspace file atomically and combines pending snapshots. Explicit saves wait for the ordered writer. `BoardSearch` owns asynchronous search results. The window handles focus, navigation and command selection.
 

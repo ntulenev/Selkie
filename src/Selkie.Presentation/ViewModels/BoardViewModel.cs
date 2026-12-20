@@ -42,6 +42,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _library = library;
         _catalog = catalog;
         _desktop = desktop;
+        _drafts = new TaskDraftSession(board, library, CollectScreenshots);
+        Search = new BoardSearch(board, worker, desktop);
         Projects = board.Projects();
         Project = Projects.FirstOrDefault(p => p.Id.Value == library.Data.LastProject);
         CollectScreenshots();
@@ -67,7 +69,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public void RefreshIfChanged()
     {
         if (!Available) return;
-        if (Editing && Editor.EditingTask) SaveDraft();
+        if (Editing && Editor.EditingTask) _drafts.Save();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
     }
@@ -372,35 +374,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
-    private async Task Search()
-    {
-        var query = Query;
-        try
-        {
-            SearchStatus = "Searching…";
-            var found = string.IsNullOrWhiteSpace(query) ? [] : await _worker.RunAsync(() => _board.Search(query));
-            if (Query != query)
-            {
-                SearchStatus = "";
-                return;
-            }
-            Matches = found.Select(t => new TaskAlert(Projects.Single(p => p.Id == t.ProjectId), t)).ToArray();
-            SearchStatus = string.IsNullOrWhiteSpace(query) ? "" : $"{Matches.Length} matches";
-        }
-        catch (Exception error)
-        {
-            SearchStatus = "";
-            _desktop.ReportError(error.GetBaseException().Message);
-        }
-    }
-
-    [RelayCommand]
     private void PickMatch(TaskAlert alert)
     {
         if (IsArchived(alert.Item)) ShowArchived = true;
         OpenAlert(alert);
-        Matches = [];
-        SearchStatus = "";
+        Search.Clear();
     }
 
     partial void OnShowArchivedChanged(bool value) => Refresh();
@@ -675,28 +653,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void Edit(string mode)
     {
-        var editor = new BoardEditor(mode, Project, Selected, _library.Data);
-        if (editor.EditingTask && Project != null)
-            editor.Candidates = _board.Tasks(Project.Id).Where(t => mode != "Edit" || t.Id != Selected?.Id)
-                .Select(t => new Prerequisite(t,
-                    mode == "Edit" && Selected?.Dependencies.Contains(t.Id.Value) == true)).ToArray();
-        editor.Presets = _library.Data.Standards.Keys.Order().ToArray();
-        editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
-        // Publish only after the non-observable candidate list is populated for WPF.
-        Editor = editor;
-        _draftKey = mode switch
-        {
-            "Edit" => $"task-{Selected?.Id.Value}",
-            "Duplicate" => $"copy-{Selected?.Id.Value}",
-            _ => $"new-{Project?.Id.Value}"
-        };
-        if (Editor.EditingTask && _library.Data.Drafts.TryGetValue(_draftKey, out var saved))
-        {
-            Editor.Restore(saved, Project, _models);
-            Editor.DraftStatus = "Draft restored";
-        }
-        Editor.Picker.Populate(_models);
-        _lastDraft = Editor.Snapshot();
+        Editor = _drafts.Open(mode, Project, Selected, _models);
         Editing = true;
         if (_models.Count == 0 && !RefreshModelsCommand.IsRunning)
             _ = RefreshModelsCommand.ExecuteAsync(null);
@@ -752,107 +709,32 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [RelayCommand]
     private void Cancel() => Guard(() =>
     {
-        DiscardDraft();
         Editing = false;
+        _drafts.Discard();
     });
-
-    private void DiscardDraft()
-    {
-        if (Editor.EditingTask && _library.Data.Drafts.Remove(_draftKey)) _library.Save();
-        CollectScreenshots();
-    }
-
-    private bool SaveDraft(bool force = false)
-    {
-        try
-        {
-            var next = Editor.Snapshot();
-            if (!force && _lastDraft != null && next.Files.SequenceEqual(_lastDraft.Files)
-                && next.Dependencies!.SequenceEqual(_lastDraft.Dependencies!)
-                && next with { Files = _lastDraft.Files, Dependencies = _lastDraft.Dependencies } == _lastDraft)
-                return true;
-            _library.Data.Drafts[_draftKey] = next;
-            if (force)
-            {
-                _library.Save();
-                _lastDraft = next;
-                CollectScreenshots();
-                Editor.DraftStatus = "Draft saved";
-            }
-            else
-            {
-                _lastDraft = next;
-                _ = AutosaveAsync(Editor, next);
-            }
-            return true;
-        }
-        catch (Exception error)
-        {
-            Editor.DraftStatus = "";
-            Editor.Error = error.GetBaseException().Message;
-            return false;
-        }
-    }
-
-    private async Task AutosaveAsync(BoardEditor editor, TaskPreset snapshot)
-    {
-        try
-        {
-            editor.DraftStatus = "Saving…";
-            await _library.SaveAsync();
-            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
-            CollectScreenshots();
-            editor.DraftStatus = "Draft saved";
-        }
-        catch (Exception error)
-        {
-            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
-            _lastDraft = null;
-            editor.DraftStatus = "";
-            editor.Error = error.GetBaseException().Message;
-        }
-    }
 
     /// <summary>
     /// Persists the latest open task draft before the window closes.
     /// </summary>
     public void FlushDraft()
     {
-        if (Editing && Editor.EditingTask) SaveDraft(true);
+        if (Editing && Editor.EditingTask) _drafts.Save(true);
     }
 
     [RelayCommand]
     private void KeepDraft()
     {
-        if (SaveDraft(true)) Editing = false;
+        if (_drafts.Save(true)) Editing = false;
     }
 
     [RelayCommand]
-    private void SaveTemplate() => Guard(() =>
-    {
-        var name = Editor.TemplateName.Trim();
-        if (string.IsNullOrEmpty(name) || !_library.Data.Templates.TryAdd(name, Editor.Snapshot(template: true)))
-        {
-            Editor.Error = "Enter a new template name.";
-            return;
-        }
-        Editor.Error = "";
-        _library.Save();
-        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
-        Editor.TemplateName = "";
-    });
+    private void SaveTemplate() => Guard(_drafts.SaveTemplate);
 
     [RelayCommand]
-    private void UseTemplate(string name) =>
-        Editor.Restore(_library.Data.Templates[name] with { Files = Editor.Attachments.ToArray() }, Project, _models);
+    private void UseTemplate(string name) => _drafts.UseTemplate(name, Project, _models);
 
     [RelayCommand]
-    private void RemoveTemplate(string name) => Guard(() =>
-    {
-        _library.Data.Templates.Remove(name);
-        _library.Save();
-        Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
-    });
+    private void RemoveTemplate(string name) => Guard(() => _drafts.RemoveTemplate(name));
 
     [RelayCommand]
     private void SaveStandards()
@@ -939,7 +821,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                 await WriteAsync(() => _board.Save(item));
                 Select(item);
                 Editing = false;
-                DiscardDraft();
+                _drafts.Discard();
             }
             Editing = false;
         }
@@ -975,9 +857,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool Retryable { get; set; }
     [ObservableProperty] public partial GitReview? Changes { get; set; }
     [ObservableProperty] public partial string GitStatus { get; set; } = "";
-    [ObservableProperty] public partial string Query { get; set; } = "";
-    [ObservableProperty] public partial string SearchStatus { get; set; } = "";
-    [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];
+    public BoardSearch Search { get; }
     [ObservableProperty] public partial bool ShowArchived { get; set; }
     [ObservableProperty] public partial string ArchiveAction { get; set; } = "Archive";
     [ObservableProperty] public partial string Limits { get; set; } = "";
@@ -1048,8 +928,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private bool _following = true;
     private HistoryPage _page = new([], false, false);
     private readonly IWorkspaceLibrary _library;
-    private string _draftKey = "";
-    private TaskPreset? _lastDraft;
+    private readonly TaskDraftSession _drafts;
     private Dictionary<WorkItemId, TaskAlert> _alerts = [];
     private readonly HashSet<WorkItemId> _unread = [];
     private bool _initialized;

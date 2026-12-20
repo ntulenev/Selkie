@@ -46,17 +46,16 @@ public partial class CommandPalette : UserControl
 
     private async void SearchAll(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not BoardViewModel board || board.SearchCommand.IsRunning) return;
+        if (DataContext is not BoardViewModel board || board.Search.FindCommand.IsRunning) return;
         var query = Query.Text.Trim();
         if (query.Length == 0) return;
         var entries = _entries;
         Status.Text = "Searching…";
-        board.Query = query;
-        board.Matches = [];
-        await board.SearchCommand.ExecuteAsync(null);
+        board.Search.Query = query;
+        await board.Search.FindCommand.ExecuteAsync(null);
         if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
-        Show(board.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
-            () => board.PickMatchCommand.Execute(match))).ToArray(), board.SearchStatus);
+        Show(board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
+            () => board.PickMatchCommand.Execute(match))).ToArray(), board.Search.SearchStatus);
         Query.Focus();
     }
 

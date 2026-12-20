@@ -20,6 +20,8 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
 
     public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
+        if (attempt.Item.FollowUp != null)
+            return "Added a **regression test** for duplicate addresses. All nine tests passed.";
         if (attempt.Item.Title != Migration)
         {
             if (attempt.Item.Title == "Refresh carrier rates")

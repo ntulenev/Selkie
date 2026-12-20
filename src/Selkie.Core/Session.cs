@@ -30,6 +30,7 @@ internal sealed class Session : IDisposable
         _stop.Dispose();
     }
 
+    internal string? LastMessage { get; set; }
     internal Task Worker { get; set; } = Task.CompletedTask;
     internal CancellationToken Token => _stop.Token;
     internal bool Waiting => _pending != null && !Token.IsCancellationRequested;

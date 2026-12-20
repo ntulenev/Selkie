@@ -35,6 +35,9 @@ public sealed class SqliteStore : IBoardStore
         const string inspect = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FullAccess'";
         if (db.Database.SqlQueryRaw<int>(inspect).Single() == 0)
             db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FullAccess INTEGER NOT NULL DEFAULT 0");
+        const string followUp = "SELECT COUNT(*) AS Value FROM pragma_table_info('WorkItem') WHERE name = 'FollowUp'";
+        if (db.Database.SqlQueryRaw<int>(followUp).Single() == 0)
+            db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN FollowUp TEXT");
         transaction.Commit();
     }
 

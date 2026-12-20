@@ -83,6 +83,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Deletable = HasTask && !Active;
         Retryable = Blocked && !Active;
         Review = selected?.Stage == Stage.Review;
+        Accepted = selected?.Stage == Stage.Done;
+        CanContinue = Review && selected?.ThreadId != null;
+        if (_feedbackTask != selected?.Id)
+        {
+            _feedbackTask = selected?.Id;
+            Feedback = "";
+        }
         Running = _board.Running;
         Summary = $"{tasks.Count} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
@@ -139,6 +146,16 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     [RelayCommand]
     private void Decline() => Apply(item => _board.Respond(item, HumanReply.Decide(false)));
+
+    [RelayCommand]
+    private void Reopen() => Apply(item => _board.Reopen(item.Id));
+
+    [RelayCommand]
+    private void RequestChanges() => Apply(item =>
+    {
+        _board.RequestChanges(item, Feedback);
+        Feedback = "";
+    });
 
     [RelayCommand]
     private void Done() => Apply(item => _board.Accept(item.Id));
@@ -233,6 +250,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool Editable { get; set; }
     [ObservableProperty] public partial bool Deletable { get; set; }
     [ObservableProperty] public partial bool Retryable { get; set; }
+    public IEnumerable<Entry> Conversation => _transcript.Conversation;
+    [ObservableProperty] public partial bool CanContinue { get; set; }
+    [ObservableProperty] public partial bool Accepted { get; set; }
+    [ObservableProperty] public partial string Feedback { get; set; } = "";
     [ObservableProperty] public partial bool Review { get; set; }
     [ObservableProperty] public partial bool Running { get; set; }
     [ObservableProperty] public partial bool Editing { get; set; }
@@ -251,6 +272,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private readonly Transcript _transcript = new();
     private IReadOnlyList<WorkItem> _previous = [];
     private WorkItemId? _selection;
+    private WorkItemId? _feedbackTask;
     private WorkItemId? _shown;
     private long _revision;
 }

@@ -9,12 +9,15 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 internal sealed class Transcript
 {
+    internal System.Collections.ObjectModel.ObservableCollection<Entry> Conversation { get; } = [];
+
     internal string Read(IBoard board, WorkItemId? id)
     {
         if (_current != id)
         {
             _current = id;
             _cursor = 0;
+            Conversation.Clear();
             _committed.Clear();
             _message.Clear();
             _output.Clear();
@@ -25,6 +28,8 @@ internal sealed class Transcript
         if (entries.Count == 0) return _snapshot;
         foreach (var entry in entries)
         {
+            if (entry.Source is "Agent" or "Request" or "You" or "Follow-up") Conversation.Add(entry);
+            if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
             {
                 case "Text": _message.Append(entry.Text); break;

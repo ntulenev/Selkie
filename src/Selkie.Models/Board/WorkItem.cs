@@ -182,6 +182,30 @@ public sealed record WorkItem
         return this with { Stage = Stage.Done };
     }
 
+    /// <summary>
+    /// Returns accepted work to review without starting an agent or altering its conversation.
+    /// </summary>
+    public WorkItem Reopen()
+    {
+        Require(Stage.Done);
+        return this with { Stage = Stage.Review };
+    }
+
+    /// <summary>
+    /// Starts a new turn on the reviewed conversation and retains the request for interrupted retries.
+    /// </summary>
+    /// <param name="message">
+    /// Requested changes to the previous result.
+    /// </param>
+    public WorkItem RequestChanges(string message)
+    {
+        Require(Stage.Review);
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        if (ThreadId == null) throw new InvalidOperationException("This task has no saved Codex thread.");
+        var next = this with { Stage = Stage.Todo, FollowUp = message.Trim() };
+        return next.Start();
+    }
+
     private static string CleanTitle(string title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -214,6 +238,7 @@ public sealed record WorkItem
     public DateTime CreatedAt { get; private init; } = DateTime.UtcNow;
     public DateTime? StartedAt { get; private init; }
     public DateTime? CompletedAt { get; private init; }
+    public string? FollowUp { get; private init; }
     public string? ThreadId { get; private init; }
     public string? Result { get; private init; }
     public Block Block { get; private init; }

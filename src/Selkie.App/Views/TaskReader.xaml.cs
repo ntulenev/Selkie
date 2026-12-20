@@ -27,6 +27,13 @@ public partial class TaskReader : Window
         (showLog ? LogTab : DetailsTab).IsChecked = true;
     }
 
+    private void FollowConversation(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource != sender || e.ExtentHeightChange <= 0) return;
+        var view = (ScrollViewer)sender;
+        if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - e.ExtentHeightChange) view.ScrollToEnd();
+    }
+
     private void FollowOutput(object sender, TextChangedEventArgs e)
     {
         if (Log.SelectionLength == 0 && Log.VerticalOffset + Log.ViewportHeight >= Log.ExtentHeight)

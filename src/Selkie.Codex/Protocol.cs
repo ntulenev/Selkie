@@ -49,9 +49,11 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         _threadId = thread["thread"]!["id"]!.GetValue<string>();
         attempt.Thread(_threadId);
 
+        var includeOriginal = task.ThreadId == null || task.FollowUp == null;
         var text = string.Join("\n\n", new[]
         {
-            project.Instructions, task.Instructions, task.Title, task.Description,
+            project.Instructions, task.Instructions, includeOriginal ? task.Title : null,
+            includeOriginal ? task.Description : null, task.FollowUp,
             "Do not commit, merge or push without explicit user authorization. " +
             "When blocked on a human decision, use request_user_input."
         }.Where(s => !string.IsNullOrWhiteSpace(s)));

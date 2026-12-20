@@ -42,6 +42,21 @@
                             Visibility="{Binding Retryable, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
                     <Button Content="New thread" Command="{Binding FreshCommand}"
                             Visibility="{Binding Retryable, Converter={StaticResource Visible}}" Margin="0,0,6,6"/>
+                    <Button Click="OpenConversation" Margin="0,0,6,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="Conversation"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanContinue}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                        <Setter Property="Content" Value="Request changes"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Reopen" Command="{Binding ReopenCommand}" Margin="0,0,6,6"
+                            Visibility="{Binding Accepted, Converter={StaticResource Visible}}"/>
                     <Button Content="Mark done" Command="{Binding DoneCommand}"
                             Visibility="{Binding Review, Converter={StaticResource Visible}}" Margin="0,0,6,6" Style="{StaticResource Primary}"/>
                     <Button Content="Stop" Command="{Binding StopCommand}"

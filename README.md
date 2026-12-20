@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.8.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.9.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -62,6 +62,14 @@ Choose **Plan with Codex**, describe the requirements and select **Generate task
 [![Editable task plan](assets/planner.png)](assets/planner.png)
 
 Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missing tasks and links across projects are rejected. Prerequisites must be Done before work starts. For isolated branches, merge the prerequisite changes into the project before marking them done so new worktrees include those changes.
+
+### Verify work
+
+In **Project settings**, choose **dotnet build**, **dotnet test** or both. These commands run directly in the task checkout under your Windows account outside the Codex sandbox. Enable them only for trusted projects. Each check has a 15-minute timeout. A nonzero exit blocks the task and records output in the log. A passing command only reflects the exit status. Check that the expected tests ran.
+
+**Independent read-only Codex review** uses a separate turn after successful checks. Read its findings in **Conversation** before accepting the work. Findings are advisory and cannot mark a task done. All three options default to off.
+
+Before upgrading a database schema Selkie creates a timestamped SQLite backup in the data directory. Keep this file private. Malformed workspace JSON is retained with a `.invalid` suffix.
 
 ## Run on Windows
 
@@ -141,7 +149,7 @@ try {
 }
 ```
 
-To run the optional live checks, sign in to Codex first. Model discovery reads the catalogue without starting a turn. The session test uses two real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process.
+To run the optional live checks, sign in to Codex first. Model discovery reads the catalogue without starting a turn. The session test uses three real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process. It also checks read-only planning.
 
 ```powershell
 $env:SELKIE_LIVE = '1'

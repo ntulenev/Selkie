@@ -119,6 +119,8 @@ public sealed class SchedulerTests : IAsyncLifetime
         screen.PageLogCommand.Execute("Newer");
         Assert.Equal(latest - 1, screen.Attempts.Selected!.Log.Last().Id);
         screen.PageLogCommand.Execute("Latest");
+        Assert.False(screen.HasNewer);
+        Assert.Contains("Live", screen.PageNote);
         Assert.Contains("check 600", screen.History);
     }
 

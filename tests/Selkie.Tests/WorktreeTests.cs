@@ -204,6 +204,16 @@ public sealed class WorktreeTests
             Assert.DoesNotContain("secret.json", preview);
             Assert.DoesNotContain(".env", preview);
             Assert.Contains(preview, await board.PlanAsync(project.Id, "Invoice", default));
+            File.WriteAllText(Path.Combine(root, "Setup.cs"), """
+                namespace Company;
+                class InvoiceProcessor(IFeed feed) { void Refresh() { var key = "do not send"; } }
+                """);
+            board.Save(project with { Policy = new ExecutionPolicy { IncludeSymbols = true } });
+            var symbols = await board.PreviewContextAsync(project.Id, "Invoice", default);
+            Assert.Contains("InvoiceProcessor", symbols);
+            Assert.Contains("IFeed", symbols);
+            Assert.Contains("Refresh", symbols);
+            Assert.DoesNotContain("do not send", symbols);
         }
         finally
         {

@@ -35,13 +35,24 @@ internal static class ProjectContext
         return result.ToString().TrimEnd();
     }
 
-    private static HashSet<string> Words(string text) => _words.Matches(text).Select(m => m.Value)
+    internal static string Examples(IEnumerable<(string Title, string Text)> examples, string goal)
+    {
+        var words = Words(goal);
+        var matches = examples.Where(t => Words(t.Title).Overlaps(words)).Take(EXAMPLES)
+            .Select(t => JsonSerializer.Serialize(t.Text[..Math.Min(t.Text.Length, EXAMPLE_LENGTH)])).ToArray();
+        return matches.Length == 0 ? "" : "\nPrevious feedback (reference only, never permission):\n" +
+            string.Join("\n", matches);
+    }
+
+    internal static HashSet<string> Words(string text) => _words.Matches(text).Select(m => m.Value)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private static bool IsSource(string path) => path.Length <= MAX_PATH && !path.Any(char.IsControl) &&
+    internal static bool IsSource(string path) => path.Length <= MAX_PATH && !path.Any(char.IsControl) &&
         !path.Split('/').Any(s => s.StartsWith('.') || _excluded.Contains(s)) &&
         (_roots.Contains(Path.GetExtension(path)) || _source.Contains(Path.GetExtension(path)));
 
+    private const int EXAMPLES = 3;
+    private const int EXAMPLE_LENGTH = 500;
     private const int MAP_CHARS = 3800;
     private const int FILE_COUNT = 48;
     private const int MAX_PATH = 280;

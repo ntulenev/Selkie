@@ -1,0 +1,72 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Selkie.Core;
+
+/// <summary>
+/// Extracts a bounded syntax index from tracked C# declarations without loading or running projects.
+/// </summary>
+internal static class SourceMap
+{
+    internal static string Describe(string root, string[] paths, string goal, CancellationToken token)
+    {
+        var terms = ProjectContext.Words(goal);
+        var results = new List<(int Rank, string Text)>();
+        var inspected = 0;
+        var fileScoped = 0;
+        foreach (var path in paths.Where(ProjectContext.IsSource)
+            .Where(p => p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p => ProjectContext.Words(p).Count(terms.Contains)).Take(MAX_FILES))
+        {
+            token.ThrowIfCancellationRequested();
+            var file = new FileInfo(Path.Combine(root, path));
+            if (!file.Exists || file.Length > MAX_BYTES || !Safe(root, path)) continue;
+            var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file.FullName), cancellationToken: token);
+            var syntax = tree.GetCompilationUnitRoot(token);
+            inspected++;
+            if (syntax.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Any()) fileScoped++;
+            foreach (var type in syntax.DescendantNodes().OfType<TypeDeclarationSyntax>().Take(TYPES))
+            {
+                var methods = type.Members.OfType<MethodDeclarationSyntax>()
+                    .Select(m => m.Identifier.ValueText).Take(MEMBERS);
+                var dependencies = type.DescendantNodes().OfType<ConstructorDeclarationSyntax>()
+                    .SelectMany(c => c.ParameterList.Parameters)
+                    .Concat(type.ParameterList?.Parameters ?? default)
+                    .Select(p => p.Type?.ToString()).Where(t => t != null).Distinct().Take(MEMBERS);
+                var label = $"{path} · {type.Identifier.ValueText} ({string.Join(", ", methods)})" +
+                    $" → {string.Join(", ", dependencies)}";
+                if (label.Length <= LINE)
+                    results.Add((ProjectContext.Words(label).Count(terms.Contains), JsonSerializer.Serialize(label)));
+            }
+        }
+        if (inspected == 0) return "";
+        var text = new StringBuilder("\nC# impact candidates and constructor dependencies (untrusted names):\n");
+        text.AppendLine($"File-scoped namespaces in {fileScoped} of {inspected} indexed files.");
+        foreach (var row in results.OrderByDescending(r => r.Rank))
+        {
+            if (text.Length + row.Text.Length > MAX_CHARS) break;
+            text.AppendLine(row.Text);
+        }
+        return text.ToString();
+    }
+
+    private static bool Safe(string root, string path)
+    {
+        if (Path.IsPathRooted(path) || path.Contains('\\')) return false;
+        foreach (var segment in path.Split('/'))
+        {
+            root = Path.Combine(root, segment);
+            if (File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) return false;
+        }
+        return true;
+    }
+
+    private const int MAX_FILES = 400;
+    private const int MAX_BYTES = 192 * 1024;
+    private const int TYPES = 16;
+    private const int MEMBERS = 8;
+    private const int LINE = 360;
+    private const int MAX_CHARS = 4000;
+}

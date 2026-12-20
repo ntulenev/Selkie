@@ -10,6 +10,7 @@
         <WindowChrome CaptionHeight="54" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
+        <Thickness x:Key="HeaderActionGap">0,0,12,0</Thickness>
         <Style x:Key="BoardAvailable" TargetType="FrameworkElement">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Planning}" Value="True">
@@ -39,12 +40,27 @@
     </Window.Resources>
     <Grid IsEnabled="{Binding Available}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="60"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
-        <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,0,8,0">
+        <Border x:Name="TitleBar" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}"
+                BorderThickness="0,0,0,1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Height" Value="60"/>
+                    <Setter Property="Padding" Value="10,0,8,0"/>
+                    <Style.Triggers>
+                        <!-- Windows positions the maximized resize frame outside the visible work area. -->
+                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}"
+                                     Value="Maximized">
+                            <Setter Property="Height" Value="76"/>
+                            <Setter Property="Padding" Value="18,8,16,0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <DockPanel>
-                <StackPanel Orientation="Horizontal" Width="202" VerticalAlignment="Center">
+                <StackPanel x:Name="Brand" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
                     <Grid Style="{StaticResource BoardAvailable}">
                         <Button Style="{StaticResource CaptionButton}" Content="&#xE700;" FontSize="16"
                                 ToolTip="Toggle projects" Click="ToggleProjects"/>
@@ -64,9 +80,9 @@
                     <StackPanel Orientation="Horizontal" Style="{StaticResource BoardAvailable}"
                                 Visibility="{Binding HasProject, Converter={StaticResource Visible}}"
                                 WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button x:Name="StudioButton" Content="▷  Run" Click="OpenStudio" Padding="9,5"
+                        <Button x:Name="StudioButton" Content="▷  Run" Click="OpenStudio" Padding="11,7"
                                 Foreground="{DynamicResource Accent}" ToolTip="Run and preview (F5)"/>
-                        <Button Content="■" Click="StopServices" Padding="9,5" Margin="4,0" ToolTip="Stop running services"/>
+                        <Button Content="■" Click="StopServices" Padding="11,7" Margin="10,0,8,0" ToolTip="Stop running services"/>
                     </StackPanel>
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE756;" Click="Workspace"
                             ToolTip="Developer workspace (Ctrl+Shift+P)" IsEnabled="{Binding HasProject}"/>
@@ -101,7 +117,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                             Style="{StaticResource BoardAvailable}" WindowChrome.IsHitTestVisibleInChrome="True"
                             Visibility="{Binding Connected, Converter={StaticResource Visible}}">
-                    <Button Command="{Binding ToggleCommand}" Margin="0,0,10,0" VerticalAlignment="Center"
+                    <Button Command="{Binding ToggleCommand}" Margin="{StaticResource HeaderActionGap}" VerticalAlignment="Center"
                             ToolTip="Controls automatic dispatch across all projects. Pausing leaves active tasks running.">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -115,11 +131,12 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="0,0,10,0"/>
+                    <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="{StaticResource HeaderActionGap}"/>
                     <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="New idea"
                             Click="Ideas" Background="{StaticResource SelectedProject}" Foreground="{StaticResource Accent}"
-                            ToolTip="Discuss an idea or reopen a saved one (Ctrl+I)" Margin="0,0,10,0"/>
+                            ToolTip="Discuss an idea or reopen a saved one (Ctrl+I)" Margin="{StaticResource HeaderActionGap}"/>
                     <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="＋  New task" Style="{StaticResource Primary}"
+                            Margin="{StaticResource HeaderActionGap}"
                             Command="{Binding EditCommand}" CommandParameter="New"/>
                 </StackPanel>
                 <DockPanel Visibility="{Binding HasProject, Converter={StaticResource Visible}}" VerticalAlignment="Center">

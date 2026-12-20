@@ -96,6 +96,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel board) return;
         var data = board.Workspace;
+        Brand.Width = ActualWidth < COMPACT_HEADER ? double.NaN : BRAND_WIDTH;
         Projects.Visibility = data.SidebarHidden ? Visibility.Collapsed : Visibility.Visible;
         Projects.Width = Math.Clamp(data.SidebarWidth, MIN_SIDE, Math.Max(MIN_SIDE, ActualWidth - MIN_BOARD));
         Inspector.Height = Math.Clamp(data.InspectorHeight, MIN_INSPECTOR,
@@ -275,6 +276,8 @@ public partial class MainWindow : Window
 
     private bool _shutdown;
     private readonly RunSession _services = new();
+    private const double COMPACT_HEADER = 1360;
+    private const double BRAND_WIDTH = 190;
     private const double MIN_SIDE = 186;
     private const double MIN_BOARD = 754;
     private const double MIN_INSPECTOR = 236;

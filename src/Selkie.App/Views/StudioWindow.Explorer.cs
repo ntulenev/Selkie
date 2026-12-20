@@ -68,9 +68,12 @@ public partial class StudioWindow
                 {
                     item = new TreeViewItem
                     {
-                        Header = part, Tag = path == key ? path : null, IsExpanded = query.Length > 0,
+                        Header = new TextBlock { Text = part, Padding = _indent },
+                        Tag = path == key ? path : null, IsExpanded = query.Length > 0,
                         Foreground = (Brush)FindResource(path == key ? "Ink" : "Accent")
                     };
+                    item.Selected += Highlight;
+                    item.Unselected += Highlight;
                     nodes.Add(key, item);
                     parent.Add(item);
                 }
@@ -79,6 +82,13 @@ public partial class StudioWindow
         }
         var shown = Math.Min(paths.Length, DISPLAY_LIMIT);
         FileCount.Text = $"{shown} of {paths.Length} files · Filter by path";
+    }
+
+    private static void Highlight(object sender, RoutedEventArgs e)
+    {
+        if (sender is not TreeViewItem { Header: TextBlock label } item || e.OriginalSource != item) return;
+        label.SetResourceReference(TextBlock.BackgroundProperty, item.IsSelected ? "SelectedProject" : "Sidebar");
+        label.SetResourceReference(TextBlock.ForegroundProperty, item.Tag == null ? "Accent" : "Ink");
     }
 
     internal static string ReadSource(string root, string relative)
@@ -136,6 +146,7 @@ public partial class StudioWindow
     private const int FILE_LIMIT = 1024 * 1024;
     private const int QUOTE_LIMIT = 8000;
     private const int DISPLAY_LIMIT = 500;
+    private static readonly Thickness _indent = new(6, 3, 6, 3);
     private int _scan;
     private string[] _files = [];
 }

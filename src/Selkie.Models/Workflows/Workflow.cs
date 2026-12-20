@@ -12,6 +12,9 @@ public sealed record Workflow
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);
         ArgumentNullException.ThrowIfNull(Developer);
+        Graph?.Validate();
+        if (Graph != null && Graph.Nodes.Single(n => n.Kind == NodeKind.Implement).Profile != Developer)
+            throw new ArgumentException("The primary profile must match the implementation node.");
         var roles = new[] { Architect, Developer, Documentation, Reviewer, Quality, Release };
         foreach (var role in roles) role?.Validate();
         if (new[] { Architect, Reviewer, Quality, Release }.Any(p => p is { Access: not ProfileAccess.ReadOnly }))
@@ -19,7 +22,8 @@ public sealed record Workflow
         if (ApprovePlan && Architect == null) throw new ArgumentException("Plan approval requires an architect.");
         if (Retries is < 0 or > MAX_RETRIES)
             throw new ArgumentException($"Choose 0 to {MAX_RETRIES} automatic corrections.");
-        var minimum = MinimumTurns(true, false);
+        var minimum = Graph?.TurnsFrom(Graph.Nodes.Single(n => n.Kind == NodeKind.Start))
+            ?? MinimumTurns(true, false);
         if (Turns < minimum || Turns > MAX_TURNS)
             throw new ArgumentException($"Choose {minimum} to {MAX_TURNS} agent turns.");
         if (Minutes is < 1 or > MAX_MINUTES)
@@ -39,6 +43,7 @@ public sealed record Workflow
         new[] { first ? Architect : null, Developer, Documentation, Reviewer, Quality, Release }
             .Count(role => role != null) + (review ? 1 : 0);
 
+    public WorkflowGraph? Graph { get; init; }
     public required string Name { get; init; }
     public required AgentProfile Developer { get; init; }
     public AgentProfile? Architect { get; init; }

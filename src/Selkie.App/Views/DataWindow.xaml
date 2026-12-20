@@ -1,0 +1,64 @@
+<Window x:Class="Selkie.App.Views.DataWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Data and diagnostics"
+        Width="680" Height="642" WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource EditorSurface}"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="Help" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Margin" Value="0,6,0,12"/>
+        </Style>
+    </Window.Resources>
+    <Border Padding="22" BorderThickness="1" BorderBrush="{StaticResource InputBorder}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+                <Button DockPanel.Dock="Right" Content="Close" Click="Exit" IsCancel="True"/>
+                <TextBlock Text="Data &amp; diagnostics" FontWeight="SemiBold" FontSize="23" MouseLeftButtonDown="MoveWindow"/>
+            </DockPanel>
+            <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,6,0,0"
+                       Foreground="{StaticResource Accent}" TextWrapping="Wrap" MaxHeight="68"/>
+            <ScrollViewer x:Name="Panel" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Style="{StaticResource Section}">
+                        <StackPanel>
+                            <TextBlock Text="Workspace backup" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource Help}"
+                                       Text="Save the board, settings, templates and pasted screenshots in a private ZIP. Back up repositories and external attachments separately."/>
+                            <WrapPanel>
+                                <Button Content="Create backup" Click="Backup" Style="{StaticResource Primary}"/>
+                                <Button Content="Restore on next launch" Margin="10,0" Click="Restore"/>
+                                <Button Content="Cancel restore" x:Name="CancelRestore" Click="CancelPending"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Section}">
+                        <StackPanel>
+                            <TextBlock Text="Execution log retention" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource Help}"
+                                       Text="At startup and daily, delete older command output, commands, streaming fragments and verification logs from Done tasks. Keep final answers, approvals, usage and workflow events."/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Apply retention" Click="ApplyRetention" Margin="12,0,0,0"/>
+                                <ComboBox x:Name="Retention" AutomationProperties.Name="Keep logs"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Section}">
+                        <StackPanel>
+                            <TextBlock Text="Local diagnostics" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource Help}"
+                                       Text="Startup events, warnings and crash details stay on this PC for 14 days. The report includes version, error types and method names. Nothing is sent automatically."/>
+                            <Button Content="Export diagnostics" HorizontalAlignment="Left" Click="Export"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>

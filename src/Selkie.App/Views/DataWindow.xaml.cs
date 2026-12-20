@@ -1,0 +1,113 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.Win32;
+using Selkie.App.Hosting;
+using Selkie.Presentation.ViewModels;
+
+namespace Selkie.App.Views;
+
+/// <summary>
+/// Hosts explicit backup, recovery, log retention and local diagnostics actions.
+/// </summary>
+public partial class DataWindow : Window
+{
+    internal DataWindow(Window owner, BoardViewModel board, WorkspaceArchive archive)
+    {
+        InitializeComponent();
+        Owner = owner;
+        _archive = archive;
+        _board = board;
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Retention.ItemsSource = _intervals.Select(days =>
+            new Choice(days.ToString(), days == 0 ? "Keep all logs" : $"Keep {days} days")).ToList();
+        Retention.SelectedIndex = Math.Max(0, Array.IndexOf(_intervals, board.Workspace.RetentionDays));
+        Status.Text = archive.Pending ? "Restore scheduled for the next launch." : "No restore scheduled.";
+        CancelRestore.IsEnabled = archive.Pending;
+        Closing += (_, args) => args.Cancel = !Panel.IsEnabled;
+    }
+
+    private async Task RunAsync(Action work, string success)
+    {
+        Panel.IsEnabled = false;
+        Status.Text = "Working…";
+        try
+        {
+            await Task.Run(work);
+            Status.Text = success;
+        }
+        catch (Exception error) { Status.Text = error.GetBaseException().Message; }
+        finally
+        {
+            Panel.IsEnabled = true;
+            CancelRestore.IsEnabled = _archive.Pending;
+        }
+    }
+
+    private string? Destination(string name)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = FILTER, FileName = $"Selkie-{name}-{DateTime.Now:yyyyMMdd-HHmmss}.zip"
+        };
+        if (dialog.ShowDialog(this) != true) return null;
+        if (!File.Exists(dialog.FileName)) return dialog.FileName;
+        Status.Text = "Choose a new filename to keep the existing archive.";
+        return null;
+    }
+
+    private async void Backup(object sender, RoutedEventArgs e)
+    {
+        if (Destination("backup") is not { } path) return;
+        try { _board.SaveRetention(_board.Workspace.RetentionDays); }
+        catch (Exception error) { Status.Text = error.Message; return; }
+        await RunAsync(() => _archive.Backup(path), $"Saved {path}");
+    }
+
+    private async void Export(object sender, RoutedEventArgs e)
+    {
+        if (Destination("diagnostics") is { } path)
+            await RunAsync(() => _archive.Journal.Export(path), $"Saved {path}");
+    }
+
+    private async void Restore(object sender, RoutedEventArgs e)
+    {
+        if (!_board.CanStageRestore)
+        {
+            Status.Text = "Pause scheduling and finish or stop active tasks before restoring.";
+            return;
+        }
+        var dialog = new OpenFileDialog { Filter = FILTER };
+        if (dialog.ShowDialog(this) != true || MessageBox.Show(this,
+            "Restore this trusted backup on next launch? It replaces the board and settings, including later edits. " +
+            "A safety copy will be saved first.", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try { _board.SaveRetention(_board.Workspace.RetentionDays); }
+        catch (Exception error) { Status.Text = error.Message; return; }
+        var path = dialog.FileName;
+        await RunAsync(() => _archive.Stage(path), "Validated. Restore scheduled for the next launch.");
+    }
+
+    private async void CancelPending(object sender, RoutedEventArgs e) =>
+        await RunAsync(_archive.Cancel, "Restore cancelled.");
+
+    private void ApplyRetention(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _board.SaveRetention(_intervals[Retention.SelectedIndex]);
+            Status.Text = "Retention saved.";
+        }
+        catch (Exception error) { Status.Text = error.Message; }
+    }
+
+    private void Exit(object sender, RoutedEventArgs e) => Close();
+
+    private void MoveWindow(object sender, MouseButtonEventArgs e) => DragMove();
+
+    private const string FILTER = "ZIP archive|*.zip";
+    private static readonly int[] _intervals = [0, 7, 30, 90, 365];
+    private readonly BoardViewModel _board;
+    private readonly WorkspaceArchive _archive;
+}

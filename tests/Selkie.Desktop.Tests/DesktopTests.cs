@@ -23,6 +23,47 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public void RestoresBoardAndPreferencesOnlyAtStartupAndKeepsSafetyCopy()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            using var journal = new DiagnosticJournal(options);
+            var service = new WorkspaceArchive(options, journal);
+            var library = new WorkspaceLibrary(options);
+            library.Data.RetentionDays = 30;
+            library.Save();
+            var store = new SqliteStore(options);
+            var project = new Project("Backup", new RepositoryPath(folder.FullName));
+            store.Save(project);
+            var task = new WorkItem(project.Id, "Restore").WithWorkflow(library.Data.VisualWorkflows.First());
+            store.Save([task]);
+            var backup = Path.Combine(folder.FullName, "snapshot.zip");
+            service.Backup(backup);
+            store.Delete(task);
+            library.Data.RetentionDays = 0;
+            library.Save();
+            service.Stage(backup);
+            Assert.Empty(store.Tasks());
+            service.Cancel();
+            Assert.False(service.Pending);
+            var invalid = Path.Combine(folder.FullName, "bad.zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(invalid, System.IO.Compression.ZipArchiveMode.Create))
+                zip.CreateEntry("../escape");
+            Assert.Throws<InvalidDataException>(() => service.Stage(invalid));
+            Assert.False(service.Pending);
+            service.Stage(backup);
+            service.ApplyPending();
+            Assert.False(service.Pending);
+            Assert.Equal(task.Workflow, Assert.Single(store.Tasks()).Workflow);
+            Assert.Equal(30, new WorkspaceLibrary(options).Data.RetentionDays);
+            Assert.Single(folder.GetFiles("before-restore-*.zip"));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void DiagnosticExportOmitsExceptionMessagesAndLogArguments()
     {
         var folder = Directory.CreateTempSubdirectory();
@@ -129,6 +170,17 @@ public sealed class DesktopTests
             app.MainWindow = window;
             window.Show();
             Render(window, "welcome");
+            using var journal = new DiagnosticJournal(settings);
+            journal.Record("App", "Starting");
+            var tools = new DataWindow(window, screen, new WorkspaceArchive(settings, journal))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+                ShowActivated = false
+            };
+            tools.Show();
+            Render(tools, "data");
+            Assert.Equal(0, tools.Retention.SelectedIndex);
+            tools.Close();
             var agents = screen.EditAgents();
             var dialog = new AgentsWindow(window, agents)
             {

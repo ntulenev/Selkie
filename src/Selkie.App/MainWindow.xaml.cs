@@ -159,6 +159,8 @@ public partial class MainWindow : Window
             await board.DropCardAsync(source.Task, target.Task);
     }
 
+    internal Hosting.WorkspaceArchive? Archive { get; init; }
+
     private const double MIN_SIDE = 186;
     private const double MIN_BOARD = 754;
     private const double MIN_INSPECTOR = 236;

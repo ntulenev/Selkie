@@ -31,7 +31,9 @@ internal static class Composition
         services.AddOptions<CodexOptions>().Configure(o =>
             o.Executable = Environment.GetEnvironmentVariable(CODEX_EXECUTABLE) ?? o.Executable)
             .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
-        services.AddSingleton<IBoardStore, SqliteStore>();
+        services.AddSingleton<WorkspaceArchive>();
+        services.AddSingleton<SqliteStore>();
+        services.AddSingleton<IBoardStore>(p => p.GetRequiredService<SqliteStore>());
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IModelCatalog, CodexAgent>();
         services.AddSingleton<IVerifier, DotNetVerifier>();
@@ -43,7 +45,10 @@ internal static class Composition
         services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
         services.AddSingleton<DesktopUpdates>();
-        services.AddSingleton<MainWindow>();
+        services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>())
+        {
+            Archive = p.GetRequiredService<WorkspaceArchive>()
+        });
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true, ValidateOnBuild = true

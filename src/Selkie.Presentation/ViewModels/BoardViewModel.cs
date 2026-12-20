@@ -830,6 +830,27 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     public GraphDesigner Design() => new(_library);
 
     [ObservableProperty] public partial bool Available { get; set; } = true;
+    /// <summary>
+    /// Saves the cleanup interval separately from the active settings draft.
+    /// </summary>
+    /// <param name="days">
+    /// Positive retention period, or zero to keep all log entries.
+    /// </param>
+    public void SaveRetention(int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(days);
+        var old = Workspace.RetentionDays;
+        Workspace.RetentionDays = days;
+        try { _library.Save(); }
+        catch
+        {
+            Workspace.RetentionDays = old;
+            throw;
+        }
+    }
+
+    public bool CanStageRestore => !Running && !_board.Snapshot().Any(t => t.Stage == Stage.InProgress ||
+        t.AwaitingInput);
     public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }

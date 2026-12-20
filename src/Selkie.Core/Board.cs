@@ -368,7 +368,8 @@ public sealed class Board : IBoard, IAsyncDisposable
             prerequisites = action is GitAction.Merge or GitAction.CheckMerge ? Dependencies(item) : [];
             if (!ReferenceEquals(_items[item.Id], item) || _active.ContainsKey(item.Id) ||
                 action != GitAction.Inspect && (!item.Isolated ||
-                    item.Stage != Stage.Review && !(item.Stage == Stage.Done && action == GitAction.Cleanup)))
+                    item.Stage != Stage.Review && !(item.Stage == Stage.Done &&
+                        action is GitAction.Cleanup or GitAction.PullStatus)))
                 throw new InvalidOperationException("Review a finished isolated task before changing Git.");
             if (action is GitAction.Merge or GitAction.CheckMerge &&
                 _active.Keys.Any(id => _items[id].ProjectId == project.Id))

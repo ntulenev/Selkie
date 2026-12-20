@@ -263,7 +263,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         catch (Exception error)
         {
             if (!ReferenceEquals(item, Selected)) return;
-            Changes = null;
+            if (operation is not (nameof(GitAction.PullStatus) or nameof(GitAction.CreatePull))) Changes = null;
             GitStatus = error.GetBaseException().Message;
         }
     }

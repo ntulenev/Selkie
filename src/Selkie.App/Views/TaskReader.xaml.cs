@@ -51,6 +51,29 @@ public partial class TaskReader : Window
             board.GitCommand.Execute(action);
     }
 
+    private void ChooseEditor(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        try
+        {
+            var choice = ExternalEditor.Choose();
+            if (choice.Length == 0) return;
+            board.Workspace.EditorPath = choice;
+            board.SaveLayout();
+            board.GitStatus = $"Editor selected   ·   {choice}";
+        }
+        catch (Exception error) { board.GitStatus = error.Message; }
+    }
+
+    private void OpenEditor(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Changes: { } changes, CurrentFile: { } row } board) return;
+        if (string.IsNullOrEmpty(board.Workspace.EditorPath)) ChooseEditor(sender, e);
+        if (string.IsNullOrEmpty(board.Workspace.EditorPath)) return;
+        try { ExternalEditor.Open(board.Workspace.EditorPath, changes.Directory, row.File.Path); }
+        catch (Exception error) { board.GitStatus = error.Message; }
+    }
+
     private void OpenFolder(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Changes: { } changes } ||

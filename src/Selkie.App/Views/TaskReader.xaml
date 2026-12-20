@@ -219,6 +219,8 @@
                     <Button Content="Open folder" HorizontalAlignment="Left" Click="OpenFolder" FontSize="14" ToolTip="{Binding Changes.Directory}"/>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <Button DockPanel.Dock="Right" FontSize="13" Content="Choose editor…" Click="ChooseEditor"/>
+                    <Button DockPanel.Dock="Right" FontSize="13" Content="Open in editor" Click="OpenEditor" Margin="0,0,8,0"/>
                     <TextBlock Text="{Binding CurrentFile.File.Path}" FontSize="15" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>

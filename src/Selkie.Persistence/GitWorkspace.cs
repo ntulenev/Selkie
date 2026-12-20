@@ -24,6 +24,10 @@ public sealed partial class GitWorkspace : IGitWorkspace
     public GitWorkspace(IPullRequestProvider pulls) => _pulls = pulls;
 
     /// <inheritdoc/>
+    public async Task<string[]> IndexAsync(RepositoryPath path, CancellationToken token) =>
+        (await Git(path.Value, token, "ls-files", "-z", "--cached")).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <inheritdoc/>
     public async Task<(RepositoryPath Path, string Revision)> PrepareAsync(Project project, WorkItem item,
         CancellationToken token)
     {

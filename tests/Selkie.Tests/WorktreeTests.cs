@@ -13,6 +13,42 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Fact]
+    public async Task ProjectContextRanksTrackedSourcesWithoutReadingFileContents()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-index-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            foreach (var name in new[] { "Setup.cs", "InvoiceService.cs", ".env", "secret.json" })
+                File.WriteAllText(Path.Combine(root, name), "private body");
+            Git(root, "add", "--", "Setup.cs", "InvoiceService.cs", ".env", "secret.json");
+            var project = new Project("Lab", new RepositoryPath(root));
+            var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(root, "db") }));
+            using var logs = new LoggerFactory();
+            var agent = new FakeAgent { Run = (attempt, _) => Task.FromResult(attempt.Item.Title) };
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                new GitWorkspace(), new DotNetVerifier());
+            board.Save(project);
+            Assert.Empty(await board.PreviewContextAsync(project.Id, "Invoice", default));
+            board.Save(project with { Policy = new ExecutionPolicy { IncludeMap = true, Memory = "Use UTC" } });
+            var preview = await board.PreviewContextAsync(project.Id, "Invoice", default);
+            Assert.Contains("Use UTC", preview);
+            Assert.Contains("Setup.cs", preview);
+            Assert.True(preview.IndexOf("InvoiceService.cs") < preview.IndexOf("Setup.cs"));
+            Assert.DoesNotContain("private body", preview);
+            Assert.DoesNotContain("secret.json", preview);
+            Assert.DoesNotContain(".env", preview);
+            Assert.Contains(preview, await board.PlanAsync(project.Id, "Invoice", default));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task RunsTwoDistinctBranchesAndReusesTheCheckoutOnFollowUp()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-git-");

@@ -9,6 +9,17 @@ namespace Selkie.Abstractions;
 public interface IGitWorkspace
 {
     /// <summary>
+    /// Lists tracked paths without opening file contents.
+    /// </summary>
+    /// <param name="path">
+    /// Project or active linked checkout.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string[]> IndexAsync(RepositoryPath path, CancellationToken token);
+
+    /// <summary>
     /// Creates the task branch once or verifies its original linked checkout before resuming.
     /// </summary>
     /// <param name="project">

@@ -43,6 +43,8 @@ public sealed partial class BoardEditor : ObservableObject
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         var policy = _draftProject?.Policy ?? new ExecutionPolicy();
+        Memory = policy.Memory;
+        IncludeMap = policy.IncludeMap;
         AccessIndex = (int)policy.Access;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
@@ -71,6 +73,7 @@ public sealed partial class BoardEditor : ObservableObject
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
             {
+                Memory = Memory.Trim(), IncludeMap = IncludeMap,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -152,6 +155,8 @@ public sealed partial class BoardEditor : ObservableObject
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }
     public bool EditingProject { get; }
+    public string Memory { get; set; }
+    public bool IncludeMap { get; set; }
     public int AccessIndex { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }

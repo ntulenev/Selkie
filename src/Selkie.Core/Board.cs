@@ -128,7 +128,23 @@ public sealed class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token)
+    public Task<string> PreviewContextAsync(ProjectId id, string goal, CancellationToken token)
+    {
+        Project project;
+        lock (_gate) project = _projects[id];
+        return ContextAsync(project, goal, token);
+    }
+
+    private async Task<string> ContextAsync(Project project, string goal, CancellationToken token)
+    {
+        string[] paths = [];
+        if (project.Policy.IncludeMap)
+            paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
+        return ProjectContext.Compose(project, goal, paths);
+    }
+
+    /// <inheritdoc/>
+    public async Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(goal);
         Project target;
@@ -142,7 +158,10 @@ public sealed class Board : IBoard, IAsyncDisposable
               "model":"","effort":""}]
             Requirements:
             """;
-        return _agent.ExecuteAsync(Attempt.Analysis(target, instructions + Environment.NewLine + goal), token);
+        var context = await ContextAsync(target, goal, token);
+        var prompt = instructions + Environment.NewLine + goal;
+        if (context.Length > 0) prompt += Environment.NewLine + context;
+        return await _agent.ExecuteAsync(Attempt.Analysis(target, prompt), token);
     }
 
     /// <inheritdoc/>
@@ -496,6 +515,9 @@ public sealed class Board : IBoard, IAsyncDisposable
                 }
             }
 
+            var notes = await ContextAsync(project, item.Title + " " + item.Description, token);
+            if (notes.Length > 0)
+                project = project with { Instructions = (project.Instructions + "\n\n" + notes).Trim() };
             var attempt = new Attempt(project, item, thread =>
             {
                 lock (_gate)

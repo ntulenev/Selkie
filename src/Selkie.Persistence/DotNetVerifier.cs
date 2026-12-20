@@ -24,6 +24,8 @@ public sealed class DotNetVerifier : IVerifier
                 WorkingDirectory = project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
+            // Reusable MSBuild workers can inherit the pipes and delay EOF long after dotnet exits.
+            start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
             start.ArgumentList.Add(verb);
             start.ArgumentList.Add("--nologo");
             using var process = Process.Start(start) ?? throw new IOException("Unable to run the .NET SDK.");

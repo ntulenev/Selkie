@@ -10,6 +10,8 @@
                 <TextBox DockPanel.Dock="Top" Height="100" AcceptsReturn="True" AutomationProperties.Name="Requirements"
                          Text="{Binding Goal, UpdateSourceTrigger=PropertyChanged}"/>
                 <DockPanel DockPanel.Dock="Top" Margin="0,12">
+                    <Button Content="Import Markdown" Click="Import" Margin="0,0,8,0"/>
+                    <Button Content="Refine proposal" Click="Refine" Margin="0,0,8,0"/>
                     <Button Content="Generate tasks" Command="{Binding GenerateCommand}" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding PlanStatus}" TextWrapping="Wrap" MaxHeight="54" Margin="14,0,0,0"
                                VerticalAlignment="Center" Foreground="{StaticResource Accent}"/>
@@ -30,6 +32,8 @@
                                                    Width="32" Margin="0,8,0,0"/>
                                         <StackPanel>
                                             <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Milestone / Epic / Feature / Story" Style="{StaticResource Caption}" Margin="0,6,0,4"/>
+                                            <TextBox Text="{Binding Roadmap, UpdateSourceTrigger=PropertyChanged}"/>
                                             <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                                      AcceptsReturn="True" MinHeight="48" MaxHeight="160" Margin="0,6"/>
                                             <UniformGrid Rows="1">

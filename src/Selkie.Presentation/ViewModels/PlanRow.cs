@@ -42,12 +42,13 @@ public sealed class PlanRow
             ids.Add(earlier[index - 1].Id.Value);
         }
         return new WorkItem(project, Title).Edit(Title, Description, priority,
-            Picker.Model.Value, Picker.Effort.Value).WithDependencies(ids);
+            Picker.Model.Value, Picker.Effort.Value).WithDependencies(ids).Plan(Roadmap);
     }
 
     public ModelPicker Picker { get; private set; } = null!;
     public Choice[] Priorities { get; } = Enum.GetNames<Priority>().Select(p => new Choice(p, p)).ToArray();
     public int Number { get; private set; }
+    public string Roadmap { get; set; } = "";
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
     public string Priority { get; set; } = "Normal";
@@ -56,5 +57,5 @@ public sealed class PlanRow
     public int[] DependsOn { get; set; } = [];
     public string Prerequisites { get; set; } = "";
 
-    private const int MAX_ROWS = 25;
+    private const int MAX_ROWS = 50;
 }

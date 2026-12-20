@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
 using Selkie.Abstractions;
+using Selkie.Models.Board;
+using System.Windows.Controls;
 using Selkie.Models.Projects;
 using Selkie.Presentation.ViewModels;
 
@@ -106,6 +108,49 @@ public partial class ProjectTools : Window
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error) { ReleaseText.Text = error.GetBaseException().Message; }
         finally { Calculate.IsEnabled = Increment.IsEnabled = true; }
+    }
+
+    private void LoadRoadmap(object sender, RoutedEventArgs e)
+    {
+        var items = _board.Roadmap.OrderBy(t => t.Roadmap).ThenBy(t => t.Position).ToArray();
+        Progress.Text = string.Join("    ·    ", items.GroupBy(t => t.Roadmap.Split('/')[0].Trim())
+            .Select(g => $"{(g.Key == "" ? "Unplanned" : g.Key)}   {g.Count(t => t.Stage == Stage.Done)}/{g.Count()} done"));
+        Backlog.ItemsSource = items;
+        Band.ItemsSource = Enum.GetValues<Priority>();
+        Band.SelectedItem = Priority.Normal;
+    }
+
+    private void Trace(object sender, SelectionChangedEventArgs e)
+    {
+        Links.Children.Clear();
+        if (Backlog.SelectedItems.Count != 1 || Backlog.SelectedItem is not WorkItem item) return;
+        Route.Text = item.Roadmap;
+        Band.SelectedItem = item.Priority;
+        foreach (var other in Backlog.Items.OfType<WorkItem>())
+        {
+            var direction = item.Dependencies.Contains(other.Id.Value) ? "Needs ← " :
+                other.Dependencies.Contains(item.Id.Value) ? "Unlocks → " : null;
+            if (direction == null) continue;
+            var button = new Button { Content = direction + other.Title, Margin = new Thickness(2) };
+            button.Click += (_, _) =>
+            {
+                Backlog.SelectedItem = other;
+                Backlog.ScrollIntoView(other);
+            };
+            Links.Children.Add(button);
+        }
+    }
+
+    private async void Assign(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var items = Backlog.SelectedItems.Cast<WorkItem>().ToArray();
+            await _board.PlanTasksAsync(items, Route.Text, (Priority)Band.SelectedItem);
+            LoadRoadmap(sender, e);
+            Status.Text = $"Updated {items.Length} cards.";
+        }
+        catch (Exception error) { Status.Text = error.GetBaseException().Message; }
     }
 
     private void Exit(object sender, RoutedEventArgs e) => Close();

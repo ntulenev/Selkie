@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.1.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.2.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.1.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.2.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -167,6 +167,10 @@ For a GitHub.com origin, install GitHub CLI (`gh`) and sign in with `gh auth log
 **PR status** requests the latest state, review decision and mergeability on demand. A different remote revision is flagged. Click the repository name after checking status to open the PR. Ordinary local review works without GitHub CLI.
 
 ### Plan a sequence
+
+Use **Import Markdown** in the planner to load up to 128 KiB. Check the contents before generation. **Refine proposal** copies the current backlog into the prompt for another pass. A proposal supports up to 50 cards. Group cards by **Milestone / Epic / Feature / Story**. Each card is a subtask.
+
+In **Project tools → Roadmap and dependencies**, select a card and follow **Needs** or **Unlocks** to navigate the graph. Ctrl+click TODO cards to change their group and priority together. A stale selection cancels the entire update.
 
 Choose **Plan with Codex**, describe the requirements and select **Generate tasks**. This uses a separate read-only Codex turn. Review the titles, acceptance criteria, priorities and model choices. Enter prerequisite numbers separated by commas, referencing earlier rows. Only **Add to queue** creates the tasks. If scheduling is enabled they may start immediately.
 

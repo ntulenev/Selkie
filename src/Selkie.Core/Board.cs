@@ -151,12 +151,12 @@ public sealed class Board : IBoard, IAsyncDisposable
         Project target;
         lock (_gate) target = _projects[project];
         const string instructions = """
-            Plan only. Do not edit files or run builds. Return ONLY a JSON array with 1 to 25 objects in queue order.
+            Plan only. Do not edit files or run builds. Return ONLY a JSON array with 1 to 50 objects in queue order.
             Use this exact shape and include acceptance criteria in description. Use 1-based task numbers for
             dependencies, referring to earlier tasks only. Priority is Low, Normal, High or Urgent.
             Model and effort are optional suggestions. Use empty strings to inherit project defaults.
             [{"title":"Task name","description":"Goal and criteria","priority":"Normal","dependsOn":[],
-              "model":"","effort":""}]
+              "roadmap":"Milestone / Epic / Feature / Story","model":"","effort":""}]
             Requirements:
             """;
         var context = await ContextAsync(target, goal, token);
@@ -180,6 +180,25 @@ public sealed class Board : IBoard, IAsyncDisposable
             var items = drafts.Select(t => t.Place(checked(++position))).ToArray();
             _store.Save(items);
             foreach (var item in items) _items.Add(item.Id, item);
+            _stateRevision++;
+            _revision++;
+            Dispatch();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void PlanTasks(IReadOnlyList<WorkItem> items, string route, Priority priority)
+    {
+        lock (_gate)
+        {
+            if (items.Count == 0 || items.DistinctBy(t => t.Id).Count() != items.Count ||
+                items.Any(t => t.ProjectId != items[0].ProjectId || t.Stage != Stage.Todo ||
+                    !ReferenceEquals(_items.GetValueOrDefault(t.Id), t)))
+                throw new InvalidOperationException("Refresh and select only current TODO cards from one project.");
+            var changes = items.Select(t => t.Plan(route).Edit(t.Title, t.Description, priority, t.Model,
+                t.Effort, t.Instructions)).ToArray();
+            _store.Save(changes);
+            foreach (var item in changes) _items[item.Id] = item;
             _stateRevision++;
             _revision++;
             Dispatch();

@@ -53,6 +53,31 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Expander Header="Roadmap and dependencies" Expanded="LoadRoadmap" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="Progress" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="0,8"/>
+                            <TextBlock Text="Select a card to follow its incoming and outgoing dependencies. Ctrl+click to select multiple TODO cards."
+                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <ListBox x:Name="Backlog" SelectionMode="Extended" SelectionChanged="Trace"
+                                     MaxHeight="230" Margin="0,8" Background="{StaticResource InputSurface}" Foreground="{StaticResource Ink}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="4">
+                                            <TextBlock Text="{Binding Roadmap}" Foreground="{StaticResource Accent}"/>
+                                            <TextBlock><Run Text="{Binding Stage, Mode=OneWay}"/> · <Run Text="{Binding Title, Mode=OneWay}"/></TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <WrapPanel x:Name="Links"/>
+                            <TextBlock Text="Milestone / Epic / Feature / Story" Margin="0,8,0,4"/>
+                            <TextBox x:Name="Route"/>
+                            <DockPanel Margin="0,8">
+                                <Button DockPanel.Dock="Right" Content="Apply to selection" Click="Assign" Margin="10,0"/>
+                                <ComboBox x:Name="Band" AutomationProperties.Name="Scheduling priority"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
                     <Expander Header="Local release" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="Pause this project and finish reviews. Preview a stable tag on the current clean branch. No push or file version changes."

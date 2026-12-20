@@ -33,6 +33,21 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void BulkPlanningRejectsStaleCardsAndPersistsSchedule()
+    {
+        _board.EnqueuePlan([NewTask("One"), NewTask("Two")]);
+        var cards = _board.Tasks(_project.Id);
+        Assert.Throws<ArgumentException>(() => _board.PlanTasks(cards, "a/b/c/d/e", Priority.High));
+        _board.PlanTasks(cards, "June / Payments / Read / List", Priority.High);
+        Assert.Throws<InvalidOperationException>(() => _board.PlanTasks(cards, "old", Priority.Low));
+        Assert.All(_store.Tasks(), task =>
+        {
+            Assert.Equal(Priority.High, task.Priority);
+            Assert.Equal("June / Payments / Read / List", task.Roadmap);
+        });
+    }
+
+    [Fact]
     public async Task ExhaustedQuotaHoldsQueuedWorkUntilReset()
     {
         var first = NewTask("First");

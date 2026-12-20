@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Stable · v2.3.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v2.4.0 · Windows x64** · [Install](#install-and-update) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a G
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.3.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/2.4.0`.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -219,6 +219,10 @@ Enable **Choose model and effort** to use an available mini model and low effort
 Save durable architecture notes and working conventions in **Project settings → Project memory**. Keep secrets out of the 4,000-character notes. **Include relevant tracked paths** adds an on-demand index of up to 48 matching source and solution paths. This optional index uses Git names only, excludes hidden directories and limits the path list to about 3,800 characters. No source contents are copied by the indexer.
 
 Choose a card and open **Project tools → Project context preview** to see the saved notes and ranked paths. Planning uses the project root and execution uses the actual task checkout. Notes and names are sent to Codex when enabled. The preview does not require a model turn.
+
+**Include ranked C# symbols** runs Roslyn syntax analysis on up to 400 tracked C# files up to 192 KiB each. Preview names, methods, constructor parameter types and namespace conventions. This is a ranked impact estimate. It does not resolve references across compiled assemblies. Save long-lived architectural decisions in **Project memory**.
+
+**Include accepted follow-up instructions** adds up to three recent corrections from Done tasks sharing title vocabulary with your goal. Check the preview and keep secrets out of feedback. Both options are off by default.
 
 ### Local delivery
 

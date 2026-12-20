@@ -53,6 +53,8 @@ public sealed partial class BoardEditor : ObservableObject
         RequireTests = policy.RequireTests;
         DelegateReviews = policy.DelegateReviews;
         RouteModels = policy.RouteModels;
+        IncludeSymbols = policy.IncludeSymbols;
+        LearnCorrections = policy.LearnCorrections;
         RequireSandbox = policy.RequireSandbox;
         Corrections = policy.Corrections;
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
@@ -86,6 +88,8 @@ public sealed partial class BoardEditor : ObservableObject
                 RequireTests = RequireTests,
                 DelegateReviews = DelegateReviews,
                 RouteModels = RouteModels,
+                IncludeSymbols = IncludeSymbols,
+                LearnCorrections = LearnCorrections,
                 Access = (ProfileAccess)AccessIndex, RequireSandbox = RequireSandbox, Corrections = Corrections
             },
             BranchPattern = BranchPattern.Trim(),
@@ -177,6 +181,8 @@ public sealed partial class BoardEditor : ObservableObject
     public bool RequireTests { get; set; }
     public bool DelegateReviews { get; set; }
     public bool RouteModels { get; set; }
+    public bool IncludeSymbols { get; set; }
+    public bool LearnCorrections { get; set; }
     public bool RequireSandbox { get; set; }
     public int Corrections { get; set; }
     public bool EditingTask { get; }

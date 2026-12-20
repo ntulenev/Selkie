@@ -143,9 +143,18 @@ public sealed class Board : IBoard, IAsyncDisposable
     private async Task<string> ContextAsync(Project project, string goal, CancellationToken token)
     {
         string[] paths = [];
-        if (project.Policy.IncludeMap)
+        if (project.Policy.IncludeMap || project.Policy.IncludeSymbols)
             paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
-        return ProjectContext.Compose(project, goal, paths);
+        var context = ProjectContext.Compose(project, goal, paths);
+        if (project.Policy.IncludeSymbols)
+            context += await Task.Run(() => SourceMap.Describe(project.Path.Value, paths, goal, token), token);
+        if (project.Policy.LearnCorrections)
+        {
+            var examples = Tasks(project.Id).Where(t => t.Stage == Stage.Done && t.FollowUp != null)
+                .OrderByDescending(t => t.CompletedAt).Select(t => (t.Title, t.FollowUp!));
+            context += ProjectContext.Examples(examples, goal);
+        }
+        return context.Trim();
     }
 
     /// <inheritdoc/>

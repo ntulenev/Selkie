@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.4.0](https://github.com/ntulenev/Selkie/tree/v2.4.0)
+
+- Preview relevant C# symbols, constructor dependencies, namespace conventions and accepted feedback.
+
 ## [2.3.0](https://github.com/ntulenev/Selkie/tree/v2.3.0)
 
 - Delegate bounded read-only tasks to specialists, route models and serialize tasks sharing a planning path.

@@ -23,6 +23,23 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public void RoundTripsOnlyAnIsolatedTemporaryCredential()
+    {
+        var store = new WindowsCredentials();
+        var key = Guid.NewGuid();
+        Assert.Null(store.Read(key));
+        try
+        {
+            store.Store(key, "sample α");
+            Assert.Equal("sample α", store.Read(key));
+            store.Store(key, "replacement");
+            Assert.Equal("replacement", store.Read(key));
+        }
+        finally { store.Forget(key); }
+        Assert.Null(store.Read(key));
+    }
+
+    [Fact]
     public void RestoresBoardAndPreferencesOnlyAtStartupAndKeepsSafetyCopy()
     {
         var folder = Directory.CreateTempSubdirectory();

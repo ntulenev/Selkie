@@ -8,7 +8,7 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Owns the Windows notification icon and restores the board without interrupting agent sessions.
 /// </summary>
-internal sealed class DesktopTray : IDisposable
+internal sealed class DesktopTray : IDisposable, INotificationProvider
 {
     internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, DesktopUpdates updates)
     {
@@ -65,7 +65,8 @@ internal sealed class DesktopTray : IDisposable
         _window.Activate();
     }
 
-    private void Notify(TaskAlert alert)
+    /// <inheritdoc/>
+    public void Notify(TaskAlert alert)
     {
         if (!_library.Data.Notifications) return;
         _last = alert;

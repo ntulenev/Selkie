@@ -7,8 +7,13 @@ namespace Selkie.Persistence;
 /// <summary>
 /// Maps a GitHub origin and the reviewed branch pair to explicit GitHub CLI operations.
 /// </summary>
-internal static class PullRequests
+public sealed class PullRequests : IPullRequestProvider
 {
+    string? IPullRequestProvider.Identify(string remote) => Repository(remote);
+
+    Task<GitReview> IPullRequestProvider.QueryAsync(GitReview review, string? title, Func<string[], Task<string>> run)
+        => QueryAsync(review, title, run);
+
     internal static string? Repository(string remote)
     {
         var match = _origin.Match(remote.Trim());

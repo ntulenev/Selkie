@@ -23,6 +23,29 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
     public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
         if (attempt.RequireVerdict) return """{"passed":true,"summary":"Checks passed"}""";
+        if (attempt.AnalysisOnly && attempt.Profile != null)
+        {
+            attempt.Thread("northwind-idea");
+            if (attempt.Item.Title.Contains("Return a JSON array only"))
+                return """
+                    [
+                      {"title":"Expose cached exchange rates","description":"Read ECB reference rates into a shared snapshot.",
+                       "criteria":"A timeout preserves the last good rates. Tests cover a missing currency.",
+                       "instructions":"Use a hosted worker and inject the clock. Refresh hourly.",
+                       "priority":"High","workflow":"Implement and review"},
+                      {"title":"Show converted order totals","description":"Add a currency selector to order details.",
+                       "criteria":"The original amount is unchanged. Show the quote date.",
+                       "instructions":"Read the cached snapshot without calling the feed.","dependsOn":[1]},
+                      {"title":"Check the offline experience","description":"Exercise the last known rates.",
+                       "criteria":"The screen shows the last update time during an outage.","dependsOn":[2]}
+                    ]
+                    """;
+            return attempt.Conversation == null
+                ? "Should orders use the **latest available rate** or preserve the rate from the purchase date?"
+                : "I suggest an **hourly background refresh** and an in-memory cache. Keep the original order total " +
+                  "and show the converted value beside it. If the feed goes offline, keep the last good quote and " +
+                  "display its date.\n\nWe can leave historical rates out of this prototype.";
+        }
         if (attempt.ReadOnly)
             return """
                 [

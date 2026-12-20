@@ -317,6 +317,10 @@ public sealed class DesktopTests
             Assert.Equal(8, projectTools.Findings.Items.Count);
             Assert.False(projectTools.Create.IsEnabled);
             projectTools.Close();
+            var previousContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            try { CheckIdeas(window, screen, board); }
+            finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
             var harbor = new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor"));
             board.Save(harbor);
             var active = new WorkItem(harbor.Id, "Verify webhook signatures");
@@ -707,6 +711,65 @@ public sealed class DesktopTests
             Assert.False(reader.IsVisible);
             Assert.Same(selected, screen.Selected);
         }
+    }
+
+    private static void CheckIdeas(Window window, BoardViewModel screen, Board board)
+    {
+        Assert.Contains(Descendants(window).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "New idea"));
+        var editor = screen.EditIdeas();
+        var ideas = new IdeaWindow(window, editor)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+            ShowActivated = false, ShowInTaskbar = false
+        };
+        ideas.Show();
+        Pump(() => !editor.Busy);
+        editor.Title = "Order totals in local currencies";
+        ideas.Prompt.Text = "Let customers see an order total in their own currency without changing the order.";
+        Click(ideas, "Send");
+        Pump(() => !editor.Busy);
+        Assert.Equal(2, editor.Messages.Count);
+        ideas.Prompt.Text = "Use current rates. Update hourly and keep working if the feed is offline.";
+        Click(ideas, "Send");
+        Pump(() => !editor.Busy);
+        Assert.Equal(4, editor.Messages.Count);
+        Render(ideas, "idea");
+        var generate = Descendants(ideas).OfType<Button>().Single(b => Equals(b.Content, "Generate implementation plan"));
+        generate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(() => !editor.Busy);
+        Assert.True(editor.HasPlan, editor.Status);
+        Assert.Empty(board.Tasks(screen.Project!.Id));
+        Render(ideas, "idea-plan");
+        var approval = editor.ApproveAsync(false);
+        Pump(() => approval.IsCompleted);
+        Assert.True(approval.GetAwaiter().GetResult(), editor.Status);
+        Assert.Equal(3, editor.Linked.Count);
+        var first = editor.Linked.First();
+        board.Start(first.Id);
+        Pump(() => board.Tasks(first.ProjectId).Single(t => t.Id == first.Id).Stage == Stage.Review);
+        board.Accept(first.Id);
+        editor.RefreshProgress();
+        Assert.Equal(33, editor.Progress);
+        Render(ideas, "idea-tasks");
+        var link = Assert.Single(Descendants(ideas).OfType<Button>(),
+            b => b.DataContext is WorkItem task && task.Id == first.Id);
+        link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(() => !ideas.IsVisible);
+        screen.ReturnFromIdeas(ideas.LinkedTask);
+        Assert.Equal(first.Id, screen.Selected?.Id);
+        foreach (var task in editor.Linked.Reverse()) board.Delete(task.Id);
+        screen.ReturnFromIdeas(null);
+    }
+
+    private static void Pump(Func<bool> ready)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!ready() && DateTime.UtcNow < deadline)
+        {
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () => { });
+            Thread.Sleep(10);
+        }
+        Assert.True(ready());
     }
 
     private static void CheckTitleBar(MainWindow window)

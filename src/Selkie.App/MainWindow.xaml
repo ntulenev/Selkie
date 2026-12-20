@@ -109,6 +109,9 @@
                         </Button.Style>
                     </Button>
                     <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="Plan with Codex" Command="{Binding OpenPlanCommand}" Margin="0,0,10,0"/>
+                    <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="New idea"
+                            Click="Ideas" Background="{StaticResource SelectedProject}" Foreground="{StaticResource Accent}"
+                            ToolTip="Discuss an idea or reopen a saved one (Ctrl+I)" Margin="0,0,10,0"/>
                     <Button Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Content="＋  New task" Style="{StaticResource Primary}"
                             Command="{Binding EditCommand}" CommandParameter="New"/>
                 </StackPanel>

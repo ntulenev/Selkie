@@ -99,6 +99,14 @@ public partial class MainWindow : Window
         if (DataContext is BoardViewModel board) board.SaveLayout();
     }
 
+    private void Ideas(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
+        var window = new IdeaWindow(this, board.EditIdeas());
+        window.ShowDialog();
+        board.ReturnFromIdeas(window.LinkedTask);
+    }
+
     private void Workspace(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
@@ -120,6 +128,9 @@ public partial class MainWindow : Window
                 Projects.UpdateLayout();
                 Projects.SearchBox.Focus();
                 Projects.SearchBox.SelectAll();
+                break;
+            case (ModifierKeys.Control, Key.I) when board.HasProject:
+                Ideas(this, e);
                 break;
             case (ModifierKeys.Control, Key.N) when board.HasProject:
                 board.EditCommand.Execute("New");

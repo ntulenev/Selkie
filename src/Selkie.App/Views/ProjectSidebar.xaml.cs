@@ -12,6 +12,12 @@ public partial class ProjectSidebar : UserControl
     /// </summary>
     public ProjectSidebar() => InitializeComponent();
 
+    private void OpenAgents(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is Presentation.ViewModels.BoardViewModel board)
+            new AgentsWindow(System.Windows.Window.GetWindow(this), board.EditAgents()).ShowDialog();
+    }
+
     private void ResetLayout(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.ResetLayout();
 }

@@ -27,11 +27,12 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
         {
             var data = JsonSerializer.Deserialize<WorkspaceData>(File.ReadAllText(_path));
             if (data?.Drafts == null || data.Templates == null || data.Archived == null ||
-                data.Screenshots == null || data.ReviewNotes == null)
+                data.Agents == null || data.Screenshots == null || data.ReviewNotes == null)
                 throw new JsonException("Invalid workspace state.");
+            data.Agents.Validate();
             Data = data;
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or ArgumentException)
         {
             File.Move(_path, $"{_path}.{Guid.NewGuid():N}.invalid");
         }

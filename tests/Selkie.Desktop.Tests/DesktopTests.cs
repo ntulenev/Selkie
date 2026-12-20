@@ -1,0 +1,183 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.App;
+using Selkie.Core;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Persistence;
+using Selkie.Presentation.ViewModels;
+using Xunit;
+
+namespace Selkie.Desktop.Tests;
+
+public sealed class DesktopTests
+{
+    [Fact]
+    public async Task RendersBoardAndExercisesBoundActions()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                ExerciseViews();
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
+    }
+
+    private static void ExerciseViews()
+    {
+        var app = new Selkie.App.App();
+        app.InitializeComponent();
+        var directory = Directory.CreateTempSubdirectory("selkie-ui-");
+        using var logs = new LoggerFactory();
+        var sample = new SampleWorkspace();
+        var store = new SqliteStore(Options.Create(new StorageOptions
+        {
+            FilePath = Path.Combine(directory.FullName, "sample.db")
+        }));
+        var board = new Board(store, sample, logs.CreateLogger<Board>(), sample);
+        var screen = new BoardViewModel(board, sample);
+        var window = new MainWindow(screen)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
+            WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false,
+            Width = 1320, Height = 824
+        };
+        try
+        {
+            app.MainWindow = window;
+            window.Show();
+            Render(window, "welcome");
+            screen.EditCommand.Execute("Add");
+            screen.BrowseCommand.Execute(null);
+            screen.Editor.Model = "gpt-5.4";
+            screen.Editor.Effort = "medium";
+            screen.Editor.Instructions = "Keep changes focused. Run the affected tests before review.";
+            Render(window, "project");
+            Click(window, "Save");
+            Assert.False(screen.Editing, screen.Editor.Error);
+            var project = Assert.IsType<Project>(screen.Project);
+            board.Save(new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor")));
+            screen.EditCommand.Execute("Settings");
+            screen.SaveCommand.Execute(null);
+
+            WorkItem Add(string title, Priority priority = Priority.Normal)
+            {
+                var item = new WorkItem(project.Id, title).Edit(title, "", priority);
+                board.Save(item);
+                return item;
+            }
+
+            var done = Add("Fix invoice totals");
+            board.Start(done.Id);
+            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
+            board.Accept(done.Id);
+            var review = Add("Document order filters");
+            board.Start(review.Id);
+            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
+            var failed = Add("Refresh carrier rates", Priority.High);
+            board.Start(failed.Id);
+            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Block == Block.Failure));
+            Add("Paginate order history", Priority.High);
+            Add("Test discount rules");
+            Add("Update local fixtures", Priority.Low);
+            screen.EditCommand.Execute("New");
+            screen.Editor.Title = SampleWorkspace.Migration;
+            screen.Editor.Description = "Speed up customer searches by email. Verify the query plan and test " +
+                "how the index handles duplicate addresses.";
+            screen.Editor.Priority = Priority.Urgent;
+            screen.Editor.Instructions = "Use the local test database only.";
+            Render(window, "editor");
+            Click(window, "Save");
+            WaitUntil(() => !screen.Editing);
+            screen.ToggleCommand.Execute(null);
+            WaitUntil(() => board.History(screen.Selected!.Id).Any(e => e.Source == "Output"));
+            screen.RefreshIfChanged();
+            Render(window, "board");
+            sample.Request.SetResult();
+            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Block == Block.Approval));
+            screen.RefreshIfChanged();
+            var outputPosition = screen.History.IndexOf("Passed 8 tests", StringComparison.Ordinal);
+            var promptPosition = screen.History.IndexOf("Apply the index", StringComparison.Ordinal);
+            Assert.True(outputPosition >= 0 && outputPosition < promptPosition);
+            Render(window, "approval");
+            screen.ToggleCommand.Execute(null);
+            Click(window, "Approve");
+            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
+            screen.RefreshIfChanged();
+            Render(window, "review");
+            Click(window, "Mark done");
+            Assert.Equal(Stage.Done, screen.Selected!.Stage);
+        }
+        finally
+        {
+            window.Close();
+            board.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            directory.Delete(true);
+            app.Shutdown();
+        }
+    }
+
+    private static void Click(Window window, string label)
+    {
+        var button = Assert.Single(Descendants(window).OfType<Button>(),
+            b => b.IsVisible && b.Content as string == label);
+        Assert.True(button.IsEnabled);
+        Assert.NotNull(button.Command);
+        button.Command.Execute(button.CommandParameter);
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
+    }
+
+    private static void WaitUntil(Func<bool> ready)
+    {
+        Assert.True(SpinWait.SpinUntil(ready, TimeSpan.FromSeconds(10)));
+    }
+
+    private static void Render(Window window, string name)
+    {
+        var root = (FrameworkElement)window.Content;
+        root.UpdateLayout();
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        timer.Tick += (_, _) => frame.Continue = false;
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+        timer.Stop();
+        Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>()).Source);
+        var output = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
+        if (string.IsNullOrWhiteSpace(output)) return;
+        Directory.CreateDirectory(output);
+        var bitmap = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight,
+            96, 96, PixelFormats.Pbgra32);
+        var background = new DrawingVisual();
+        using (var context = background.RenderOpen())
+            context.DrawRectangle(window.Background, null, new Rect(root.RenderSize));
+        bitmap.Render(background);
+        bitmap.Render(root);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(Path.Combine(output, name + ".png"));
+        encoder.Save(stream);
+    }
+}

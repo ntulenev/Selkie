@@ -6,9 +6,21 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.1.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.2.0** · [MIT license](LICENSE)
 
-![Selkie desktop showing five sample tasks and the execution log](assets/board.png)
+![Selkie running a task in the Northwind sample project](assets/board.png)
+
+### Desktop walkthrough
+
+The screenshots follow one sample task through the WPF app. A scripted agent supplies the commands and results. Click a screenshot to enlarge it.
+
+| [Connect a repository](assets/welcome.png) | Set project defaults | Queue a task |
+| --- | --- | --- |
+| [![Welcome screen](assets/welcome.png)](assets/welcome.png) | [![Repository and default model](assets/project.png)](assets/project.png) | [![New task and priority](assets/editor.png)](assets/editor.png) |
+
+| Inspect an approval request | Review the result |
+| --- | --- |
+| [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Completed task with its execution log](assets/review.png)](assets/review.png) |
 
 ## Run on Windows
 
@@ -43,26 +55,42 @@ Tasks operate directly on the working tree. Selkie does not run Git commit, merg
 
 ## Architecture
 
+[Layer boundaries, lifecycle rules and compatibility](docs/architecture.md)
+
+
 | Project | Responsibility |
 | --- | --- |
-| Selkie.App | WPF views, CommunityToolkit.Mvvm commands, DI, options and logging |
-| Selkie.Models | Project defaults, work items, lifecycle states and history |
-| Selkie.Abstractions | Coding agent and board storage contracts |
+| Selkie.App | WPF views, native dialogs, theme dictionaries, DI and startup validation |
+| Selkie.Presentation | Platform-independent MVVM commands, drafts and incremental transcript display |
+| Selkie.Models | Project and task identities, normalized checkout paths, lifecycle rules and replies |
+| Selkie.Abstractions | Board operations, coding agent, repository probe and storage contracts |
 | Selkie.Core | Priority ordering, serialized transitions, cancellation and recovery |
 | Selkie.Codex | JSON-RPC over stdio, thread start and resume, events and human responses |
-| Selkie.Persistence | EF Core SQLite mappings and transactional history |
+| Selkie.Persistence | Git checkout detection, SQLite value conversions and transactional history |
 | Selkie.Tests | Scheduler, restart, protocol and opt-in live tests |
-| Selkie.Analyzers | Build checks for documentation, field order, loggers, configuration and numeric literals |
+| Selkie.Desktop.Tests | WPF bindings, sample workflow and optional screenshot capture |
+| Selkie.Analyzers | Build checks for documentation, type count, field order, loggers, configuration and numeric literals |
 
 ## Verify
 
 ```powershell
 dotnet build -c Release
-dotnet test tests/Selkie.Tests -c Release --no-build
+dotnet test Selkie.slnx -c Release --no-build
 ./build/Verify-Rules.ps1
 ```
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
+
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the six sample PNG files in the chosen directory.
+
+```powershell
+$env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
+try {
+    dotnet test tests/Selkie.Desktop.Tests -c Release
+} finally {
+    Remove-Item Env:SELKIE_SCREENSHOTS
+}
+```
 
 To run the optional live smoke test, sign in to Codex first. It uses two real turns in a disposable Git repository and consumes account usage. The test passes a tiny C# program in the prompt, checks its answer, then resumes the same thread in a second process.
 

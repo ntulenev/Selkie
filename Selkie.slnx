@@ -12,6 +12,7 @@
     <Project Path="src/Selkie.Presentation/Selkie.Presentation.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Selkie.Desktop.Tests/Selkie.Desktop.Tests.csproj" />
     <Project Path="tests/Selkie.Tests/Selkie.Tests.csproj" />
   </Folder>
 </Solution>

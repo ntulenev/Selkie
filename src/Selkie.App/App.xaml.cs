@@ -14,6 +14,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // A desktop test host can supply a window with isolated services before the dispatcher starts.
+        if (MainWindow != null) return;
         _instance = new Mutex(true, @"Local\Selkie.Desktop", out var owns);
         if (!owns)
         {

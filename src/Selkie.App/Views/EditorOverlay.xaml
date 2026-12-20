@@ -17,8 +17,18 @@
                 </Style.Triggers>
             </Style>
         </Grid.Style>
-        <Border DataContext="{Binding Editor}" Width="612" Background="{DynamicResource EditorSurface}" Padding="26" CornerRadius="14" VerticalAlignment="Center"
-                BorderBrush="#394962" BorderThickness="1" Margin="0,15">
+        <Border DataContext="{Binding Editor}" MaxWidth="1100" Background="{DynamicResource EditorSurface}" Padding="26" CornerRadius="14"
+                BorderBrush="#394962" BorderThickness="1" Margin="24">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="MaxHeight" Value="900"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding EditingProject}" Value="True">
+                            <Setter Property="MaxHeight" Value="580"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" FontSize="24"/>
                 <StackPanel DockPanel.Dock="Bottom">
@@ -28,94 +38,104 @@
                         <Button Content="Save" Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource Primary}"/>
                     </StackPanel>
                 </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="0,0,4,4">
-                    <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
-                    <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Git repository" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                        <DockPanel>
-                            <Button Content="Browse…" Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=Window}}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
-                            <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}"/>
-                        </DockPanel>
-                        <TextBlock Text="Concurrent tasks (one per project in this version)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                    <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Description" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="70"/>
-                        <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                        <ListBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
-                                 BorderThickness="0" Foreground="#E6EFFB">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border Name="Chip" Background="{DynamicResource OptionSurface}" CornerRadius="5" Margin="0,0,5,0" Padding="7">
-                                                    <ContentPresenter HorizontalAlignment="Center"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="Chip" Property="Background" Value="#136774"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                        </ListBox>
-                    </StackPanel>
-                    <UniformGrid Rows="1">
-                        <StackPanel Margin="0,0,6,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="346"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,26,0">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                        <TextBox DockPanel.Dock="Top" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+                        <UniformGrid Columns="1">
+                            <DockPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                                <TextBlock DockPanel.Dock="Top" Text="Description" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True" AutomationProperties.Name="Description"/>
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Agent instructions" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
+                                <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
+                                         AcceptsReturn="True" AutomationProperties.Name="Agent instructions"/>
+                            </DockPanel>
+                        </UniformGrid>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,4,0">
+                            <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}">
+                                <TextBlock Text="Git repository" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                                <DockPanel>
+                                    <Button Content="Browse…" Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=Window}}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+                                    <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}"/>
+                                </DockPanel>
+                                <TextBlock Text="Concurrent tasks (one per project in this version)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                                <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                                <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                                <ListBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
+                                         BorderThickness="0" Foreground="#E6EFFB">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border Name="Chip" Background="{DynamicResource OptionSurface}" CornerRadius="5" Margin="0,0,5,0" Padding="7">
+                                                            <ContentPresenter HorizontalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="Chip" Property="Background" Value="#136774"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                </ListBox>
+                            </StackPanel>
                             <TextBlock Text="Model" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                             <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"
                                       AutomationProperties.Name="Model"/>
-                        </StackPanel>
-                        <StackPanel Margin="6,0,0,0">
                             <TextBlock Text="Reasoning effort" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                             <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"
                                       AutomationProperties.Name="Reasoning effort"/>
+                            <DockPanel Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Button Content="Refresh models" DockPanel.Dock="Right" Command="{Binding RefreshModelsCommand}"
+                                        FontSize="12" Foreground="{StaticResource Accent}" Background="Transparent" Padding="4,2"/>
+                                <TextBlock Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
+                                           ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
+                                    CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
+                                <StackPanel>
+                                    <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
+                                              Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                               Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FullAccess}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                               Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
+                                               Foreground="{StaticResource Muted}"
+                                               Text="Turning this off starts a fresh thread on the next retry."/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </UniformGrid>
-                    <DockPanel Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                        <Button Content="Refresh models" DockPanel.Dock="Right" Command="{Binding RefreshModelsCommand}"
-                                FontSize="12" Foreground="{StaticResource Accent}" Background="Transparent" Padding="4,2"/>
-                        <TextBlock Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
-                                   ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </DockPanel>
-                    <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
-                            CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
-                        <StackPanel>
-                            <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
-                                      Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
-                            <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                       Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries.">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding FullAccess}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                       Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
-                                       Foreground="{StaticResource Muted}"
-                                       Text="Turning this off starts a fresh thread on the next retry."/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="Agent instructions" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                    <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="60"/>
-                </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </Grid>
             </DockPanel>
         </Border>
     </Grid>

@@ -21,15 +21,15 @@ public sealed record RepositoryPath
     }
 
     /// <inheritdoc/>
-    public bool Equals(RepositoryPath? other) => Comparer.Equals(Value, other?.Value);
+    public bool Equals(RepositoryPath? other) => _comparer.Equals(Value, other?.Value);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => Comparer.GetHashCode(Value);
+    public override int GetHashCode() => _comparer.GetHashCode(Value);
 
     /// <inheritdoc/>
     public override string ToString() => Value;
 
     public string Value { get; }
 
-    private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
+    private static readonly StringComparer _comparer = StringComparer.OrdinalIgnoreCase;
 }

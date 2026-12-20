@@ -23,36 +23,36 @@ public sealed class SqliteStore : IBoardStore
         var path = options.Value.FilePath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, Pooling = false };
-        settings = new DbContextOptionsBuilder<BoardContext>().UseSqlite(connection.ToString()).Options;
-        using var db = new BoardContext(settings);
+        _settings = new DbContextOptionsBuilder<BoardContext>().UseSqlite(connection.ToString()).Options;
+        using var db = new BoardContext(_settings);
         db.Database.EnsureCreated();
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<Project> Projects()
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         return db.Set<Project>().OrderBy(p => p.Name).ToArray();
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<WorkItem> Tasks()
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         return db.Set<WorkItem>().ToArray();
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<Entry> History(WorkItemId id, long after = 0)
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         return db.Set<Entry>().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id).ToArray();
     }
 
     /// <inheritdoc/>
     public void Save(Project project)
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         db.Entry(project).State = db.Set<Project>().Any(p => p.Id == project.Id)
             ? EntityState.Modified : EntityState.Added;
         db.SaveChanges();
@@ -61,7 +61,7 @@ public sealed class SqliteStore : IBoardStore
     /// <inheritdoc/>
     public void Save(IReadOnlyCollection<WorkItem> items, Entry? entry = null)
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         foreach (var task in items)
             db.Entry(task).State = db.Set<WorkItem>().Any(t => t.Id == task.Id)
                 ? EntityState.Modified : EntityState.Added;
@@ -72,10 +72,10 @@ public sealed class SqliteStore : IBoardStore
     /// <inheritdoc/>
     public void Delete(WorkItem item)
     {
-        using var db = new BoardContext(settings);
+        using var db = new BoardContext(_settings);
         db.Remove(item);
         db.SaveChanges();
     }
 
-    private readonly DbContextOptions<BoardContext> settings;
+    private readonly DbContextOptions<BoardContext> _settings;
 }

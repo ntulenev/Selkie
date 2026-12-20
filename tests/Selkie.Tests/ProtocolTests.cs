@@ -14,17 +14,22 @@ public sealed class ProtocolTests
     [InlineData("Decline", "decline")]
     public async Task ExchangesServerRequestsInPlace(string answer, string decision)
     {
+        var question = new
+        {
+            id = "q", method = "item/tool/requestUserInput",
+            @params = new { threadId = "a", turnId = "b", questions = new[] { new { id = "c", question = "Color?" } } }
+        };
         var input = new StringReader("""
             {"id":1,"result":{}}
             {"id":2,"result":{"thread":{"id":"a"}}}
             {"id":3,"result":{"turn":{"id":"b"}}}
             {"method":"item/started","params":{"item":{"type":"commandExecution","command":"dir"}}}
-            {"id":7,"method":"item/commandExecution/requestApproval","params":{"threadId":"a","command":"dir"}}
-            {"id":"q","method":"item/tool/requestUserInput","params":{"threadId":"a","questions":[{"id":"c","question":"?"}]}}
+            {"id":7,"method":"item/fileChange/requestApproval","params":{"threadId":"a","turnId":"b","reason":"write"}}
+            QUESTION
             {"method":"item/agentMessage/delta","params":{"delta":"O"}}
             {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"OK"}}}
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"completed"}}}
-            """);
+            """.Replace("QUESTION", System.Text.Json.JsonSerializer.Serialize(question)));
         var output = new StringWriter();
         var project = new Project("Project", new RepositoryPath(Path.GetTempPath()));
         var task = new WorkItem(project.Id, "Test").Start().Attach("a");
@@ -47,5 +52,27 @@ public sealed class ProtocolTests
         Assert.Equal("user", lines[2]["params"]!["approvalsReviewer"]!.ToString());
         Assert.Equal(decision, lines[4]["result"]!["decision"]!.ToString());
         Assert.Equal("blue", lines[5]["result"]!["answers"]!["c"]!["answers"]![0]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("other", "b")]
+    [InlineData("a", "old")]
+    public async Task RejectsRequestsOutsideTheActiveThreadAndTurn(string thread, string turn)
+    {
+        var request = new
+        {
+            id = 4, method = "item/commandExecution/requestApproval",
+            @params = new { threadId = thread, turnId = turn, command = "dir" }
+        };
+        var input = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"a"}}}
+            {"id":3,"result":{"turn":{"id":"b"}}}
+            """ + Environment.NewLine + System.Text.Json.JsonSerializer.Serialize(request));
+        var project = new Project("Project", new RepositoryPath(Path.GetTempPath()));
+        var attempt = new Attempt(project, new WorkItem(project.Id, "Read"), _ => { }, (_, _) => { },
+            (_, _) => throw new InvalidOperationException("Stale requests must never reach the operator."));
+        var protocol = new Protocol(attempt, input, new StringWriter());
+        await Assert.ThrowsAsync<InvalidDataException>(() => protocol.RunAsync(CancellationToken.None));
     }
 }

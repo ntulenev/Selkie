@@ -25,6 +25,6 @@ public partial class MainWindow : Window
         Closed += (_, _) => _timer.Stop();
     }
 
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(350);
-    private readonly DispatcherTimer _timer = new() { Interval = RefreshInterval };
+    private static readonly TimeSpan _refreshInterval = TimeSpan.FromMilliseconds(350);
+    private readonly DispatcherTimer _timer = new() { Interval = _refreshInterval };
 }

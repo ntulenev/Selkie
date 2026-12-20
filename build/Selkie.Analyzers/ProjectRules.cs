@@ -15,7 +15,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [Documentation, Ordering, Logging, Configuration, Literal, TypeCount];
+        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -45,14 +45,14 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         var node = (MemberDeclarationSyntax)context.Node;
         if (node is BaseMethodDeclarationSyntax && node.Parent is TypeDeclarationSyntax owner &&
             owner.Members.TakeWhile(m => m != node).Any(m => m is FieldDeclarationSyntax))
-            Report(context, Ordering, "Place methods and constructors before fields and constants.");
+            Report(context, _ordering, "Place methods and constructors before fields and constants.");
 
         if (node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
         {
             var firstType = node.SyntaxTree.GetRoot().DescendantNodes()
                 .First(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
             if (node != firstType)
-                Report(context, TypeCount, "Move this declaration to a separate file.");
+                Report(context, _typeCount, "Move this declaration to a separate file.");
         }
         if (tests) return;
         var docs = node.GetLeadingTrivia().Select(t => t.GetStructure())
@@ -62,14 +62,14 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             docs is null) return;
         if (docs is null)
         {
-            Report(context, Documentation, "Add XML documentation.");
+            Report(context, _documentation, "Add XML documentation.");
             return;
         }
 
         var tree = node.SyntaxTree;
         var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree);
         options.TryGetValue("max_line_length", out var configured);
-        var limit = int.TryParse(configured, out var length) ? length : DefaultWidth;
+        var limit = int.TryParse(configured, out var length) ? length : DEFAULT_WIDTH;
         var lines = tree.GetText().Lines;
         var declaration = lines.GetLineFromPosition(node.SpanStart);
         var indent = declaration.ToString().Substring(0, node.SpanStart - declaration.Start);
@@ -78,26 +78,27 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         foreach (var line in lines.Skip(first).Take(declaration.LineNumber - first))
         {
             var text = line.ToString();
-            if (!text.StartsWith(indent + Prefix, StringComparison.Ordinal) || text.Length > limit)
+            if (!text.StartsWith(indent + PREFIX, StringComparison.Ordinal) || text.Length > limit)
             {
-                Report(context, Documentation, $"Align /// with the declaration and stay within {limit} columns.");
+                Report(context, _documentation, $"Align /// with the declaration and stay within {limit} columns.");
                 return;
             }
-            content.Add(text.Substring(indent.Length + Prefix.Length).Trim());
+            content.Add(text.Substring(indent.Length + PREFIX.Length).Trim());
         }
         foreach (var tag in docs.DescendantNodes().OfType<XmlElementSyntax>())
         {
             var span = tag.GetLocation().GetLineSpan();
+            string Markup(int index) => lines[index].ToString().Trim().Substring(PREFIX.Length).Trim();
             if (span.StartLinePosition.Line == span.EndLinePosition.Line ||
-                (lines[span.StartLinePosition.Line].ToString().Trim().Substring(Prefix.Length).Trim() != tag.StartTag.ToString()
-                || lines[span.EndLinePosition.Line].ToString().Trim().Substring(Prefix.Length).Trim() != tag.EndTag.ToString()))
-                Report(context, Documentation, "Put paired XML tags on separate lines.");
+                (Markup(span.StartLinePosition.Line) != tag.StartTag.ToString()
+                || Markup(span.EndLinePosition.Line) != tag.EndTag.ToString()))
+                Report(context, _documentation, "Put paired XML tags on separate lines.");
         }
         XElement xml;
         try { xml = XElement.Parse("<doc>" + string.Join("\n", content) + "</doc>"); }
         catch (System.Xml.XmlException)
         {
-            Report(context, Documentation, "Invalid XML documentation.");
+            Report(context, _documentation, "Invalid XML documentation.");
             return;
         }
         if (xml.Element("inheritdoc") != null && symbol is INamedTypeSymbol inherited &&
@@ -108,14 +109,14 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 .Any(m => method.Equals(method.ContainingType.FindImplementationForInterfaceMember(m),
                     SymbolEqualityComparer.Default)))) return;
         if (string.IsNullOrWhiteSpace(xml.Element("summary")?.Value))
-            Report(context, Documentation, "Provide a meaningful summary or inherit the contract.");
+            Report(context, _documentation, "Provide a meaningful summary or inherit the contract.");
         var names = node.ChildNodes().OfType<ParameterListSyntax>()
             .SelectMany(p => p.Parameters).Select(p => p.Identifier.ValueText).ToList();
         foreach (var param in xml.Elements("param"))
             if (!names.Remove((string?)param.Attribute("name") ?? "") || string.IsNullOrWhiteSpace(param.Value))
-                Report(context, Documentation, "Use a unique parameter name and nonempty description.");
+                Report(context, _documentation, "Use a unique parameter name and nonempty description.");
         if (names.Count > 0)
-            Report(context, Documentation, "Document parameters " + string.Join(", ", names));
+            Report(context, _documentation, "Document parameters " + string.Join(", ", names));
     }
 
     private static void LoggerParameter(SyntaxNodeAnalysisContext context)
@@ -125,9 +126,9 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             parameter.Type.Name != "ILogger" ||
             parameter.Type.ContainingNamespace.ToDisplayString() != "Microsoft.Extensions.Logging") return;
         if (parameter.NullableAnnotation == NullableAnnotation.Annotated || parameter.IsOptional)
-            Report(context, Logging, "Require a non-nullable logger.");
+            Report(context, _logging, "Require a non-nullable logger.");
         if (p.Parent?.Parent is TypeDeclarationSyntax)
-            Report(context, Logging, "Use an explicit constructor to guard the logger before initialization.");
+            Report(context, _logging, "Use an explicit constructor to guard the logger before initialization.");
         if (p.Parent?.Parent is ConstructorDeclarationSyntax { Initializer: { } initializer } &&
             initializer.ArgumentList.Arguments.Any(a => a.Expression.ToString() == parameter.Name)) return;
         if (p.Parent?.Parent is not BaseMethodDeclarationSyntax method || method.SemicolonToken != default &&
@@ -142,25 +143,27 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 if (argument != null && parameter.Equals(context.SemanticModel.GetSymbolInfo(argument).Symbol,
                     SymbolEqualityComparer.Default)) return;
             }
-        Report(context, Logging, "Check the logger with ArgumentNullException.ThrowIfNull before use.");
+        Report(context, _logging, "Check the logger with ArgumentNullException.ThrowIfNull before use.");
     }
 
     private static void Dependencies(SyntaxNodeAnalysisContext context, bool tests)
     {
         var name = ((SimpleNameSyntax)context.Node).Identifier.ValueText;
         if (name is "NullLogger" or "NullLoggerFactory")
-            Report(context, Logging, "Use a configured logger or an explicit test logger.");
-        if (tests || name is not ("IConfiguration" or "IConfigurationSection" or "IConfigurationRoot" or
+            Report(context, _logging, "Use a configured logger or an explicit test logger.");
+        if (tests || name is not ("GetEnvironmentVariable" or "GetEnvironmentVariables" or
+            "IConfiguration" or "IConfigurationSection" or "IConfigurationRoot" or
             "IConfigurationBuilder" or "GetConnectionString" or "GetChildren" or "AsEnumerable" or
             "ConfigurationManager" or "ConfigurationBuilder" or "ConfigurationBinder" or "GetSection" or
             "GetRequiredSection" or "GetValue" or "Bind" or "Get" or "Configuration")) return;
         var symbol = context.SemanticModel.GetSymbolInfo(context.Node).Symbol;
         var ns = symbol?.ContainingNamespace?.ToDisplayString();
         if (ns != "Microsoft.Extensions.Configuration" &&
+            symbol?.ContainingType?.ToDisplayString() != "System.Environment" &&
             symbol is not IPropertySymbol { Type.Name: "IConfiguration" }) return;
         var type = context.ContainingSymbol?.ContainingType;
-        if (type?.ToDisplayString() != "Selkie.App.App" && type?.Name != "ServiceCollectionExtensions")
-            Report(context, Configuration, "Read configuration only in the host or DI registration.");
+        if (type?.ToDisplayString() != "Selkie.App.Hosting.Composition" && type?.Name != "ServiceCollectionExtensions")
+            Report(context, _configuration, "Read configuration only in the host or DI registration.");
     }
 
     private static void Number(SyntaxNodeAnalysisContext context)
@@ -170,7 +173,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 or PropertyDeclarationSyntax { Initializer: not null } ||
             n is FieldDeclarationSyntax field &&
             (field.Modifiers.Any(SyntaxKind.ConstKeyword) || field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)))) return;
-        Report(context, Literal, "Give the numeric value a descriptive name.");
+        Report(context, _literal, "Give the numeric value a descriptive name.");
     }
 
     private static void Report(SyntaxNodeAnalysisContext c, DiagnosticDescriptor rule, string message) =>
@@ -179,12 +182,12 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title) =>
         new(id, title, "{0}", "Selkie", DiagnosticSeverity.Error, true);
 
-    private static readonly DiagnosticDescriptor TypeCount = Rule("SEL006", "One type per file");
-    private const int DefaultWidth = 120;
-    private const string Prefix = "///";
-    private static readonly DiagnosticDescriptor Documentation = Rule("SEL001", "XML documentation");
-    private static readonly DiagnosticDescriptor Ordering = Rule("SEL002", "Field order");
-    private static readonly DiagnosticDescriptor Logging = Rule("SEL003", "Logger dependency");
-    private static readonly DiagnosticDescriptor Configuration = Rule("SEL004", "Configuration boundary");
-    private static readonly DiagnosticDescriptor Literal = Rule("SEL005", "Numeric literal");
+    private static readonly DiagnosticDescriptor _typeCount = Rule("SEL006", "One type per file");
+    private const int DEFAULT_WIDTH = 120;
+    private const string PREFIX = "///";
+    private static readonly DiagnosticDescriptor _documentation = Rule("SEL001", "XML documentation");
+    private static readonly DiagnosticDescriptor _ordering = Rule("SEL002", "Field order");
+    private static readonly DiagnosticDescriptor _logging = Rule("SEL003", "Logger dependency");
+    private static readonly DiagnosticDescriptor _configuration = Rule("SEL004", "Configuration boundary");
+    private static readonly DiagnosticDescriptor _literal = Rule("SEL005", "Numeric literal");
 }

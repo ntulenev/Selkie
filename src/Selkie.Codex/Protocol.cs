@@ -34,7 +34,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var task = attempt.Item;
         await CallAsync("initialize", new
         {
-            clientInfo = new { name = "selkie", title = "Selkie", version = Version },
+            clientInfo = new { name = "selkie", title = "Selkie", version = _version },
             capabilities = new { experimentalApi = true }
         }, token);
         await SendAsync(new { method = "initialized" }, token);
@@ -43,8 +43,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         {
             threadId = task.ThreadId, cwd = project.Path.Value, model, approvalsReviewer = "user"
         }, token);
-        threadId = thread["thread"]!["id"]!.GetValue<string>();
-        attempt.Thread(threadId);
+        _threadId = thread["thread"]!["id"]!.GetValue<string>();
+        attempt.Thread(_threadId);
 
         var text = string.Join("\n\n", new[]
         {
@@ -54,38 +54,39 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var turn = await CallAsync("turn/start", new
         {
-            threadId, model, effort = Prefer(task.Effort, project.Effort),
+            threadId = _threadId, model, effort = Prefer(task.Effort, project.Effort),
             input = new[] { new { type = "text", text, text_elements = Array.Empty<object>() } }
         }, token);
-        turnId = turn["turn"]!["id"]!.GetValue<string>();
+        _turnId = turn["turn"]!["id"]!.GetValue<string>();
         while (true)
         {
-            var message = earlyCompletion ?? await ReadAsync(token);
-            earlyCompletion = null;
+            var message = _earlyCompletion ?? await ReadAsync(token);
+            _earlyCompletion = null;
             var data = message["params"];
             if (message["method"]?.ToString() == "turn/completed" &&
-                data?["threadId"]?.ToString() == threadId && data["turn"]?["id"]?.ToString() == turnId)
+                data?["threadId"]?.ToString() == _threadId && data["turn"]?["id"]?.ToString() == _turnId)
             {
                 var completed = data["turn"]!;
                 if (completed["status"]?.ToString() != "completed")
                     throw new TurnFailedException(completed["error"]?["message"]?.ToString()
                         ?? $"Turn {completed["status"]}");
-                return final ?? "Turn completed without a final message.";
+                return _final ?? "Turn completed without a final message.";
             }
             await HandleAsync(message, token);
         }
     }
 
-    internal Task InterruptAsync(CancellationToken token) => turnId == null ? Task.CompletedTask :
-        SendAsync(new { id = ++sequence, method = "turn/interrupt", @params = new { threadId, turnId } },
+    internal Task InterruptAsync(CancellationToken token) => _turnId == null ? Task.CompletedTask :
+        SendAsync(new { id = ++_sequence, method = "turn/interrupt",
+            @params = new { threadId = _threadId, turnId = _turnId } },
             token);
 
     private async Task<JsonNode> CallAsync(string method, object parameters, CancellationToken token)
     {
-        var id = ++sequence;
+        var id = ++_sequence;
         await SendAsync(new { id, method, @params = parameters }, token);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(RequestTimeout);
+        timeout.CancelAfter(_requestTimeout);
         while (true)
         {
             var response = await ReadAsync(timeout.Token);
@@ -95,7 +96,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
                 return response["result"] ?? throw new InvalidDataException($"Missing {method} result.");
             }
             if (method == "turn/start" && response["method"]?.ToString() == "turn/completed")
-                earlyCompletion = response;
+                _earlyCompletion = response;
             else await HandleAsync(response, token);
         }
     }
@@ -109,11 +110,14 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
             FlushStream();
         if (message["id"] is { } id)
         {
-            var result = await RespondAsync(method, data).WaitAsync(token);
+            if (_threadId == null || data["threadId"]?.ToString() != _threadId ||
+                _turnId != null && data["turnId"]?.ToString() != _turnId)
+                throw new InvalidDataException($"Unexpected session for request: {method}");
+            var result = await ServerRequests.RespondAsync(attempt, method, data).WaitAsync(token);
             await SendAsync(new { id, result }, token);
             return;
         }
-        if (data["threadId"] is { } source && source.ToString() != threadId) return;
+        if (data["threadId"] is { } source && source.ToString() != _threadId) return;
         var item = data["item"] ?? new JsonObject();
         switch (method)
         {
@@ -127,8 +131,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
                 AppendStream("Output", data["delta"]!.ToString());
                 break;
             case "item/completed" when item["type"]?.ToString() == "agentMessage":
-                final = item["text"]!.ToString();
-                attempt.Log("Agent", final);
+                _final = item["text"]!.ToString();
+                attempt.Log("Agent", _final);
                 break;
             case "item/completed" when item["type"]?.ToString() == "commandExecution":
                 attempt.Log("Command", $"{item["status"]} (exit {item["exitCode"]})\n{item["aggregatedOutput"]}");
@@ -144,50 +148,18 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
 
     private void AppendStream(string source, string delta)
     {
-        if (streamSource != source) FlushStream();
-        streamSource = source;
-        stream.Append(delta);
-        if (clock.Elapsed >= FlushInterval) FlushStream();
+        if (_streamSource != source) FlushStream();
+        _streamSource = source;
+        _stream.Append(delta);
+        if (_clock.Elapsed >= _flushInterval) FlushStream();
     }
 
     private void FlushStream()
     {
-        if (stream.Length == 0) return;
-        attempt.Log(streamSource, stream.ToString());
-        stream.Clear();
-        clock.Restart();
-    }
-
-    private async Task<object> RespondAsync(string method, JsonNode data)
-    {
-        if (data["threadId"]?.ToString() != threadId || threadId == null)
-            throw new InvalidDataException($"Unexpected request for a different thread: {method}");
-        switch (method)
-        {
-            case "item/commandExecution/requestApproval":
-            case "item/fileChange/requestApproval":
-                var operation = data["command"]?.ToString() ?? data["grantRoot"]?.ToString() ?? method;
-                var decision = await attempt.Ask(Block.Approval, $"{operation}\n{data["reason"]}\n\n{data}");
-                return new { decision = decision.Approved == true ? "accept" : "decline" };
-            case "item/permissions/requestApproval":
-                var permissions = data["permissions"] ?? throw new InvalidDataException("Missing permissions.");
-                var grant = await attempt.Ask(Block.Approval, $"Grant for this turn?\n{data}");
-                return new { permissions = grant.Approved == true ? permissions : new JsonObject(), scope = "turn" };
-            case "item/tool/requestUserInput":
-                var answers = new Dictionary<string, object>();
-                foreach (var question in data["questions"]!.AsArray())
-                {
-                    if (question!["isSecret"]?.GetValue<bool>() == true)
-                        throw new InvalidOperationException("Secret input is unsupported in saved transcripts.");
-                    var options = question["options"]?.AsArray().Select(o => $"{o!["label"]} — {o["description"]}");
-                    var prompt = $"{question["header"]}\n{question["question"]}\n{string.Join("\n", options ?? [])}";
-                    var answer = await attempt.Ask(Block.Question, prompt);
-                    answers.Add(question["id"]!.ToString(), new { answers = new[] { answer.Text } });
-                }
-                return new { answers };
-            default:
-                throw new NotSupportedException($"Unsupported Codex request: {method}. No access granted.");
-        }
+        if (_stream.Length == 0) return;
+        attempt.Log(_streamSource, _stream.ToString());
+        _stream.Clear();
+        _clock.Restart();
     }
 
     private async Task<JsonNode> ReadAsync(CancellationToken token)
@@ -198,24 +170,24 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
 
     private async Task SendAsync(object value, CancellationToken token)
     {
-        await writer.WriteLineAsync(JsonSerializer.Serialize(value, Json).AsMemory(), token);
+        await writer.WriteLineAsync(JsonSerializer.Serialize(value, _json).AsMemory(), token);
         await writer.FlushAsync(token);
     }
 
     private static string? Prefer(string value, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
 
-    private static readonly string Version = typeof(Protocol).Assembly.GetName().Version!.ToString();
-    private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(200);
-    private readonly Stopwatch clock = Stopwatch.StartNew();
-    private readonly StringBuilder stream = new();
-    private string streamSource = "";
-    private JsonNode? earlyCompletion;
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(2);
-    private static readonly JsonSerializerOptions Json = new()
+    private static readonly string _version = typeof(Protocol).Assembly.GetName().Version!.ToString();
+    private static readonly TimeSpan _flushInterval = TimeSpan.FromMilliseconds(200);
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly StringBuilder _stream = new();
+    private string _streamSource = "";
+    private JsonNode? _earlyCompletion;
+    private static readonly TimeSpan _requestTimeout = TimeSpan.FromMinutes(2);
+    private static readonly JsonSerializerOptions _json = new()
         { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-    private int sequence;
-    private string? threadId;
-    private string? turnId;
-    private string? final;
+    private int _sequence;
+    private string? _threadId;
+    private string? _turnId;
+    private string? _final;
 }

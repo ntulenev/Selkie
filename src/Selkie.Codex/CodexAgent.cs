@@ -23,15 +23,15 @@ public sealed class CodexAgent : ICodingAgent
     public CodexAgent(IOptions<CodexOptions> options, ILogger<CodexAgent> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        this.logger = logger;
-        executable = options.Value.Executable;
+        _logger = logger;
+        _executable = options.Value.Executable;
     }
 
     /// <inheritdoc/>
     public async Task<string> ExecuteAsync(Attempt attempt, CancellationToken token)
     {
         var utf8 = new UTF8Encoding(false);
-        var start = new ProcessStartInfo(executable, "app-server --listen stdio://")
+        var start = new ProcessStartInfo(_executable, "app-server --listen stdio://")
         {
             WorkingDirectory = attempt.Project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -40,7 +40,7 @@ public sealed class CodexAgent : ICodingAgent
         using var process = Process.Start(start) ?? throw new IOException("Unable to start Codex.");
         process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data is { } line) logger.LogDebug("Codex stderr: {Diagnostic}", line);
+            if (e.Data is { } line) _logger.LogDebug("Codex stderr: {Diagnostic}", line);
         };
         process.BeginErrorReadLine();
         var session = new Protocol(attempt, process.StandardOutput, process.StandardInput);
@@ -64,14 +64,14 @@ public sealed class CodexAgent : ICodingAgent
             {
                 try
                 {
-                    using var grace = new CancellationTokenSource(ExitTimeout);
+                    using var grace = new CancellationTokenSource(_exitTimeout);
                     if (token.IsCancellationRequested) await session.InterruptAsync(grace.Token);
                     process.StandardInput.Close();
                     await process.WaitForExitAsync(grace.Token);
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException or InvalidOperationException)
                 {
-                    logger.LogDebug(e, "Closing Codex process");
+                    _logger.LogDebug(e, "Closing Codex process");
                 }
                 finally
                 {
@@ -87,7 +87,7 @@ public sealed class CodexAgent : ICodingAgent
         }
     }
 
-    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(2);
-    private readonly ILogger<CodexAgent> logger;
-    private readonly string executable;
+    private static readonly TimeSpan _exitTimeout = TimeSpan.FromSeconds(2);
+    private readonly ILogger<CodexAgent> _logger;
+    private readonly string _executable;
 }

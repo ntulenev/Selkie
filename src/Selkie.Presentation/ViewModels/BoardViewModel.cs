@@ -24,7 +24,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(desktop);
-        this.board = board;
+        _board = board;
         _desktop = desktop;
         Projects = board.Projects();
         if (Projects.Count > 0) Choose(Projects[0]);
@@ -34,7 +34,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     /// <inheritdoc/>
     public void RefreshIfChanged()
     {
-        if (revision != board.Revision) Guard(Refresh);
+        if (_revision != _board.Revision) Guard(Refresh);
     }
 
     private void Guard(Action action)
@@ -45,9 +45,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
 
     private void Refresh()
     {
-        revision = board.Revision;
-        var tasks = Project == null ? [] : board.Tasks(Project.Id);
-        var selected = tasks.FirstOrDefault(t => t.Id == selection);
+        _revision = _board.Revision;
+        var tasks = Project == null ? [] : _board.Tasks(Project.Id);
+        var selected = tasks.FirstOrDefault(t => t.Id == _selection);
         if (!ReferenceEquals(selected, Selected)) Answer = "";
         Selected = selected;
         if (selected != null && Project != null)
@@ -56,15 +56,15 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             var effort = Default(selected.Effort, Project.Effort, "default effort");
             Execution = $"{model}   /   {effort}   /   {selected.Priority} priority";
         }
-        if (!tasks.SequenceEqual(previous) || shown != selection || Lanes.Length == 0)
+        if (!tasks.SequenceEqual(_previous) || _shown != _selection || Lanes.Length == 0)
         {
-            previous = tasks;
-            shown = selection;
+            _previous = tasks;
+            _shown = _selection;
             Lanes = Enum.GetValues<Stage>().Select(stage => new Lane(
-                Names[(int)stage], Colors[(int)stage], tasks.Where(t => t.Stage == stage)
-                    .Select(t => new Card(t, t.Id == selection)).ToArray())).ToArray();
+                _names[(int)stage], _colors[(int)stage], tasks.Where(t => t.Stage == stage)
+                    .Select(t => new Card(t, t.Id == _selection)).ToArray())).ToArray();
         }
-        History = _transcript.Read(board, selected?.Id);
+        History = _transcript.Read(_board, selected?.Id);
         HasProject = Project != null;
         Welcome = !HasProject;
         HasTask = selected != null;
@@ -77,7 +77,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         Deletable = HasTask && !Active;
         Retryable = Blocked && !Active;
         Review = selected?.Stage == Stage.Review;
-        Running = board.Running;
+        Running = _board.Running;
         Summary = $"{tasks.Count} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
 
@@ -89,19 +89,19 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         Project = project;
         Sidebar = Projects.Select(p => new ProjectLink(p, p.Id == project.Id)).ToArray();
-        selection = null;
+        _selection = null;
         Refresh();
     }
 
     [RelayCommand]
     private void Select(WorkItem? task)
     {
-        selection = task?.Id;
+        _selection = task?.Id;
         Refresh();
     }
 
     [RelayCommand]
-    private void Toggle() => Guard(() => { board.Schedule(!board.Running); Refresh(); });
+    private void Toggle() => Guard(() => { _board.Schedule(!_board.Running); Refresh(); });
 
     private void Apply(Action<WorkItem> action) => Guard(() =>
     {
@@ -111,38 +111,38 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     });
 
     [RelayCommand]
-    private void Up() => Apply(item => board.Move(item.Id, true));
+    private void Up() => Apply(item => _board.Move(item.Id, true));
 
     [RelayCommand]
-    private void Down() => Apply(item => board.Move(item.Id, false));
+    private void Down() => Apply(item => _board.Move(item.Id, false));
 
     [RelayCommand]
-    private void Run() => Apply(item => board.Start(item.Id));
+    private void Run() => Apply(item => _board.Start(item.Id));
 
     [RelayCommand]
-    private void Fresh() => Apply(item => board.Start(item.Id, fresh: true));
+    private void Fresh() => Apply(item => _board.Start(item.Id, fresh: true));
 
     [RelayCommand]
-    private void Stop() => Apply(item => board.Stop(item.Id));
+    private void Stop() => Apply(item => _board.Stop(item.Id));
 
     [RelayCommand]
-    private void Send() => Apply(item => board.Respond(item, HumanReply.Answer(Answer)));
+    private void Send() => Apply(item => _board.Respond(item, HumanReply.Answer(Answer)));
 
     [RelayCommand]
-    private void Approve() => Apply(item => board.Respond(item, HumanReply.Decide(true)));
+    private void Approve() => Apply(item => _board.Respond(item, HumanReply.Decide(true)));
 
     [RelayCommand]
-    private void Decline() => Apply(item => board.Respond(item, HumanReply.Decide(false)));
+    private void Decline() => Apply(item => _board.Respond(item, HumanReply.Decide(false)));
 
     [RelayCommand]
-    private void Done() => Apply(item => board.Accept(item.Id));
+    private void Done() => Apply(item => _board.Accept(item.Id));
 
     [RelayCommand]
     private void Delete() => Apply(item =>
     {
         if (!_desktop.ConfirmDeletion(item.Title)) return;
-        board.Delete(item.Id);
-        selection = null;
+        _board.Delete(item.Id);
+        _selection = null;
     });
 
     [RelayCommand]
@@ -173,14 +173,14 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             if (Editor.EditingProject)
             {
                 var project = Editor.ProjectDraft();
-                board.Save(project);
-                Projects = board.Projects();
+                _board.Save(project);
+                Projects = _board.Projects();
                 Choose(Projects.Single(p => p.Id == project.Id));
             }
             else
             {
                 var item = Editor.TaskDraft(Project!.Id);
-                board.Save(item);
+                _board.Save(item);
                 Select(item);
             }
             Editing = false;
@@ -212,13 +212,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string Summary { get; set; } = "";
     [ObservableProperty] public partial string History { get; set; } = "";
     [ObservableProperty] public partial string Answer { get; set; } = "";
-    private static readonly string[] Names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
-    private static readonly string[] Colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
-    private readonly IBoard board;
+    private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
+    private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
+    private readonly IBoard _board;
     private readonly IDesktopActions _desktop;
     private readonly Transcript _transcript = new();
-    private IReadOnlyList<WorkItem> previous = [];
-    private WorkItemId? selection;
-    private WorkItemId? shown;
-    private long revision;
+    private IReadOnlyList<WorkItem> _previous = [];
+    private WorkItemId? _selection;
+    private WorkItemId? _shown;
+    private long _revision;
 }

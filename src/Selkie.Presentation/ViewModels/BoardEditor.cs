@@ -13,29 +13,29 @@ public sealed partial class BoardEditor : ObservableObject
     {
         EditingProject = mode is "Add" or "Settings";
         EditingTask = !EditingProject;
-        draftProject = mode == "Settings" ? project : null;
-        draftTask = mode == "Edit" ? selected : null;
+        _draftProject = mode == "Settings" ? project : null;
+        _draftTask = mode == "Edit" ? selected : null;
         Heading = mode switch
         {
             "Settings" => "Project settings", "Add" => "Add project",
             "Edit" => "Edit task", _ => "New task"
         };
         Label = EditingProject ? "Project name" : "Task title";
-        Title = draftProject?.Name ?? draftTask?.Title ?? "";
-        Description = draftTask?.Description ?? "";
-        Path = draftProject?.Path.Value ?? "";
-        Limit = (draftProject?.MaxConcurrency ?? 1).ToString();
-        Model = draftProject?.Model ?? draftTask?.Model ?? "";
-        Effort = draftProject?.Effort ?? draftTask?.Effort ?? "";
-        Instructions = draftProject?.Instructions ?? draftTask?.Instructions ?? "";
-        Priority = draftTask?.Priority ?? Priority.Normal;
+        Title = _draftProject?.Name ?? _draftTask?.Title ?? "";
+        Description = _draftTask?.Description ?? "";
+        Path = _draftProject?.Path.Value ?? "";
+        Limit = (_draftProject?.MaxConcurrency ?? 1).ToString();
+        Model = _draftProject?.Model ?? _draftTask?.Model ?? "";
+        Effort = _draftProject?.Effort ?? _draftTask?.Effort ?? "";
+        Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
+        Priority = _draftTask?.Priority ?? Priority.Normal;
     }
 
     internal Project ProjectDraft()
     {
         if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
         var root = new RepositoryPath(Path);
-        return (draftProject ?? new Project(Title, root)) with
+        return (_draftProject ?? new Project(Title, root)) with
         {
             Name = Title, Path = root, MaxConcurrency = max, Model = Model.Trim(),
             Effort = Effort.Trim(), Instructions = Instructions
@@ -43,7 +43,7 @@ public sealed partial class BoardEditor : ObservableObject
     }
 
     internal WorkItem TaskDraft(ProjectId project) =>
-        (draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority, Model, Effort, Instructions);
+        (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority, Model, Effort, Instructions);
 
     public bool EditingProject { get; }
     public bool EditingTask { get; }
@@ -60,6 +60,6 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string Error { get; set; } = "";
     public Priority[] Priorities { get; } = Enum.GetValues<Priority>();
 
-    private readonly Project? draftProject;
-    private readonly WorkItem? draftTask;
+    private readonly Project? _draftProject;
+    private readonly WorkItem? _draftTask;
 }

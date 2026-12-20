@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Selkie.Abstractions;
 using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -49,7 +50,7 @@ public sealed class WorktreeTests
             board.Save(new WorkItem(project.Id, "One"));
             board.Save(new WorkItem(project.Id, "Two"));
             board.Schedule(true);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
             var items = board.Tasks(project.Id);
             Assert.All(items, t => Assert.True(t.Stage == Stage.Review, t.Reason));
@@ -61,6 +62,16 @@ public sealed class WorktreeTests
             var next = board.Tasks(project.Id).Single(t => t.Id == task.Id);
             Assert.Equal(task.Result, next.Result);
             Assert.Equal(task.BaseRevision, next.BaseRevision);
+            File.WriteAllText(Path.Combine(next.Result!, "added.txt"), "added");
+            var diff = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
+            Assert.Contains("+added", diff.Diff);
+            Assert.Contains("-base", diff.Diff);
+            var committed = await board.GitAsync(next, GitAction.Commit, diff, timeout.Token);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.GitAsync(next, GitAction.Merge, diff, timeout.Token));
+            await board.GitAsync(next, GitAction.Merge, committed, timeout.Token);
+            Assert.Equal(next.Title, File.ReadAllText(Path.Combine(root, "base.txt")));
+            Assert.Equal("added", File.ReadAllText(Path.Combine(root, "added.txt")));
         }
         finally
         {

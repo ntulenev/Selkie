@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Selkie.Presentation.ViewModels;
 
 namespace Selkie.App.Views;
 
@@ -25,6 +26,31 @@ public partial class TaskReader : Window
         Owner = owner;
         DataContext = owner.DataContext;
         (showLog ? LogTab : DetailsTab).IsChecked = true;
+    }
+
+    private void ConfirmGit(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Changes: { } changes } board || board.GitCommand.IsRunning) return;
+        var action = (string)((Button)sender).Tag;
+        var prompt = action switch
+        {
+            "Merge" => $"Merge commit {changes.Commit} into {changes.Target} in the main checkout?",
+            "Push" => $"Push commit {changes.Commit} to origin/{changes.Branch}?",
+            "Commit" => $"Stage and commit all changes, including untracked files, in {changes.Directory}?",
+            _ => throw new ArgumentException("Unknown Git action.")
+        };
+        if (MessageBox.Show(this, prompt, "Confirm Git action", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+            board.GitCommand.Execute(action);
+    }
+
+    private void OpenFolder(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Changes: { } changes } ||
+            !System.IO.Directory.Exists(changes.Directory))
+            return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(changes.Directory)
+            { UseShellExecute = true })?.Dispose();
     }
 
     private void FollowConversation(object sender, ScrollChangedEventArgs e)

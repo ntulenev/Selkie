@@ -19,12 +19,28 @@ dotnet publish $project -c Release -r win-x64 --self-contained true -m:1 -o $pub
 if ($LASTEXITCODE) { throw 'Windows publication failed.' }
 $exe = Join-Path $publish 'Selkie.App.exe'
 if ((Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Incorrect executable version.' }
+$probe = Start-Process -FilePath $exe -ArgumentList '--verify-package' -Wait -WindowStyle Hidden -PassThru
+if ($probe.ExitCode -ne 0) { throw 'Packaged application initialization failed.' }
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $publish 'LICENSE.txt')
 & $tool pack --packId Selkie --packTitle Selkie --packAuthors ntulenev --packVersion $version --packDir $publish --runtime win-x64 --mainExe Selkie.App.exe --outputDir $OutputPath
 if ($LASTEXITCODE) { throw 'Velopack failed.' }
 $files = Get-ChildItem -LiteralPath $OutputPath -File | Where-Object Name -ne 'SHA256SUMS.txt'
 foreach ($pattern in '*Setup.exe', '*Portable.zip', '*-full.nupkg', 'releases.win.json') {
     if (!($files | Where-Object Name -like $pattern)) { throw "Missing $pattern" }
+}
+$feed = Get-Content -Raw -LiteralPath (Join-Path $OutputPath 'releases.win.json') | ConvertFrom-Json
+$package = $feed.Assets | Where-Object { $_.Version -eq $version -and $_.Type -eq 'Full' }
+if (!$package) { throw "Missing $version in update feed." }
+$packageHash = Get-FileHash -LiteralPath (Join-Path $OutputPath $package.FileName) -Algorithm SHA256
+if ($packageHash.Hash -ne $package.SHA256) { throw 'Invalid package hash in the update feed.' }
+$portable = $files | Where-Object Name -like '*Portable.zip'
+$archive = [System.IO.Compression.ZipFile]::OpenRead($portable.FullName)
+try {
+    foreach ($entry in 'Selkie.exe','Update.exe','current/Selkie.App.exe','current/coreclr.dll','current/sq.version') {
+        if (!$archive.GetEntry($entry)) { throw "Missing portable file $entry" }
+    }
+} finally {
+    $archive.Dispose()
 }
 $files | Sort-Object Name | ForEach-Object {
     $digest = Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName

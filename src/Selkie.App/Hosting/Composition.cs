@@ -17,12 +17,14 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal static class Composition
 {
-    internal static ServiceProvider Build()
+    internal static ServiceProvider Build() => Build(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Selkie", "board.db"));
+
+    internal static ServiceProvider Build(string databasePath)
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddDebug());
-        services.AddOptions<StorageOptions>().Configure(o => o.FilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Selkie", "board.db"))
+        services.AddOptions<StorageOptions>().Configure(o => o.FilePath = databasePath)
             .Validate(o => Path.IsPathFullyQualified(o.FilePath)).ValidateOnStart();
         services.AddOptions<CodexOptions>().Configure(o =>
             o.Executable = Environment.GetEnvironmentVariable(CODEX_EXECUTABLE) ?? o.Executable)

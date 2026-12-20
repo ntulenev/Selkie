@@ -47,6 +47,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         _agent = agent;
         _logger = logger;
         _projects = store.Projects().ToDictionary(p => p.Id);
+        foreach (var project in _projects.Values) project.ValidateScheduling();
         _items = store.Tasks().ToDictionary(t => t.Id);
         foreach (var task in _items.Values.ToArray())
             if (task.Stage == Stage.InProgress || task.AwaitingInput)
@@ -253,6 +254,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             var item = _items[id];
+            RequireIdle(item);
             Commit(item.Accept(), "Accepted");
             Dispatch();
         }
@@ -517,6 +519,7 @@ public sealed class Board : IBoard, IAsyncDisposable
 
     private void RequireIdle(WorkItem item)
     {
+        if (_gitBusy.Contains(item.ProjectId)) throw new InvalidOperationException("Wait for Git to finish.");
         if (_active.ContainsKey(item.Id)) throw new InvalidOperationException("Stop this session first.");
     }
 

@@ -14,6 +14,7 @@ public sealed class GitWorkspace : IGitWorkspace
     public async Task<(RepositoryPath Path, string Revision)> PrepareAsync(Project project, WorkItem item,
         CancellationToken token)
     {
+        if (project.Id != item.ProjectId) throw new ArgumentException("Wrong project.");
         var root = project.Path.Value;
         var path = Location(project, item);
         if (!item.Isolated) throw new InvalidOperationException("Task is not isolated.");
@@ -65,15 +66,23 @@ public sealed class GitWorkspace : IGitWorkspace
             var branch = (await Git(path, token, "branch", "--show-current")).Trim();
             var target = (await Git(root, token, "branch", "--show-current")).Trim();
             var commit = (await Git(path, token, "rev-parse", "HEAD")).Trim();
+            var targetCommit = (await Git(root, token, "rev-parse", "HEAD")).Trim();
             var status = await Git(path, token, "status", "--short", "--untracked-files=all");
             var patch = await Git(path, token, "diff", "--no-ext-diff", "--no-textconv",
                 item.BaseRevision ?? "HEAD", "--");
             var files = await Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
             var text = new System.Text.StringBuilder(status).AppendLine().Append(patch);
-            foreach (var file in files.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            var untracked = files.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            if (untracked.Length > MAX_NEW_FILES)
+                throw new InvalidOperationException("Too many untracked files. Review them in Git first.");
+            foreach (var file in untracked)
+            {
+                if (text.Length > MAX_PATCH_SIZE) throw new InvalidDataException("Review this large diff in Git.");
                 text.Append(await Git(path, token, "diff", "--no-index", "--no-ext-diff", "--no-textconv",
                     "--", "/dev/null", file));
-            return new GitReview(path, branch, target, commit, text.ToString());
+            }
+            if (text.Length > MAX_PATCH_SIZE) throw new InvalidDataException("Review this large diff in Git.");
+            return new GitReview(path, branch, target, commit, targetCommit, text.ToString());
         }
     }
 
@@ -124,5 +133,7 @@ public sealed class GitWorkspace : IGitWorkspace
         return result;
     }
 
+    private const int MAX_NEW_FILES = 100;
+    private const int MAX_PATCH_SIZE = 2_000_000;
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(2);
 }

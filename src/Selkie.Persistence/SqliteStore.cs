@@ -126,6 +126,13 @@ public sealed class SqliteStore : IBoardStore
             }
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 5");
         }
+        if (version < MEMORY_VERSION)
+        {
+            const string columns = "SELECT name AS Value FROM pragma_table_info('WorkItem')";
+            if (!db.Database.SqlQueryRaw<string>(columns).Contains(nameof(WorkItem.SummaryOverride)))
+                db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN SummaryOverride TEXT");
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 6");
+        }
         transaction.Commit();
     }
 
@@ -252,6 +259,20 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public void SaveMemory(Project project, IReadOnlyCollection<WorkItem> tasks)
+    {
+        using var db = new BoardContext(_settings);
+        db.Entry(project).Property(p => p.Policy).IsModified = true;
+        foreach (var task in tasks)
+        {
+            if (task.ProjectId != project.Id || task.Stage != Stage.Done)
+                throw new InvalidOperationException("Only accepted tasks from this project can be annotated.");
+            db.Entry(task).Property(t => t.SummaryOverride).IsModified = true;
+        }
+        db.SaveChanges();
+    }
+
+    /// <inheritdoc/>
     public void Register(Project project, Idea? idea)
     {
         using var db = new BoardContext(_settings);
@@ -302,6 +323,7 @@ public sealed class SqliteStore : IBoardStore
     private const int POLICY_VERSION = 3;
     private const int ROADMAP_VERSION = 4;
     private const int IDEA_VERSION = 5;
-    internal const int SCHEMA_VERSION = IDEA_VERSION;
+    private const int MEMORY_VERSION = 6;
+    internal const int SCHEMA_VERSION = MEMORY_VERSION;
     private readonly DbContextOptions<BoardContext> _settings;
 }

@@ -12,6 +12,64 @@ namespace Selkie.Tests;
 public sealed class StorageTests
 {
     [Fact]
+    public void SchemaFiveUpgradeKeepsNotesAndResultsAndSavesMemoryAtomically()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "memory.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            var project = new Project("Trade", new RepositoryPath(folder.FullName))
+                { Policy = new ExecutionPolicy { Memory = "Legacy notes" } };
+            var original = new WorkItem(project.Id, "Rates").Start().Complete("Rate cache ready.").Accept();
+            var store = new SqliteStore(options);
+            store.Save(project);
+            store.Save([original]);
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "ALTER TABLE WorkItem DROP COLUMN SummaryOverride; PRAGMA user_version=5";
+                command.ExecuteNonQuery();
+            }
+            store = new SqliteStore(options);
+            Assert.Single(folder.GetFiles("*.bak"));
+            Assert.Equal("Legacy notes", Assert.Single(store.Projects()).Policy.Memory);
+            Assert.False(Assert.Single(store.Projects()).Policy.Knowledge.ShareSummaries);
+            Assert.Equal("Rate cache ready.", TaskSummary.Automatic(Assert.Single(store.Tasks())));
+            var decision = new ArchitectureDecision { Title = "UTC", Reason = "Avoid DST" };
+            var knowledge = new ProjectMemory { Architecture = "API and worker", Decisions = [decision] };
+            var revision = project with { Policy = project.Policy with { Knowledge = knowledge } };
+            var edited = original.Annotate("Cache in memory");
+            var missing = new WorkItem(project.Id, "Missing").Start().Complete("Missing").Accept().Annotate("");
+            Assert.Throws<Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException>(() =>
+                store.SaveMemory(revision, [edited, missing]));
+            Assert.Null(Assert.Single(store.Tasks()).SummaryOverride);
+            Assert.Empty(Assert.Single(store.Projects()).Policy.Knowledge.Architecture);
+            store.SaveMemory(revision, [edited]);
+            store = new SqliteStore(options);
+            Assert.Equal(decision, Assert.Single(Assert.Single(store.Projects()).Policy.Knowledge.Decisions));
+            Assert.Equal("Cache in memory", Assert.Single(store.Tasks()).SummaryOverride);
+            Assert.Equal(original.Result, Assert.Single(store.Tasks()).Result);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void SummariesExcludeFencedCodeAndRespectTaskTransitions()
+    {
+        var review = new WorkItem(ProjectId.New(), "Rates").Start()
+            .Complete("# Result\n~~~\ncode\n~~~\n- **Cached** rates\n> feedback\nTests passed");
+        Assert.Throws<InvalidOperationException>(() => review.Annotate("early"));
+        var done = review.Accept();
+        Assert.Equal("Cached rates Tests passed", TaskSummary.Automatic(done));
+        Assert.Throws<ArgumentException>(() => done.Annotate(new string('a', TaskSummary.MAX_LENGTH + 1)));
+        Assert.Throws<ArgumentException>(() => new ArchitectureDecision { Title = "Use UTC", Reason = "" }.Validate());
+        Assert.Throws<ArgumentException>(() => new ProjectMemory
+            { Architecture = new string('a', ProjectMemory.MAX_ARCHITECTURE + 1) }.Validate());
+    }
+
+    [Fact]
     public void UpgradeFromFourPreservesDraftAndRejectsDuplicateApprovalAtomically()
     {
         var folder = Directory.CreateTempSubdirectory();
@@ -93,7 +151,7 @@ public sealed class StorageTests
             db.Open();
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA user_version";
-            Assert.Equal(5L, command.ExecuteScalar());
+            Assert.Equal(6L, command.ExecuteScalar());
             command.CommandText = "DROP INDEX IX_Selkie_History; ALTER TABLE Project DROP COLUMN Policy; PRAGMA user_version = 1";
             command.ExecuteNonQuery();
             _ = new SqliteStore(options);

@@ -7,12 +7,12 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { api, rpc, read } from './selkie.mjs';
 
-test('SQLite, CLI data, MCP and REST obey project sharing', async t => {
+for (const version of [4, 5, 6]) test('SQLite, CLI data, MCP and REST obey project sharing on schema ' + version, async t => {
   const temp = mkdtempSync(join(tmpdir(), 'selkie-local-'));
   const file = join(temp,'sample.db');
   t.after(() => rmSync(temp, {recursive:true, force:true}));
   const db = new DatabaseSync(file);
-  db.exec("PRAGMA user_version=5; CREATE TABLE Project(Id,Name,Policy); " +
+  db.exec("PRAGMA user_version=" + version + "; CREATE TABLE Project(Id,Name,Policy); " +
     "CREATE TABLE WorkItem(Id,ProjectId,Title,Stage,Priority,Position); " +
     "INSERT INTO Project VALUES(1,'visible','{\"ExposeBoard\":true}'),(2,'private','{}'); " +
     "INSERT INTO WorkItem VALUES(1,1,'ship',4,1,1),(2,2,'hidden',1,1,2);");

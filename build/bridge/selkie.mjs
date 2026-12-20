@@ -26,7 +26,7 @@ export function read(file, name, offset = 0) {
   const db = new DatabaseSync(file, {readOnly: true, allowExtension: false});
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; PRAGMA busy_timeout=1000');
-    if (![4, 5].includes(db.prepare('PRAGMA user_version').get().user_version)) throw Error('Requires schema 4 or 5');
+    if (![4, 5, 6].includes(db.prepare('PRAGMA user_version').get().user_version)) throw Error('Requires schema 4, 5 or 6');
     const rows = db.prepare(adapters[name].sql + ' LIMIT ? OFFSET ?').all(pageSize + 1, offset);
     for (const row of rows) if ('stage' in row) row.stage = stages[row.stage] ?? 'Unknown';
     return {items: rows.slice(0, pageSize), next: rows.length > pageSize ? offset + pageSize : null};

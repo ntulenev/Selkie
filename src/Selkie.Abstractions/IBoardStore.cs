@@ -10,6 +10,17 @@ namespace Selkie.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Commits a project memory revision and its edited task summaries together.
+    /// </summary>
+    /// <param name="project">
+    /// Project with updated guidance.
+    /// </param>
+    /// <param name="tasks">
+    /// Accepted tasks with revised summary overrides.
+    /// </param>
+    void SaveMemory(Project project, IReadOnlyCollection<WorkItem> tasks);
+
+    /// <summary>
     /// Registers a new checkout and its optional first discussion in one transaction.
     /// </summary>
     /// <param name="project">

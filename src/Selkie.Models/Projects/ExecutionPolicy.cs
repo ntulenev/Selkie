@@ -13,6 +13,8 @@ public sealed record ExecutionPolicy
     public void Validate()
     {
         ArgumentNullException.ThrowIfNull(Standards);
+        ArgumentNullException.ThrowIfNull(Knowledge);
+        Knowledge.Validate();
         Standards.Validate();
         DefaultWorkflow?.Validate();
         if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
@@ -28,6 +30,7 @@ public sealed record ExecutionPolicy
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
+    public ProjectMemory Knowledge { get; init; } = new();
     public DevelopmentStandards Standards { get; init; } = new();
     public Workflow? DefaultWorkflow { get; init; }
     public ProfileAccess Access { get; init; } = ProfileAccess.Task;

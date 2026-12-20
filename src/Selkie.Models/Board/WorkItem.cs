@@ -136,6 +136,7 @@ public sealed record WorkItem
             BranchName = Attempt == 0 && isolated ? BranchTemplate.Expand(pattern, Id.Value, Title) : BranchName,
             Isolated = Attempt == 0 ? isolated : Isolated,
             Stage = Stage.InProgress, Attempt = checked(Attempt + 1), StartedAt = DateTime.UtcNow,
+            SummaryOverride = SummaryOverride == "" ? "" : null,
             CompletedAt = null, Result = null, Reason = null, Block = Block.None, ThreadId = fresh ? null : ThreadId
         };
     }
@@ -311,6 +312,20 @@ public sealed record WorkItem
         if (!CanRun) throw new InvalidOperationException("Only queued or stopped tasks can be edited or started.");
     }
 
+    /// <summary>
+    /// Overrides the local summary of an accepted result without changing the execution record.
+    /// </summary>
+    /// <param name="summary">
+    /// Edited summary, empty to exclude this task or null for automatic extraction.
+    /// </param>
+    public WorkItem Annotate(string? summary)
+    {
+        Require(Stage.Done);
+        if (summary?.Length > TaskSummary.MAX_LENGTH)
+            throw new ArgumentException($"Limit task summaries to {TaskSummary.MAX_LENGTH} characters.");
+        return this with { SummaryOverride = summary?.Trim() };
+    }
+
     private void Require(Stage expected)
     {
         if (Stage != expected) throw new InvalidOperationException($"Expected {expected}, found {Stage}.");
@@ -343,6 +358,7 @@ public sealed record WorkItem
     public DateTime? CompletedAt { get; private init; }
     public string? FollowUp { get; private init; }
     public string? ThreadId { get; private init; }
+    public string? SummaryOverride { get; private init; }
     public string? Result { get; private init; }
     public Block Block { get; private init; }
     public string? Reason { get; private init; }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/ntulenev/Selkie/tree/v1.0.0)
+
+- First stable Windows x64 release. Build a self-contained installer, portable ZIP, checksums and update feed with the pinned Velopack tool.
+- Check for stable updates from the tray, or opt into background downloads for the next launch.
+- Validate the packaged composition root with an isolated database. Reject stale target revisions and bound large Git previews.
+- Includes the task editor, persistent conversations, project queues, tray alerts, attachments, worktree isolation, dependency planning and optional repository verification.
+
 ## [0.9.0](https://github.com/ntulenev/Selkie/tree/v0.9.0)
 
 - Run optional dotnet build, dotnet test and independent read-only Codex reviews before human acceptance.

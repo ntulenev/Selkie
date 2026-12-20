@@ -8,9 +8,9 @@ The desktop composes a single board per application instance. All views share th
 | --- | --- | --- |
 | Models | Task transitions, identities, paths and human decisions | None |
 | Abstractions | Board, repository, storage and coding agent interfaces | Models |
-| Core | Dispatch, exclusive project slots, cancellation and recovery | Abstractions |
+| Core | Dispatch, checkout isolation and project limits, cancellation and recovery | Abstractions |
 | Codex | Process lifetime and JSON-RPC requests, notifications and responses | Abstractions |
-| Persistence | Checkout availability and SQLite transactions | Abstractions |
+| Persistence | Git workspaces, .NET verification and SQLite transactions | Abstractions |
 | Presentation | Editor drafts, commands, selection and log display | Abstractions |
 | App | WPF views, dialogs, dispatcher, configuration and composition | Presentation, Core, Persistence, Codex |
 
@@ -19,10 +19,10 @@ The desktop composes a single board per application instance. All views share th
 ## Validation and state changes
 
 1. [BoardEditor](../src/Selkie.Presentation/ViewModels/BoardEditor.cs) keeps unsaved changes separate from the current task. It parses the numeric concurrency limit and constructs a normalized repository path. The model picker reads the local App Server catalogue and shows effort choices for the effective model. Values saved under an earlier provider remain available even when the catalogue cannot be loaded.
-2. [Project](../src/Selkie.Models/Projects/Project.cs) requires a name and a concurrency limit of one. The board rejects duplicate paths and prevents moving existing tasks to a different checkout. The repository probe checks for Git metadata when registering the project and again at execution time.
+2. [Project](../src/Selkie.Models/Projects/Project.cs) requires a name and limits shared checkouts to one task. Isolated projects can use up to eight slots. The board rejects duplicate paths and prevents moving existing tasks to a different checkout. The repository probe checks for Git metadata when registering the project and again at execution time.
 3. [WorkItem](../src/Selkie.Models/Board/WorkItem.cs) returns a new snapshot for each permitted operation. Only TODO and stopped tasks can start. Starting increments the attempt number. Retrying preserves the saved thread unless the operator chooses a new thread.
-4. [Board](../src/Selkie.Core/Board.cs) claims one execution slot per project. It serializes state changes and saves the task and associated history event before publishing a new snapshot. Agent work runs outside the lock. A late callback must still belong to the active session.
-5. Review feedback requires the displayed snapshot and a saved thread. A follow-up opens a new attempt on that thread and persists the message with the transition. A failed retry keeps that goal. Reopening accepted work only returns it to Review. Manual starts bypass queue pauses and review holds but always respect the exclusive project slot.
+4. [Board](../src/Selkie.Core/Board.cs) claims a slot per attempt and keeps shared checkouts exclusive. It serializes state changes and saves the task and associated history event before publishing a new snapshot. Agent work runs outside the lock. A late callback must still belong to the active session.
+5. Review feedback requires the displayed snapshot and a saved thread. A follow-up opens a new attempt on that thread and persists the message with the transition. A failed retry keeps that goal. Reopening accepted work only returns it to Review. Manual starts bypass queue pauses and review holds but always respect dependencies, project limits and checkout isolation.
 6. An outstanding question or approval keeps its project slot. A reply must match the displayed snapshot and request kind. Typing “Approve” in a text box cannot grant access. [ServerRequests](../src/Selkie.Codex/ServerRequests.cs) translates explicit decisions into protocol responses. Unknown requests and secret questions fail closed. An explicit Full access grant requests the Codex danger-full-access sandbox and never approval policy for the selected task. Returning to defaults clears the old thread reference.
 7. A successful turn or a reopened task can enter Review, and only a reviewed task can enter Done. A failure, cancellation or interrupted request ends the attempt in Blocked. Restarting the application never treats abandoned work as successful.
 
@@ -31,6 +31,12 @@ The desktop composes a single board per application instance. All views share th
 The public C# contracts changed in 0.2.0. Project and task keys now use separate value types, task state changes go through domain methods, and the screen consumes the board interface. EF converters keep the 0.1.0 GUID and path representation. Version 0.3.0 adds one SQLite column for task-level Full access. The startup upgrade checks the existing columns in a transaction and initializes every old task with the override disabled. [LegacyDatabaseTests](../tests/Selkie.Tests/LegacyDatabaseTests.cs) exercise a pre-existing SQLite fixture and update its history.
 
 Version 0.5 adds the nullable FollowUp field and the QueuePaused and WaitForReview project flags. The default for both flags is false.
+
+Later schema upgrades add file references, prerequisite IDs, isolation and base revision metadata, plus verification settings. The startup path creates a SQLite backup before applying missing columns in one transaction. Drafts, templates, archives and desktop preferences use a separate local JSON file.
+
+Plans run in a separate read-only thread. Accepting a proposal validates the entire graph and inserts the tasks together. Both manual and automatic starts require accepted prerequisites. The original workspace decision survives retries. Isolated work uses a linked checkout whose top level, branch and common Git directory must match. Review writes recheck the selected snapshot, source commit, destination revision and displayed diff.
+
+Verification runs inside the active slot. Fixed .NET commands run under the host account with a timeout. Optional reviewer turns request read-only access and do not inherit task-level Full access. Reviewer findings go into the transcript. Only a human accepts a task.
 
 The selected transcript uses the last event ID as an exclusive cursor. Switching tasks resets the cursor. Long histories still consume memory while displayed. The desktop reads local storage synchronously and the scheduler shares a lock for writes, so slow storage can delay UI refreshes.
 

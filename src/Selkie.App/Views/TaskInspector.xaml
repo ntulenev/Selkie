@@ -1,6 +1,17 @@
 <UserControl x:Class="Selkie.App.Views.TaskInspector"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
+    <UserControl.Resources>
+        <Style x:Key="Expand" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Content" Value="&#xE740;"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+    </UserControl.Resources>
     <Grid Margin="6,18,6,18" Visibility="{Binding HasTask, Converter={StaticResource Visible}}" Height="306">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="11*"/>
@@ -10,6 +21,8 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
                 <Button DockPanel.Dock="Right" Command="{Binding SelectCommand}" Content="✕" Padding="8,3"
                         ToolTip="Close details"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Expand}" Margin="0,0,6,0"
+                        ToolTip="Open task details fullscreen" Click="ExpandDetails"/>
                 <TextBlock Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                            FontSize="18" ToolTip="{Binding Selected.Title}"/>
             </DockPanel>
@@ -59,7 +72,11 @@
             </ScrollViewer>
         </DockPanel>
         <DockPanel Grid.Column="1">
-            <TextBlock Text="EXECUTION LOG   /   UTC" DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,4,0,10"/>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Expand}"
+                        ToolTip="Open execution log fullscreen" Click="ExpandLog"/>
+                <TextBlock Text="EXECUTION LOG   /   UTC" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+            </DockPanel>
             <TextBox Text="{Binding History, Mode=OneWay}" FontFamily="Consolas" FontSize="13"
                      IsReadOnly="True" TextChanged="FollowLog" Foreground="{DynamicResource ConsoleText}" Background="{DynamicResource ConsoleSurface}"/>
         </DockPanel>

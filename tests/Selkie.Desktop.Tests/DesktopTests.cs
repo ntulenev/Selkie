@@ -23,6 +23,28 @@ namespace Selkie.Desktop.Tests;
 public sealed class DesktopTests
 {
     [Fact]
+    public void DiagnosticExportOmitsExceptionMessagesAndLogArguments()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var journal = new DiagnosticJournal(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "test.db") }));
+            var logger = journal.CreateLogger("Board");
+            logger.LogWarning(new IOException("sensitive path"), "User typed {Text}", "secret");
+            var archive = Path.Combine(folder.FullName, "logs.zip");
+            journal.Export(archive);
+            using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+            using var reader = new StreamReader(Assert.Single(zip.Entries).Open());
+            var report = reader.ReadToEnd();
+            Assert.Contains("IOException", report);
+            Assert.DoesNotContain("sensitive", report);
+            Assert.DoesNotContain("secret", report);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task BoardWorkerRunsBlockingCallsOffTheCallingThread()
     {
         var worker = new BoardWorker();

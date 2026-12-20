@@ -24,6 +24,8 @@ internal static class Composition
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddDebug());
+        services.AddSingleton<DiagnosticJournal>();
+        services.AddSingleton<ILoggerProvider>(p => p.GetRequiredService<DiagnosticJournal>());
         services.AddOptions<StorageOptions>().Configure(o => o.FilePath = databasePath)
             .Validate(o => Path.IsPathFullyQualified(o.FilePath)).ValidateOnStart();
         services.AddOptions<CodexOptions>().Configure(o =>

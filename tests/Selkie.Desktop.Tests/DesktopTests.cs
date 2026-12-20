@@ -311,9 +311,9 @@ public sealed class DesktopTests
             screen.Editor.Stack = ".NET 10, ASP.NET Core, SQLite, xUnit";
             Assert.True(screen.Editor.FromIdea);
             Assert.Equal(@"C:\work\Northwind", screen.Editor.Destination);
-            var access = Assert.Single(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
+            var projectAccess = Assert.Single(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
                 "Maximum Codex access");
-            Assert.Equal("Use task settings", Assert.IsType<Choice>(access.SelectedItem).Label);
+            Assert.Equal("Use task settings", Assert.IsType<Choice>(projectAccess.SelectedItem).Label);
             Render(window, "new-project");
             source.SelectedIndex = 0;
             screen.Editor.Path = checkout;

@@ -1,5 +1,7 @@
 # Build an ASP.NET Core currency tool with Selkie
 
+In 3.2 you can also [start a project from an idea](../README.md#start-a-project). For the currency example, use **Ctrl+Shift+N → From idea**, select a parent folder and enter `CurrencyRatesMcp` as the project name. Use `.NET 10, ASP.NET Core, xUnit` for the stack. Ask for a solution with a web host and a test project followed by the four features below. Choose **Create and discuss** to review your draft. This is an alternative exercise. The recorded walkthrough below uses a script that includes scaffolding and build analyzers. Follow it in a separate, fresh folder to reproduce the original run.
+
 Try [New idea in 3.1](#9-plan-a-prototype-with-new-idea-in-31) to turn a conversation into the next batch of tasks.
 
 The original four-card run and its screenshots use Selkie 1.5.0. The [3.0 automation exercise](#8-run-a-supervised-release-in-30) extends the example. The [2.0 follow-up](#7-use-the-local-delivery-controls-in-20) covers project tools and local delivery. The tutorial does not require an external issue tracker or CI service.
@@ -17,7 +19,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v3.1.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v3.2.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -40,10 +42,10 @@ git status -sb
 
 ## 2. Configure Selkie
 
-1. Confirm the version under the Selkie logo. Leave the scheduler paused. Choose **Add project** or **+** beside Projects. Browse to the folder containing `CurrencyRatesMcp.slnx`.
+1. Confirm the version under the Selkie logo. Leave the scheduler paused. Choose **New project → Open existing** or **+** beside Projects. Browse to the folder containing `CurrencyRatesMcp.slnx`.
 2. Name it **CurrencyRatesMcp**. Choose one concurrent task, leave worktrees off and use **Codex default** for model and effort. The lab uses one shared checkout, so you control the active branch.
 3. Enable **Wait for review before the next task**, **dotnet build** and **dotnet test**. Leave independent review off for this run. These checks execute repository code under your Windows account outside the Codex sandbox. Enable them only in a checkout you trust.
-4. Paste the following into **Agent instructions** and save. These rules apply to all four cards.
+4. Paste the following into **Project instructions** and save. These rules apply to all four cards.
 
 ```text
 Work only in this checkout, on the current branch. No Git writes or external services.

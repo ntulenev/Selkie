@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.2.0](https://github.com/ntulenev/Selkie/tree/v3.2.0)
+
+- Create a local repository on main, open an existing checkout or start from an unsent idea.
+- Reuse technology stacks, coding standards and Codex skills across projects. Set a default workflow for new tasks.
+
 ## [3.1.0](https://github.com/ntulenev/Selkie/tree/v3.1.0)
 
 - Discuss ideas with a read-only architect and turn approved plans into linked tasks.

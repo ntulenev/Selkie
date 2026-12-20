@@ -403,8 +403,11 @@ public sealed class Board : IBoard, IAsyncDisposable
         }
     }
 
-    private void Launch(WorkItem item, bool fresh = false) =>
-        BeginAttempt(item.Start(fresh, _projects[item.ProjectId].UseWorktrees), "Started", "Board");
+    private void Launch(WorkItem item, bool fresh = false)
+    {
+        var project = _projects[item.ProjectId];
+        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board");
+    }
 
     private void BeginAttempt(WorkItem started, string message, string source)
     {

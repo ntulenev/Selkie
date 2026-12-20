@@ -35,6 +35,13 @@ public sealed class SqliteStore : IBoardStore
         var project = db.Database.SqlQueryRaw<string>(projects).ToHashSet();
         var workitem = db.Database.SqlQueryRaw<string>(tasks).ToHashSet();
         var updates = new List<string>();
+        if (!project.Contains(nameof(Project.BranchPattern)))
+        {
+            var pattern = BranchTemplate.Default.Replace("{", "{{").Replace("}", "}}");
+            updates.Add($"ALTER TABLE Project ADD COLUMN BranchPattern TEXT NOT NULL DEFAULT '{pattern}'");
+        }
+        if (!workitem.Contains(nameof(WorkItem.BranchName)))
+            updates.Add("ALTER TABLE WorkItem ADD COLUMN BranchName TEXT");
         if (!project.Contains(nameof(Project.QueuePaused)))
             updates.Add("ALTER TABLE Project ADD COLUMN QueuePaused INTEGER NOT NULL DEFAULT 0");
         if (!project.Contains(nameof(Project.WaitForReview)))

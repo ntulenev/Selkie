@@ -41,6 +41,7 @@ public sealed partial class BoardEditor : ObservableObject
         VerifyBuild = _draftProject?.VerifyBuild ?? false;
         VerifyTests = _draftProject?.VerifyTests ?? false;
         ReviewWithCodex = _draftProject?.ReviewWithCodex ?? false;
+        BranchPattern = _draftProject?.BranchPattern ?? BranchTemplate.Default;
         UseWorktrees = _draftProject?.UseWorktrees ?? false;
         WaitForReview = _draftProject?.WaitForReview ?? false;
         if (mode == "Add" || IsDefaults) Picker = new ModelPicker(null, data.DefaultModel, data.DefaultEffort);
@@ -60,6 +61,7 @@ public sealed partial class BoardEditor : ObservableObject
         var root = new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {
+            BranchPattern = BranchPattern.Trim(),
             Name = Title, Path = root, MaxConcurrency = max, UseWorktrees = UseWorktrees, Model = Picker.Model.Value,
             VerifyBuild = VerifyBuild, VerifyTests = VerifyTests, ReviewWithCodex = ReviewWithCodex,
             Effort = Picker.Effort.Value, Instructions = Instructions, WaitForReview = WaitForReview
@@ -108,6 +110,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial bool VerifyBuild { get; set; }
     [ObservableProperty] public partial bool VerifyTests { get; set; }
     [ObservableProperty] public partial bool ReviewWithCodex { get; set; }
+    [ObservableProperty] public partial string BranchPattern { get; set; }
     [ObservableProperty] public partial bool UseWorktrees { get; set; }
     [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };

@@ -7,6 +7,16 @@ namespace Selkie.Tests;
 public sealed class TaskInvariantTests
 {
     [Fact]
+    public void BranchNamesAreSafeAndPinnedAcrossRetries()
+    {
+        var task = new WorkItem(ProjectId.New(), "Fix café / Тест !").Start(false, true, "feature/{task-id}-{title}");
+        Assert.Equal($"feature/{task.Id.Value:N}-fix-café-тест", task.Branch);
+        Assert.Equal(task.Branch, task.Fail(Block.Failure, "stop").Edit("changed", "", Priority.Low).Start().Branch);
+        foreach (var invalid in new[] { "main", "-{task-id}", "../{task-id}", "ok/{task-id}.lock", "{task-id}/{bad}" })
+            Assert.Throws<ArgumentException>(() => BranchTemplate.Expand(invalid, Guid.NewGuid(), "A"));
+    }
+
+    [Fact]
     public void IdentityAndQueueRulesRejectInvalidInput()
     {
         Assert.Throws<ArgumentException>(() => new ProjectId(Guid.Empty));

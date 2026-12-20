@@ -30,8 +30,10 @@ public partial class App : Application
             _provider.GetRequiredService<IStartupValidator>().Validate();
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
-            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(),
-                _provider.GetRequiredService<IWorkspaceLibrary>());
+            var library = _provider.GetRequiredService<IWorkspaceLibrary>();
+            var updates = _provider.GetRequiredService<DesktopUpdates>();
+            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(), library, updates);
+            if (library.Data.AutomaticUpdates) _ = updates.CheckAsync(interactive: false);
         }
         catch (Exception error)
         {

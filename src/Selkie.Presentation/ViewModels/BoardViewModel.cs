@@ -533,6 +533,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                 data.Notifications = Editor.Notifications;
                 data.MinimizeToTray = Editor.MinimizeToTray;
                 data.Chime = Editor.Chime;
+                data.AutomaticUpdates = Editor.AutomaticUpdates;
                 _library.Save();
                 OnPropertyChanged(nameof(ReaderFontSize));
                 Editing = false;

@@ -3,6 +3,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <OutputType>WinExe</OutputType>
+    <StartupObject>Selkie.App.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
@@ -11,6 +12,7 @@
     <ProjectReference Include="../Selkie.Persistence/Selkie.Persistence.csproj" />
     <ProjectReference Include="../Selkie.Codex/Selkie.Codex.csproj" />
     <ProjectReference Include="../Selkie.Presentation/Selkie.Presentation.csproj" />
+    <PackageReference Include="Velopack" />
     <PackageReference Include="Markdig" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

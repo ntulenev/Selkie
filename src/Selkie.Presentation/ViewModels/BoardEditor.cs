@@ -18,6 +18,7 @@ public sealed partial class BoardEditor : ObservableObject
         Notifications = data.Notifications;
         MinimizeToTray = data.MinimizeToTray;
         Chime = data.Chime;
+        AutomaticUpdates = data.AutomaticUpdates;
         _draftProject = mode == "Settings" ? project : null;
         _draftTask = mode == "Edit" ? selected : null;
         Heading = mode switch
@@ -97,6 +98,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string[] Templates { get; set; } = [];
     [ObservableProperty] public partial bool LargeText { get; set; }
     [ObservableProperty] public partial bool Notifications { get; set; }
+    [ObservableProperty] public partial bool AutomaticUpdates { get; set; }
     [ObservableProperty] public partial bool Chime { get; set; }
     [ObservableProperty] public partial bool MinimizeToTray { get; set; }
     public bool IsDefaults { get; }

@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Queue work in a Git repository, let your signed-in Codex CLI execute it, answer requests as they arrive, and review the result before marking it done.
 
-**Experimental MVP · v0.3.0** · [MIT license](LICENSE)
+**Experimental MVP · v0.4.0** · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -21,6 +21,12 @@ The screenshots follow one sample task through the WPF app. A scripted agent sup
 | Inspect an approval request | Review the result |
 | --- | --- |
 | [![Approve or decline a database update](assets/approval.png)](assets/approval.png) | [![Completed task with its execution log](assets/review.png)](assets/review.png) |
+
+Select a task and click the diagonal arrows beside its title or above the execution log. Switch tabs to compare the instructions, result and live output. Press **Esc** or choose **Exit fullscreen** to return to the same card.
+
+| Read task details fullscreen | Follow the live execution log |
+| --- | --- |
+| [![Task description, agent instructions and result](assets/details.png)](assets/details.png) | [![Full execution log with commands and responses](assets/log.png)](assets/log.png) |
 
 ## Run on Windows
 
@@ -38,7 +44,7 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 ## First board
 
 1. Choose **Add project** and browse to the root of a local Git checkout. Pick the default model and reasoning effort, or leave **Codex default** selected. Selkie reads the choices from your local Codex login. Use **Refresh models** after switching accounts or providers.
-2. Choose **New task**. Enter the goal and acceptance criteria, then set the priority. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
+2. Choose **New task** in the title bar. Write the goal and acceptance criteria in **Description** and working rules in **Agent instructions**. Both fields scroll independently. Set the priority on the right. The model and reasoning menus show inherited values. Changing the model updates the effort choices. Both sets of agent instructions are included.
 3. Select a TODO card and use **↑** or **↓** to change its position within its priority. Urgent work runs first.
 4. Choose **Start scheduler** to dispatch work across all projects. One task runs at a time in each project. **Pause scheduler** stops new dispatches and leaves existing sessions running. **Start** runs one selected task even while paused.
 5. Select a card for its transcript. **Blocked** can mean a question, approval, failed turn, technical problem or interruption. Answer or explicitly approve or decline live requests. A waiting task holds the project slot.
@@ -89,7 +95,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the six sample PNG files in the chosen directory.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. This replaces the eight sample PNG files in the chosen directory.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (Resolve-Path assets).Path
@@ -115,5 +121,5 @@ try {
 
 - Windows desktop, one local user and one active task per project. Projects can run concurrently. No worktree isolation, dependency graph or hosted scheduler.
 - Human interaction uses structured App Server requests. Plain text questions in a completed message appear in Review. Only command, file-change and permission approvals plus non-secret tool questions are handled.
-- The first launch of 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
+- Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading. No log pruning yet.
 - Review uses the transcript and your local Git tools. There is no built-in diff editor, automatic release or source-control integration.

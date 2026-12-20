@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ntulenev/Selkie/tree/v0.4.0)
+
+- Write longer descriptions and instructions in a two-column editor with independently scrolling fields.
+- Use the dark title bar to toggle the project sidebar, control the scheduler and create tasks.
+- Open task details or the execution log fullscreen, switch tabs and return with Escape. The live log keeps your reading position when you scroll up.
+- Refresh the README walkthrough with eight screenshots, including both fullscreen tabs.
+
 ## [0.3.0](https://github.com/ntulenev/Selkie/tree/v0.3.0)
 
 - Choose a model and a compatible reasoning effort in project settings and task editors. Refresh choices from the local Codex login.

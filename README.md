@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review changes and browse the project’s Git history from the same board.
 
-**Stable · v3.3.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v3.4.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,9 +14,9 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.3.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/3.4.0`.
 
-Before opening a workspace in 3.1, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 5 on first use.
+Before opening a workspace in 3.4, [back up your data](docs/release.md#before-upgrading). Selkie upgrades the board to SQLite schema 6 on first use.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -136,6 +136,7 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | --- | --- |
 | Ctrl+1 | Open Overview |
 | Ctrl+K | Focus search across projects |
+| Ctrl+Shift+M | Edit and preview project memory |
 | Ctrl+Shift+G | Browse Git history for this project |
 | Ctrl+Shift+N | Open the project creator |
 | Ctrl+I | Start an idea or reopen a saved discussion |
@@ -280,9 +281,27 @@ Enable **Choose model and effort** to use an available mini model and low effort
 
 ### Project memory and context
 
-Save durable architecture notes and working conventions in **Project settings → Project memory**. Keep secrets out of the 4,000-character notes. **Include relevant tracked paths** adds an on-demand index of up to 48 matching source and solution paths. This optional index uses Git names only, excludes hidden directories and limits the path list to about 3,800 characters. No source contents are copied by the indexer.
+Choose **Project memory** in the sidebar or press **Ctrl+Shift+M**. Describe the architecture, stack, coding conventions and working notes. The stack, conventions and notes are the same fields used in Project settings. Architecture and notes each allow 4,000 characters. Use **Save memory** or **Ctrl+S** to apply the draft to future agent turns.
 
-Choose a card and open **Project tools → Project context preview** to see the saved notes and ranked paths. Planning uses the project root and execution uses the actual task checkout. Notes and names are sent to Codex when enabled. The preview does not require a model turn.
+![Architecture, stack and working conventions for Northwind](assets/memory.png)
+
+In **Decisions**, record a choice and the reason behind it. When a design changes, retire the old decision and add its replacement. Retired entries remain visible with dates. Restore one to use it again, or remove it to delete it on save.
+
+![An active architecture decision and its retired predecessor](assets/memory-decisions.png)
+
+**Completed work** lists Done tasks, including earlier work. Selkie extracts up to three lines of the final result locally, skips fenced code and limits each summary to 480 characters. This uses no additional Codex turns. Search the list, compare a summary with the original answer and edit it, exclude it or restore automatic text. Saving an exclusion clears any custom summary and keeps the original task intact.
+
+![A task summary and its original result](assets/memory-outcomes.png)
+
+**Share accepted task summaries** is off by default. When enabled, Selkie can include task titles and summaries from this project in future prompts. Reopened and deleted tasks are excluded. The other project guidance is shared independently. Review sensitive information before saving. Changing memory cannot remove information already shared in a Codex thread.
+
+**Context preview** uses the current draft. Enter a goal and click **Refresh preview** to see how Selkie selects up to six active decisions and five shared outcomes. Matching words rank first, with more recent work breaking ties. Preview is local. Saving applies the same selection to New idea, Plan with Codex, task execution and reviews. The model also receives the current request and any role-specific instructions.
+
+![Project context preview for a new order feature](assets/memory-preview.png)
+
+In **Project settings**, **Include relevant tracked paths** adds an on-demand index of up to 48 matching source and solution paths. This optional index uses Git names only, excludes hidden directories and limits the path list to about 3,800 characters. No source contents are copied by the indexer.
+
+Choose a card and open **Project tools → Project context preview** to see the saved notes and ranked paths. Planning uses the project root and execution uses the actual task checkout. Saved guidance and enabled context go to Codex. The preview does not require a model turn.
 
 **Include ranked C# symbols** runs Roslyn syntax analysis on up to 400 tracked C# files up to 192 KiB each. Preview names, methods, constructor parameter types and namespace conventions. This is a ranked impact estimate. It does not resolve references across compiled assemblies. Save long-lived architectural decisions in **Project memory**.
 
@@ -369,7 +388,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-five sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Review the twenty-nine sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_SCREENSHOTS = (New-Item -ItemType Directory -Path "artifacts/gallery-$([guid]::NewGuid())").FullName
@@ -397,7 +416,7 @@ In **Project settings**, choose an extra verification preset for trusted reposit
 
 **Log configured MCP server and tool names** requests the first page of the [Codex App Server tool inventory](https://learn.chatgpt.com/docs/app-server) before a turn. Server configuration stays with Codex. Turn this off if the installed CLI lacks inventory support.
 
-The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and supports schemas 4 and 5. Enable **Share card titles and status** for each project you want to expose. This filter is intended for the bridge. Any program with access to the database can still read it directly.
+The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and supports schemas 4, 5 and 6. Enable **Share card titles and status** for each project you want to expose. This filter is intended for the bridge. Any program with access to the database can still read it directly.
 
 - From the checkout, run `node build/bridge/selkie.mjs projects` or `node build/bridge/selkie.mjs tasks 0`. Use the next offset for later pages.
 - For an [MCP stdio client](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports), launch `node` with the absolute script path and `mcp` as arguments. The [tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) are `projects` and `tasks`.

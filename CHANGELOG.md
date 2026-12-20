@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0](https://github.com/ntulenev/Selkie/tree/v3.4.0)
+
+- Edit shared project architecture, stack, conventions and notes in Project memory (Ctrl+Shift+M).
+- Record dated architectural decisions and retire outdated ones without losing their rationale.
+- Extract short summaries from accepted task results locally. Edit, exclude or reset summaries and opt into sharing them with future agents.
+- Preview a draft against a task or idea before saving it. SQLite schema 6 stores summary overrides separately from the original answers.
+
 ## [3.3.0](https://github.com/ntulenev/Selkie/tree/v3.3.0)
 
 - Browse project history across local and remote-tracking branches with a commit graph, tags and merges.

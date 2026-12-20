@@ -19,7 +19,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v3.3.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v3.4.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -278,3 +278,14 @@ Select **Generate implementation plan**. Look for a testable cache change follow
 Choose **Create tasks** for a manual first run. Verify the cards in **Linked tasks**, open the first one and review its instructions. Start it manually and run the checks from section 5 before accepting the changes. Reopen the idea to follow progress and plan another iteration. When you want automatic starts, **Create tasks and start** enables scheduling for all eligible projects.
 
 The image above illustrates the same controls with the scripted Northwind sample. Your Codex session will generate its own proposal.
+
+## 10. Carry design decisions into the next task
+
+Open the currency project and press **Ctrl+Shift+M**. In **Overview**, describe the flow from the ECB feed through the background service and immutable cache to the MCP tool. Keep the stack and coding conventions consistent with the checkout.
+
+1. In **Decisions**, add *Keep the last successful snapshot*. Explain that a failed refresh must preserve the previous rates and timestamp so clients can keep working offline.
+2. In **Completed work**, find the background service card. Check its summary against the final answer. Remove local paths or anything private. Leave summary sharing off until you have checked what will be sent.
+3. In **Context preview**, enter *Report when a cached rate is stale*. Choose **Refresh preview**. Verify that the decision appears. Enable sharing only if desired and compare the preview again.
+4. Save the draft, open **New idea** and discuss adding freshness information. When you change a design, retire the old decision before recording its replacement.
+
+See the [project memory screenshots](../README.md#project-memory-and-context). These images use the Northwind sample.

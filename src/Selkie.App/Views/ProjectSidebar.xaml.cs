@@ -12,26 +12,29 @@ public partial class ProjectSidebar : UserControl
     /// </summary>
     public ProjectSidebar() => InitializeComponent();
 
+    private void Workspace(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.Workspace(sender, e);
+
     private void Memory(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenMemory();
 
     private void History(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenHistory();
 
-    private void OpenTools(object sender, System.Windows.RoutedEventArgs e)
+    internal void OpenTools(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is Presentation.ViewModels.BoardViewModel { Project: not null } board &&
             System.Windows.Window.GetWindow(this) is MainWindow { Probe: { } probe } owner)
             new ProjectTools(owner, board, probe).ShowDialog();
     }
 
-    private void OpenAgents(object sender, System.Windows.RoutedEventArgs e)
+    internal void OpenAgents(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is Presentation.ViewModels.BoardViewModel board)
             new AgentsWindow(System.Windows.Window.GetWindow(this), board.EditAgents()).ShowDialog();
     }
 
-    private void OpenDesigner(object sender, System.Windows.RoutedEventArgs e)
+    internal void OpenDesigner(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is Presentation.ViewModels.BoardViewModel board)
             new DesignerWindow(System.Windows.Window.GetWindow(this), board).ShowDialog();

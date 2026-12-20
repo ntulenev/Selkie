@@ -290,8 +290,12 @@ public sealed class DesktopTests
             handle.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(40, 0, false)
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
             Assert.Equal(width + 40, new WorkspaceLibrary(settings).Data.SidebarWidth);
-            Descendants(window).OfType<Button>().Single(b => Equals(b.Content, "Reset layout"))
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var settingsMenu = side.Settings.ContextMenu!;
+            settingsMenu.PlacementTarget = side.Settings;
+            settingsMenu.IsOpen = true;
+            var reset = Assert.Single(settingsMenu.Items.OfType<MenuItem>(), b => Equals(b.Header, "Reset layout"));
+            reset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            settingsMenu.IsOpen = false;
             Assert.Equal(width, side.Width);
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
@@ -456,6 +460,17 @@ public sealed class DesktopTests
             Click(window, "Approve");
             WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
+            window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            var palette = window.Palette;
+            Assert.True(palette.IsVisible);
+            Assert.Contains(palette.Results.Items.OfType<PaletteEntry>(), row => row.Label == "New idea");
+            palette.Query.Text = screen.Selected!.Title;
+            Assert.Contains(palette.Results.Items.OfType<PaletteEntry>(), row => row.Label == screen.Selected.Title);
+            palette.Query.Clear();
+            Render(window, "search");
+            Click(window, "Esc");
+            Assert.False(palette.IsVisible);
             Render(window, "review");
             var workspace = new DeveloperWindow(window, screen)
             {
@@ -721,14 +736,19 @@ public sealed class DesktopTests
             window.UpdateLayout();
             var header = ((MainWindow)window).TitleBar;
             var buttons = Descendants(header).OfType<Button>().Where(b => b.IsVisible).ToArray();
-            var create = Assert.Single(buttons, b => Equals(b.CommandParameter, "New"));
-            var run = ((MainWindow)window).StudioButton;
-            var stop = Assert.Single(buttons, b => Equals(b.ToolTip, "Stop running services"));
-            var top = create.TranslatePoint(new Point(), header).Y;
-            var left = run.TranslatePoint(new Point(), header).X;
+            var main = (MainWindow)window;
+            var create = Assert.Single(Descendants(main.ProjectBar).OfType<Button>(),
+                b => Equals(b.CommandParameter, "New"));
+            var run = main.StudioButton;
+            Assert.DoesNotContain(create, buttons);
+            Assert.DoesNotContain(run, buttons);
+            Assert.False(main.StopAll.IsVisible);
+            var top = main.Scheduler.TranslatePoint(new Point(), header).Y;
             Assert.True(top >= (window.WindowState == WindowState.Maximized ? 20 : 10));
-            Assert.True(left - create.TranslatePoint(new Point(create.ActualWidth, 0), header).X >= 10);
-            Assert.True(stop.TranslatePoint(new Point(), header).X - left - run.ActualWidth >= 8);
+            Assert.True(create.TranslatePoint(new Point(), run).X - run.ActualWidth >= 10);
+            Assert.True(run.TranslatePoint(new Point(), header).Y >= header.ActualHeight + 16);
+            Assert.True(main.SearchButton.TranslatePoint(new Point(), main.Scheduler).X +
+                main.SearchButton.ActualWidth <= -10);
             Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(), header).X,
                 0, header.ActualWidth - b.ActualWidth));
             var board = Assert.Single(Descendants(window).OfType<ItemsControl>(),
@@ -803,7 +823,7 @@ public sealed class DesktopTests
 
     private static void CheckMemory(Window owner, BoardViewModel board)
     {
-        Assert.Contains(Descendants(owner).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "Project memory"));
+        Assert.Contains(Descendants(owner).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "Memory"));
         var editor = board.EditMemory();
         var memory = new MemoryWindow(owner, editor)
         {
@@ -895,7 +915,9 @@ public sealed class DesktopTests
 
     private static void CheckIdeas(Window window, BoardViewModel screen, Board board)
     {
-        Assert.Contains(Descendants(window).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "New idea"));
+        var create = ((MainWindow)window).CreateMenu;
+        Assert.True(create.IsVisible);
+        Assert.Contains(create.ContextMenu!.Items.OfType<MenuItem>(), b => Equals(b.Header, "New idea"));
         var editor = screen.EditIdeas();
         var ideas = new IdeaWindow(window, editor)
         {
@@ -1003,8 +1025,8 @@ public sealed class DesktopTests
         var button = Assert.Single(Descendants(window).OfType<Button>(),
             b => b.IsVisible && b.Content as string == label);
         Assert.True(button.IsEnabled);
-        Assert.NotNull(button.Command);
-        button.Command.Execute(button.CommandParameter);
+        if (button.Command is { } command) command.Execute(button.CommandParameter);
+        else button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)

@@ -12,7 +12,7 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="6,18,6,18" Visibility="{Binding HasTask, Converter={StaticResource Visible}}" Height="306">
+    <Grid Margin="6,18,6,0" Visibility="{Binding HasTask, Converter={StaticResource Visible}}" Height="306">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="11*"/>
             <ColumnDefinition Width="10*"/>

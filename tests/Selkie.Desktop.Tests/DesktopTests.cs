@@ -142,6 +142,7 @@ public sealed class DesktopTests
             CheckReaders(window, screen);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
+            CheckBoardEdges(window, screen);
         }
         finally
         {
@@ -149,6 +150,41 @@ public sealed class DesktopTests
             board.DisposeAsync().AsTask().GetAwaiter().GetResult();
             directory.Delete(true);
             app.Shutdown();
+        }
+    }
+
+    private static void CheckBoardEdges(Window window, BoardViewModel screen)
+    {
+        var task = screen.Selected;
+        CheckSpacing();
+        screen.SelectCommand.Execute(null);
+        Render(window, "lanes");
+        CheckSpacing();
+
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        CheckSpacing();
+        screen.SelectCommand.Execute(task);
+        CheckSpacing();
+
+        window.Opacity = 0;
+        window.WindowState = WindowState.Maximized;
+        CheckSpacing();
+        screen.SelectCommand.Execute(null);
+        CheckSpacing();
+
+        void CheckSpacing()
+        {
+            window.UpdateLayout();
+            var board = Assert.Single(Descendants(window).OfType<ItemsControl>(),
+                control => ReferenceEquals(control.ItemsSource, screen.Lanes));
+            var inspector = Assert.Single(Descendants(window).OfType<TaskInspector>());
+            FrameworkElement bottom = screen.HasTask
+                ? Assert.Single(Descendants(inspector).OfType<TextBox>(), box => box.IsReadOnly && box.IsVisible)
+                : board;
+            var edge = bottom.TranslatePoint(new Point(0, bottom.ActualHeight), window).Y;
+            var space = window.ActualHeight - edge;
+            Assert.InRange(space, 19, 21);
         }
     }
 

@@ -67,7 +67,7 @@
                       IsChecked="{Binding ShowArchived}"/>
         </StackPanel>
         <DockPanel DockPanel.Dock="Top" Margin="20,20,14,14">
-            <Button DockPanel.Dock="Right" Content="＋" Padding="7,2" ToolTip="Add project"
+            <Button DockPanel.Dock="Right" Content="＋" Padding="7,2" ToolTip="New project (Ctrl+Shift+N)"
                     Command="{Binding EditCommand}" CommandParameter="Add"/>
             <TextBlock Text="PROJECTS" VerticalAlignment="Center" Style="{StaticResource Caption}"/>
         </DockPanel>

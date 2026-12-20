@@ -738,7 +738,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     {
         if (_desktop.PickRepository() is not { } path) return;
         Editor.Path = path;
-        if (string.IsNullOrWhiteSpace(Editor.Title)) Editor.Title = Path.GetFileName(path);
+        if (!Editor.Creating && string.IsNullOrWhiteSpace(Editor.Title)) Editor.Title = Path.GetFileName(path);
     }
 
     [RelayCommand]
@@ -860,6 +860,32 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             if (Editor.EditingProject)
             {
                 var project = Editor.ProjectDraft();
+                if (Editor.Creating)
+                {
+                    if (!Available) throw new InvalidOperationException("Wait for the previous operation to complete.");
+                    var draft = Editor.FromIdea
+                        ? new IdeaEditor(_board, _worker, _desktop, _catalog, _library, project, _models)
+                            .FirstDraft(project.Name, Editor.IdeaText)
+                        : null;
+                    Available = false;
+                    Editor.DraftStatus = "Initializing Git…";
+                    try
+                    {
+                        await Task.Run(() => _board.CreateProjectAsync(project, draft, CancellationToken.None));
+                    }
+                    finally
+                    {
+                        Available = true;
+                        Editor.DraftStatus = "";
+                    }
+                    Projects = _board.Projects();
+                    Choose(Projects.Single(p => p.Id == project.Id));
+                    Editing = false;
+                    if (draft != null)
+                        DiscussionRequested?.Invoke(new IdeaEditor(_board, _worker, _desktop, _catalog, _library,
+                            project, _models, draft.Id));
+                    return;
+                }
                 await WriteAsync(() => _board.Save(project));
                 Projects = _board.Projects();
                 Choose(Projects.Single(p => p.Id == project.Id));
@@ -874,7 +900,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             }
             Editing = false;
         }
-        catch (Exception e) { Editor.Error = e.GetBaseException().Message; }
+        catch (Exception e) { Editor.Error = e.Message; }
     }
 
     [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null, new());
@@ -962,6 +988,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";
 
+    public event Action<IdeaEditor>? DiscussionRequested;
     public event Action<TaskAlert>? Attention;
 
     public double ReaderFontSize => _library.Data.LargeText ? LARGE_TEXT : NORMAL_TEXT;

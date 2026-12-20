@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.App;
 using Selkie.App.Views;
+using Selkie.App.Hosting;
 using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -50,7 +51,9 @@ public sealed class DesktopTests
             FilePath = Path.Combine(directory.FullName, "sample.db")
         }));
         var board = new Board(store, sample, logs.CreateLogger<Board>(), sample);
-        var screen = new BoardViewModel(board, sample, sample);
+        var settings = Options.Create(new StorageOptions { FilePath = Path.Combine(directory.FullName, "sample.db") });
+        var library = new WorkspaceLibrary(settings);
+        var screen = new BoardViewModel(board, sample, sample, library);
         var window = new MainWindow(screen)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
@@ -106,6 +109,20 @@ public sealed class DesktopTests
             Add("Test discount rules");
             Add("Update local fixtures", Priority.Low);
             screen.EditCommand.Execute("New");
+            screen.Editor.Title = "Draft text";
+            screen.Editor.FullAccess = true;
+            screen.Editor.TemplateName = "Sample";
+            screen.SaveTemplateCommand.Execute(null);
+            screen.RefreshIfChanged();
+            var recovered = new WorkspaceLibrary(settings);
+            Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
+            screen.KeepDraftCommand.Execute(null);
+            screen.EditCommand.Execute("New");
+            Assert.Equal("Draft text", screen.Editor.Title);
+            Assert.False(screen.Editor.FullAccess);
+            screen.Editor.Title = "Unrelated";
+            screen.UseTemplateCommand.Execute("Sample");
+            Assert.Equal("Draft text", screen.Editor.Title);
             screen.Editor.Title = SampleWorkspace.Migration;
             screen.Editor.Description = "Speed up customer searches by email. The lookup scans the entire table " +
                 "when a returning customer signs in.\n\n" +
@@ -165,6 +182,14 @@ public sealed class DesktopTests
             Assert.Contains(Descendants(chat).OfType<MarkdownText>(), b => b.SourceText.Contains("**regression"));
             chat.Close();
             Click(window, "Mark done");
+            screen.EditCommand.Execute("Duplicate");
+            Assert.False(screen.Editor.FullAccess);
+            Assert.EndsWith("(copy)", screen.Editor.Title);
+            screen.CancelCommand.Execute(null);
+            screen.EditCommand.Execute("Defaults");
+            screen.Editor.LargeText = true;
+            screen.SaveCommand.Execute(null);
+            Assert.True(new WorkspaceLibrary(settings).Data.LargeText);
             CheckBoardEdges(window, screen);
         }
         finally

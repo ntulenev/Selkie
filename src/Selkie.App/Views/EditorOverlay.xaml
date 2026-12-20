@@ -23,6 +23,9 @@
                 <Style TargetType="Border">
                     <Setter Property="MaxHeight" Value="900"/>
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDefaults}" Value="True">
+                            <Setter Property="MaxHeight" Value="420"/>
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding EditingProject}" Value="True">
                             <Setter Property="MaxHeight" Value="580"/>
                         </DataTrigger>
@@ -34,7 +37,10 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock Text="{Binding Error}" Foreground="#FFAC95" TextWrapping="Wrap" MaxHeight="62"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-                        <Button Content="Cancel" Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding DraftStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                        <Button Content="Keep draft" Margin="0,0,10,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
+                                Command="{Binding DataContext.KeepDraftCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button ToolTip="Cancel and discard this draft" Content="Cancel" Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,10,0"/>
                         <Button Content="Save" Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource Primary}"/>
                     </StackPanel>
                 </StackPanel>
@@ -43,7 +49,21 @@
                         <ColumnDefinition/>
                         <ColumnDefinition Width="346"/>
                     </Grid.ColumnDefinitions>
-                    <DockPanel Margin="0,0,26,0">
+                    <StackPanel Margin="0,14,30,0" Visibility="{Binding IsDefaults, Converter={StaticResource Visible}}">
+                        <StackPanel.Resources>
+                            <Style TargetType="CheckBox">
+                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                <Setter Property="Margin" Value="0,0,0,16"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <TextBlock Text="Desktop" Style="{StaticResource Caption}" Margin="0,0,0,18"/>
+                        <CheckBox Content="Minimize to the system tray" IsChecked="{Binding MinimizeToTray}"/>
+                        <CheckBox Content="Show Windows notifications" IsChecked="{Binding Notifications}"/>
+                        <CheckBox Content="Play an extra chime" IsChecked="{Binding Chime}" IsEnabled="{Binding Notifications}"/>
+                        <CheckBox Content="Use larger text in the fullscreen reader" IsChecked="{Binding LargeText}"/>
+                        <TextBlock Text="Model and effort defaults apply when you add a project." Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <DockPanel Margin="0,0,26,0" Visibility="{Binding HasFields, Converter={StaticResource Visible}}">
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                         <TextBox DockPanel.Dock="Top" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
                         <UniformGrid Columns="1">
@@ -150,6 +170,31 @@
                                                         Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"/>
                                                 <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Task templates" Style="{StaticResource Caption}" Margin="0,8,0,6"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Save template" Margin="6,0,0,0" FontSize="13"
+                                            Command="{Binding DataContext.SaveTemplateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="Save"/>
+                                    <TextBox Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Template name" ToolTip="Enter a template name"/>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Templates}" Margin="0,4">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <Button DockPanel.Dock="Right" Content="Remove" Padding="6,4" Margin="6,0,0,0" FontSize="12"
+                                                        Command="{Binding DataContext.RemoveTemplateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Padding="8,4" FontSize="13" HorizontalContentAlignment="Left"
+                                                        ToolTip="Replace the task text and choices with this template"
+                                                        Command="{Binding DataContext.UseTemplateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}">
+                                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+                                                </Button>
                                             </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

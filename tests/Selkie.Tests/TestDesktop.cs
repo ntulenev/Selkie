@@ -4,7 +4,7 @@ using Selkie.Presentation;
 
 namespace Selkie.Tests;
 
-internal sealed class TestDesktop : IModelCatalog, IDesktopActions
+internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLibrary
 {
     public Task<IReadOnlyList<AgentModel>> ListAsync(CancellationToken token) =>
         Offline ? throw new IOException("Codex offline") : Task.FromResult<IReadOnlyList<AgentModel>>([
@@ -12,6 +12,8 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions
             new("other", "Other model", ["low", "high"], "low", false)
         ]);
 
+    public WorkspaceData Data { get; } = new();
+    public void Save() { }
     public string? PickRepository() => Folder;
     public IReadOnlyList<string> PickFiles() => [];
     public bool ConfirmDeletion(string title) => Confirm;

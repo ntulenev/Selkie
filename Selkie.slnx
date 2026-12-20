@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/build/">
+    <Project Path="build/Selkie.Analyzers/Selkie.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Selkie.Abstractions/Selkie.Abstractions.csproj" />
+    <Project Path="src/Selkie.App/Selkie.App.csproj" />
+    <Project Path="src/Selkie.Codex/Selkie.Codex.csproj" />
+    <Project Path="src/Selkie.Core/Selkie.Core.csproj" />
+    <Project Path="src/Selkie.Models/Selkie.Models.csproj" />
+    <Project Path="src/Selkie.Persistence/Selkie.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Selkie.Tests/Selkie.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -13,6 +13,9 @@ public partial class StudioWindow
 {
     partial void ChangedRoot()
     {
+        _check?.Cancel();
+        Results.Clear();
+        _evidence = null;
         _files = [];
         Files.Items.Clear();
         SourceCode.Clear();

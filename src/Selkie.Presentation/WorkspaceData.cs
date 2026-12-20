@@ -8,6 +8,7 @@ namespace Selkie.Presentation;
 /// </summary>
 public sealed class WorkspaceData
 {
+    public Dictionary<Guid, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<Guid, List<LaunchProfile>> Launches { get; set; } = [];
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];

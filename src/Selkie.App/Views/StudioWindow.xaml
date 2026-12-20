@@ -166,6 +166,32 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
+            <TabItem x:Name="QaTab" Header="Checks">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Browser scenario" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,14"
+                                   Text="Load a local Preview. Add one step per line. Clicks and form edits affect the running app. Keep secrets out of scenarios and screenshots."/>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button Content="Run checks" x:Name="CheckButton" Click="CheckPage" Style="{StaticResource Primary}"/>
+                            <Button Content="Cancel" Click="CancelCheck" Margin="6,0"/>
+                            <Button Content="Save scenario" Click="SaveScenario"/>
+                        </WrapPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"
+                                   Text="Examples&#10;exists main&#10;fill #search|Northwind&#10;click #submit&#10;text Results"/>
+                        <TextBox x:Name="Scenario" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Results" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button Content="Review with AI" Click="ReviewChecks"/>
+                            <Button Content="Draft scenario with AI" Click="Propose" Margin="8,0"/>
+                        </WrapPanel>
+                        <TextBox x:Name="Results" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
     </DockPanel>
     </Border>

@@ -37,6 +37,7 @@ public sealed partial class BoardEditor : ObservableObject
         FullAccess = _draftTask?.FullAccess ?? false;
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
+        UseWorktrees = _draftProject?.UseWorktrees ?? false;
         WaitForReview = _draftProject?.WaitForReview ?? false;
         if (mode == "Add" || IsDefaults) Picker = new ModelPicker(null, data.DefaultModel, data.DefaultEffort);
         if (mode == "Duplicate" && selected != null)
@@ -55,7 +56,7 @@ public sealed partial class BoardEditor : ObservableObject
         var root = new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {
-            Name = Title, Path = root, MaxConcurrency = max, Model = Picker.Model.Value,
+            Name = Title, Path = root, MaxConcurrency = max, UseWorktrees = UseWorktrees, Model = Picker.Model.Value,
             Effort = Picker.Effort.Value, Instructions = Instructions, WaitForReview = WaitForReview
         };
     }
@@ -91,6 +92,7 @@ public sealed partial class BoardEditor : ObservableObject
     public bool HasFields => !IsDefaults;
     public System.Collections.ObjectModel.ObservableCollection<TaskAttachment> Attachments { get; } = [];
 
+    [ObservableProperty] public partial bool UseWorktrees { get; set; }
     [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
     [ObservableProperty] public partial bool FullAccess { get; set; }

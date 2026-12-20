@@ -30,6 +30,7 @@ internal static class Composition
         services.AddSingleton<IBoardStore, SqliteStore>();
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IModelCatalog, CodexAgent>();
+        services.AddSingleton<IGitWorkspace, GitWorkspace>();
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();

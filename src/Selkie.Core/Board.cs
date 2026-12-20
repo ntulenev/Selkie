@@ -6,7 +6,7 @@ using Selkie.Models.Projects;
 namespace Selkie.Core;
 
 /// <summary>
-/// Serializes board transitions and dispatches at most one live session per repository.
+/// Serializes board transitions and enforces exclusive access to shared checkouts.
 /// </summary>
 public sealed class Board : IBoard, IAsyncDisposable
 {
@@ -25,12 +25,18 @@ public sealed class Board : IBoard, IAsyncDisposable
     /// <param name="repositories">
     /// Checkout availability check.
     /// </param>
-    public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories)
+    /// <param name="git">
+    /// Isolated task workspace provider.
+    /// </param>
+    public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
+        IGitWorkspace git)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(repositories);
+        ArgumentNullException.ThrowIfNull(git);
+        _git = git;
         _repositories = repositories;
         _store = store;
         _agent = agent;
@@ -62,6 +68,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     public void Save(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
+        project.ValidateScheduling();
         if (!_repositories.Exists(project.Path))
             throw new ArgumentException("Select the root directory of a local Git repository.");
         lock (_gate)
@@ -191,7 +198,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             if (!ReferenceEquals(_items[review.Id], review))
                 throw new InvalidOperationException("The reviewed result has changed.");
-            if (_closing || Busy(review.ProjectId))
+            if (_closing || Busy(review))
                 throw new InvalidOperationException("Wait for the running task in this project to finish.");
             var started = review.RequestChanges(message);
             BeginAttempt(started, started.FollowUp!, "Follow-up");
@@ -214,7 +221,7 @@ public sealed class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             var item = _items[id];
-            if (_closing || Busy(item.ProjectId) || !item.CanRun)
+            if (_closing || Busy(item) || !item.CanRun)
                 throw new InvalidOperationException("The project is busy or this task cannot be started.");
             Launch(item, fresh);
         }
@@ -260,21 +267,34 @@ public sealed class Board : IBoard, IAsyncDisposable
         await Task.WhenAll(workers).ConfigureAwait(false);
     }
 
-    private bool Busy(ProjectId project) => _active.Keys.Any(id => _items[id].ProjectId == project);
+    private bool Busy(WorkItem candidate)
+    {
+        var project = _projects[candidate.ProjectId];
+        var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
+        if (active.Length == 0) return false;
+        var isolated = candidate.Attempt == 0 ? project.UseWorktrees : candidate.Isolated;
+        return !isolated || !project.UseWorktrees || active.Length >= project.MaxConcurrency ||
+            active.Any(t => !t.Isolated);
+    }
 
     private void Dispatch()
     {
         if (!_running || _closing) return;
         foreach (var project in _projects.Values)
         {
-            if (project.QueuePaused || Busy(project.Id)) continue;
+            if (project.QueuePaused) continue;
             var tasks = Tasks(project.Id);
             if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
-            if (tasks.FirstOrDefault(t => t.Stage == Stage.Todo) is { } next) Launch(next);
+            foreach (var next in tasks.Where(t => t.Stage == Stage.Todo))
+            {
+                if (Busy(next)) break;
+                Launch(next);
+            }
         }
     }
 
-    private void Launch(WorkItem item, bool fresh = false) => BeginAttempt(item.Start(fresh), "Started", "Board");
+    private void Launch(WorkItem item, bool fresh = false) =>
+        BeginAttempt(item.Start(fresh, _projects[item.ProjectId].UseWorktrees), "Started", "Board");
 
     private void BeginAttempt(WorkItem started, string message, string source)
     {
@@ -295,6 +315,20 @@ public sealed class Board : IBoard, IAsyncDisposable
         {
             token.ThrowIfCancellationRequested();
             if (!_repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
+            if (item.Isolated)
+            {
+                var workspace = await _git.PrepareAsync(project, item, token);
+                project = project with { Path = workspace.Path };
+                lock (_gate)
+                {
+                    RequireCurrent(id, session);
+                    if (item.BaseRevision == null)
+                    {
+                        item = item.RecordBase(workspace.Revision);
+                        Commit(item, $"Worktree {workspace.Path} on {item.Branch}");
+                    }
+                }
+            }
             var attempt = new Attempt(project, item, thread =>
             {
                 lock (_gate)
@@ -376,6 +410,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
+    private readonly IGitWorkspace _git;
     private readonly IRepositoryProbe _repositories;
     private readonly Lock _gate = new();
     private readonly IBoardStore _store;

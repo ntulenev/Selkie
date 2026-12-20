@@ -17,7 +17,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _project = new Project("Local", new RepositoryPath(_folder.FullName));
         var settings = new StorageOptions { FilePath = Path.Combine(_folder.FullName, "db") };
         _store = new SqliteStore(Options.Create(settings));
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
         _board.Save(_project);
         return Task.CompletedTask;
     }
@@ -96,7 +96,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         _store.Save([NewTask("crash").Start().Attach("persisted")]);
         await _board.DisposeAsync();
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
         var recovered = Assert.Single(Items());
         Assert.Equal(Block.Interrupted, recovered.Block);
         _agent.Run = (_, _) => throw new TurnFailedException("failed");
@@ -127,7 +127,7 @@ public sealed class SchedulerTests : IAsyncLifetime
 
         // Simulate a process crash after a request was persisted but before a response.
         _store.Save([prompt]);
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe());
+        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(), new GitWorkspace());
         Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
         Assert.Throws<InvalidOperationException>(() => _board.Respond(prompt, HumanReply.Decide(true)));
     }

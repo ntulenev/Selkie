@@ -87,8 +87,10 @@
                                     <Button Content="Browse…" Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=Window}}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
                                     <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}"/>
                                 </DockPanel>
-                                <TextBlock Text="Concurrent tasks (one per project in this version)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+                                <TextBlock Text="Concurrent tasks (1–8 with worktrees)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                                 <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
+                                <CheckBox Content="Isolate new tasks in Git worktrees" Foreground="{StaticResource Ink}"
+                                          IsChecked="{Binding UseWorktrees}" Margin="0,10,0,0"/>
                             </StackPanel>
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>

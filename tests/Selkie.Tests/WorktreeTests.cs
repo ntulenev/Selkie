@@ -1,0 +1,81 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.Core;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Persistence;
+using Xunit;
+
+namespace Selkie.Tests;
+
+public sealed class WorktreeTests
+{
+    [Fact]
+    public async Task RunsTwoDistinctBranchesAndReusesTheCheckoutOnFollowUp()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-git-");
+        try
+        {
+            var root = folder.CreateSubdirectory("with spaces").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            File.WriteAllText(Path.Combine(root, "base.txt"), "base");
+            Git(root, "add", "base.txt");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true, MaxConcurrency = 2 };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            var git = new GitWorkspace();
+            using var logs = new LoggerFactory();
+            var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var active = 0;
+            var agent = new FakeAgent
+            {
+                Run = async (attempt, token) =>
+                {
+                    var path = attempt.Project.Path.Value;
+                    Assert.NotEqual(root, path);
+                    attempt.Thread(attempt.Item.Title);
+                    if (Interlocked.Increment(ref active) == 2) both.TrySetResult();
+                    await both.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+                    File.WriteAllText(Path.Combine(path, "base.txt"), attempt.Item.Title);
+                    return path;
+                }
+            };
+            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(), git);
+            board.Save(project);
+            board.Save(new WorkItem(project.Id, "One"));
+            board.Save(new WorkItem(project.Id, "Two"));
+            board.Schedule(true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var items = board.Tasks(project.Id);
+            Assert.All(items, t => Assert.True(t.Stage == Stage.Review, t.Reason));
+            Assert.NotEqual(items[0].Result, items[1].Result);
+            Assert.Equal("base", File.ReadAllText(Path.Combine(root, "base.txt")));
+            var task = items[0];
+            board.RequestChanges(task, "Continue");
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var next = board.Tasks(project.Id).Single(t => t.Id == task.Id);
+            Assert.Equal(task.Result, next.Result);
+            Assert.Equal(task.BaseRevision, next.BaseRevision);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    private static void Git(string root, params string[] args)
+    {
+        var info = new ProcessStartInfo("git")
+            { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in args) info.ArgumentList.Add(argument);
+        using var git = Process.Start(info)!;
+        git.WaitForExit();
+        Assert.Equal(0, git.ExitCode);
+    }
+}

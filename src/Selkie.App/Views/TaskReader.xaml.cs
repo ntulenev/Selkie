@@ -51,6 +51,16 @@ public partial class TaskReader : Window
             board.GitCommand.Execute(action);
     }
 
+    private void DraftResolution(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Changes: { HasConflicts: true } review, CanContinue: true } board)
+            return;
+        DraftFeedback(board, $"Inspect the merge conflicts with {review.Target} at {review.TargetCommit}. " +
+            "Reconcile the affected files in this task checkout, preserve both intended changes and run tests. " +
+            "Leave the project checkout untouched. Do not commit or push. Report anything requiring a decision.\n" +
+            review.Conflicts);
+    }
+
     private void DraftNotes(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { CanContinue: true } board) return;

@@ -119,6 +119,45 @@ public sealed class WorktreeTests
         }
     }
 
+    [Fact]
+    public async Task PreflightNamesConflictsWithoutTouchingTheProject()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-merge-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie");
+            Git(root, "config", "user.email", "test@example.invalid");
+            var file = Path.Combine(root, "name with spaces.txt");
+            File.WriteAllText(file, "base");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            var task = new WorkItem(project.Id, "conflict").Start(isolated: true);
+            var git = new GitWorkspace();
+            var token = CancellationToken.None;
+            var (path, revision) = await git.PrepareAsync(project, task, token);
+            task = task.RecordBase(revision).Complete("done");
+            File.WriteAllText(file, "main changes");
+            Git(root, "commit", "-am", "main");
+            File.WriteAllText(Path.Combine(path.Value, Path.GetFileName(file)), "task changes");
+            Git(path.Value, "commit", "-am", "task");
+            var snapshot = await git.GitAsync(project, task, GitAction.Inspect, null, token);
+            var check = await git.GitAsync(project, task, GitAction.CheckMerge, snapshot, token);
+            Assert.Contains("name with spaces.txt", check.Conflicts);
+            var merge = await git.GitAsync(project, task, GitAction.Merge, check, token);
+            Assert.Contains("name with spaces.txt", merge.Conflicts);
+            Assert.Equal("main changes", File.ReadAllText(file));
+            Assert.False(File.Exists(Path.Combine(root, ".git", "MERGE_HEAD")));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     private static void Git(string root, params string[] args)
     {
         var info = new ProcessStartInfo("git")

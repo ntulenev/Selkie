@@ -53,6 +53,7 @@ internal static class Composition
         services.AddSingleton<DesktopUpdates>();
         services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>())
         {
+            HistoryReader = p.GetRequiredService<IGitHistory>(),
             Probe = p.GetRequiredService<IEnvironmentProbe>(),
             Archive = p.GetRequiredService<WorkspaceArchive>()
         });

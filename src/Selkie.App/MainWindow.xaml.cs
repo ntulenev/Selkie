@@ -104,6 +104,12 @@ public partial class MainWindow : Window
         if (DataContext is BoardViewModel board) board.SaveLayout();
     }
 
+    internal void OpenHistory()
+    {
+        if (HistoryReader != null && DataContext is BoardViewModel { Project: { } project })
+            new GitHistoryWindow(this, new ProjectHistory(HistoryReader, project)).ShowDialog();
+    }
+
     private void Ideas(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
@@ -139,6 +145,9 @@ public partial class MainWindow : Window
                 Projects.UpdateLayout();
                 Projects.SearchBox.Focus();
                 Projects.SearchBox.SelectAll();
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.G) when board.HasProject:
+                OpenHistory();
                 break;
             case (ModifierKeys.Control, Key.I) when board.HasProject:
                 Ideas(this, e);
@@ -195,6 +204,7 @@ public partial class MainWindow : Window
             await board.DropCardAsync(source.Task, target.Task);
     }
 
+    internal Abstractions.IGitHistory? HistoryReader { get; init; }
     internal Abstractions.IEnvironmentProbe? Probe { get; init; }
     internal Hosting.WorkspaceArchive? Archive { get; init; }
 

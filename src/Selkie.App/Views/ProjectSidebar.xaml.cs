@@ -12,6 +12,9 @@ public partial class ProjectSidebar : UserControl
     /// </summary>
     public ProjectSidebar() => InitializeComponent();
 
+    private void History(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenHistory();
+
     private void OpenTools(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is Presentation.ViewModels.BoardViewModel { Project: not null } board &&

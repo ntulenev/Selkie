@@ -15,6 +15,9 @@ public sealed partial class GitWorkspace
     {
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        var root = await ReadGit(path, token, "rev-parse", "--show-toplevel");
+        if (new RepositoryPath(root.TrimEnd()) != path)
+            throw new InvalidOperationException("The selected directory is no longer a repository root.");
         var status = await ReadGit(path, token, "status", "--porcelain=v1", "--no-renames", "--branch", "-z");
         var entries = status.Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var head = await ReadGit(path, token, "rev-parse", "--revs-only", "HEAD");

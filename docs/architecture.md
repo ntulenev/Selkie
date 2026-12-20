@@ -34,6 +34,10 @@ The desktop composes a single board per application instance. All views share th
 
 [Protocol](../src/Selkie.Codex/Protocol.cs) resolves skill names for the actual checkout and checks the returned session policy before starting each role. Review and QA turns request structured output. Token counters are cumulative per thread. History keeps the latest counter per thread and subtracts the previous attempt's baseline only for resumed conversations.
 
+## Visual execution
+
+A nullable graph inside the existing workflow snapshot selects the graph interpreter. Legacy workflows retain ordered execution. Validation requires a connected graph with one entry, primary implementation and finish. Only bounded failure routes may introduce cycles. Parallel groups admit read-only single-turn branches sharing one Join. Each branch uses an independent session and the board serializes event writes. Node state transitions live in the event context for replay.
+
 ## Storage and upgrade
 
 The public C# contracts changed in 0.2.0. Project and task keys now use separate value types, task state changes go through domain methods, and the screen consumes the board interface. EF converters keep the 0.1.0 GUID and path representation. Version 0.3.0 adds one SQLite column for task-level Full access. The startup upgrade checks the existing columns in a transaction and initializes every old task with the override disabled. [LegacyDatabaseTests](../tests/Selkie.Tests/LegacyDatabaseTests.cs) exercise a pre-existing SQLite fixture and update its history.

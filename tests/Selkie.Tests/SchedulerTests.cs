@@ -531,6 +531,60 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains(_board.History(task.Id), e => e.Text == "dotnet build passed");
     }
 
+    [Fact]
+    public async Task JoinsParallelReviewsAndRetriesOnlyAfterAllAnswersArrive()
+    {
+        var task = NewTask("Fork").WithWorkflow(GraphTests.Example());
+        var turns = 0;
+        var checks = 0;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _agent.Run = async (stage, token) =>
+        {
+            if (!stage.RequireVerdict)
+            {
+                if (++turns > 1)
+                {
+                    Assert.Equal(2, checks);
+                    Assert.Equal("dev", stage.Conversation);
+                    Assert.Contains("bug", stage.StagePrompt);
+                }
+                stage.Thread("dev");
+                return "Implemented";
+            }
+            Assert.True(stage.ReadOnly);
+            var ordinal = Interlocked.Increment(ref checks);
+            if (ordinal == 2) ready.SetResult();
+            await ready.Task.WaitAsync(token);
+            return ordinal == 1 ? """{"passed":false,"summary":"bug"}""" : """{"passed":true,"summary":"ok"}""";
+        };
+        _board.Save(task);
+        _board.Start(task.Id);
+        var result = await WaitFor(t => t.Stage == Stage.Review || t.Stage == Stage.Blocked);
+        Assert.True(result.Stage == Stage.Review, result.Reason);
+        Assert.Equal(4, checks);
+        Assert.Equal(2, turns);
+        Assert.Contains(_board.History(task.Id), e => e.Context is { NodeId: 6, NodeStatus: "Retry" });
+        Assert.Equal(task.Workflow, Assert.Single(_store.Tasks()).Workflow);
+    }
+
+    [Fact]
+    public async Task ImportedChecksCannotEnableHostCommands()
+    {
+        var plan = GraphTests.Example();
+        var graph = plan.Graph!;
+        var task = NewTask("Build").WithWorkflow(plan with
+        {
+            Graph = new WorkflowGraph
+            {
+                Nodes = [.. graph.Nodes, new GraphNode { Id = 8, Kind = NodeKind.Test, Label = "Test" }],
+                Links = [.. graph.Links.Where(l => l.To != 7), new(6, 8), new(8, 7)]
+            }
+        });
+        _board.Save(task);
+        _board.Start(task.Id);
+        Assert.Contains("trusted project", (await WaitFor(t => t.Block == Block.Failure)).Reason);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

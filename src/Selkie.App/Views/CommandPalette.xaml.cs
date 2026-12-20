@@ -22,6 +22,7 @@ public partial class CommandPalette : UserControl
         Visibility = Visibility.Visible;
         Query.Clear();
         ShowLocal();
+        UpdateLayout();
         Query.Focus();
     }
 
@@ -61,6 +62,8 @@ public partial class CommandPalette : UserControl
 
     private void Navigate(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Enter && e.OriginalSource is Button && Keyboard.Modifiers == ModifierKeys.None)
+            return;
         e.Handled = true;
         switch (e.Key)
         {
@@ -100,7 +103,7 @@ public partial class CommandPalette : UserControl
         Visibility = Visibility.Collapsed;
         Results.ItemsSource = null;
         _entries = [];
-        Keyboard.Focus(_returnFocus);
+        if (_returnFocus != null) Keyboard.Focus(_returnFocus);
         _returnFocus = null;
     }
 

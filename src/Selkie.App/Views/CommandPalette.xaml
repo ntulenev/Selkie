@@ -1,7 +1,7 @@
 <UserControl x:Class="Selkie.App.Views.CommandPalette"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Navigate" Focusable="False">
+    KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" PreviewKeyDown="Navigate" Focusable="False">
     <Grid>
         <Border Background="#99050C17" MouseLeftButtonDown="Dismiss"/>
         <Border Width="600" VerticalAlignment="Top" Margin="0,72,0,20" CornerRadius="10"
@@ -30,7 +30,7 @@
                     </Grid>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="4,8,2,0">
-                    <Button DockPanel.Dock="Right" Content="Search all tasks and logs   Ctrl+Enter"
+                    <Button x:Name="FindAll" DockPanel.Dock="Right" Content="Search all tasks and logs   Ctrl+Enter"
                             Style="{StaticResource Quiet}" Click="SearchAll" Foreground="{DynamicResource Accent}"/>
                     <TextBlock x:Name="Status" VerticalAlignment="Center" Style="{StaticResource Caption}"/>
                 </DockPanel>

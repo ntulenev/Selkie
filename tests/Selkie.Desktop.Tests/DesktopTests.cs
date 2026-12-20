@@ -215,7 +215,7 @@ public sealed class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
-            Assert.NotNull(window.Icon);
+            Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.Icon).PixelWidth);
             using var trayIcon = DesktopTray.LoadIcon();
             Assert.True(trayIcon.Width >= 16);
             var appIcon = Application.GetResourceStream(
@@ -291,8 +291,9 @@ public sealed class DesktopTests
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
             Assert.Equal(width + 40, new WorkspaceLibrary(settings).Data.SidebarWidth);
             var settingsMenu = side.Settings.ContextMenu!;
-            settingsMenu.PlacementTarget = side.Settings;
-            settingsMenu.IsOpen = true;
+            side.Settings.OpenMenu();
+            Assert.True(settingsMenu.IsOpen);
+            Assert.Same(screen, settingsMenu.DataContext);
             var reset = Assert.Single(settingsMenu.Items.OfType<MenuItem>(), b => Equals(b.Header, "Reset layout"));
             reset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             settingsMenu.IsOpen = false;
@@ -469,7 +470,11 @@ public sealed class DesktopTests
             Assert.Contains(palette.Results.Items.OfType<PaletteEntry>(), row => row.Label == screen.Selected.Title);
             palette.Query.Clear();
             Render(window, "search");
-            Click(window, "Esc");
+            Press(palette, Key.Down);
+            Assert.Equal(1, palette.Results.SelectedIndex);
+            Press(palette, Key.Up);
+            Assert.Equal(0, palette.Results.SelectedIndex);
+            Press(palette, Key.Escape);
             Assert.False(palette.IsVisible);
             Render(window, "review");
             var workspace = new DeveloperWindow(window, screen)
@@ -486,6 +491,14 @@ public sealed class DesktopTests
             Render(workspace, "workspace");
             workspace.Close();
             var inspector = window.Inspector;
+            inspector.TaskMenu.OpenMenu();
+            var actions = inspector.TaskMenu.ContextMenu!;
+            Assert.True(actions.IsOpen);
+            Assert.Same(screen, actions.DataContext);
+            var duplicate = Assert.Single(actions.Items.OfType<MenuItem>(), m => Equals(m.Header, "Duplicate"));
+            Assert.Same(screen.EditCommand, duplicate.Command);
+            Assert.DoesNotContain(actions.Items.OfType<MenuItem>(), m => m.IsVisible && Equals(m.Header, "Move up"));
+            actions.IsOpen = false;
             Assert.True(inspector.SummaryPanel.IsVisible);
             Assert.False(inspector.LogPanel.IsVisible);
             inspector.ConversationTab.IsChecked = true;
@@ -598,9 +611,14 @@ public sealed class DesktopTests
             var accepted = screen.Selected!;
             screen.ArchiveCommand.Execute(null);
             Assert.False(screen.HasTask);
-            screen.Query = "regression test";
-            screen.SearchCommand.Execute(null);
-            screen.PickMatchCommand.Execute(Assert.Single(screen.Matches));
+            window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            palette.Query.Text = "regression test";
+            palette.FindAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(() => !screen.SearchCommand.IsRunning);
+            Assert.Single(screen.Matches);
+            Press(palette, Key.Enter);
+            Assert.False(palette.IsVisible);
+            Assert.True(screen.ShowArchived);
             Assert.Equal(accepted.Id, screen.Selected!.Id);
             screen.ArchiveCommand.Execute(null);
             screen.Query = "";
@@ -991,6 +1009,10 @@ public sealed class DesktopTests
         }
         Assert.True(ready());
     }
+
+    private static void Press(CommandPalette palette, Key key) =>
+        palette.Query.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(palette),
+            0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
     private static void CheckTitleBar(MainWindow window)
     {

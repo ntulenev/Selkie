@@ -104,6 +104,8 @@
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="MenuItem">
+                    <Setter Property="FontFamily" Value="Segoe UI"/>
+                    <Setter Property="FontWeight" Value="Normal"/>
                     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                     <Setter Property="FontSize" Value="14"/>
                     <Setter Property="Template">

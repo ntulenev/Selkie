@@ -11,6 +11,11 @@ public sealed class ActionButton : Button
     protected override void OnClick()
     {
         base.OnClick();
+        OpenMenu();
+    }
+
+    internal void OpenMenu()
+    {
         if (ContextMenu is not { } menu) return;
         menu.PlacementTarget = this;
         menu.IsOpen = true;

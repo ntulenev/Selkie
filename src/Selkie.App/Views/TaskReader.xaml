@@ -49,6 +49,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <RadioButton x:Name="DetailsTab" Content="Task details"/>
                     <RadioButton x:Name="ChatTab" Content="Conversation"/>
+                    <RadioButton x:Name="ChangesTab" Content="Changes" Command="{Binding GitCommand}" CommandParameter="Inspect"/>
                     <RadioButton x:Name="LogTab" Content="Execution log · UTC"/>
                 </StackPanel>
                 <TextBlock Text="{Binding Selected.Title}" FontSize="20" FontWeight="SemiBold"
@@ -126,6 +127,25 @@
                         </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+            </DockPanel>
+            <DockPanel Margin="24" Visibility="{Binding IsChecked, ElementName=ChangesTab, Converter={StaticResource Visible}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding GitCommand}" CommandParameter="Inspect" FontSize="13"/>
+                    <TextBlock Text="{Binding GitStatus}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding Review, Converter={StaticResource Visible}}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.Isolated, Converter={StaticResource Visible}}">
+                            <Button Content="Commit all" Tag="Commit" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
+                            <Button Content="Merge into project" Tag="Merge" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
+                            <Button Content="Push branch" Tag="Push" Click="ConfirmGit" Margin="6,0" FontSize="14"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Content="Open folder" HorizontalAlignment="Left" Click="OpenFolder" FontSize="14" ToolTip="{Binding Changes.Directory}"/>
+                </DockPanel>
+                <TextBox IsReadOnly="True" Text="{Binding Changes.Diff, Mode=OneWay}" FontFamily="Consolas"
+                         Background="{StaticResource ConsoleSurface}" Foreground="{StaticResource ConsoleText}"
+                         AutomationProperties.Name="Unified diff" Padding="16"/>
             </DockPanel>
             <TextBox x:Name="Log" Margin="20" Padding="16" Text="{Binding History, Mode=OneWay}" IsReadOnly="True"
                      Visibility="{Binding IsChecked, ElementName=LogTab, Converter={StaticResource Visible}}"

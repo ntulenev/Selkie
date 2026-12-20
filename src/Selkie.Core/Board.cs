@@ -267,9 +267,36 @@ public sealed class Board : IBoard, IAsyncDisposable
         await Task.WhenAll(workers).ConfigureAwait(false);
     }
 
+    /// <inheritdoc/>
+    public async Task<GitReview> GitAsync(WorkItem item, GitAction action, GitReview? expected,
+        CancellationToken token)
+    {
+        Project project;
+        lock (_gate)
+        {
+            project = _projects[item.ProjectId];
+            if (!ReferenceEquals(_items[item.Id], item) || _active.ContainsKey(item.Id) ||
+                action != GitAction.Inspect && (item.Stage != Stage.Review || !item.Isolated))
+                throw new InvalidOperationException("Review a finished isolated task before changing Git.");
+            if (action == GitAction.Merge && _active.Keys.Any(id => _items[id].ProjectId == project.Id))
+                throw new InvalidOperationException("Wait for active tasks to finish before merging.");
+            if (!_gitBusy.Add(project.Id)) throw new InvalidOperationException("Git is busy.");
+        }
+        try { return await _git.GitAsync(project, item, action, expected, token).ConfigureAwait(false); }
+        finally
+        {
+            lock (_gate)
+            {
+                _gitBusy.Remove(project.Id);
+                Dispatch();
+            }
+        }
+    }
+
     private bool Busy(WorkItem candidate)
     {
         var project = _projects[candidate.ProjectId];
+        if (_gitBusy.Contains(project.Id)) return true;
         var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
         if (active.Length == 0) return false;
         var isolated = candidate.Attempt == 0 ? project.UseWorktrees : candidate.Isolated;
@@ -410,6 +437,7 @@ public sealed class Board : IBoard, IAsyncDisposable
     public long Revision { get { lock (_gate) return _revision; } }
     public bool Running { get { lock (_gate) return _running; } }
 
+    private readonly HashSet<ProjectId> _gitBusy = [];
     private readonly IGitWorkspace _git;
     private readonly IRepositoryProbe _repositories;
     private readonly Lock _gate = new();

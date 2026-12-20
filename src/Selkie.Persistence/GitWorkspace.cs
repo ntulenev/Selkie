@@ -27,6 +27,56 @@ public sealed class GitWorkspace : IGitWorkspace
         return (new RepositoryPath(path), revision);
     }
 
+    /// <inheritdoc/>
+    public async Task<GitReview> GitAsync(Project project, WorkItem item, GitAction action, GitReview? expected,
+        CancellationToken token)
+    {
+        await Verify(project, item, token);
+        var path = Location(project, item);
+        var root = project.Path.Value;
+        var snapshot = await Inspect();
+        if (action == GitAction.Inspect) return snapshot;
+        if (!item.Isolated || item.Stage != Stage.Review || item.BaseRevision == null || snapshot != expected)
+            throw new InvalidOperationException("Review the current changes again before continuing.");
+        switch (action)
+        {
+            case GitAction.Commit:
+                await Git(path, token, "add", "-A", "--", ".");
+                await Git(path, token, "commit", "-m", item.Title);
+                break;
+            case GitAction.Merge:
+                if (snapshot.Target.Length == 0 ||
+                    !string.IsNullOrWhiteSpace(await Git(root, token, "status", "--porcelain"))
+                    || !string.IsNullOrWhiteSpace(await Git(path, token, "status", "--porcelain")))
+                    throw new InvalidOperationException("Commit changes and use a clean branch before merging.");
+                await Git(root, token, "merge-tree", "--write-tree", "HEAD", snapshot.Commit);
+                await Git(root, token, "merge", "--no-edit", snapshot.Commit);
+                break;
+            case GitAction.Push:
+                await Git(path, token, "push", "origin", $"{snapshot.Commit}:refs/heads/{item.Branch}");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(action));
+        }
+        return await Inspect();
+
+        async Task<GitReview> Inspect()
+        {
+            var branch = (await Git(path, token, "branch", "--show-current")).Trim();
+            var target = (await Git(root, token, "branch", "--show-current")).Trim();
+            var commit = (await Git(path, token, "rev-parse", "HEAD")).Trim();
+            var status = await Git(path, token, "status", "--short", "--untracked-files=all");
+            var patch = await Git(path, token, "diff", "--no-ext-diff", "--no-textconv",
+                item.BaseRevision ?? "HEAD", "--");
+            var files = await Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
+            var text = new System.Text.StringBuilder(status).AppendLine().Append(patch);
+            foreach (var file in files.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+                text.Append(await Git(path, token, "diff", "--no-index", "--no-ext-diff", "--no-textconv",
+                    "--", "/dev/null", file));
+            return new GitReview(path, branch, target, commit, text.ToString());
+        }
+    }
+
     private static string Location(Project project, WorkItem item) => item.Isolated
         ? Path.Combine(Path.GetDirectoryName(project.Path.Value)!, ".selkie-worktrees", item.Id.Value.ToString("N"))
         : project.Path.Value;
@@ -69,7 +119,8 @@ public sealed class GitWorkspace : IGitWorkspace
         }
         var result = await output;
         var error = await errors;
-        if (process.ExitCode != 0) throw new IOException($"Git {arguments[0]} failed. {error}");
+        if (process.ExitCode != 0 && !(process.ExitCode == 1 && arguments.Contains("--no-index")))
+            throw new IOException($"Git {arguments[0]} failed. {error}");
         return result;
     }
 

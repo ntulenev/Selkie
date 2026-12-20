@@ -95,7 +95,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         var tasks = Project == null ? [] : _board.Tasks(Project.Id)
             .Where(t => ShowArchived || !IsArchived(t)).ToArray();
         var selected = tasks.FirstOrDefault(t => t.Id == _selection);
-        if (!ReferenceEquals(selected, Selected)) Answer = "";
+        if (!ReferenceEquals(selected, Selected))
+        {
+            Answer = "";
+            Changes = null;
+            GitStatus = "";
+        }
         Selected = selected;
         if (selected != null && Project != null)
         {
@@ -186,6 +191,30 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
         _board.MoveTo(source.Id, target.Id);
         Refresh();
     });
+
+    [RelayCommand]
+    private async Task GitAsync(string operation, CancellationToken token)
+    {
+        if (Selected == null) return;
+        var item = Selected;
+        try
+        {
+            var action = Enum.Parse<GitAction>(operation);
+            GitStatus = "Checking repository…";
+            var snapshot = await _board.GitAsync(item, action, Changes, token);
+            if (!ReferenceEquals(item, Selected)) return;
+            Changes = snapshot;
+            GitStatus = item.Isolated
+                ? $"{snapshot.Branch}   →   {snapshot.Target}   ·   {snapshot.Commit}"
+                : $"Shared checkout   ·   {snapshot.Branch}   ·   All local changes since HEAD";
+        }
+        catch (Exception error)
+        {
+            if (!ReferenceEquals(item, Selected)) return;
+            Changes = null;
+            GitStatus = error.GetBaseException().Message;
+        }
+    }
 
     private void UpdateActivity()
     {
@@ -492,6 +521,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     [ObservableProperty] public partial bool Editable { get; set; }
     [ObservableProperty] public partial bool Deletable { get; set; }
     [ObservableProperty] public partial bool Retryable { get; set; }
+    [ObservableProperty] public partial GitReview? Changes { get; set; }
+    [ObservableProperty] public partial string GitStatus { get; set; } = "";
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial string SearchStatus { get; set; } = "";
     [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];

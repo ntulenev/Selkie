@@ -153,4 +153,22 @@ public interface IBoard
     /// Question answer or approval decision.
     /// </param>
     void Respond(WorkItem prompt, HumanReply answer);
+
+    /// <summary>
+    /// Inspects local changes or executes one explicitly confirmed operation.
+    /// </summary>
+    /// <param name="item">
+    /// Task being reviewed.
+    /// </param>
+    /// <param name="action">
+    /// Requested Git action.
+    /// </param>
+    /// <param name="expected">
+    /// Previously inspected snapshot for write operations.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation requested by the user.
+    /// </param>
+    Task<GitReview> GitAsync(WorkItem item, GitAction action, GitReview? expected,
+        CancellationToken token);
 }

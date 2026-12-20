@@ -57,10 +57,25 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
             "Do not commit, merge or push without explicit user authorization. " +
             "When blocked on a human decision, use request_user_input."
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var input = new List<object> { TextInput(text) };
+        if (includeOriginal)
+        {
+            foreach (var file in task.Attachments)
+            {
+                if (new FileInfo(file.Path).Length > TaskAttachment.MAX_BYTES)
+                    throw new InvalidDataException($"Attachment too large: {file.Name}");
+                var bytes = await File.ReadAllBytesAsync(file.Path, token);
+                file.Verify(bytes);
+                if (file.ImageType is { } type)
+                    input.Add(new { type = "image",
+                        url = $"data:image/{type};base64,{Convert.ToBase64String(bytes)}" });
+                else input.Add(TextInput($"Attached reference file {file.Name}:\n{Encoding.UTF8.GetString(bytes)}"));
+            }
+        }
         var turn = await CallAsync("turn/start", new
         {
             threadId = _threadId, model, effort = Prefer(task.Effort, project.Effort),
-            input = new[] { new { type = "text", text, text_elements = Array.Empty<object>() } }
+            input
         }, token);
         _turnId = turn["turn"]!["id"]!.GetValue<string>();
         while (true)
@@ -151,6 +166,8 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         _stream.Clear();
         _clock.Restart();
     }
+
+    private static object TextInput(string text) => new { type = "text", text, text_elements = Array.Empty<object>() };
 
     private static string? Prefer(string value, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();

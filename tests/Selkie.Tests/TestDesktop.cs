@@ -13,6 +13,7 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions
         ]);
 
     public string? PickRepository() => Folder;
+    public IReadOnlyList<string> PickFiles() => [];
     public bool ConfirmDeletion(string title) => Confirm;
     public void ReportError(string message) => throw new InvalidOperationException(message);
 

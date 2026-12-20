@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Selkie.Models.Projects;
 
 namespace Selkie.Models.Board;
@@ -206,6 +207,24 @@ public sealed record WorkItem
         return next.Start();
     }
 
+    /// <summary>
+    /// Replaces the task inputs while the task is editable.
+    /// </summary>
+    /// <param name="files">
+    /// Approved local attachments.
+    /// </param>
+    public WorkItem WithAttachments(IEnumerable<TaskAttachment> files)
+    {
+        RequireRunnable();
+        ArgumentNullException.ThrowIfNull(files);
+        var inputs = files.ToImmutableArray();
+        if (inputs.Length > TaskAttachment.MAX_COUNT)
+            throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
+        if (inputs.DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Count() != inputs.Length)
+            throw new ArgumentException("This file is already attached.");
+        return this with { Attachments = inputs };
+    }
+
     private static string CleanTitle(string title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -222,6 +241,7 @@ public sealed record WorkItem
         if (Stage != expected) throw new InvalidOperationException($"Expected {expected}, found {Stage}.");
     }
 
+    public ImmutableArray<TaskAttachment> Attachments { get; private init; } = [];
     public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;

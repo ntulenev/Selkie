@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -20,6 +22,9 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             .HasConversion(id => id.Value, value => new ProjectId(value)).ValueGeneratedNever();
         builder.Entity<Project>().Property(p => p.Path)
             .HasConversion(path => path.Value, value => new RepositoryPath(value));
+        builder.Entity<WorkItem>().Property(t => t.Attachments).HasConversion(
+            files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<ImmutableArray<TaskAttachment>>(json, JsonSerializerOptions.Default));
         builder.Entity<WorkItem>().Property(t => t.FullAccess).HasDefaultValue(false);
         builder.Entity<WorkItem>().Property(t => t.Id)
             .HasConversion(id => id.Value, value => new WorkItemId(value)).ValueGeneratedNever();

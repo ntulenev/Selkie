@@ -30,6 +30,8 @@ public sealed partial class BoardEditor : ObservableObject
         Instructions = _draftProject?.Instructions ?? _draftTask?.Instructions ?? "";
         Priority = _draftTask?.Priority ?? Priority.Normal;
         FullAccess = _draftTask?.FullAccess ?? false;
+        if (_draftTask != null)
+            foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         WaitForReview = _draftProject?.WaitForReview ?? false;
     }
 
@@ -46,7 +48,10 @@ public sealed partial class BoardEditor : ObservableObject
 
     internal WorkItem TaskDraft(ProjectId project) =>
         (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
-            Picker.Model.Value, Picker.Effort.Value, Instructions).WithFullAccess(FullAccess);
+            Picker.Model.Value, Picker.Effort.Value, Instructions)
+            .WithFullAccess(FullAccess).WithAttachments(Attachments);
+
+    public System.Collections.ObjectModel.ObservableCollection<TaskAttachment> Attachments { get; } = [];
 
     [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };

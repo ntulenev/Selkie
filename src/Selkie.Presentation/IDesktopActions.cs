@@ -11,6 +11,11 @@ public interface IDesktopActions
     string? PickRepository();
 
     /// <summary>
+    /// Selects local reference documents and images for a task.
+    /// </summary>
+    IReadOnlyList<string> PickFiles();
+
+    /// <summary>
     /// Asks before removing a task and its transcript.
     /// </summary>
     /// <param name="title">

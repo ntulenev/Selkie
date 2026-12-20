@@ -199,6 +199,21 @@ public sealed class SchedulerTests : IAsyncLifetime
         await WaitFor(t => t.Title == "Next" && t.Stage == Stage.Review);
     }
 
+    [Fact]
+    public void RetainsApprovedAttachmentsAndRejectsChangedContent()
+    {
+        var path = Path.Combine(_folder.FullName, "spec.md");
+        var attachment = TaskAttachment.Create(path, "instructions"u8.ToArray());
+        var item = NewTask("With files").WithAttachments([attachment]);
+        _board.Save(item);
+        var saved = Assert.Single(Assert.Single(_store.Tasks()).Attachments);
+        Assert.Equal(attachment, saved);
+        Assert.Throws<InvalidDataException>(() => saved.Verify("changed"u8.ToArray()));
+        Assert.Throws<ArgumentException>(() => item.WithAttachments([saved, saved]));
+        _board.Save(item.WithAttachments([]));
+        Assert.Empty(Assert.Single(_store.Tasks()).Attachments);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

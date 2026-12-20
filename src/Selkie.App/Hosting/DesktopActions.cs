@@ -17,6 +17,17 @@ internal sealed class DesktopActions : IDesktopActions
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<string> PickFiles()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Multiselect = true, Title = "Attach images or UTF-8 files",
+            Filter = "Images and documents|*.png;*.jpg;*.jpeg;*.webp;*.md;*.txt;*.json;*.csv;*.cs|All files|*.*"
+        };
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileNames : [];
+    }
+
+    /// <inheritdoc/>
     public bool ConfirmDeletion(string title) =>
         MessageBox.Show(Application.Current.MainWindow, $"Delete “{title}” and its history?", "Delete task",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;

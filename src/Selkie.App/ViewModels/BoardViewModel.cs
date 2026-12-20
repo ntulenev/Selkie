@@ -5,7 +5,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
-using Selkie.Core;
+using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 
@@ -22,11 +22,11 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     /// <param name="board">
     /// Shared scheduler and board.
     /// </param>
-    public BoardViewModel(Board board)
+    public BoardViewModel(IBoard board)
     {
         this.board = board;
         Projects = board.Projects();
-        if (Projects.Length > 0) Choose(Projects[0]);
+        if (Projects.Count > 0) Choose(Projects[0]);
         else Refresh();
         timer.Tick += Tick;
         timer.Start();
@@ -85,13 +85,13 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
         Retryable = Blocked && !Active;
         Review = selected?.Stage == Stage.Review;
         Running = board.Running;
-        Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
+        Summary = $"{tasks.Count} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
     }
 
     private static string Default(string value, string inherited, string fallback) =>
         !string.IsNullOrWhiteSpace(value) ? value : string.IsNullOrWhiteSpace(inherited) ? fallback : inherited;
 
-    private static string Transcript(Entry[] history)
+    private static string Transcript(IReadOnlyList<Entry> history)
     {
         var text = new StringBuilder();
         var pending = new StringBuilder();
@@ -139,9 +139,9 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
             case "Run": board.Start(item.Id); break;
             case "Fresh": board.Start(item.Id, fresh: true); break;
             case "Stop": board.Stop(item.Id); break;
-            case "Send": board.Respond(item, Answer); break;
-            case Board.Approve:
-            case Board.Decline: board.Respond(item, action); break;
+            case "Send": board.Respond(item, HumanReply.Answer(Answer)); break;
+            case "Approve":
+            case "Decline": board.Respond(item, HumanReply.Decide(action == "Approve")); break;
             case "Done": board.Accept(item.Id); break;
             case "Delete":
                 if (MessageBox.Show($"Delete “{item.Title}” and its history?", "Delete task",
@@ -223,7 +223,7 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
         catch (Exception e) { Error = e.GetBaseException().Message; }
     }
 
-    private Project[] Projects { get; set; }
+    private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
     [ObservableProperty] public partial string Execution { get; set; } = "";
     [ObservableProperty] public partial Project? Project { get; set; }
@@ -265,10 +265,10 @@ public sealed partial class BoardViewModel : ObservableObject, IDisposable
     private static readonly string[] Colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(350);
     private readonly DispatcherTimer timer = new() { Interval = RefreshInterval };
-    private readonly Board board;
+    private readonly IBoard board;
     private Project? draftProject;
     private WorkItem? draftTask;
-    private WorkItem[] previous = [];
+    private IReadOnlyList<WorkItem> previous = [];
     private WorkItemId? selection;
     private WorkItemId? shown;
     private long revision;

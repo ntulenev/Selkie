@@ -29,24 +29,24 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public Project[] Projects()
+    public IReadOnlyList<Project> Projects()
     {
         using var db = new BoardContext(settings);
         return db.Set<Project>().OrderBy(p => p.Name).ToArray();
     }
 
     /// <inheritdoc/>
-    public WorkItem[] Tasks()
+    public IReadOnlyList<WorkItem> Tasks()
     {
         using var db = new BoardContext(settings);
         return db.Set<WorkItem>().ToArray();
     }
 
     /// <inheritdoc/>
-    public Entry[] History(WorkItemId id)
+    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0)
     {
         using var db = new BoardContext(settings);
-        return db.Set<Entry>().Where(e => e.WorkItemId == id).OrderBy(e => e.Id).ToArray();
+        return db.Set<Entry>().Where(e => e.WorkItemId == id && e.Id > after).OrderBy(e => e.Id).ToArray();
     }
 
     /// <inheritdoc/>
@@ -59,7 +59,7 @@ public sealed class SqliteStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public void Save(WorkItem[] items, Entry? entry = null)
+    public void Save(IReadOnlyCollection<WorkItem> items, Entry? entry = null)
     {
         using var db = new BoardContext(settings);
         foreach (var task in items)

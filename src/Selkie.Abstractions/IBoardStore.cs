@@ -11,12 +11,12 @@ public interface IBoardStore
     /// <summary>
     /// Loads all known repositories.
     /// </summary>
-    Project[] Projects();
+    IReadOnlyList<Project> Projects();
 
     /// <summary>
     /// Loads task snapshots without their potentially large transcripts.
     /// </summary>
-    WorkItem[] Tasks();
+    IReadOnlyList<WorkItem> Tasks();
 
     /// <summary>
     /// Returns task events in insertion order.
@@ -24,7 +24,10 @@ public interface IBoardStore
     /// <param name="id">
     /// Task identifier.
     /// </param>
-    Entry[] History(WorkItemId id);
+    /// <param name="after">
+    /// Exclusive event cursor.
+    /// </param>
+    IReadOnlyList<Entry> History(WorkItemId id, long after = 0);
 
     /// <summary>
     /// Registers a repository or updates its defaults.
@@ -43,7 +46,7 @@ public interface IBoardStore
     /// <param name="entry">
     /// Event for this transaction.
     /// </param>
-    void Save(WorkItem[] items, Entry? entry = null);
+    void Save(IReadOnlyCollection<WorkItem> items, Entry? entry = null);
 
     /// <summary>
     /// Removes the task and its transcript.

@@ -1,13 +1,7 @@
-using System.IO;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Selkie.Abstractions;
-using Selkie.App.ViewModels;
-using Selkie.Codex;
-using Selkie.Core;
-using Selkie.Persistence;
+using Selkie.App.Hosting;
 
 namespace Selkie.App;
 
@@ -29,20 +23,7 @@ public partial class App : Application
         }
         try
         {
-            var services = new ServiceCollection();
-            services.AddLogging(builder => builder.AddDebug());
-            services.AddOptions<StorageOptions>().Configure(o => o.FilePath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Selkie", "board.db"))
-                .Validate(o => Path.IsPathFullyQualified(o.FilePath)).ValidateOnStart();
-            services.AddOptions<CodexOptions>().Configure(o =>
-                o.Executable = Environment.GetEnvironmentVariable("SELKIE_CODEX") ?? o.Executable)
-                .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
-            services.AddSingleton<IBoardStore, SqliteStore>();
-            services.AddSingleton<ICodingAgent, CodexAgent>();
-            services.AddSingleton<Board>();
-            services.AddSingleton<BoardViewModel>();
-            services.AddSingleton<MainWindow>();
-            provider = services.BuildServiceProvider();
+            provider = Composition.Build();
             provider.GetRequiredService<IStartupValidator>().Validate();
             MainWindow = provider.GetRequiredService<MainWindow>();
             MainWindow.Show();

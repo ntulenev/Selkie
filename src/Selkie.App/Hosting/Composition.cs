@@ -1,0 +1,42 @@
+using System.IO;
+using System.Windows;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.Abstractions;
+using Selkie.App.ViewModels;
+using Selkie.Codex;
+using Selkie.Core;
+using Selkie.Persistence;
+
+namespace Selkie.App.Hosting;
+
+/// <summary>
+/// Owns desktop registrations and the boundary for environment configuration.
+/// </summary>
+internal static class Composition
+{
+    internal static ServiceProvider Build()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.AddDebug());
+        services.AddOptions<StorageOptions>().Configure(o => o.FilePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Selkie", "board.db"))
+            .Validate(o => Path.IsPathFullyQualified(o.FilePath)).ValidateOnStart();
+        services.AddOptions<CodexOptions>().Configure(o =>
+            o.Executable = Environment.GetEnvironmentVariable(CODEX_EXECUTABLE) ?? o.Executable)
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
+        services.AddSingleton<IBoardStore, SqliteStore>();
+        services.AddSingleton<ICodingAgent, CodexAgent>();
+        services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
+        services.AddSingleton<IBoard, Board>();
+        services.AddSingleton<BoardViewModel>();
+        services.AddSingleton<MainWindow>();
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateScopes = true, ValidateOnBuild = true
+        });
+    }
+
+    private const string CODEX_EXECUTABLE = "SELKIE_CODEX";
+}

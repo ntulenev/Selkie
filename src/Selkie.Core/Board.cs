@@ -8,7 +8,7 @@ namespace Selkie.Core;
 /// <summary>
 /// Serializes board transitions and dispatches at most one live session per repository.
 /// </summary>
-public sealed partial class Board
+public sealed class Board : IBoard, IAsyncDisposable
 {
     /// <summary>
     /// Restores snapshots and converts abandoned sessions into retryable blockers.
@@ -22,57 +22,47 @@ public sealed partial class Board
     /// <param name="logger">
     /// Application diagnostic log.
     /// </param>
-    public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger)
+    /// <param name="repositories">
+    /// Checkout availability check.
+    /// </param>
+    public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories)
     {
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(repositories);
+        this.repositories = repositories;
         this.store = store;
         this.agent = agent;
         this.logger = logger;
         projects = store.Projects().ToDictionary(p => p.Id);
         items = store.Tasks().ToDictionary(t => t.Id);
         foreach (var task in items.Values.ToArray())
-            if (task.Stage == Stage.InProgress || task.Block is Block.Question or Block.Approval)
+            if (task.Stage == Stage.InProgress || task.AwaitingInput)
                 Fail(task, Block.Interrupted, "Session interrupted. Retry to resume the saved thread.");
     }
 
-    /// <summary>
-    /// Returns a stable snapshot ordered for the sidebar.
-    /// </summary>
-    public Project[] Projects()
+    /// <inheritdoc/>
+    public IReadOnlyList<Project> Projects()
     {
         lock (gate) return projects.Values.OrderBy(p => p.Name).ToArray();
     }
 
-    /// <summary>
-    /// Returns the current queue followed by other board columns.
-    /// </summary>
-    /// <param name="project">
-    /// Selected project.
-    /// </param>
-    public WorkItem[] Tasks(ProjectId project)
+    /// <inheritdoc/>
+    public IReadOnlyList<WorkItem> Tasks(ProjectId project)
     {
         lock (gate) return items.Values.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
             .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
     }
 
-    /// <summary>
-    /// Loads the selected transcript on demand.
-    /// </summary>
-    /// <param name="id">
-    /// Task identifier.
-    /// </param>
-    public Entry[] History(WorkItemId id) => store.History(id);
+    /// <inheritdoc/>
+    public IReadOnlyList<Entry> History(WorkItemId id, long after = 0) => store.History(id, after);
 
-    /// <summary>
-    /// Validates the worktree and saves its execution defaults.
-    /// </summary>
-    /// <param name="project">
-    /// Proposed settings.
-    /// </param>
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (!IsRepository(project.Path.Value))
+        if (!repositories.Exists(project.Path))
             throw new ArgumentException("Select the root directory of a local Git repository.");
         lock (gate)
         {
@@ -87,12 +77,7 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>
-    /// Adds a queued task or edits only the user-owned fields of an inactive task.
-    /// </summary>
-    /// <param name="draft">
-    /// Task identity and editable values.
-    /// </param>
+    /// <inheritdoc/>
     public void Save(WorkItem draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -116,15 +101,7 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>
-    /// Swaps adjacent tasks of equal priority.
-    /// </summary>
-    /// <param name="id">
-    /// Queued task.
-    /// </param>
-    /// <param name="up">
-    /// Move toward the front of the queue.
-    /// </param>
+    /// <inheritdoc/>
     public void Move(WorkItemId id, bool up)
     {
         lock (gate)
@@ -144,12 +121,7 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>
-    /// Deletes an inactive task and its transcript.
-    /// </summary>
-    /// <param name="id">
-    /// Task to remove.
-    /// </param>
+    /// <inheritdoc/>
     public void Delete(WorkItemId id)
     {
         lock (gate)
@@ -161,12 +133,7 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>
-    /// Records the user's acceptance of successful work.
-    /// </summary>
-    /// <param name="id">
-    /// Task awaiting review.
-    /// </param>
+    /// <inheritdoc/>
     public void Accept(WorkItemId id)
     {
         lock (gate)
@@ -176,10 +143,157 @@ public sealed partial class Board
         }
     }
 
-    private static bool IsRepository(string path)
+    /// <inheritdoc/>
+    public void Schedule(bool enabled)
     {
-        var git = Path.Combine(path, ".git");
-        return Directory.Exists(git) || File.Exists(git);
+        lock (gate)
+        {
+            running = enabled;
+            Dispatch();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Start(WorkItemId id, bool fresh = false)
+    {
+        lock (gate)
+        {
+            var item = items[id];
+            if (closing || Busy(item.ProjectId) || !item.CanRun)
+                throw new InvalidOperationException("The project is busy or this task cannot be started.");
+            Launch(item, fresh);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Stop(WorkItemId id)
+    {
+        lock (gate)
+        {
+            if (active.TryGetValue(id, out var session)) session.Cancel();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Respond(WorkItem prompt, HumanReply answer)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        ArgumentNullException.ThrowIfNull(answer);
+        lock (gate)
+        {
+            if (!ReferenceEquals(items[prompt.Id], prompt) || !active.TryGetValue(prompt.Id, out var session)
+                || !session.Waiting)
+                throw new InvalidOperationException("This request is no longer active.");
+            if (prompt.Block != answer.Kind)
+                throw new ArgumentException("The response does not match the outstanding request.");
+            Commit(prompt.Resume(), answer.Text, "You");
+            session.Deliver(answer);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        Task[] workers;
+        lock (gate)
+        {
+            closing = true;
+            running = false;
+            workers = active.Values.Select(s => s.Worker).ToArray();
+            foreach (var session in active.Values.ToArray()) session.Cancel();
+        }
+        await Task.WhenAll(workers).ConfigureAwait(false);
+    }
+
+    private bool Busy(ProjectId project) => active.Keys.Any(id => items[id].ProjectId == project);
+
+    private void Dispatch()
+    {
+        if (!running || closing) return;
+        foreach (var id in projects.Keys)
+            if (!Busy(id) && Tasks(id).FirstOrDefault(t => t.Stage == Stage.Todo) is { } next)
+                Launch(next);
+    }
+
+    private void Launch(WorkItem item, bool fresh = false)
+    {
+        var project = projects[item.ProjectId];
+        var started = item.Start(fresh);
+        Commit(started, "Started");
+        var session = new Session();
+        active.Add(item.Id, session);
+        session.Worker = Task.Run(() => ExecuteAsync(project, started, session));
+    }
+
+    private async Task ExecuteAsync(Project project, WorkItem item, Session session)
+    {
+        var id = item.Id;
+        var token = session.Token;
+        string? result = null;
+        Exception? failure = null;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            if (!repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
+            var attempt = new Attempt(project, item, thread =>
+            {
+                lock (gate)
+                {
+                    RequireCurrent(id, session);
+                    Commit(items[id].Attach(thread), $"Thread {thread}");
+                }
+            }, (source, text) =>
+            {
+                lock (gate)
+                {
+                    RequireCurrent(id, session);
+                    store.Save([], Event(items[id], source, text));
+                    revision++;
+                }
+            }, (kind, message) =>
+            {
+                lock (gate)
+                {
+                    RequireCurrent(id, session);
+                    var waiting = items[id].Wait(kind, message);
+                    Commit(waiting, message, "Request");
+                    return session.WaitAsync();
+                }
+            });
+            result = await agent.ExecuteAsync(attempt, token);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+
+        // Publish the terminal state and release the slot together, so an immediate retry is valid.
+        lock (gate)
+        {
+            if (session.Waiting || result == null && failure == null)
+                failure ??= new InvalidOperationException("The agent ended without resolving its request.");
+            active.Remove(id);
+            session.Dispose();
+            if (token.IsCancellationRequested) Fail(items[id], Block.Interrupted, "Execution stopped.");
+            else if (failure != null)
+            {
+                logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
+                var detail = string.IsNullOrWhiteSpace(failure.Message) ? failure.GetType().Name : failure.Message;
+                Fail(items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, detail);
+            }
+            else Commit(items[id].Complete(result!), "Ready for review");
+            Dispatch();
+        }
+    }
+
+    private void Fail(WorkItem item, Block kind, string reason) =>
+        Commit(item.Fail(kind, reason), reason);
+
+    private void RequireCurrent(WorkItemId id, Session session)
+    {
+        if (!active.TryGetValue(id, out var current) || current != session)
+            throw new InvalidOperationException("This attempt has ended.");
+        session.Token.ThrowIfCancellationRequested();
     }
 
     private void RequireIdle(WorkItem item)
@@ -200,6 +314,7 @@ public sealed partial class Board
     public long Revision { get { lock (gate) return revision; } }
     public bool Running { get { lock (gate) return running; } }
 
+    private readonly IRepositoryProbe repositories;
     private readonly Lock gate = new();
     private readonly IBoardStore store;
     private readonly ICodingAgent agent;

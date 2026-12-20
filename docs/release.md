@@ -4,6 +4,8 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+Version 3.0 uses schema 4, introduced in 2.2. The upgrade adds a roadmap path, initially empty. Back up before opening an older board in this version. Restore your matching pre-upgrade backup before returning to an older schema. The embedded preview requires the Windows WebView2 Runtime. Node 24 is optional for the standalone local bridge.
+
 From v1.7.0 the database uses schema version 3 for project execution policies. A v1.5.0 or v1.6.0 installation cannot read that newer schema. Before upgrading to 2.0, use **App settings → Data & diagnostics → Create backup** and keep your older version's copy separately. If rolling back, restore a backup from the matching version.
 
 Version 1.3.0 adds a nullable workflow column to the board. Old tasks continue as standard tasks. Keep the workspace JSON in your backup because it holds the shared profile library and workflow templates. Queued tasks retain their own copy of the selected roles.

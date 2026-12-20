@@ -41,19 +41,34 @@ public sealed class WorktreeTests
                 Run = (attempt, _) =>
                 {
                     var path = Directory.CreateDirectory(Path.Combine(attempt.Project.Path.Value, "src"));
-                    File.WriteAllText(Path.Combine(path.FullName, "Demo.cs"), "// original");
+                    var source = Path.Combine(path.FullName, "Demo.cs");
+                    if (attempt.Item.Title == "Extend demo")
+                    {
+                        Assert.Equal("// original", File.ReadAllText(source));
+                        File.AppendAllText(source, " and verified");
+                    }
+                    else File.WriteAllText(source, "// original");
                     return Task.FromResult("Done");
                 }
             };
             await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DeliveryVerifier(root, success));
             board.Save(project);
-            var task = new WorkItem(project.Id, "Add demo");
-            board.Save(task);
-            board.Start(task.Id);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            while (board.Tasks(project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
-            var result = board.Tasks(project.Id).Single();
+            var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
+            var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id.Value]);
+            board.EnqueuePlan([task, next]);
+            board.Schedule(true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var result = board.Tasks(project.Id).Single(t => t.Id == task.Id);
+            Assert.Equal(success ? Stage.Done : Stage.Todo, board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage);
+            if (success)
+            {
+                Assert.Equal("// original and verified", File.ReadAllText(Path.Combine(root, "src", "Demo.cs")));
+                board.Schedule(false);
+                var preview = await board.ReleaseAsync(project.Id, ReleaseBump.Major, null, timeout.Token);
+                Assert.Contains("Extend demo", preview.Notes);
+            }
             Assert.True(result.Stage == (success ? Stage.Done : Stage.Review),
                 string.Join(" / ", board.History(task.Id).Select(e => e.Text)));
             Assert.True(File.Exists(Path.Combine(root, "src", "Demo.cs")));

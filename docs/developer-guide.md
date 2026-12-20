@@ -1,6 +1,6 @@
 # Build an ASP.NET Core currency tool with Selkie
 
-The original four-card run and its screenshots use Selkie 1.5.0. The [2.0 follow-up](#7-use-the-local-delivery-controls-in-20) covers project tools and local delivery. The tutorial does not require an external issue tracker or CI service.
+The original four-card run and its screenshots use Selkie 1.5.0. The [3.0 automation exercise](#8-run-a-supervised-release-in-30) extends the example. The [2.0 follow-up](#7-use-the-local-delivery-controls-in-20) covers project tools and local delivery. The tutorial does not require an external issue tracker or CI service.
 
 Start with an empty Git repository and finish with a working MCP tool. You will run four dependent tasks, review each change and check the result against the [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). The tool answers “How many GBP is one USD worth?” from the last successful refresh. Reference rates are for information. The publication date can precede today's date, especially at weekends.
 
@@ -15,7 +15,7 @@ Use Windows x64, Git with a configured author, PowerShell 7.3+, the .NET 10 SDK 
 If you installed Selkie from a package, get the matching scripts and build rules in PowerShell first. Run these commands in a directory where you keep projects. Skip this step if you already have the release checkout.
 
 ```powershell
-git clone --branch v2.0.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
+git clone --branch v3.0.0 --depth 1 https://github.com/ntulenev/Selkie.git Selkie-lab
 Set-Location Selkie-lab
 ```
 
@@ -227,3 +227,32 @@ Try this on a clean branch after completing the original four cards. Start with 
 4. Choose **Auto-commit tracked source edits** only when you trust the checkout and its Git hooks. Ask for a small change to an existing test, such as a case for two equal currency codes. Add a second dependent card to review the result. Start scheduling.
 5. On the first review, inspect the diff. If Selkie skipped auto-commit, review and commit the pending files manually. Choose **Check merge**, then **Merge & mark done**. Confirm the branch and commit. The dependent card can now start against the merged source. Resolve conflicts and repeat review if merging stops. A review-only card that produces no change can be marked done directly.
 6. Finish reviews and pause the project. Open **Project tools → Local release**, choose **Minor** and **Preview**. With no existing stable tags, the proposed version is `v0.1.0`. Verify the branch, revision and first-parent commit summaries. Confirm **Create local tag** only if you intend to tag the checkout. Run `git show --no-patch v0.1.0` to inspect it. Pushes, package publication and editing version files remain separate decisions.
+
+## 8. Run a supervised release in 3.0
+
+This exercise builds on the currency server above. The screenshots in this section use the scripted Northwind desktop fixture. The original four-card run remains the record of the live Codex session.
+
+1. Make a backup, commit the working server and create a local branch called `lab/rates`. Verify that `dotnet build` and `dotnet test` both work at the repository root. Start with **Pause scheduler** and **Project tools → Run checks**. Resolve sandbox warnings before attempting unattended work.
+2. In **Project settings**, use one isolated worker. Set maximum access to **Workspace with approvals**. Enable both .NET checks and **Block verification when no executed tests are reported**. Keep Full access off. Set a token limit appropriate to your account. Slow or missing provider updates can let the attempt exceed it.
+3. Save a short project decision in **Project memory**, such as “Keep the last known good rates after a feed timeout.” Enable symbol context if you are comfortable sharing names. Check **Project context preview** against a selected card before dispatch.
+4. Save the following text as `rates-next.md` outside the repository. Open **Plan with Codex → Import Markdown**. Review the text and generate a proposal.
+
+```markdown
+# Rates freshness
+Milestone 1.1 / Currency service / Freshness
+1. Add a UTC last-success property to the cached snapshot under src/.
+   A failed feed update must preserve the previous timestamp. Add regression tests.
+2. Only after the first change, include this timestamp in the existing MCP response.
+   Confirm that GBP per USD is unchanged and that an unknown currency still fails.
+Keep changes local. Do not commit, tag, push or edit credentials.
+```
+
+5. Review the proposed work, titles and test criteria. Set the second card's prerequisite to the first. **Refine proposal** prepares a new prompt from the current proposal. Preserve the original specification if you want to include it again. Choose **Add to queue**. Under **Project tools → Roadmap and dependencies**, follow the first card's **Unlocks** link to check the order.
+6. For the first run, leave automatic merge off and use **Merge & mark done** as in section 7. Review failed tests in the execution log. If an attempt is interrupted, **Retry** can reuse sequential workflow results in a matching worktree. Checks and approvals still run. Use **New thread** when the working environment has changed.
+
+![Task snapshot in the developer workspace](../assets/workspace.png)
+
+7. Press **Ctrl+Shift+P** with a project open. Use the command list to compare task results in tabs. The PowerShell tab runs commands at the project root on your Windows account. The preview tab targets a running loopback web page. Use the MCP client from section 5 for protocol tests.
+8. To rehearse automatic delivery, stay on the disposable `lab/rates` branch. Set that exact target, require fast-forward, enable automatic commits and automatic merge, and turn off the review hold and independent advisory review. Use these settings only when you trust the repository and accept automatic changes. Optional new-file handling is separate. Start the scheduler. Human questions, failed checks and policy exceptions still need attention.
+9. An eligible change must fit the [local delivery rules](../README.md#local-delivery). A change in a separate `tests/` folder should stop in Review. Examine the patch and merge manually. Do not move tests to bypass review. When a project check fails after merging, the project pauses. Inspect the logged revision, restore or revert as appropriate, and verify again before accepting or restarting the queue.
+10. After both cards reach Done, repeat the live MCP query. Open **Project tools → Usage and delivery trends**. Pause scheduling, inspect the release notes and confirm a local minor tag only when ready. The [project exporter](../build/Export-Project.ps1) can package an individual trusted .NET project from that tag. Publishing remains a separate decision.

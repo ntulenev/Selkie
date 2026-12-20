@@ -18,17 +18,26 @@ public partial class DeveloperWindow : Window
         InitializeComponent();
         Owner = owner;
         _root = board.Project!.Path.Value;
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         PathLabel.Text = _root;
         Light.IsChecked = board.Workspace.Light;
         Stats.IsChecked = board.Workspace.ShowStats;
         _commands.Add(("PowerShell command", Terminal));
         _commands.Add(("Preview localhost", Preview));
         foreach (var task in board.Roadmap)
-            _commands.Add(($"{task.Stage} · {task.Title}", () => Open(task.Title, new ScrollViewer
-            {
-                Content = new MarkdownText { SourceText = task.Description + "\n\n---\n\n" + task.Result }
-            })));
+            _commands.Add(($"{task.Stage} · {task.Title}", () => Snapshot(task)));
         Search(this, null);
+        if (board.Selected is { } selected)
+        {
+            Commands.SelectedItem = $"{selected.Stage} · {selected.Title}";
+            Snapshot(selected);
+        }
+        else
+            Open("Start", new MarkdownText
+            {
+                SourceText = "## Developer workspace\nChoose a task, a host command or a local browser preview."
+            });
         Loaded += (_, _) => Filter.Focus();
         Closed += (_, _) =>
         {
@@ -37,6 +46,35 @@ public partial class DeveloperWindow : Window
             board.Workspace.ShowStats = Stats.IsChecked == true;
             board.SaveLayout();
         };
+    }
+
+    private void Snapshot(Selkie.Models.Board.WorkItem item)
+    {
+        if (Tabs.Items.OfType<TabItem>().FirstOrDefault(t => Equals(t.Tag, item.Id)) is { } current)
+        {
+            Tabs.SelectedItem = current;
+            return;
+        }
+        var panel = new StackPanel { Margin = new Thickness(INSET) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{item.Stage}   /   {item.Priority} priority   /   Attempt {item.Attempt}",
+            Foreground = (Brush)FindResource("Accent")
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = item.Title, TextWrapping = TextWrapping.Wrap, FontSize = HEADING, FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("Ink"), Margin = new Thickness(0, GAP, 0, INSET)
+        });
+        panel.Children.Add(new MarkdownText { SourceText = item.Description });
+        panel.Children.Add(new Border
+        {
+            Background = (Brush)FindResource("EditorSurface"), Padding = new Thickness(INSET),
+            CornerRadius = new CornerRadius(GAP), Margin = new Thickness(0, INSET, 0, 0),
+            Child = new MarkdownText { SourceText = "### Result\n\n" + (item.Result ?? item.Reason ?? "Pending") }
+        });
+        Open(item.Title, new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto })
+            .Tag = item.Id;
     }
 
     private void Search(object sender, TextChangedEventArgs? e)
@@ -95,6 +133,12 @@ public partial class DeveloperWindow : Window
         panel.Children.Add(output);
         var lifetime = new CancellationTokenSource();
         Open("PowerShell", panel).Tag = (Action)lifetime.Cancel;
+        input.KeyDown += (_, args) =>
+        {
+            if (args.Key != Key.Enter || !run.IsEnabled) return;
+            args.Handled = true;
+            run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
         run.Click += async (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(input.Text)) return;
@@ -115,7 +159,10 @@ public partial class DeveloperWindow : Window
                 using var stop = lifetime.Token.Register(() =>
                 {
                     try { if (!process.HasExited) process.Kill(true); }
-                    catch (InvalidOperationException) { }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                    {
+                        output.AppendText(ex.Message);
+                    }
                 });
                 await Task.WhenAll(Read(process.StandardOutput), Read(process.StandardError));
                 await process.WaitForExitAsync();
@@ -180,6 +227,9 @@ public partial class DeveloperWindow : Window
 
     private const int BUFFER = 2048;
     private const int MAX_OUTPUT = 128000;
+    private const int INSET = 18;
+    private const int HEADING = 23;
+    private const int GAP = 7;
     private const int TITLE = 25;
     private readonly List<(string Label, Action Action)> _commands = [];
     private readonly string _root;

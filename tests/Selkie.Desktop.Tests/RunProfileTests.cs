@@ -1,3 +1,4 @@
+using Selkie.App.Hosting;
 using System.IO;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -69,12 +70,16 @@ public sealed class RunProfileTests
                 for (var i = 0; i < 150 && !run.Output.Contains("ok=value"); i++) await Task.Delay(100);
                 Assert.Contains("ok=value", run.Output);
                 Assert.Equal("http://localhost:5173", run.Url);
+                IRunSession services = new RunSession();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    services.ReadyAsync(run, new CancellationToken(true)));
+                Assert.True(run.Running);
             }
             finally { await run.Stop(); }
             Assert.False(run.Running);
             Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, profile with { Folder = ".." }));
             var external = profile with { Url = "https://example.com" };
-            Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, external));
+            Assert.Throws<ArgumentException>(() => new RunSession().Validate(root.FullName, external));
         }
         finally { root.Delete(true); }
     }

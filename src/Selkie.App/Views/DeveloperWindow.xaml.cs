@@ -222,8 +222,7 @@ public partial class DeveloperWindow : Window
         };
     }
 
-    internal static bool Local(string address) => Uri.TryCreate(address, UriKind.Absolute, out var uri) &&
-        uri.IsLoopback && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0;
+    internal static bool Local(string address) => Hosting.LoopbackEndpoint.Accepts(address);
 
     private const int BUFFER = 2048;
     private const int MAX_OUTPUT = 128000;

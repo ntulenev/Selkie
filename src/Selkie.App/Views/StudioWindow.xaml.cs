@@ -1,3 +1,4 @@
+using Selkie.App.Hosting;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,7 +16,7 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow : Window
 {
-    internal StudioWindow(Window owner, BoardViewModel board, RunSession services)
+    internal StudioWindow(Window owner, BoardViewModel board, IRunSession services)
     {
         Owner = owner;
         _board = board;
@@ -42,6 +43,8 @@ public partial class StudioWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _lifetime.Cancel();
+            _lifetime.Dispose();
             _timer.Stop();
             _web?.Dispose();
         };
@@ -108,7 +111,7 @@ public partial class StudioWindow : Window
         try
         {
             var profile = Current();
-            _ = new LocalRun(_root, profile);
+            _services.Validate(_root, profile);
             _services.Arm(_root, profile, false);
             _saved.RemoveAll(p => p.Name == profile.Name);
             _saved.Insert(0, profile);
@@ -140,7 +143,7 @@ public partial class StudioWindow : Window
         {
             if (Automatic.IsChecked == true)
             {
-                _ = new LocalRun(_root, profile);
+                _services.Validate(_root, profile);
                 if (!Confirm(profile, "Allow automatic runs after each implementation in this checkout?"))
                     Automatic.IsChecked = false;
             }
@@ -194,26 +197,20 @@ public partial class StudioWindow : Window
         _previewed = run;
         Address.Text = run.Url;
         if (!run.Profile.Preview || _package != null) return;
-        var url = new Uri(run.Url);
-        for (var attempt = 0; attempt < READY_TRIES && run.Running && !_closed && _previewed == run; attempt++)
+        try
         {
-            try
+            var ready = await _services.ReadyAsync(run, _lifetime.Token);
+            if (_closed || _previewed != run || _services.Find(_root, Current().Name) != run) return;
+            if (!ready)
             {
-                using var client = new System.Net.Sockets.TcpClient();
-                await client.ConnectAsync(url.DnsSafeHost, url.Port).WaitAsync(_delay);
-                if (!_closed && run.Running && _services.Find(_root, Current().Name) == run)
-                {
-                    Notice.Text = $"{profile.Name} is ready";
-                    await Navigate();
-                }
+                Notice.Text = "Preview unavailable. Verify the URL and retry in Preview.";
                 return;
             }
-            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or TimeoutException)
-            {
-                await Task.Delay(_delay);
-            }
+            Notice.Text = $"{profile.Name} is ready";
+            await Navigate();
         }
-        if (run.Running && _previewed == run) Notice.Text = "Preview unavailable. Verify the URL and retry in Preview.";
+        catch (OperationCanceledException) when (_closed) { }
+        catch (Exception error) { Notice.Text = error.GetBaseException().Message; }
     }
 
     private async void RunChecked(object sender, RoutedEventArgs e)
@@ -222,7 +219,7 @@ public partial class StudioWindow : Window
         {
             var profile = Current();
             _ = BrowserChecks.Parse(Scenario.Text);
-            _ = new LocalRun(_root, profile);
+            _services.Validate(_root, profile);
             if (profile.Url.Length == 0) throw new ArgumentException("Enter the expected loopback URL first.");
             var prompt = $"Restart {profile.Name} in {_root}\\{profile.Folder} on Windows?\n{profile.Command}\n" +
                 $"Stop command: {profile.StopCommand}\n\nRun against {profile.Url}:\n{Scenario.Text}";
@@ -243,27 +240,19 @@ public partial class StudioWindow : Window
             await _services.Change(_root, profile, true);
             var run = _services.Find(_root, profile.Name)!;
             _previewed = run;
-            var url = new Uri(profile.Url);
-            for (var attempt = 0; attempt < READY_TRIES && !_closed; attempt++)
+            if (!await _services.ReadyAsync(run, _lifetime.Token))
             {
                 if (!run.Running) throw new InvalidOperationException($"Service stopped · {run.Status}");
-                using var client = new System.Net.Sockets.TcpClient();
-                try { await client.ConnectAsync(url.DnsSafeHost, url.Port).WaitAsync(_delay); }
-                catch (Exception ex) when (ex is System.Net.Sockets.SocketException or TimeoutException)
-                {
-                    await Task.Delay(_delay);
-                    continue;
-                }
-                if (_closed) return;
-                Address.Text = profile.Url;
-                await Navigate(true);
-                if (_closed || !run.Running) return;
-                Notice.Text = "Running browser checks…";
-                await RunChecks();
-                return;
+                throw new TimeoutException("Service did not become ready. See the run output.");
             }
-            throw new TimeoutException("Service did not become ready. See the run output.");
+            if (_closed) return;
+            Address.Text = profile.Url;
+            await Navigate(true);
+            if (_closed || !run.Running) return;
+            Notice.Text = "Running browser checks…";
+            await RunChecks();
         }
+        catch (OperationCanceledException) when (_closed) { }
         finally
         {
             _combined = false;
@@ -292,17 +281,17 @@ public partial class StudioWindow : Window
     private const int MIN_WIDTH = 930;
     private const int MIN_HEIGHT = 590;
     private const int MAX_PROFILES = 60;
-    private const int READY_TRIES = 60;
+    private readonly CancellationTokenSource _lifetime = new();
     private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);
     private readonly DispatcherTimer _timer = new() { Interval = _delay };
     private readonly BoardViewModel _board;
-    private readonly RunSession _services;
+    private readonly IRunSession _services;
     private readonly Project _project;
     private readonly WorkItem? _task;
     private readonly List<LaunchProfile> _saved;
     private List<LaunchProfile> _detected = [];
     private string _root = "";
-    private LocalRun? _previewed;
+    private IRunHandle? _previewed;
     private bool _combined;
     private bool _closed;
 }

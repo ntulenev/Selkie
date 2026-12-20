@@ -52,7 +52,9 @@ internal static class Composition
         services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
         services.AddSingleton<DesktopUpdates>();
-        services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>())
+        services.AddSingleton<IRunSession, RunSession>();
+        services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>(),
+            p.GetRequiredService<IRunSession>())
         {
             HistoryReader = p.GetRequiredService<IGitHistory>(),
             Probe = p.GetRequiredService<IEnvironmentProbe>(),

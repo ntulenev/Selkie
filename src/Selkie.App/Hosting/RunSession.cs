@@ -3,27 +3,32 @@ using Selkie.Models.Projects;
 using Selkie.Persistence;
 using Selkie.Presentation;
 
-namespace Selkie.App.Views;
+namespace Selkie.App.Hosting;
 
 /// <summary>
 /// Coordinates independently named services and explicitly armed checkout automation.
 /// </summary>
-internal sealed class RunSession
+internal sealed class RunSession : IRunSession
 {
-    internal LocalRun? Find(string root, string name) => _runs.GetValueOrDefault((root, name));
-    internal bool Armed(string root, LaunchProfile profile) => _armed.ContainsKey((root, profile.Name));
+    /// <inheritdoc/>
+    public IRunHandle? Find(string root, string name) => _runs.GetValueOrDefault((root, name));
+    /// <inheritdoc/>
+    public bool Armed(string root, LaunchProfile profile) => _armed.ContainsKey((root, profile.Name));
 
-    internal IEnumerable<LaunchProfile> Profiles(string root) =>
+    /// <inheritdoc/>
+    public IEnumerable<LaunchProfile> Profiles(string root) =>
         _armed.Where(pair => pair.Key.Root == root).Select(pair => pair.Value)
             .Concat(_runs.Values.Where(r => r.Root == root && r.Running).Select(r => r.Profile));
 
-    internal void DisarmAll()
+    /// <inheritdoc/>
+    public void DisarmAll()
     {
         _armed.Clear();
         _approvedAt.Clear();
     }
 
-    internal void Arm(string root, LaunchProfile profile, bool enabled)
+    /// <inheritdoc/>
+    public void Arm(string root, LaunchProfile profile, bool enabled)
     {
         var key = (root, profile.Name);
         if (enabled)
@@ -38,7 +43,8 @@ internal sealed class RunSession
         }
     }
 
-    internal async Task Change(string root, LaunchProfile profile, bool launch, DateTime? approval = null)
+    /// <inheritdoc/>
+    public async Task Change(string root, LaunchProfile profile, bool launch, DateTime? approval = null)
     {
         var key = (root, profile.Name);
         if (!_busy.Add(key)) throw new InvalidOperationException("Service is changing state.");
@@ -53,7 +59,8 @@ internal sealed class RunSession
         finally { _busy.Remove(key); }
     }
 
-    internal async void Observe(IReadOnlyList<Project> projects, WorkItem[] items)
+    /// <inheritdoc/>
+    public async void Observe(IReadOnlyList<Project> projects, WorkItem[] items)
     {
         if (Closing) return;
         var previous = _states;
@@ -87,7 +94,8 @@ internal sealed class RunSession
         catch (Exception ex) { Notice = ex.Message; }
     }
 
-    internal async Task Shutdown()
+    /// <inheritdoc/>
+    public async Task Shutdown()
     {
         Closing = true;
         DisarmAll();
@@ -95,13 +103,43 @@ internal sealed class RunSession
         await Task.WhenAll(_runs.Values.ToArray().Select(r => r.Stop()));
     }
 
-    internal string Notice { get; set; } = "";
-    internal int ArmedCount => _armed.Count;
-    internal bool Busy => _busy.Count > 0;
-    internal bool Closing { get; private set; }
-    internal int Running => _runs.Values.Count(r => r.Running);
-    internal IEnumerable<LocalRun> Services => _runs.Values;
+    /// <inheritdoc/>
+    public void Validate(string root, LaunchProfile profile) =>
+        LocalRun.Command(root, profile, profile.Command);
 
+    /// <inheritdoc/>
+    public async Task<bool> ReadyAsync(IRunHandle run, CancellationToken token)
+    {
+        if (!LoopbackEndpoint.Accepts(run.Url)) throw new ArgumentException("Expected a loopback URL.");
+        var url = new Uri(run.Url);
+        for (var attempt = 0; attempt < READY_TRIES && run.Running; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(_delay);
+            using var client = new System.Net.Sockets.TcpClient();
+            try
+            {
+                await client.ConnectAsync(url.DnsSafeHost, url.Port, timeout.Token);
+                return run.Running;
+            }
+            catch (Exception error) when (error is System.Net.Sockets.SocketException or OperationCanceledException)
+            {
+                await Task.Delay(_delay, token);
+            }
+        }
+        return false;
+    }
+
+    public string Notice { get; set; } = "";
+    public int ArmedCount => _armed.Count;
+    public bool Busy => _busy.Count > 0;
+    public bool Closing { get; private set; }
+    public int Running => _runs.Values.Count(r => r.Running);
+    public IEnumerable<IRunHandle> Services => _runs.Values;
+
+    private const int READY_TRIES = 60;
+    private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
     private Dictionary<Guid, (Stage Stage, int Attempt)> _states = [];
     private readonly Dictionary<(string Root, string Name), LocalRun> _runs = [];

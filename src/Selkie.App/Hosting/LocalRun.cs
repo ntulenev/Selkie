@@ -4,12 +4,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Selkie.Presentation;
 
-namespace Selkie.App.Views;
+namespace Selkie.App.Hosting;
 
 /// <summary>
 /// Owns a host command, its bounded output stream and the detected loopback endpoint.
 /// </summary>
-internal sealed class LocalRun
+internal sealed class LocalRun : IRunHandle
 {
     internal LocalRun(string root, LaunchProfile profile)
     {
@@ -23,7 +23,7 @@ internal sealed class LocalRun
     {
         if (string.IsNullOrWhiteSpace(command) || string.IsNullOrWhiteSpace(profile.Name))
             throw new ArgumentException("Enter a name and a command.");
-        if (profile.Url.Length > 0 && !DeveloperWindow.Local(profile.Url))
+        if (profile.Url.Length > 0 && !LoopbackEndpoint.Accepts(profile.Url))
             throw new ArgumentException("Preview needs a loopback HTTP or HTTPS address.");
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,
             @"WindowsPowerShell\v1.0\powershell.exe"))
@@ -85,13 +85,14 @@ internal sealed class LocalRun
                     var tail = Math.Min(_log.Length, BUFFER * TAIL_BLOCKS);
                     var output = _log.ToString(_log.Length - tail, tail);
                     foreach (Match match in _local.Matches(output))
-                        if (DeveloperWindow.Local(match.Value)) { Url = match.Value; break; }
+                        if (LoopbackEndpoint.Accepts(match.Value)) { Url = match.Value; break; }
                 }
             }
         }
     }
 
-    internal async Task Stop()
+    /// <inheritdoc/>
+    public async Task Stop()
     {
         var process = _process;
         if (process == null) return;
@@ -111,14 +112,14 @@ internal sealed class LocalRun
         if (stop.ExitCode != 0) throw new IOException("Stop command failed. Check the service manually.");
     }
 
-    internal string Output { get { lock (_log) return _snapshot ??= _log.ToString(); } }
-    internal DateTime Started { get; private set; }
-    internal string Root { get; }
-    internal LaunchProfile Profile { get; }
-    internal string Status { get; private set; } = "Stopped";
-    internal bool Running => _process != null;
-    internal string Url { get => _url; private set => _url = value; }
-    internal Task Completion { get; private set; } = Task.CompletedTask;
+    public string Output { get { lock (_log) return _snapshot ??= _log.ToString(); } }
+    public DateTime Started { get; private set; }
+    public string Root { get; }
+    public LaunchProfile Profile { get; }
+    public string Status { get; private set; } = "Stopped";
+    public bool Running => _process != null;
+    public string Url { get => _url; private set => _url = value; }
+    public Task Completion { get; private set; } = Task.CompletedTask;
 
     private const int PAIR = 2;
     private const int LIMIT = 64000;

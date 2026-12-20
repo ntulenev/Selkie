@@ -1,7 +1,7 @@
 using System.IO;
 using Selkie.Presentation;
 
-namespace Selkie.App.Views;
+namespace Selkie.App.Hosting;
 
 /// <summary>
 /// Bounds local file discovery to regular checkout entries and ignores build artifacts.

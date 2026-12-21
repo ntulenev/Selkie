@@ -73,7 +73,7 @@ public sealed partial class BoardViewModel
         return report.ToString();
     });
 
-    public PlanRun? MonitoredPlan => Project?.Policy.LastPlan == _board.ActivePlan ? _board.ActivePlan : null;
+    public PlanRun? MonitoredPlan => Project?.Policy.LastPlan?.Started == _board.ActivePlan?.Started ? _board.ActivePlan : null;
     public long ReportedTokens => _board.PlanTokens;
     private const int ReportLines = 12;
 }

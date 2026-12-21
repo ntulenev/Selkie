@@ -54,9 +54,35 @@ public partial class PlanMonitor : Window
         var plan = _board.MonitoredPlan;
         var active = plan != null && _board.Running;
         Cards.IsEnabled = Mode.IsEnabled = Limit.IsEnabled = !active;
-        var stats = plan == null ? "" :
+        var last = _board.Project!.Policy.LastPlan;
+        ContinueRun.IsEnabled = !_board.Running && last != null;
+        var history = string.Join(Environment.NewLine, (last?.Timeline.Reverse() ?? [])
+            .Concat(_board.Project.Policy.PreviousRuns.Reverse()));
+        if (History.Text != history) History.Text = history;
+        var stats = plan == null ? last == null ? "" : $"   ·   Last run {last.Used:N0} tokens" :
             $"   ·   {_board.ReportedTokens:N0} tokens   ·   {(DateTimeOffset.UtcNow - plan.Started):g} since start";
         ProgressText.Text = $"{_board.Project!.Name}   /   {Bar.Value} of {selected.Length} done{stats}";
+    }
+
+    private async void Resume(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var run = _board.Project!.Policy.LastPlan ?? throw new InvalidOperationException("No run saved.");
+            var tasks = run.Cards.Select(id => _board.Roadmap.Single(t => t.Id == id)).ToList();
+            var text = $"{run.Mode} · {run.Used:N0} tokens used · limit {run.Tokens:N0} (0 is unlimited)\n" +
+                "Resume pending work and retry interrupted or transiently failed cards with their current settings?\n\n" +
+                string.Join("\n", tasks.Select(t => $"{(t.CanRecover ? "Retry" : t.Stage.ToString())} · {t.Title}" + (t.FullAccess ? " · FULL ACCESS" : "")));
+            if (MessageBox.Show(this, text, "Resume last run", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            Mode.SelectedValue = run.Mode;
+            Limit.Text = run.Tokens.ToString();
+            Cards.UnselectAll();
+            foreach (var task in tasks) Cards.SelectedItems.Add(task);
+            await _board.StartBatchAsync(run);
+            Notice.Text = "Resumed. Review or retry any remaining blocked cards.";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
     private async void Run(object sender, RoutedEventArgs e)
@@ -84,7 +110,7 @@ public partial class PlanMonitor : Window
             if (_board.MonitoredPlan == null) return;
             await _board.HaltBatchAsync(stop);
             Notice.Text = stop ? "Cancellation requested. Retry interrupted cards on the board." :
-                "Paused. Active tasks finish. Run selected starts a fresh budget.";
+                "Paused. Active tasks finish. Resume keeps the budget. Run selected starts a new session.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }

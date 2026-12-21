@@ -103,6 +103,21 @@ public interface IBoardStore
     HistoryPage Page(WorkItemId id, long? cursor, bool forward);
 
     /// <summary>
+    /// Saves the plan counter and its corresponding provider event.
+    /// </summary>
+    /// <param name="project">
+    /// Project with the advanced counter.
+    /// </param>
+    /// <param name="entry">
+    /// Usage event for this attempt.
+    /// </param>
+    void SaveUsage(Project project, Entry entry)
+    {
+        Save(project);
+        Save([], entry);
+    }
+
+    /// <summary>
     /// Registers a repository or updates its defaults.
     /// </summary>
     /// <param name="project">

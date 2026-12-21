@@ -70,6 +70,11 @@ public partial class App : Application
 
     private async Task PruneAsync(IWorkspaceLibrary library)
     {
+        if (library.Data.BackupCount is > 0 and var count)
+        {
+            try { await Task.Run(() => _provider!.GetRequiredService<IWorkspaceArchive>().Rotate(count)); }
+            catch (Exception error) { _journal?.Record("Daily backup", "Warning", error); }
+        }
         var days = library.Data.RetentionDays;
         if (days <= 0) return;
         try

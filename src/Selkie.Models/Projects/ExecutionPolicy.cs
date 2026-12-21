@@ -16,6 +16,7 @@ public sealed record ExecutionPolicy
         ArgumentNullException.ThrowIfNull(Knowledge);
         Knowledge.Validate();
         LastPlan?.Validate();
+        if (PreviousRuns.IsDefault || PreviousRuns.Length > RunLimit) throw new ArgumentException("Invalid run log.");
         Standards.Validate();
         DefaultWorkflow?.Validate();
         if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
@@ -31,6 +32,7 @@ public sealed record ExecutionPolicy
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
+    public System.Collections.Immutable.ImmutableArray<string> PreviousRuns { get; init; } = [];
     public Board.PlanRun? LastPlan { get; init; }
     public ProjectMemory Knowledge { get; init; } = new();
     public DevelopmentStandards Standards { get; init; } = new();
@@ -59,6 +61,7 @@ public sealed record ExecutionPolicy
     public const int MAX_MEMORY = 4000;
     public int Corrections { get; init; }
 
+    public const int RunLimit = 20;
     private const int MAX_CHECK = 4;
     private const int MAX_TOKENS = 10000000;
     private const int MAX_IDLE_OPTION = 3;

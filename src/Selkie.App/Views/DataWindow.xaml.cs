@@ -20,6 +20,9 @@ public partial class DataWindow : Window
         _board = board;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Backups.ItemsSource = Enumerable.Range(0, Selkie.Presentation.WorkspaceData.MaximumBackups + 1)
+            .Select(i => new Choice(i.ToString(), i == 0 ? "Off" : $"Keep {i} backups")).ToList();
+        Backups.SelectedIndex = board.Workspace.BackupCount;
         Retention.ItemsSource = _intervals.Select(days =>
             new Choice(days.ToString(), days == 0 ? "Keep all logs" : $"Keep {days} days")).ToList();
         Retention.SelectedIndex = Math.Max(0, Array.IndexOf(_intervals, board.Workspace.RetentionDays));
@@ -95,12 +98,14 @@ public partial class DataWindow : Window
 
     private void ApplyRetention(object sender, RoutedEventArgs e)
     {
+        var previous = _board.Workspace.BackupCount;
         try
         {
+            _board.Workspace.BackupCount = Backups.SelectedIndex;
             _board.SaveRetention(_intervals[Retention.SelectedIndex]);
             Status.Text = "Retention saved.";
         }
-        catch (Exception error) { Status.Text = error.Message; }
+        catch (Exception error) { _board.Workspace.BackupCount = previous; Status.Text = error.Message; }
     }
 
     private void Exit(object sender, RoutedEventArgs e) => Close();

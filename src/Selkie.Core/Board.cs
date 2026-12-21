@@ -105,12 +105,12 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (_projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
             var previous = _projects.GetValueOrDefault(project.Id);
-            if (original != null && (previous == null || original with { QueuePaused = previous.QueuePaused } != previous))
+            if (original != null && (previous == null || WithHistory(original, previous) with { QueuePaused = previous.QueuePaused } != previous))
                 throw new InvalidOperationException("Project settings changed. Reopen the editor before saving.");
             if (previous != null && project.Path != previous.Path &&
                 _items.Values.Any(t => t.ProjectId == project.Id))
                 throw new InvalidOperationException("Create a new project for a different repository.");
-            SaveProject(previous == null ? project : project with { QueuePaused = previous.QueuePaused });
+            SaveProject(previous == null ? project : WithHistory(project, previous) with { QueuePaused = previous.QueuePaused });
         }
     }
 
@@ -619,13 +619,14 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 lock (_gate)
                 {
                     RequireCurrent(id, session);
-                    _store.Save([], Event(_items[id], source, text, context));
+                    var entry = Event(_items[id], source, text, context);
+                    if (scope == null || context?.Total == null) _store.Save([], entry);
                     if (source == "Agent") session.LastMessage = text;
                     session.Touch();
                     if (context?.Total != null)
                     {
                         var delta = usage.Add(context);
-                        if (scope != null) CountPlanUsage(id, delta);
+                        if (scope != null) CountPlanUsage(id, delta, entry);
                         if (project.Policy.TokenBudget > 0 && usage.Total >= project.Policy.TokenBudget)
                         {
                             session.BudgetReached = true;
@@ -686,7 +687,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             lock (_gate)
             {
                 RequireCurrent(id, session);
-                if (sourceProject != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
+                if (WithHistory(sourceProject, _projects[sourceProject.Id]) != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
                     throw new InvalidOperationException("Delivery settings changed or Git is busy.");
                 reserved = true;
             }
@@ -699,7 +700,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (session.Waiting || result == null && failure == null)
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
             _active.Remove(id);
-            _planWorkers.Remove(id);
+            if (_planWorkers.Remove(id) && _plan != null)
+                UpdateRun(_plan.Note($"{item.Title} · attempt {item.Attempt} · " +
+                    (token.IsCancellationRequested ? "stopped" : failure != null ? "failed" : "finished")));
             session.Dispose();
             if (reserved) _gitBusy.Remove(sourceProject.Id);
             if (delivery.VerificationError is { } verificationError)

@@ -78,7 +78,7 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
-            <TabItem Header="HTTP &amp; MCP">
+            <TabItem Header="HTTP &amp; MCP" x:Name="InspectorTab">
                 <DockPanel>
                     <WrapPanel DockPanel.Dock="Top">
                         <ComboBox Name="Collection" Width="200" DisplayMemberPath="Name" SelectionChanged="PickRequest"/>

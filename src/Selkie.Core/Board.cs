@@ -81,12 +81,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <inheritdoc/>
     public IReadOnlyList<WorkItem> Tasks(ProjectId project)
     {
-        return OrderedTasks(_published.Tasks, project);
+        return _published.ForProject(project);
     }
-
-    private static WorkItem[] OrderedTasks(IEnumerable<WorkItem> items, ProjectId project) =>
-        items.Where(t => t.ProjectId == project).OrderBy(t => t.Stage)
-            .ThenByDescending(t => t.Priority).ThenBy(t => t.Position).ToArray();
 
     /// <inheritdoc/>
     public IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue) =>
@@ -150,6 +146,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (_items.TryGetValue(draft.Id, out var current))
             {
                 RequireIdle(current);
+                RequireMutableSelection(current.Id);
                 if (current.ProjectId != draft.ProjectId)
                     throw new InvalidOperationException("A task cannot change its owner.");
                 Commit(current.Edit(draft.Title, draft.Description, draft.Priority, draft.Model, draft.Effort,
@@ -318,6 +315,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         {
             using var batch = GroupChanges();
             RequireIdle(_items[id]);
+            RequireMutableSelection(id);
             if (_items.Values.Any(t => t.Dependencies.Contains(id)))
                 throw new InvalidOperationException("Remove the links to this prerequisite before deleting it.");
             _store.Delete(_items[id]);
@@ -586,6 +584,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         var session = new Session { Resume = resume };
         var scope = _running && _selection.Contains(started.Id) ? _plan : null;
         _active.Add(started.Id, session);
+        if (scope != null) _planWorkers.Add(started.Id);
         session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies, scope));
     }
 
@@ -700,6 +699,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (session.Waiting || result == null && failure == null)
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
             _active.Remove(id);
+            _planWorkers.Remove(id);
             session.Dispose();
             if (reserved) _gitBusy.Remove(sourceProject.Id);
             if (delivery.VerificationError is { } verificationError)

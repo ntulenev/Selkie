@@ -30,7 +30,7 @@ public sealed partial class Board
             var approved = run with { Started = DateTimeOffset.UtcNow };
             SaveProject(project with { QueuePaused = false, Policy = project.Policy with { LastPlan = approved } });
             _selection = selection;
-            _planTokens = 0;
+            Interlocked.Exchange(ref _planTokens, 0);
             _plan = approved;
             _running = true;
             Dispatch();
@@ -45,10 +45,16 @@ public sealed partial class Board
             if (_plan == null) return;
             _running = false;
             if (stop)
-                foreach (var pair in _active.Where(x => _selection.Contains(x.Key)).ToArray())
-                    pair.Value.Cancel();
+                foreach (var key in _planWorkers.ToArray())
+                    if (_active.TryGetValue(key, out var worker)) worker.Cancel();
             Interlocked.Increment(ref _revision);
         }
+    }
+
+    private void RequireMutableSelection(WorkItemId key)
+    {
+        if (_running && _selection.Contains(key))
+            throw new InvalidOperationException("Pause the approved plan before editing or removing its tasks.");
     }
 
     private void DispatchPlan(PlanRun run)
@@ -73,10 +79,10 @@ public sealed partial class Board
 
     private void CountPlanUsage(WorkItemId id, long delta)
     {
-        if (_plan is not { } plan || !_selection.Contains(id)) return;
+        if (_plan is not { } plan || !_planWorkers.Contains(id)) return;
         _planTokens = checked(_planTokens + delta);
         if (plan.Tokens == 0 || _planTokens < plan.Tokens) return;
-        foreach (var pair in _active.Where(x => _selection.Contains(x.Key)).ToArray())
+        foreach (var pair in _active.Where(x => _planWorkers.Contains(x.Key)).ToArray())
         {
             pair.Value.BudgetReached = true;
             pair.Value.Cancel();
@@ -88,5 +94,6 @@ public sealed partial class Board
     public long PlanTokens => Interlocked.Read(ref _planTokens);
     private volatile PlanRun? _plan;
     private HashSet<WorkItemId> _selection = [];
+    private readonly HashSet<WorkItemId> _planWorkers = [];
     private long _planTokens;
 }

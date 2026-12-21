@@ -43,6 +43,17 @@
                             <TextBox x:Name="Endpoint"/>
                             <Expander Header="Environment and stop command" Margin="0,10,0,8">
                                 <StackPanel>
+                                    <CheckBox x:Name="Grouped" Content="Include in environment"/>
+                                    <TextBlock Text="Start after · comma-separated profile names"/>
+                                    <TextBox Name="Depends"/>
+                                    <Button Content="Choose free port for ASP.NET Core" Click="FreePort" Margin="0,6"/>
+                                    <TextBlock Text="Secret variable · Windows Credential Manager"/>
+                                    <TextBox Name="SecretKey"/>
+                                    <PasswordBox Name="SecretValue" Margin="0,4"/>
+                                    <WrapPanel>
+                                        <Button Content="Store secret" Click="Credential"/>
+                                        <Button Content="Forget secret" Click="Credential" Tag="remove" Margin="6,0"/>
+                                    </WrapPanel>
                                     <TextBlock Text="NAME=value per line. Saved as plain text." TextWrapping="Wrap" Margin="0,6"/>
                                     <TextBox x:Name="Variables" Height="70" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
                                     <TextBlock Text="Optional stop command" Margin="0,6"/>
@@ -256,6 +267,19 @@
                         <TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                     </DockPanel>
                 </Grid>
+            </TabItem>
+            <TabItem Header="Services" Name="ServicesTab">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Save profiles under Run → Environment and stop command. Add dependencies by name. A configured URL must be reachable before dependent services start."/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button Content="Start environment" Click="GroupAction" Style="{StaticResource Primary}"/>
+                        <Button Content="Restart failed" Click="GroupAction" Tag="retry" Margin="8,0"/>
+                        <Button Content="Stop environment" Click="GroupAction" Tag="stop"/>
+                    </WrapPanel>
+                    <TextBox Name="GroupLog" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"/>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>

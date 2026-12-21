@@ -48,6 +48,12 @@ internal sealed class LocalRun : IRunHandle
     internal void Start()
     {
         if (_process != null) throw new InvalidOperationException("Already running.");
+        if (!string.IsNullOrEmpty(Profile.SecretName))
+        {
+            var key = ServiceGroup.Key(Root, Profile);
+            _start.Environment[Profile.SecretName] = new WindowsCredentials().Read(key)
+                ?? throw new InvalidOperationException("Set the credential for this profile in this checkout first.");
+        }
         _process = Process.Start(_start) ?? throw new IOException("Could not start command.");
         _process.StandardInput.Close();
         Started = DateTime.UtcNow;

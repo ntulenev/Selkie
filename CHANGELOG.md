@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.0.0
+
+- Create a repository from seven tested starters, reuse personal templates and review a paused queue of dependent tasks. Optionally generate Compose settings for PostgreSQL or SQL Server.
+- Prepare local services from language profiles, restore dependencies and diagnose runtime errors. Pick UI elements in Preview and check for clipping and occlusion.
+- Work in a coding session beside the source, review a file patch or compare isolated variants. Open PowerShell tabs from Studio.
+- Browse SQLite, PostgreSQL and SQL Server development data, review SQL and capture a small table before changing it.
+- Revisit recent tasks, search conversations and code, review memory suggestions, inspect checkout sizes and assign shortcuts.
+- Preview and clean solution build outputs with [Clean.ps1](build/Clean.ps1).
+
+[Local prototype walkthrough and screenshots](docs/selkie-8.md)
+
 ## 7.0.0
 
 - Choose a main project language. Existing projects keep default .NET checks. Java, Node.js, Python, Rust, Go and custom commands share the same planning, verification and Studio workflow.

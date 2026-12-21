@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class TaskReader : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     /// <summary>
     /// Opens the reader on the requested tab using the board's live bindings.
     /// </summary>
@@ -51,7 +53,7 @@ public partial class TaskReader : Window
             "Commit" => $"Stage and commit all changes, including untracked files, in {changes.Directory}?",
             _ => throw new ArgumentException("Unknown Git action.")
         };
-        if (MessageBox.Show(this, prompt, "Confirm Git action", MessageBoxButton.YesNo,
+        if (Dialogs.Confirm(this, prompt, "Confirm Git action", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
             ReferenceEquals(board.Changes, changes))
             board.GitCommand.Execute(action);
@@ -138,7 +140,7 @@ public partial class TaskReader : Window
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            MessageBox.Show(this, error.Message, "Open folder");
+            Dialogs.Confirm(this, error.Message, "Open folder");
         }
     }
 

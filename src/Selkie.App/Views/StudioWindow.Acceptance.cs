@@ -43,7 +43,7 @@ public partial class StudioWindow
             if (watch) summary += "\nFail on service exit or recognized runtime errors. Record source locations.";
             if (browser != null)
                 summary += $"\nBrowser · {Endpoint.Text}\n{Scenario.Text}\nSave screenshots under %LOCALAPPDATA%\\Selkie\\Evidence.";
-            if (MessageBox.Show(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +
+            if (Dialogs.Confirm(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +
                 "Armed requests repeat after successful project tests in this checkout until disarmed or exit.",
                 sender == EnableSuite ? "Arm these requests?" : "Test once?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;

@@ -61,7 +61,7 @@ public partial class StudioWindow
     {
         var spec = RequestSpec();
         if (spec.Method is not ("GET" or "OpenAPI" or "MCP list") &&
-            MessageBox.Show(this, $"Send {spec.Method} {spec.Tool} to {spec.Address}? This may change data.",
+            Dialogs.Confirm(this, $"Send {spec.Method} {spec.Tool} to {spec.Address}? This may change data.",
                 "Confirm local request", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             != MessageBoxResult.Yes) return;
         SendButton.IsEnabled = false;

@@ -11,6 +11,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class ExperimentWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal ExperimentWindow(Window owner, BoardViewModel board)
     {
         InitializeComponent();
@@ -78,7 +80,7 @@ public partial class ExperimentWindow : Window
                     GitAction.Cleanup => "Remove the clean, integrated worktree",
                     _ => $"Merge this branch into {_snapshot.Target} and accept"
                 };
-                if (MessageBox.Show(this, $"{question} for {_item.Title}?", "Review experiment",
+                if (Dialogs.Confirm(this, $"{question} for {_item.Title}?", "Review experiment",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             }
             IsEnabled = false;

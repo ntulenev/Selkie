@@ -15,6 +15,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DesignerWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal DesignerWindow(Window owner, BoardViewModel board, bool live = false)
     {
         InitializeComponent();
@@ -171,7 +173,7 @@ public partial class DesignerWindow : Window
 
     private async void Delete(object sender, RoutedEventArgs e) => await EditAsync(async () =>
     {
-        if (_draft.Original == null || MessageBox.Show(this, $"Remove {_draft.Original.Name} from the library?",
+        if (_draft.Original == null || Dialogs.Confirm(this, $"Remove {_draft.Original.Name} from the library?",
             Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         await _draft.DeleteAsync();
         Display();
@@ -199,25 +201,33 @@ public partial class DesignerWindow : Window
         SelectNode(null);
     }
 
-    private void Import(object sender, RoutedEventArgs e) => Try(() =>
+    private async void Import(object sender, RoutedEventArgs e) => await EditAsync(async () =>
     {
         if (!MayDiscard()) return;
         var dialog = new OpenFileDialog { Filter = FILE_FILTER };
-        if (dialog.ShowDialog(this) != true) return;
-        if (new FileInfo(dialog.FileName).Length > GraphDocument.MAX_BYTES)
-            throw new InvalidDataException("Choose a workflow under 1 MiB.");
-        _draft.Load(GraphDocument.Read(File.ReadAllText(dialog.FileName), IsYaml(dialog.FileName)));
+        if (!Dialogs.Pick(this, dialog)) return;
+        var path = dialog.FileName;
+        _draft.Load(await Task.Run(() =>
+        {
+            using var source = File.OpenRead(path);
+            if (source.Length > GraphDocument.MAX_BYTES)
+                throw new InvalidDataException("Choose a workflow under 1 MiB.");
+            using var reader = new StreamReader(source);
+            return GraphDocument.Read(reader.ReadToEnd(), IsYaml(path));
+        }));
         Display();
         FitCanvas();
         Status.Text = "Imported draft. Review each profile, its skills and its permissions before saving.";
     });
 
-    private void Export(object sender, RoutedEventArgs e) => Try(() =>
+    private async void Export(object sender, RoutedEventArgs e) => await EditAsync(async () =>
     {
         Apply();
         var dialog = new SaveFileDialog { Filter = FILE_FILTER, AddExtension = true };
-        if (dialog.ShowDialog(this) != true) return;
-        File.WriteAllText(dialog.FileName, GraphDocument.Write(_draft.Snapshot(), IsYaml(dialog.FileName)));
+        if (!Dialogs.Pick(this, dialog)) return;
+        var path = dialog.FileName;
+        var snapshot = _draft.Snapshot();
+        await Task.Run(() => File.WriteAllText(path, GraphDocument.Write(snapshot, IsYaml(path))));
         Status.Text = "Exported workflow including profile instructions and skill names.";
     });
 
@@ -255,14 +265,14 @@ public partial class DesignerWindow : Window
             if (_draft.Snapshot() == _draft.Original) return true;
         }
         catch (ArgumentException) { }
-        return MessageBox.Show(this, "Discard unsaved graph edits?", Title, MessageBoxButton.YesNo)
+        return Dialogs.Confirm(this, "Discard unsaved graph edits?", Title, MessageBoxButton.YesNo)
             == MessageBoxResult.Yes;
     }
 
     /// <inheritdoc/>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (!MayDiscard()) e.Cancel = true;
+        if (!IsEnabled || !MayDiscard()) e.Cancel = true;
         base.OnClosing(e);
     }
 

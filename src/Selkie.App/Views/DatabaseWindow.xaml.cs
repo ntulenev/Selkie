@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DatabaseWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal DatabaseWindow(Window owner)
     {
         InitializeComponent();
@@ -24,7 +26,7 @@ public partial class DatabaseWindow : Window
     private void Browse(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = "SQLite|*.db;*.sqlite;*.sqlite3|All files|*.*" };
-        if (picker.ShowDialog(this) != true) return;
+        if (!Dialogs.Pick(this, picker)) return;
         Engine.SelectedIndex = 0;
         Connection.Password = picker.FileName;
         Status.Text = $"Selected {picker.FileName}. Click Connect.";
@@ -77,7 +79,7 @@ public partial class DatabaseWindow : Window
             Query(Sql.Text);
     }
 
-    private bool Confirm(string message) => MessageBox.Show(this, message, "Confirm database change",
+    private bool Confirm(string message) => Dialogs.Confirm(this, message, "Confirm database change",
         MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private async void Query(string sql)
@@ -120,17 +122,25 @@ public partial class DatabaseWindow : Window
         finally { Body.IsEnabled = true; }
     }
 
-    private void Migration(object sender, RoutedEventArgs e)
+    private async void Migration(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = "SQL migration|*.sql" };
-        if (picker.ShowDialog(this) != true) return;
+        if (!Dialogs.Pick(this, picker)) return;
+        var path = picker.FileName;
+        Body.IsEnabled = false;
         try
         {
-            if (new FileInfo(picker.FileName).Length > MaxScript) throw new IOException("Choose a script under 1 MiB.");
-            Sql.Text = File.ReadAllText(picker.FileName);
+            Sql.Text = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(path);
+                if (stream.Length > MaxScript) throw new IOException("Choose a script under 1 MiB.");
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
+            });
             Status.Text = "Review the migration before running it.";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
+        finally { Body.IsEnabled = true; }
     }
 
     private void Sample(object sender, RoutedEventArgs e)

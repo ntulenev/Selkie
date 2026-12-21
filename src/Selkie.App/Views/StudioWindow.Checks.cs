@@ -32,7 +32,7 @@ public partial class StudioWindow
             _ = BrowserChecks.Parse(Scenario.Text);
             var browser = _web?.CoreWebView2 ?? throw new InvalidOperationException("Load a local preview first.");
             if (!DeveloperWindow.Local(browser.Source)) throw new InvalidOperationException("Load a local preview.");
-            if (MessageBox.Show(this, $"Run these steps against {browser.Source}?\n\n{Scenario.Text}",
+            if (Dialogs.Confirm(this, $"Run these steps against {browser.Source}?\n\n{Scenario.Text}",
                 "Run acceptance checks", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
                 == MessageBoxResult.Yes) await RunChecks();
         }
@@ -101,7 +101,7 @@ public partial class StudioWindow
     private async void ConfirmReplay(object sender, RoutedEventArgs e)
     {
         if (_checks.FailedScenario == null || _checks.FailedUrl == null || _check != null) return;
-        if (MessageBox.Show(this, $"Reload {_checks.FailedUrl} and repeat these actions? They may modify local data.\n\n" +
+        if (Dialogs.Confirm(this, $"Reload {_checks.FailedUrl} and repeat these actions? They may modify local data.\n\n" +
             _checks.FailedScenario, "Replay last failure", MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try { await ReplayFailure(); }

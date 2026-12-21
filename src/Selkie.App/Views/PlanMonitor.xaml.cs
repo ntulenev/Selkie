@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class PlanMonitor : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal PlanMonitor(Window owner, BoardViewModel board, IReadOnlyList<WorkItemId>? approved = null)
     {
         InitializeComponent();
@@ -88,7 +90,7 @@ public partial class PlanMonitor : Window
             var text = $"{run.Mode} · {run.Used:N0} tokens used · limit {run.Tokens:N0} (0 is unlimited)\n" +
                 "Resume pending work and retry interrupted or transiently failed cards with their current settings?\n\n" +
                 string.Join("\n", tasks.Select(t => $"{(t.CanRecover ? "Retry" : t.Stage.ToString())} · {t.Title}" + (t.FullAccess ? " · FULL ACCESS" : "")));
-            if (MessageBox.Show(this, text, "Resume last run", MessageBoxButton.YesNo,
+            if (Dialogs.Confirm(this, text, "Resume last run", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Mode.SelectedValue = run.Mode;
             Limit.Text = run.Tokens.ToString();

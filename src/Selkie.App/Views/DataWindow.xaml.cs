@@ -12,6 +12,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DataWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal DataWindow(Window owner, BoardViewModel board, IWorkspaceArchive archive)
     {
         InitializeComponent();
@@ -61,7 +63,7 @@ public partial class DataWindow : Window
         {
             Filter = FILTER, FileName = $"Selkie-{name}-{DateTime.Now:yyyyMMdd-HHmmss}.zip"
         };
-        if (dialog.ShowDialog(this) != true) return null;
+        if (!Dialogs.Pick(this, dialog)) return null;
         if (!File.Exists(dialog.FileName)) return dialog.FileName;
         Status.Text = "Choose a new filename to keep the existing archive.";
         return null;
@@ -89,7 +91,7 @@ public partial class DataWindow : Window
             return;
         }
         var dialog = new OpenFileDialog { Filter = FILTER };
-        if (dialog.ShowDialog(this) != true || MessageBox.Show(this,
+        if (!Dialogs.Pick(this, dialog) || Dialogs.Confirm(this,
             "Restore this trusted backup on next launch? It replaces the board and settings, including later edits. " +
             "A safety copy will be saved first.", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;

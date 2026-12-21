@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DailyWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal DailyWindow(Window owner, BoardViewModel board)
     {
         InitializeComponent();
@@ -75,7 +77,7 @@ public partial class DailyWindow : Window
         var path = Path.Combine(project.Path.Value, selected.Relative);
         if (_board.Roadmap.Any(t => t.Stage == Models.Board.Stage.InProgress))
         { StorageStatus.Text = "Wait for project tasks to finish."; return; }
-        if (MessageBox.Show(this, $"Remove all contents of {path}? Stop builds and services first. " +
+        if (Dialogs.Confirm(this, $"Remove all contents of {path}? Stop builds and services first. " +
             "Windows may permanently delete files if recycling is unavailable.", "Clean build output",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         IsEnabled = false;

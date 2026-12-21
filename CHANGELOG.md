@@ -1,5 +1,10 @@
 # Changelog
 
+## 9.5.0
+
+- Open, reload and save source files off the UI thread. Move workflow, language profile and SQL file operations off the dispatcher.
+- Make native dialogs replaceable per window. Exercise the desktop registrations, Codex process and language server protocols with offline fixtures.
+
 ## 9.4.0
 
 - Pause automatic scheduling consistently on dispatch failure, including timer wakeups, bulk queueing and follow-up starts.

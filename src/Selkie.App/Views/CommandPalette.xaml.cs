@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Selkie.App.Hosting;
 using Selkie.Presentation.ViewModels;
 
 namespace Selkie.App.Views;
@@ -134,11 +135,13 @@ public partial class CommandPalette : UserControl
             }).Take(resultLimit).ToArray();
     }
 
-    private void OpenCode(string root, string file)
+    private async void OpenCode(string root, string file)
     {
         try
         {
-            new SourceWindow(Window.GetWindow(this), root, file).ShowDialog();
+            var owner = Window.GetWindow(this);
+            var document = await Task.Run(() => new SourceDocument(root, file));
+            if (owner?.IsLoaded == true) new SourceWindow(owner, root, document).ShowDialog();
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Source unavailable"); }
     }

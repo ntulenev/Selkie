@@ -33,7 +33,7 @@ public partial class ProjectTools
                 RepositoryOperation.ReleaseBranch => $"Create local branch release/{plan.Tag}?",
                 _ => "Run all profile builds, tests and configured checks on this trusted checkout?"
             };
-            if (MessageBox.Show(this, $"{detail}\n\n{plan.Branch} · {plan.Tag}\n{plan.Revision}",
+            if (Dialogs.Confirm(this, $"{detail}\n\n{plan.Branch} · {plan.Tag}\n{plan.Revision}",
                 "Review release action", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
                 != MessageBoxResult.Yes) return;
             ReleaseStatus.Text = "Working…";

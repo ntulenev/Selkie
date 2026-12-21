@@ -12,6 +12,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class LanguageWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal LanguageWindow(Window owner, BoardEditor editor)
     {
         InitializeComponent();
@@ -132,20 +134,26 @@ public partial class LanguageWindow : Window
         return result;
     }
 
-    private void Import(object sender, RoutedEventArgs e)
+    private async void Import(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = Filter };
-        if (picker.ShowDialog(this) != true) return;
+        if (!Dialogs.Pick(this, picker)) return;
+        var path = picker.FileName;
+        IsEnabled = false;
         try
         {
-            using var stream = File.OpenRead(picker.FileName);
-            if (stream.Length > ProfileTemplate.MaxBytes) throw new IOException("Template exceeds 1 MiB.");
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-            var plan = ProfileTemplate.Parse(bytes);
+            var plan = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(path);
+                if (stream.Length > ProfileTemplate.MaxBytes) throw new IOException("Template exceeds 1 MiB.");
+                var bytes = new byte[stream.Length];
+                stream.ReadExactly(bytes);
+                return ProfileTemplate.Parse(bytes);
+            });
+            if (!IsLoaded) return;
             var commands = string.Join("\n\n", plan.Components().Select(c =>
                 $"{c.Language} · {c.Folder}\n{c.Restore}\n{c.Build}\n{c.Test}\n{c.Run}\n{c.Package}\n{c.Symbols}"));
-            if (MessageBox.Show(this, "Replace this draft with local commands from a trusted file?\n" +
+            if (Dialogs.Confirm(this, "Replace this draft with local commands from a trusted file?\n" +
                 "Review every component before saving. Existing project checks will use these commands.\n\n" +
                 commands[..Math.Min(PreviewLimit, commands.Length)], "Import profiles", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
@@ -157,18 +165,23 @@ public partial class LanguageWindow : Window
             Notice.Text = "Review all imported commands before applying this draft.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
+        finally { IsEnabled = true; }
     }
 
-    private void Export(object sender, RoutedEventArgs e)
+    private async void Export(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.SaveFileDialog { Filter = Filter, FileName = "selkie-profile.json" };
-        if (picker.ShowDialog(this) != true) return;
+        if (!Dialogs.Pick(this, picker)) return;
+        IsEnabled = false;
         try
         {
-            File.WriteAllBytes(picker.FileName, ProfileTemplate.Export(Draft()));
+            var path = picker.FileName;
+            var draft = Draft();
+            await Task.Run(() => File.WriteAllBytes(path, ProfileTemplate.Export(draft)));
             Notice.Text = "Profile exported. Check command text for sensitive values before sharing.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
+        finally { IsEnabled = true; }
     }
 
     private void Apply(object sender, RoutedEventArgs e)

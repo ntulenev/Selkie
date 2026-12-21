@@ -106,14 +106,21 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    private void EditFile(object sender, RoutedEventArgs e)
+    private async void EditFile(object sender, RoutedEventArgs e)
     {
         if (Files.SelectedItem is not TreeViewItem { Tag: string file })
         { Notice.Text = "Choose a file in Explorer."; return; }
         try
         {
-            new SourceWindow(this, _root, file).ShowDialog();
-            SourceCode.Text = ReadSource(_root, file);
+            var root = _root;
+            var document = await Task.Run(() => new SourceDocument(root, file));
+            if (_closed || root != _root || Files.SelectedItem is not TreeViewItem { Tag: string selected } ||
+                selected != file) return;
+            new SourceWindow(this, root, document).ShowDialog();
+            var text = await Task.Run(() => ReadSource(root, file));
+            if (_closed || root != _root || Files.SelectedItem is not TreeViewItem { Tag: string current } ||
+                current != file) return;
+            SourceCode.Text = text;
             FileName.Text = file;
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }

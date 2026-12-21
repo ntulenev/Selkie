@@ -92,6 +92,7 @@ public partial class StudioWindow : Window
     private LaunchProfile Current() => new()
     {
         Name = Label.Text.Trim(), Folder = Folder.Text, Command = Command.Text, Variables = Variables.Text,
+        Grouped = Grouped.IsChecked == true, After = Depends.Text.Trim(), SecretName = SecretKey.Text.Trim(),
         Url = Endpoint.Text.Trim(), Preview = PreviewOnRun.IsChecked == true, StopCommand = StopCommand.Text
     };
 
@@ -102,6 +103,10 @@ public partial class StudioWindow : Window
         Folder.Text = profile.Folder;
         Command.Text = profile.Command;
         Variables.Text = profile.Variables;
+        Grouped.IsChecked = profile.Grouped;
+        Depends.Text = profile.After;
+        SecretKey.Text = profile.SecretName;
+        SecretValue.Clear();
         Endpoint.Text = profile.Url;
         StopCommand.Text = profile.StopCommand;
         PreviewOnRun.IsChecked = profile.Preview;
@@ -136,7 +141,7 @@ public partial class StudioWindow : Window
 
     private bool Confirm(LaunchProfile profile, string title) =>
         MessageBox.Show(this, $"Run directly on Windows in {_root}\\{profile.Folder}?\n\n{profile.Command}\n" +
-            $"Stop command: {profile.StopCommand}\n\nOnly approve trusted projects and settings.",
+            $"Credential variable: {profile.SecretName}\nStop command: {profile.StopCommand}\n\nOnly approve trusted projects and settings.",
             title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void Arm(object sender, RoutedEventArgs e)
@@ -178,6 +183,7 @@ public partial class StudioWindow : Window
 
     private async void RefreshRun()
     {
+        RefreshGroup();
         ContinueTask.IsEnabled = _board.CanContinue && _task?.Id == _board.Selected?.Id;
         var profile = Current();
         Automatic.IsChecked = _services.Armed(_root, profile);

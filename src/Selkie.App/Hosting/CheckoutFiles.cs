@@ -54,7 +54,13 @@ internal static class CheckoutFiles
             var folder = Path.GetDirectoryName(file);
             var profile = new LaunchProfile { Folder = string.IsNullOrEmpty(folder) ? "." : folder, Name = file };
             if (file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                yield return profile with { Command = "dotnet run --project '" + name.Replace("'", "''") + "'" };
+            {
+                var command = "dotnet run --project '" + name.Replace("'", "''") + "'";
+                yield return profile with { Command = command };
+                foreach (var item in LaunchSettings(root, profile, command)) yield return item;
+            }
+            else if (file.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
+                yield return profile with { Command = "dotnet build '" + name.Replace("'", "''") + "'" };
             else if (name == "package.json")
                 yield return profile with { Command = "npm.cmd run dev" };
             else if (name == "index.html")
@@ -63,6 +69,30 @@ internal static class CheckoutFiles
             else if (name is "compose.yaml" or "compose.yml" or "docker-compose.yml" or "docker-compose.yaml")
                 yield return profile with { Command = "docker compose up", StopCommand = "docker compose stop" };
         }
+    }
+
+    private static List<LaunchProfile> LaunchSettings(string root, LaunchProfile profile, string command)
+    {
+        const int maxSettings = 256 * 1024;
+        var found = new List<LaunchProfile>();
+        try
+        {
+            var path = Resolve(root, Path.Combine(profile.Folder, "Properties", "launchSettings.json"));
+            if (new FileInfo(path).Length > maxSettings) return found;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            if (!doc.RootElement.TryGetProperty("profiles", out var profiles)) return found;
+            foreach (var pair in profiles.EnumerateObject())
+            {
+                if (!pair.Value.TryGetProperty("commandName", out var kind) || kind.GetString() != "Project") continue;
+                var url = pair.Value.TryGetProperty("applicationUrl", out var value)
+                    ? value.GetString()?.Split(';').FirstOrDefault(LoopbackEndpoint.Accepts) : null;
+                found.Add(profile with { Name = $"{profile.Name} · {pair.Name}", Url = url ?? "",
+                    Command = command + " --launch-profile '" + pair.Name.Replace("'", "''") + "'" });
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+            InvalidOperationException or System.Text.Json.JsonException) { return found; }
+        return found;
     }
 
     private const int ENTRY_LIMIT = 10000;

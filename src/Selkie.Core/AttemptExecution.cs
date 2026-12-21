@@ -87,7 +87,8 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
             }
         }
         var workflow = new WorkflowRunner(agent, verifier, attempt with { Project = project }, session, responses);
-        if (item.Workflow != null && item.Isolated && !item.FullAccess && item.Attachments.IsEmpty)
+        if (item.Workflow != null && item.Isolated && !item.FullAccess &&
+            item.Attachments.IsEmpty && item.FollowUpFiles.IsEmpty)
         {
             var previous = session.Resume ? store.Checkpoints(item.Id, item.Attempt - 1) : [];
             await workflow.EnableCheckpointsAsync(() => git.FingerprintAsync(project.Path, token), previous);

@@ -118,6 +118,19 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
+    private void EditFile(object sender, RoutedEventArgs e)
+    {
+        if (Files.SelectedItem is not TreeViewItem { Tag: string file })
+        { Notice.Text = "Choose a file in Explorer."; return; }
+        try
+        {
+            new SourceWindow(this, _root, file).ShowDialog();
+            SourceCode.Text = ReadSource(_root, file);
+            FileName.Text = file;
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
     private void TraceSelection(object sender, RoutedEventArgs e)
     {
         if (SelectionInfo != null) SelectionInfo.Text = SourceCode.SelectionLength == 0

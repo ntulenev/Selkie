@@ -64,6 +64,30 @@ public sealed class LocalStudioTests
     }
 
     [Fact]
+    public void SourceEditsPreserveEncodingAndRejectStaleBinaryAndEscapingPaths()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(root.FullName, "App.cs");
+            File.WriteAllText(path, "first\r\n", new System.Text.UTF8Encoding(true));
+            var editor = new SourceDocument(root.FullName, "App.cs");
+            Assert.Equal("first\r\n", editor.Text);
+            editor.Save("café\r\n");
+            Assert.True(File.ReadAllBytes(path).AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble));
+            Assert.Equal("café\r\n", File.ReadAllText(path));
+            File.WriteAllText(path, "external");
+            Assert.Throws<IOException>(() => editor.Save("stale"));
+            Assert.Equal("external", File.ReadAllText(path));
+            File.WriteAllBytes(path, [0]);
+            Assert.Throws<IOException>(() => new SourceDocument(root.FullName, "App.cs"));
+            Assert.Throws<ArgumentException>(() => new SourceDocument(root.FullName, "../file"));
+            Assert.Throws<ArgumentException>(() => new SourceDocument(root.FullName, ".git/config"));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void RuntimeEvidenceOnlySharesCategoriesAndFileLocations()
     {
         const string log = "Unhandled exception: secret password\n at Run in C:\\src\\Widget.cs:line 22";

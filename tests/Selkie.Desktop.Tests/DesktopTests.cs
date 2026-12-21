@@ -709,6 +709,18 @@ public sealed class DesktopTests
             Render(database, "database");
             database.Close();
             Assert.True(studio.SourceCode.IsVisible);
+            var editorWindow = new SourceWindow(studio, directory.FullName, "Program.cs") { ShowActivated = false };
+            editorWindow.Show();
+            Assert.NotNull(editorWindow.Editor.SyntaxHighlighting);
+            editorWindow.Editor.Text = "var builder = WebApplication.CreateBuilder(args);\n" +
+                "var app = builder.Build();\n\napp.MapGet(\"/health\", () => new { status = \"ready\" });\n\napp.Run();\n";
+            editorWindow.Line.Text = "4";
+            Click(editorWindow, "Go");
+            Assert.Equal(4, editorWindow.Editor.TextArea.Caret.Line);
+            Click(editorWindow, "Save");
+            Assert.False(editorWindow.SaveButton.IsEnabled, editorWindow.Status.Text);
+            Render(editorWindow, "source-editor");
+            editorWindow.Close();
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);

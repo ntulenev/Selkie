@@ -29,6 +29,68 @@ public sealed partial class MemoryEditor : ObservableObject
         Outcomes = board.Tasks(project.Id).Where(t => t.Stage == Stage.Done).OrderByDescending(t => t.CompletedAt)
             .Select(t => new OutcomeDraft(t)).ToArray();
         Selected = Outcomes.FirstOrDefault();
+        FindSuggestions();
+    }
+
+    [RelayCommand]
+    private void FindSuggestions()
+    {
+        var seen = Decisions.Select(d => d.Reason).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var results = new List<Choice>();
+        var themes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Outcomes.Where(o => !o.Excluded).Take(OutcomeLimit))
+        {
+            foreach (var sentence in row.Text.Split(['\n', '.', '!'], StringSplitOptions.TrimEntries |
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (sentence.Length < MinimumHint || sentence.Length > ArchitectureDecision.MAX_REASON ||
+                    !seen.Add(sentence)) continue;
+                var kind = _indicators.FirstOrDefault(p => p.Value.Any(v =>
+                    sentence.Contains(v, StringComparison.OrdinalIgnoreCase))).Key;
+                if (kind == null) continue;
+                results.Add(new Choice(sentence, $"{kind} · {row.Task.Title}"));
+                if (kind == "Fix")
+                    foreach (var word in sentence.Split(' ').Where(s => s.Length >= ThemeLength)
+                        .Distinct(StringComparer.OrdinalIgnoreCase))
+                        themes[word] = themes.GetValueOrDefault(word) + 1;
+            }
+        }
+        Suggestions = results.Take(SuggestionLimit).ToArray();
+        Suggestion = Suggestions.FirstOrDefault();
+        var repeated = themes.Where(p => p.Value > 1).OrderByDescending(p => p.Value).Take(ThemeLimit)
+            .Select(p => $"{p.Key} ({p.Value})");
+        HintSummary = Suggestions.Length == 0 ? "No new hints in recent accepted summaries." :
+            $"{Suggestions.Length} local suggestions. Repeated terms in fixes · {string.Join(", ", repeated.DefaultIfEmpty("none"))}";
+    }
+
+    partial void OnSuggestionChanged(Choice? value) => ProposedNote = value?.Value ?? "";
+
+    [RelayCommand]
+    private void Adopt(string target)
+    {
+        if (Suggestion == null || string.IsNullOrWhiteSpace(ProposedNote)) return;
+        var note = ProposedNote.Trim();
+        if (target == "personal")
+        {
+            EntryName = Suggestion.Label[..Math.Min(LibraryNameLimit, Suggestion.Label.Length)];
+            EntryText = note;
+            Tab = LibraryTab;
+        }
+        else if (target == "standards")
+        {
+            Guidelines = $"{Guidelines}\n{note}".Trim();
+            Tab = 0;
+        }
+        else
+        {
+            Decisions.Insert(0, new DecisionDraft(new ArchitectureDecision
+            {
+                Title = Suggestion.Label[..Math.Min(ArchitectureDecision.MAX_TITLE, Suggestion.Label.Length)],
+                Reason = note
+            }));
+            Tab = 1;
+        }
+        Status = "Review the draft before saving.";
     }
 
     [RelayCommand]
@@ -208,4 +270,22 @@ public sealed partial class MemoryEditor : ObservableObject
     private readonly IBoard _board;
     private readonly IBoardWorker _worker;
     private readonly Project _project;
+    [ObservableProperty] public partial Choice[] Suggestions { get; set; } = [];
+    [ObservableProperty] public partial Choice? Suggestion { get; set; }
+    [ObservableProperty] public partial string ProposedNote { get; set; } = "";
+    [ObservableProperty] public partial string HintSummary { get; set; } = "";
+    private const int MinimumHint = 12;
+    private const int ThemeLength = 6;
+    private const int OutcomeLimit = 50;
+    private const int SuggestionLimit = 30;
+    private const int ThemeLimit = 5;
+    private const int LibraryNameLimit = 100;
+    private const int LibraryTab = 4;
+    private static readonly Dictionary<string, string[]> _indicators = new()
+    {
+        ["Rejected approach"] = ["rejected", "instead of", "avoided", "replaced", "отказ"],
+        ["Fix"] = ["fixed", "resolved", "regression", "bug", "исправ"],
+        ["Decision"] = ["because", "chose", "decided", "architecture", "решен"],
+        ["Convention"] = ["prefer", "always", "use ", "library", "pattern", "использ"]
+    };
 }

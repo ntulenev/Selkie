@@ -247,6 +247,24 @@
                         </DockPanel>
                     </Grid>
                 </TabItem>
+                <TabItem Header="Suggestions">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Learn from accepted work" Style="{StaticResource Heading}"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Local keyword matches from recent summaries. Excluded outcomes stay out. Edit these excerpts before using them. Check missing file references under Context preview."
+                                   Style="{StaticResource Note}"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding HintSummary}" TextWrapping="Wrap" Margin="0,10"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding FindSuggestionsCommand}" Margin="8,0,0,0"/>
+                            <ComboBox ItemsSource="{Binding Suggestions}" SelectedItem="{Binding Suggestion}"/>
+                        </DockPanel>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button Content="Draft decision" Command="{Binding AdoptCommand}" CommandParameter="decision"/>
+                            <Button Content="Add to standards" Command="{Binding AdoptCommand}" CommandParameter="standards" Margin="8,0"/>
+                            <Button Content="Draft personal note" Command="{Binding AdoptCommand}" CommandParameter="personal"/>
+                        </WrapPanel>
+                        <TextBox Style="{StaticResource Multiline}" Text="{Binding ProposedNote, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                </TabItem>
             </TabControl>
         </DockPanel>
     </Border>

@@ -103,7 +103,16 @@ internal sealed class LocalRun : IRunHandle
     }
 
     /// <inheritdoc/>
-    public async Task Stop()
+    public Task Stop()
+    {
+        lock (_cleanupGate)
+        {
+            if (_cleanup == null || _cleanup.IsFaulted || _cleanup.IsCanceled) _cleanup = StopAsync();
+            return _cleanup;
+        }
+    }
+
+    private async Task StopAsync()
     {
         var process = _process;
         if (Started == default) return;
@@ -113,7 +122,7 @@ internal sealed class LocalRun : IRunHandle
         }
         catch (InvalidOperationException) { }
         await Completion;
-        if (Profile.StopCommand.Length == 0 || Interlocked.Exchange(ref _cleanupStarted, 1) != 0) return;
+        if (Profile.StopCommand.Length == 0) return;
         using var stop = Process.Start(Command(Root, Profile, Profile.StopCommand))!;
         stop.StandardInput.Close();
         stop.BeginOutputReadLine();
@@ -129,7 +138,7 @@ internal sealed class LocalRun : IRunHandle
     public LaunchProfile Profile { get; }
     public string Status { get; private set; } = "Stopped";
     public bool NeedsStop => Running || Started != default && Profile.StopCommand.Length > 0 &&
-        Volatile.Read(ref _cleanupStarted) == 0;
+        _cleanup?.IsCompletedSuccessfully != true;
     public bool Running => _process != null;
     public string Url { get => _url; private set => _url = value; }
     public Task Completion { get; private set; } = Task.CompletedTask;
@@ -146,6 +155,7 @@ internal sealed class LocalRun : IRunHandle
     private readonly StringBuilder _log = new();
     private volatile string _url = "";
     private string? _snapshot;
-    private int _cleanupStarted;
+    private readonly Lock _cleanupGate = new();
+    private Task? _cleanup;
     private Process? _process;
 }

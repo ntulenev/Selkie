@@ -35,6 +35,8 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     public void Arm(string root, LaunchProfile profile, bool enabled)
     {
         var key = (root, profile.Name);
+        if (enabled && (Closing || _stopping is { IsCompleted: false }))
+            throw new InvalidOperationException("Wait for service shutdown.");
         if (enabled)
         {
             _armed[key] = profile;
@@ -50,6 +52,8 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     /// <inheritdoc/>
     public async Task Change(string root, LaunchProfile profile, bool launch, DateTime? approval = null)
     {
+        if (Closing || _stopping is { IsCompleted: false })
+            throw new InvalidOperationException("Wait for service shutdown.");
         TrimCompleted();
         var key = (root, profile.Name);
         if (!_busy.Add(key)) throw new InvalidOperationException("Service is changing state.");
@@ -75,7 +79,7 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     /// <inheritdoc/>
     public async void Observe(IReadOnlyList<Project> projects, WorkItem[] items)
     {
-        if (Closing) return;
+        if (Closing || _stopping is { IsCompleted: false }) return;
         var previous = _states;
         _states = items.ToDictionary(i => i.Id, i => (i.Stage, i.Attempt));
         if (_armed.Count == 0) return;
@@ -110,12 +114,26 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     }
 
     /// <inheritdoc/>
-    public async Task Shutdown()
+    public Task Shutdown()
     {
         Closing = true;
+        return StopAll();
+    }
+
+    /// <inheritdoc/>
+    public Task StopAll()
+    {
+        if (_stopping is { IsCompleted: false }) return _stopping;
         DisarmAll();
+        return _stopping = DrainAsync();
+    }
+
+    private async Task DrainAsync()
+    {
         while (_busy.Count > 0) await Task.Delay(_poll);
-        await Task.WhenAll(_runs.Values.ToArray().Select(r => r.Stop()));
+        var pending = _runs.Values.Where(run => run.NeedsStop).ToArray();
+        await Task.WhenAll(pending.Select(run => run.Stop()));
+        TrimCompleted();
     }
 
     /// <inheritdoc/>
@@ -152,7 +170,7 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     public System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; } =
         new(StringComparer.OrdinalIgnoreCase);
     public int ArmedCount => _armed.Count + Suites.Count;
-    public bool Busy => _busy.Count > 0;
+    public bool Busy => _busy.Count > 0 || _stopping is { IsCompleted: false };
     public bool Closing { get; private set; }
     public bool NeedsStop => _runs.Values.Any(r => r.NeedsStop);
     public int Running => _runs.Values.Count(r => r.Running);
@@ -170,6 +188,7 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     private const int READY_TRIES = 60;
     private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
+    private Task? _stopping;
     private HashSet<string> _occupied = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<WorkItemId, (Stage Stage, int Attempt)> _states = [];
     private readonly Dictionary<(string Root, string Name), IRunHandle> _runs = [];

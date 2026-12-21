@@ -164,19 +164,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 var last = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
                 Commit(draft.Place(checked(last + 1)), "Queued");
             }
-            DispatchAfterSave();
-        }
-    }
-
-    private void DispatchAfterSave()
-    {
-        try { Dispatch(); }
-        catch (Exception error)
-        {
-            _running = false;
-            DispatchError = "Saved. Automatic start failed. Check storage before restarting the scheduler.";
-            _logger.LogError(error, "Automatic dispatch failed. Scheduling paused.");
-            Interlocked.Increment(ref _revision);
+            Dispatch();
         }
     }
 
@@ -541,75 +529,6 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         if (!Ready(item)) throw new InvalidOperationException("Finish the prerequisite tasks first.");
         return item.Dependencies.Select(id => _items[id]).ToArray();
-    }
-
-    private bool Busy(WorkItem candidate)
-    {
-        var project = _projects[candidate.ProjectId];
-        if (!Capacity() || _gitBusy.Contains(project.Id)) return true;
-        var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
-        return !QueuePolicy.CanShare(project, candidate, active);
-    }
-
-    private void ScheduleReset()
-    {
-        _reset?.Dispose();
-        var now = DateTimeOffset.UtcNow;
-        var until = _limits.Where(w => w.UsedPercent >= EXHAUSTED && w.Resets > now)
-            .Select(w => w.Resets).Max();
-        if (until == null || _closing) return;
-        var delay = until.Value - now;
-        _reset = new Timer(_ =>
-        {
-            lock (_gate)
-            {
-                if (_closing) return;
-                ScheduleReset();
-                Dispatch();
-            }
-        }, null, delay > _day ? _day : delay, Timeout.InfiniteTimeSpan);
-    }
-
-    private void Dispatch()
-    {
-        using var batch = GroupChanges();
-        if (!_running || _closing || Hold().Length != 0) return;
-        if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
-        if (_plan is { } plan)
-        {
-            DispatchPlan(plan);
-            return;
-        }
-        foreach (var project in _projects.Values)
-        {
-            if (_gitBusy.Contains(project.Id)) continue;
-            foreach (var next in QueuePolicy.Select(project, _items, _active.Keys))
-            {
-                if (!Capacity()) return;
-                Launch(next);
-            }
-        }
-    }
-
-    private void Launch(WorkItem item, bool fresh = false)
-    {
-        var project = _projects[item.ProjectId];
-        BeginAttempt(item.Start(fresh, project.UseWorktrees, project.BranchPattern), "Started", "Board",
-            !fresh && item.Stage == Stage.Blocked);
-    }
-
-    private void BeginAttempt(WorkItem started, string message, string source, bool resume = false)
-    {
-        var project = _projects[started.ProjectId];
-        if (_running && _plan != null && !_selection.Contains(started.Id))
-            throw new InvalidOperationException("Pause the running plan to launch unrelated tasks.");
-        var dependencies = Dependencies(started);
-        Commit(started, message, source);
-        var session = new Session { Resume = resume };
-        var scope = _running && _selection.Contains(started.Id) ? _plan : null;
-        _active.Add(started.Id, session);
-        if (scope != null) _planWorkers.Add(started.Id);
-        session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies, scope));
     }
 
     private async Task ExecuteAsync(Project project, WorkItem item, Session session, WorkItem[] dependencies,

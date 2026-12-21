@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.4.0
+
+- Pause automatic scheduling consistently on dispatch failure, including timer wakeups, bulk queueing and follow-up starts.
+- Separate cancellation from plan persistence. Stop remaining plan workers when their budget can no longer be saved.
+- Share cleanup between Stop All and application shutdown. Concurrent stops await the same operation and failed cleanup can be retried.
+
 ## 9.3.1
 
 - Cancel plan workers before writing the stop request. Preserve a queued card if its automatic start fails.

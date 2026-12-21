@@ -1439,6 +1439,42 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains("Delivered automatically 2", report);
     }
 
+    [Fact]
+    public async Task BulkQueueAndSubsequentStartsKeepTheirCommittedChangesOnDispatchFailure()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER reject_start BEFORE INSERT ON Entry WHEN NEW.Text='Started'
+            BEGIN SELECT RAISE(ABORT,'dispatch write failure'); END;
+            """;
+        command.ExecuteNonQuery();
+        _board.Schedule(true);
+        var a = NewTask("First");
+        var b = NewTask("Second").WithDependencies([a.Id]);
+        _board.EnqueuePlan([a, b]);
+        Assert.Equal(2, _store.Tasks().Count);
+        Assert.All(Items(), item => Assert.Equal(Stage.Todo, item.Stage));
+        Assert.False(_board.Running);
+        Assert.NotEmpty(_board.DispatchError);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [a.Id, b.Id] });
+        Assert.False(_board.Running);
+        command.CommandText = "DROP TRIGGER reject_start";
+        command.ExecuteNonQuery();
+        _board.RunPlan(_project.Id, _board.ActivePlan!);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.PausePlan(false);
+        _board.Accept(a.Id);
+        Assert.Empty(_board.DispatchError);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == b.Id).Stage);
+        _board.Schedule(true);
+        await WaitFor(t => t.Id == b.Id && t.Stage == Stage.Review);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

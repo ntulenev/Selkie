@@ -561,8 +561,19 @@ public sealed partial class DesktopTests
             accessPrompts.Answer = MessageBoxResult.Yes;
             Click(window, "Grant full access…");
             Pump(() => screen.Selected!.FullAccess);
-            Assert.Contains(screen.Dashboard.Grants, grant => grant.Item.Id == screen.Selected.Id);
+            var grantedId = screen.Selected.Id;
+            Assert.Contains(screen.Dashboard.Grants, grant => grant.Item.Id == grantedId);
+            Render(window, "access");
+            screen.ShowOverviewCommand.Execute(null);
+            Render(window, "access-overview");
+            var grantedCard = Assert.Single(Descendants(window).OfType<Button>(), button =>
+                button.IsVisible && button.DataContext is Selkie.Presentation.TaskAlert alert &&
+                alert.Item.Id == grantedId);
+            Assert.True(grantedCard.IsEnabled);
+            Assert.NotNull(grantedCard.Command);
+            grantedCard.Command.Execute(grantedCard.CommandParameter);
             window.UpdateLayout();
+            Assert.Equal(grantedId, screen.Selected!.Id);
             Click(window, "Revoke full access…");
             Pump(() => !screen.Selected!.FullAccess);
             screen.ToggleCommand.Execute(null);
@@ -1245,14 +1256,16 @@ public sealed partial class DesktopTests
         var boxes = Descendants(ideas).OfType<CheckBox>().Where(box => box.DataContext is IdeaPlanRow).ToList();
         Assert.Equal(editor.Rows.Count, boxes.Count);
         var grant = boxes.First(box => box.IsEnabled);
+        var position = grant.TranslatePoint(new Point(), ideas.PlanScroll);
+        Assert.InRange(position.Y, 0, ideas.PlanScroll.ActualHeight - grant.ActualHeight);
         grant.IsChecked = true;
         Assert.True(((IdeaPlanRow)grant.DataContext).FullAccess);
         Click(ideas, "Create tasks");
         Assert.Contains("Full access for task", confirmation.LastPrompt);
         Assert.Empty(board.Tasks(screen.Project.Id));
+        Render(ideas, "idea-plan");
         grant.IsChecked = false;
         Assert.Empty(editor.AccessWarning);
-        Render(ideas, "idea-plan");
         var approval = editor.ApproveAsync(false);
         Pump(() => approval.IsCompleted);
         Assert.True(approval.GetAwaiter().GetResult(), editor.Status);

@@ -250,6 +250,11 @@
                                                             <TextBlock Text="{Binding Number}" FontSize="18" FontWeight="SemiBold" Width="32"
                                                                        Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
                                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
+                                                                <CheckBox Content="Full access" IsChecked="{Binding FullAccess}"
+                                                                          VerticalAlignment="Center" IsEnabled="{Binding CanGrant}"
+                                                                          FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
+                                                                          Margin="6,0,10,0" ToolTip="{Binding AccessRestriction}"
+                                                                          AutomationProperties.Name="{Binding Number, StringFormat=Full access for task {0}}"/>
                                                                 <Button Content="↑" Style="{StaticResource Small}" ToolTip="Move up" CommandParameter="{Binding}"
                                                                         Command="{Binding DataContext.UpCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                                 <Button Content="↓" Style="{StaticResource Small}" ToolTip="Move down" CommandParameter="{Binding}"
@@ -260,6 +265,18 @@
                                                             <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"
                                                                      AutomationProperties.Name="Task title"/>
                                                         </DockPanel>
+                                                        <TextBlock Text="{Binding AccessRestriction}" TextWrapping="Wrap"
+                                                                   FontSize="12" Foreground="{DynamicResource Muted}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CanGrant}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                         <TextBlock Style="{StaticResource Hint}" Text="Description"/>
                                                         <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                                                  AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="64" MaxHeight="180"/>
@@ -302,14 +319,6 @@
                                                                 <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
                                                             </StackPanel>
                                                         </UniformGrid>
-                                                        <DockPanel Margin="0,12,0,0">
-                                                            <CheckBox Content="Full access" IsChecked="{Binding FullAccess}"
-                                                                      IsEnabled="{Binding CanGrant}" FontWeight="SemiBold"
-                                                                      Foreground="{DynamicResource Ink}" Margin="0,0,12,0"
-                                                                      AutomationProperties.Name="{Binding Number, StringFormat=Full access for task {0}}"/>
-                                                            <TextBlock Text="{Binding AccessRestriction}" TextWrapping="Wrap"
-                                                                       FontSize="12" Foreground="{DynamicResource Muted}"/>
-                                                        </DockPanel>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>

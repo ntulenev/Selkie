@@ -92,6 +92,8 @@
                     <Button Content="Review" Tag="&#xE81C;" Click="History"
                             ToolTip="Git history (Ctrl+Shift+G)" Style="{StaticResource Navigation}"/>
                     <Border Height="1" Background="{DynamicResource Line}" Margin="6,8"/>
+                    <Button Content="Activity" Tag="&#xE823;" Click="Activity"
+                            ToolTip="Tasks, conversations, launches and commits (Ctrl+Shift+T)" Style="{StaticResource Navigation}"/>
                     <Button Content="Memory" Tag="&#xE82D;" Click="Memory"
                             ToolTip="Project memory (Ctrl+Shift+M)" Style="{StaticResource Navigation}"/>
                     <Button Content="Workspace" Tag="&#xE756;" Click="Workspace"

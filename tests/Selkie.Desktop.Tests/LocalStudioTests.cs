@@ -10,6 +10,30 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class LocalStudioTests
 {
+    [Fact]
+    public async Task ServiceWhileNextTaskIsRunning()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        var services = new RunSession();
+        try
+        {
+            var profile = new Selkie.Presentation.LaunchProfile { Name = "App", Command = "Start-Sleep -Seconds 15" };
+            var project = new Project("Demo", new RepositoryPath(root.FullName));
+            var later = new Selkie.Models.Board.WorkItem(project.Id, "Later");
+            var earlier = new Selkie.Models.Board.WorkItem(project.Id, "Earlier").Start();
+            services.Observe([project], [later, earlier]);
+            services.Arm(root.FullName, profile, true);
+            await Task.Delay(60);
+            // Snapshot insertion order differs from queue order after reprioritizing.
+            services.Observe([project], [later.Start(), earlier.Complete("Done")]);
+            Assert.Equal(0, services.Running);
+        }
+        finally
+        {
+            await services.Shutdown();
+            root.Delete(true);
+        }
+    }
     [Theory]
     [InlineData(1.0, 1920, 1080)]
     [InlineData(1.5, 1280, 720)]

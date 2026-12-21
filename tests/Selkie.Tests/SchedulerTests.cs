@@ -1271,6 +1271,68 @@ public sealed class SchedulerTests : IAsyncLifetime
         await WaitFor(t => t.Stage == Stage.Review);
     }
 
+    [Fact]
+    public async Task DailyLimitSurvivesDeletion()
+    {
+        var limits = new MachineLimits { DailyTokens = 40 };
+        _board.Machine(limits, "");
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "turn", Total = new TokenCounts { Total = 41 }
+            });
+            return Task.FromResult("Built");
+        };
+        var card = NewTask("Daily");
+        _board.Save(card);
+        _board.Start(card.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(card.Id);
+        _board.Delete(card.Id);
+        Assert.Equal("Daily token limit reached", _board.HoldReason);
+        await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
+        reloaded.Machine(limits, "");
+        Assert.Equal("Daily token limit reached", reloaded.HoldReason);
+    }
+
+    [Fact]
+    public async Task ResumeWaitsForReview()
+    {
+        var first = NewTask("First").Place(1).Start().Complete("Built");
+        var second = NewTask("Second").Place(2).Start().Fail(Block.Interrupted, "stopped");
+        var run = new PlanRun { Started = DateTimeOffset.UtcNow, Mode = PlanMode.Supervised, Cards = [first.Id, second.Id] };
+        _store.Save(_project with { WaitForReview = true, Policy = _project.Policy with { LastPlan = run } });
+        _store.Save([first, second]);
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
+        reloaded.RunPlan(_project.Id, reloaded.Projects().Single().Policy.LastPlan!);
+        Assert.Equal(1, reloaded.Tasks(_project.Id).Single(t => t.Id == second.Id).Attempt);
+    }
+
+    [Fact]
+    public async Task TerminalWriteFailure()
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _agent.Run = (_, _) => { finished.SetResult(); return Task.FromResult("Built"); };
+        var card = NewTask("Write failure");
+        _board.Save(card);
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER reject_review BEFORE INSERT ON Entry WHEN NEW.Text='Ready for review' BEGIN SELECT RAISE(ABORT,'write failure'); END;";
+        command.ExecuteNonQuery();
+        _board.Schedule(true);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        var blocked = await WaitFor(t => t.Block == Block.Interrupted);
+        Assert.Contains("Could not save completion", blocked.Reason);
+        Assert.False(_board.Running);
+        Assert.Equal(Block.Interrupted, _store.Tasks().Single().Block);
+    }
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

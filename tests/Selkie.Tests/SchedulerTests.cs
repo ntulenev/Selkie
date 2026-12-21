@@ -1159,6 +1159,11 @@ public sealed class SchedulerTests : IAsyncLifetime
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         while (reloaded.Running) await Task.Delay(10, timeout.Token);
         Assert.Equal(101, _store.Projects().Single().Policy.LastPlan!.Used);
+        Assert.Contains("Today 41", reloaded.UsageReport());
+        await using var again = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+        again.Machine(new MachineLimits { DailyTokens = 40 }, "");
+        Assert.Equal("Daily token limit reached", again.HoldReason);
         Assert.Equal(0, reloaded.Tasks(_project.Id).Single(t => t.Id != card.Id).Attempt);
     }
 

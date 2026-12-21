@@ -7,6 +7,32 @@ namespace Selkie.Desktop.Tests;
 public sealed class EnvironmentTests
 {
     [Fact]
+    public async Task ReplaysAnApprovedEnvironmentAndStopsItsForegroundProcess()
+    {
+        if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") != "1") return;
+        var root = System.IO.Directory.CreateTempSubdirectory();
+        try
+        {
+            var port = ServiceGroup.Available(0);
+            var url = $"http://127.0.0.1:{port}/";
+            System.IO.File.WriteAllText(System.IO.Path.Combine(root.FullName, "index.html"), "currency ready");
+            var suite = new AcceptanceSuite
+            {
+                Profiles = [new LaunchProfile { Url = url, Command = $"python -m http.server {port} --bind 127.0.0.1" }],
+                Checks = [new SavedRequest { Address = url, Expect = "currency ready", Name = "Ready" }]
+            };
+            var evidence = new List<string>();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await AcceptanceVerifier.Replay(root.FullName, suite, new RunSession(), (_, text) => evidence.Add(text),
+                () => true, timeout.Token);
+            Assert.Contains("PASS · Ready", evidence);
+            using var client = new System.Net.Sockets.TcpClient();
+            await Assert.ThrowsAsync<System.Net.Sockets.SocketException>(() => client.ConnectAsync("127.0.0.1", port));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void FailedResponsesCannotPassEvenWhenTheyContainTheExpectedText()
     {
         var spec = new SavedRequest { Expect = "GBP" };

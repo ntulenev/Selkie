@@ -133,7 +133,7 @@ internal sealed class RunSession : IRunSession
     }
 
     public string Notice { get; set; } = "";
-    public System.Collections.Concurrent.ConcurrentDictionary<string, SavedRequest[]> Suites { get; } =
+    public System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; } =
         new(StringComparer.OrdinalIgnoreCase);
     public int ArmedCount => _armed.Count + Suites.Count;
     public bool Busy => _busy.Count > 0;

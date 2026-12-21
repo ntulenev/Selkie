@@ -114,7 +114,7 @@ internal interface IRunSession
     Task Shutdown();
 
     string Notice { get; }
-    System.Collections.Concurrent.ConcurrentDictionary<string, SavedRequest[]> Suites { get; }
+    System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; }
     int ArmedCount { get; }
     bool Busy { get; }
     bool Closing { get; }

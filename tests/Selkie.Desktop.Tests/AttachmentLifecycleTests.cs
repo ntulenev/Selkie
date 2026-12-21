@@ -197,7 +197,8 @@ public sealed class AttachmentLifecycleTests
             var retained = Assert.Single(editor.Files);
             Assert.True(await editor.SaveAsync());
 
-            _ = new BoardViewModel(board, desktop, desktop, library, desktop);
+            var reopened = new BoardViewModel(board, desktop, desktop, library, desktop);
+            await reopened.FlushDraftAsync();
             var unknown = Path.Combine(Path.GetDirectoryName(retained.Path)!, $"Screenshot-{Guid.NewGuid():N}.png");
             File.WriteAllBytes(unknown, [7]);
             var backup = Path.Combine(folder.FullName, "snapshot.zip");

@@ -45,7 +45,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         _commands = new TaskCommands(board, desktop, library, this);
         _projectEditor = new ProjectEditorSession(board, worker, library,
             (project, id) => new IdeaEditor(board, worker, desktop, catalog, library, project, _models, id));
-        _autosave = new DraftAutosave(library.SaveAsync, error => DraftSaveError = error);
+        _autosave = new DraftAutosave(PersistDraftsAsync, error => DraftSaveError = error);
         _reviews = new ReviewDraftSession(library, _autosave);
         _reviews.Reconcile(board.Snapshot());
         _drafts = new TaskDraftSession(board, library, CollectScreenshots);

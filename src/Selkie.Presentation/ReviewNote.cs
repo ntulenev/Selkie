@@ -29,6 +29,10 @@ namespace Selkie.Presentation;
 public sealed record ReviewNote(WorkItemId TaskId, string Path, string Revision, string Side, int Line,
     string Source, string Comment)
 {
+    internal bool IsValid => TaskId != null && !string.IsNullOrWhiteSpace(Path) &&
+        !string.IsNullOrWhiteSpace(Revision) && Side is "Before" or "After" && Line > 0 &&
+        Source != null && !string.IsNullOrWhiteSpace(Comment);
+
     public string Label => $"{Path}:{Line} ({Side})  ·  {Comment}";
     public string Feedback => $"{Path}:{Line} ({Side}, {Revision})\n> {Source}\n{Comment}";
 }

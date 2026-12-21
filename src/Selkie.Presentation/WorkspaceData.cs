@@ -35,7 +35,7 @@ public sealed class WorkspaceData
             throw new ArgumentException("Invalid workspace layout.");
         Machine.Validate();
         if (Drafts == null || Templates == null || Archived == null || Archived.Any(id => id == null) || Agents == null ||
-            Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
+            Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n is not { IsValid: true }) ||
             Screenshots.Any(pair => string.IsNullOrWhiteSpace(pair.Value)) ||
             Scenarios == null || Scenarios.Values.Any(s => s == null) ||
             Starters == null || Starters.Any(s => string.IsNullOrWhiteSpace(s?.Label)) ||

@@ -1,21 +1,37 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using Selkie.Models.Board;
+using Selkie.Models.Projects;
 
 namespace Selkie.Presentation.ViewModels;
 
 /// <summary>
 /// Presentation of one task in its board lane.
 /// </summary>
-/// <param name="Task">
-/// Durable task snapshot.
-/// </param>
-/// <param name="Selected">
-/// Whether the details pane shows this card.
-/// </param>
-/// <param name="Policy">
-/// Current access limits for the project.
-/// </param>
-public sealed record Card(WorkItem Task, bool Selected, Selkie.Models.Projects.ExecutionPolicy Policy)
+public sealed class Card : ObservableObject
 {
+    /// <summary>
+    /// Creates a card whose selection can change without rebuilding the lane.
+    /// </summary>
+    /// <param name="task">
+    /// Current durable task snapshot.
+    /// </param>
+    /// <param name="selected">
+    /// Initial inspector selection.
+    /// </param>
+    /// <param name="policy">
+    /// Project access policy.
+    /// </param>
+    public Card(WorkItem task, bool selected, ExecutionPolicy policy)
+    {
+        Task = task;
+        _selected = selected;
+        Policy = policy;
+    }
+
+    public WorkItem Task { get; }
+    public ExecutionPolicy Policy { get; }
+    public bool Selected { get => _selected; internal set => SetProperty(ref _selected, value); }
+
     public TaskAccess Access => new(Task, Policy);
 
     public string Status => Task.Stage switch
@@ -26,4 +42,6 @@ public sealed record Card(WorkItem Task, bool Selected, Selkie.Models.Projects.E
         Stage.Review => "Ready",
         _ => "Accepted"
     };
+
+    private bool _selected;
 }

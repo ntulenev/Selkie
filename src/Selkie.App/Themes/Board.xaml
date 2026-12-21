@@ -68,12 +68,25 @@
             </Grid.RowDefinitions>
             <DockPanel Margin="12,14">
                 <Ellipse Fill="{Binding Color}" Width="8" Height="8" Margin="0,1,8,0"/>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Cards.Length}" Style="{StaticResource Caption}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Cards.Count}" Style="{StaticResource Caption}"/>
                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
             </DockPanel>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="7,0">
-                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource Card}"/>
-            </ScrollViewer>
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource Card}"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.5"
+                          AutomationProperties.Name="{Binding Name}">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Padding="7,0" Focusable="False">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
             </Grid>
         </Border>
     </DataTemplate>

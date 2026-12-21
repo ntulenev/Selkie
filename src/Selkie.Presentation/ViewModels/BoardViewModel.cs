@@ -223,16 +223,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             Execution = $"{model}   /   {effort}   /   {selected.Priority} priority";
             if (Access is { Granted: true }) Execution += $"   /   {Access.Label}";
         }
-        if (!tasks.SequenceEqual(_previous) || _shown != _selection || Lanes.Length == 0 ||
-            !ReferenceEquals(_shownPolicy, Project?.Policy))
-        {
-            _shownPolicy = Project?.Policy;
-            _previous = tasks;
-            _shown = _selection;
-            Lanes = Enum.GetValues<Stage>().Select(stage => new Lane(
-                _names[(int)stage], _colors[(int)stage], tasks.Where(t => t.Stage == stage)
-                    .Select(t => new Card(t, t.Id == _selection, Project!.Policy)).ToArray())).ToArray();
-        }
+        Lanes = _lanes.Update(Project, tasks, _selection);
         if (_logOwner != selected?.Id)
         {
             _logOwner = selected?.Id;
@@ -887,22 +878,18 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private readonly IWorkspaceLibrary _library;
     private readonly ReviewDraftSession _reviews;
     private readonly TaskDraftSession _drafts;
+    private readonly BoardLanes _lanes = new();
     private readonly BoardInbox _inbox = new();
     private readonly TaskCommands _commands;
     private readonly ProjectEditorSession _projectEditor;
     private static readonly TimeSpan _quietThreshold = TimeSpan.FromMinutes(5);
-    private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
-    private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
     private readonly IModelCatalog _catalog;
     private IReadOnlyList<AgentModel> _models = [];
     private readonly IBoard _board;
     private readonly IDesktopActions _desktop;
     private readonly Transcript _transcript = new();
-    private ExecutionPolicy? _shownPolicy;
-    private IReadOnlyList<WorkItem> _previous = [];
     private WorkItemId? _selection;
     private WorkItemId? _feedbackTask;
-    private WorkItemId? _shown;
     private long _stateRevision = -1;
     private long _revision;
 }

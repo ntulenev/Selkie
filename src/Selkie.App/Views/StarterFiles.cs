@@ -44,6 +44,17 @@ internal static class StarterFiles
         },
         new()
         {
+            Label = "Node HTTP server", FileName = "server.mjs", Stack = "Node.js",
+            Command = "node server.mjs",
+            Architecture = "Keep the entry point small and extract domain logic into testable functions.",
+            Conventions = "Follow the existing project style and add tests for behavior.",
+            Content = """
+                import { createServer } from "node:http";
+                createServer((_, res) => res.end("Ready")).listen(3000, "127.0.0.1");
+                """
+        },
+        new()
+        {
             Label = "Static web app", FileName = "index.html", Stack = "HTML · CSS · JavaScript",
             Command = "python -m http.server 8000 --bind 127.0.0.1",
             Architecture = "Use semantic HTML and small ES modules.",

@@ -1333,6 +1333,30 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.False(_board.Running);
         Assert.Equal(Block.Interrupted, _store.Tasks().Single().Block);
     }
+    [Fact]
+    public void CyrillicSearch()
+    {
+        var card = NewTask("Test");
+        _board.Save(card);
+        _store.Save([], new Entry { WorkItemId = card.Id, Text = "Ошибка сборки", Source = "Output" });
+        Assert.Single(_board.Search("сборки"));
+        Assert.Single(_board.Search("Ошибка"));
+    }
+
+    [Fact]
+    public async Task ApprovedPlanIsImmutable()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var first = NewTask("First");
+        var next = NewTask("Next");
+        _board.EnqueuePlan([first, next]);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
+        await WaitFor(t => t.Stage == Stage.Review);
+        var selected = Items().Single(t => t.Stage == Stage.Todo);
+        Assert.Throws<InvalidOperationException>(() => _board.Save(selected.Edit("Edit", "", Priority.High)));
+        Assert.Throws<InvalidOperationException>(() => _board.PlanTasks([selected], "Changed", Priority.High));
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

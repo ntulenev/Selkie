@@ -12,7 +12,10 @@ internal static class ServiceGroup
 {
     internal static List<LaunchProfile> Order(IEnumerable<LaunchProfile> profiles)
     {
-        var members = profiles.Where(p => p.Grouped).ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
+        var members = new Dictionary<string, LaunchProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in profiles.Where(p => p.Grouped))
+            if (!members.TryAdd(profile.Name, profile))
+                throw new ArgumentException($"Rename a duplicate service profile: {profile.Name}.");
         var ordered = new List<LaunchProfile>();
         var pending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (members.Count == 0) throw new ArgumentException("Save a profile with Include in environment enabled.");

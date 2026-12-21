@@ -33,6 +33,22 @@ public sealed class LanguageProfileTests(ITestOutputHelper output)
         finally { root.Delete(true); }
     }
 
+    [Fact]
+    public async Task UsesConfiguredTreeSitterGrammarWhenEnabled()
+    {
+        if (Environment.GetEnvironmentVariable("SELKIE_TREE_SITTER_TEST") != "1") return;
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = LanguageCatalog.Presets.Single(p => p.Preset == "pytest") with { Symbols = "tree-sitter" };
+            var file = Path.Combine(root.FullName, "rates.py");
+            File.WriteAllText(file, "def get_rates(): pass\n");
+            var symbols = await SymbolSession.ReadAsync(root.FullName, profile, file, CancellationToken.None);
+            Assert.Contains("get_rates", symbols);
+        }
+        finally { root.Delete(true); }
+    }
+
     [Theory]
     [InlineData("pytest")]
     [InlineData("npm")]

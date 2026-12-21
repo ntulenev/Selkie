@@ -322,11 +322,30 @@ public sealed class DesktopTests
             Assert.Equal(".NET", language.SelectedValue);
             language.SelectedValue = "Java";
             Assert.Equal("Maven", screen.Editor.Languages.Main.Preset);
+            var originalCheckout = screen.Editor.Path;
+            var sampleRoot = directory.CreateSubdirectory("example");
+            File.WriteAllText(Path.Combine(sampleRoot.CreateSubdirectory("api").FullName, "pom.xml"), "<project/>");
+            File.WriteAllText(Path.Combine(sampleRoot.CreateSubdirectory("web").FullName, "package.json"), "{}");
+            File.WriteAllText(Path.Combine(sampleRoot.FullName, "web", "pnpm-lock.yaml"), "");
+            screen.Editor.Path = sampleRoot.FullName;
+            screen.Editor.Languages = new LanguagePlan
+            {
+                Main = screen.Editor.Languages.Main with { Folder = "api" },
+                Additional = [LanguageCatalog.Presets.Single(p => p.Preset == "pnpm") with
+                    { Folder = "web", DependsOn = "api" }],
+                AffectedOnly = true
+            };
             var profiles = new LanguageWindow(window, screen.Editor);
             profiles.Show();
             Render(profiles, "profiles");
+            Assert.Equal(2, profiles.Components.Items.Count);
+            profiles.Components.SelectedIndex = 1;
+            Assert.Equal("pnpm.cmd test", profiles.Test.Text);
+            Assert.Equal("api", profiles.Depends.Text);
             profiles.Close();
-            language.SelectedValue = ".NET";
+            screen.Editor.Path = originalCheckout;
+            screen.Editor.Languages = new LanguagePlan();
+            Assert.Equal(".NET", language.SelectedValue);
             pickers.Remove(language);
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
                 "Verification preset");

@@ -839,7 +839,11 @@ public sealed class WorktreeTests
             async Task<string[]> Scope() =>
                 (await GitWorkspace.AffectedAsync(project, CancellationToken.None)).Select(c => c.Folder).ToArray();
         }
-        finally { root.Delete(true); }
+        finally
+        {
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            root.Delete(true);
+        }
     }
 
     private static void Git(string root, params string[] args)

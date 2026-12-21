@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.0.0
+
+- Choose a main project language. Existing projects keep default .NET checks. Java, Node.js, Python, Rust, Go and custom commands share the same planning, verification and Studio workflow.
+- Detect manifests and local wrappers, adjust commands, configure dependencies and check affected components. Full release and automatic delivery checks cover every component.
+- Inspect source declarations across languages. Request file symbols from an approved local language server or Tree-sitter.
+- Exchange versioned JSON profiles and create single-file prototypes from Studio templates.
+
+[Language profiles and upgrade notes](docs/language-profiles.md)
+
 ## 6.0.0
 
 - Resume approved plans with their original reported budget and inspect a bounded timeline. Rotate local workspace backups on a daily schedule.

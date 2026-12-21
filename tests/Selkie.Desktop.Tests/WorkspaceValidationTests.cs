@@ -11,6 +11,47 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class WorkspaceValidationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RecoversInterruptedRestoreOnEitherSideOfTheCommitPoint(bool committed)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "board.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            using var journal = new DiagnosticJournal(options);
+            var service = new WorkspaceArchive(options, journal);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            var store = new SqliteStore(options);
+            var project = new Project("Original", new RepositoryPath(folder.FullName));
+            store.Save(project);
+            library.Data.RetentionDays = 30;
+            await library.SaveAsync();
+            var pending = path + ".restore.zip";
+            service.Backup(pending + ".rollback");
+            library.Data.RetentionDays = 7;
+            await library.SaveAsync();
+            store.Save(new Project("Incoming", RepositoryPath.NewChild(folder.FullName, "new")));
+            Assert.True(service.Pending);
+            Assert.Throws<InvalidOperationException>(service.Cancel);
+            if (committed) service.ApplyPending();
+            else
+            {
+                // A damaged candidate cannot be reapplied after rollback.
+                File.WriteAllText(pending, "truncated");
+                Assert.Throws<InvalidDataException>(service.ApplyPending);
+            }
+            Assert.False(service.Pending);
+            service.ApplyPending();
+            Assert.Single(folder.GetFiles("before-restore-*.zip"));
+            Assert.Equal(committed ? 2 : 1, new SqliteStore(options).Projects().Count);
+            Assert.Equal(committed ? 7 : 30, new WorkspaceLibrary(options, new AttachmentStore(options)).Data.RetentionDays);
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public async Task SavesFrozenCollectionsAndDrainsTheNewestOfRapidWorkspaceChanges()
     {

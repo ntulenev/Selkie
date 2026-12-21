@@ -39,6 +39,7 @@ public partial class App : Application
                 try { await Task.Run(archive.ApplyPending); }
                 catch (Exception error)
                 {
+                    if (archive.Pending) throw;
                     MessageBox.Show(error.GetBaseException().Message, "Selkie restore failed");
                 }
             }

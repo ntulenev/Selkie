@@ -58,6 +58,7 @@ public static class DatabaseSnapshot
                 throw new InvalidDataException("Not a Selkie board.");
         }
         var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+        store.ValidateCharges();
         var projects = store.Projects();
         foreach (var project in projects) project.ValidateScheduling();
         var owners = projects.Select(project => project.Id).ToHashSet();

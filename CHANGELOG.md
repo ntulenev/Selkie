@@ -1,5 +1,33 @@
 # Changelog
 
+## 9.3.0
+
+- Recover an interrupted restore before loading the board and workspace settings. Keep the safety ZIP after a successful import.
+- Check existing task IDs in batches, index per-attempt events and stop searching each task's history at its first match.
+- Keep Stop responsive while ordinary log output waits on storage. Drop expired daily totals from memory.
+- Check UI dependencies and blocking calls during the build. Keep the read-only Node bridge compatible with schema 7.
+
+[Upgrade and recovery](docs/release.md#before-upgrading)
+
+## 9.2.0
+
+- Write snapshots of workspace settings in the background. Wait for explicit saves and flush pending drafts on exit.
+- Separate Studio service management, file browsing and browser checks from window event handlers. Use one injected launch factory.
+
+## 9.1.0
+
+- Give board clients smaller interfaces and separate completion decisions, plan admission and usage reporting from scheduling.
+
+## 9.0.2
+
+- Protect active plan tasks from reordering and replanning. Reject ambiguous service names and run optional stop commands once after launcher exit.
+- Match non-ASCII text in log searches without requiring the original capitalization.
+
+## 9.0.1
+
+- Pause scheduling after a failed completion write and surface interrupted work. Resume supervised plans in order and defer automatic service launches during edits.
+- Preserve token charges after task deletion and restart. Upgrade existing boards to SQLite schema 7.
+
 ## 9.0.0
 
 - Follow project activity from tasks and idea conversations to application launches and Git commits.

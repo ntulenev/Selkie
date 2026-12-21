@@ -4,6 +4,14 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+### Upgrading from 9.0.0 to 9.3.0
+
+Selkie creates a timestamped database backup before upgrading an existing schema 6 board to schema 7. It copies surviving usage events into a separate accounting table. Deleting a task or pruning its logs keeps its charges. Usage removed before migration cannot be reconstructed. To downgrade, exit Selkie and restore the entire pre-upgrade workspace. A 9.0.0 build cannot open schema 7.
+
+Startup applies a staged restore under the single-instance lock. Keep the pending ZIP and its adjacent `.rollback` file together if the machine stops during restore. On the next start Selkie restores the previous pair of settings and database files before retrying an uncommitted import. If the import had committed, it finishes keeping the safety ZIP. If recovery cannot finish, startup stops. Check free space and access to the board directory before retrying. Keep the `before-restore-*.zip` safety copy until you have checked your projects and drafts.
+
+### Earlier versions
+
 Version 9 adds the Studio focus preference and up to 200 local launch records to the workspace JSON. Each record contains the checkout path, service profile name and start time. Older versions can discard those fields on save. Save open edits before upgrading. Back up your source separately from the Selkie workspace.
 
 Versions 6.0.0 through 9.0.0 keep SQLite schema 6. In 8.0.0, back up the workspace JSON for personal starter templates, quick keys and recent selections. Back up development databases separately. Temporary table snapshots and shell transcripts only live in the open window. Session counters are saved in project policy and usage events. The workspace holds machine limits, personal notes, pane layouts and service settings. Automatic approvals are session-only. Credential Manager entries remain on the host. The optional last plan is stored in project policy and saved HTTP requests are in the workspace JSON. Older versions can discard these fields on save. Keep a backup before downgrading. Git checkpoints are local repository refs outside the backup. Git history uses local Git with support for `git log --since-as-filter` for UTC date searches. Search results and preview pages are temporary. No history index or database migration is needed.

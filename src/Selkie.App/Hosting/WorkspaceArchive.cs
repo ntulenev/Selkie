@@ -28,6 +28,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         _settings = Path.ChangeExtension(_board, "workspace.json");
         _screens = Path.ChangeExtension(_board, "workspace.screenshots");
         _pending = _board + ".restore.zip";
+        _rollback = _pending + ".rollback";
         ArgumentNullException.ThrowIfNull(journal);
         _journal = journal;
     }
@@ -93,6 +94,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     /// <inheritdoc/>
     public void Stage(string path)
     {
+        RequireIdle();
         var temp = Directory.CreateTempSubdirectory("selkie-validate-");
         try
         {
@@ -116,51 +118,95 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     }
 
     /// <inheritdoc/>
-    public void Cancel() => File.Delete(_pending);
+    public void Cancel()
+    {
+        RequireIdle();
+        File.Delete(_pending);
+    }
+
+    private void RequireIdle()
+    {
+        if (File.Exists(_rollback)) throw new InvalidOperationException("Restart Selkie to finish recovery first.");
+    }
 
     /// <inheritdoc/>
     public void ApplyPending()
     {
-        if (!Pending) return;
+        RecoverInterruptedRestore();
+        if (!File.Exists(_pending)) return;
         var temp = Directory.CreateTempSubdirectory("selkie-import-");
-        var previous = Path.Combine(_root, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip");
         try
         {
             var images = Extract(_pending, temp.FullName);
-            PrepareBackup(previous, temp.FullName);
-            Directory.CreateDirectory(_screens);
-            RequireRegular(_screens);
-            foreach (var image in images)
-            {
-                var file = Path.Combine(temp.FullName, image.Name);
-                var target = Path.Combine(_screens, image.Name);
-                if (File.Exists(target))
-                {
-                    RequireRegular(target);
-                    if (!File.ReadAllBytes(file).SequenceEqual(File.ReadAllBytes(target)))
-                        throw new InvalidDataException("Conflicting screenshot in this workspace.");
-                }
-                else File.Copy(file, target);
-            }
-            var old = Path.Combine(temp.FullName, "original.json");
-            File.Copy(_settings, old);
-            File.Move(Path.Combine(temp.FullName, SETTINGS), _settings, true);
-            try { DatabaseSnapshot.Copy(Path.Combine(temp.FullName, DATABASE), _board); }
-            catch
-            {
-                File.Copy(old, _settings, true);
-                throw;
-            }
+            var safety = SafetyPath();
+            PrepareBackup(safety, temp.FullName);
+            InstallImages(temp.FullName, images);
+            // Rename on the board volume before changing either live file.
+            File.Move(safety, _rollback);
+            ReplaceWorkspace(temp.FullName);
             File.Delete(_pending);
+            File.Move(_rollback, safety);
             _journal.Record("Restore", "Completed");
         }
         catch (Exception error)
         {
             _journal.Record("Restore", "Error", error);
+            RecoverInterruptedRestore();
             if (File.Exists(_pending)) File.Move(_pending, _pending + $".{Guid.NewGuid():N}.failed");
             throw;
         }
         finally { temp.Delete(true); }
+    }
+
+    private string SafetyPath() =>
+        Path.Combine(_root, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip");
+
+    private void RecoverInterruptedRestore()
+    {
+        if (!File.Exists(_rollback)) return;
+        RequireRegular(_rollback);
+        // Deleting the pending ZIP commits the pair. After that only the safety archive needs renaming.
+        if (File.Exists(_pending))
+        {
+            var temp = Directory.CreateTempSubdirectory("selkie-recovery-");
+            try
+            {
+                var images = Extract(_rollback, temp.FullName);
+                InstallImages(temp.FullName, images);
+                ReplaceWorkspace(temp.FullName);
+                _journal.Record("Restore", "Rolled back interrupted restore");
+            }
+            finally { temp.Delete(true); }
+        }
+        File.Move(_rollback, SafetyPath());
+    }
+
+    private void ReplaceWorkspace(string directory)
+    {
+        var staging = _settings + $".{Guid.NewGuid():N}.tmp";
+        File.Copy(Path.Combine(directory, SETTINGS), staging);
+        try { File.Move(staging, _settings, true); }
+        finally { File.Delete(staging); }
+        DatabaseSnapshot.Copy(Path.Combine(directory, DATABASE), _board);
+    }
+
+    private void InstallImages(string directory, IReadOnlyCollection<TaskAttachment> images)
+    {
+        Directory.CreateDirectory(_screens);
+        RequireRegular(_screens);
+        foreach (var image in images)
+        {
+            var target = Path.Combine(_screens, image.Name);
+            if (File.Exists(target))
+            {
+                ReadImage(_screens, image);
+                continue;
+            }
+            var staging = target + $".{Guid.NewGuid():N}.tmp";
+            File.Copy(Path.Combine(directory, image.Name), staging);
+            try { File.Move(staging, target); }
+            finally { File.Delete(staging); }
+        }
     }
 
     private IReadOnlyCollection<TaskAttachment> Extract(string source, string directory)
@@ -234,7 +280,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     /// <inheritdoc/>
     public void ExportDiagnostics(string path) => _journal.Export(path);
 
-    public bool Pending => File.Exists(_pending);
+    public bool Pending => File.Exists(_pending) || File.Exists(_rollback);
 
     private const string DATABASE = "board.db";
     private const string SETTINGS = "board.workspace.json";
@@ -248,4 +294,5 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     private readonly string _settings;
     private readonly string _screens;
     private readonly string _pending;
+    private readonly string _rollback;
 }

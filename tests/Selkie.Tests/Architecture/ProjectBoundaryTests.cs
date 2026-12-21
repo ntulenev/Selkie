@@ -10,6 +10,16 @@ namespace Selkie.Tests.Architecture;
 
 public sealed class ProjectBoundaryTests
 {
+    [Fact]
+    public void OnlyTheBoardScreenConsumesTheEntireBoard()
+    {
+        var screen = typeof(BoardViewModel);
+        var constructors = screen.Assembly.GetTypes().Where(type => type != screen && !type.IsNested)
+            .SelectMany(type => type.GetConstructors(System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic));
+        Assert.DoesNotContain(constructors.SelectMany(c => c.GetParameters()), p => p.ParameterType == typeof(IBoard));
+    }
+
     [Theory]
     [InlineData("Models", "")]
     [InlineData("Abstractions", "Models")]

@@ -31,6 +31,8 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
         if (version < 0 || version > SCHEMA_VERSION)
             throw new InvalidDataException($"Unsupported board schema {version}. Open it in a compatible Selkie.");
         if (version < SCHEMA_VERSION) UpgradeExistingBoard(db, version, created);
+        db.Database.ExecuteSqlRaw(
+            "CREATE INDEX IF NOT EXISTS IX_Selkie_AttemptSource ON Entry(WorkItemId, Attempt, Source, Id)");
     }
 
     private static void AddLegacyColumns(BoardContext db, List<string> updates)
@@ -193,11 +195,29 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     public IReadOnlyList<Entry> UsageSince(DateTime since)
     {
         using var db = new BoardContext(_settings);
-        return db.Set<Entry>().FromSql($"""
+        return Charges(db, since).ToList();
+    }
+
+    internal void ValidateCharges()
+    {
+        using var db = new BoardContext(_settings);
+        const string trigger = """
+            SELECT COUNT(*) AS Value FROM sqlite_schema
+            WHERE type = 'trigger' AND name = 'RecordTokenCharge' AND tbl_name = 'Entry'
+            """;
+        if (db.Database.SqlQueryRaw<int>(trigger).Single() != 1)
+            throw new InvalidDataException("Missing token accounting trigger.");
+        // Stream the ledger with the same conversions as startup before replacing the live database.
+        foreach (var charge in Charges(db, DateTime.MinValue))
+            if (charge.Context == null || charge.Context.Delta < 0)
+                throw new InvalidDataException("Invalid usage charge.");
+    }
+
+    private static IQueryable<Entry> Charges(BoardContext db, DateTime since) =>
+        db.Set<Entry>().FromSql($"""
             SELECT Id, WorkItemId, At, Context, 0 AS Attempt, 'Usage' AS Source, '' AS Text
             FROM TokenCharge WHERE At >= {since}
-            """).AsNoTracking().ToList();
-    }
+            """).AsNoTracking();
 
     /// <inheritdoc/>
     public IReadOnlyList<EventContext> Checkpoints(WorkItemId id, int number)
@@ -340,9 +360,13 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     public void Save(IReadOnlyCollection<WorkItem> items, Entry? entry = null)
     {
         using var db = new BoardContext(_settings);
-        foreach (var task in items)
-            db.Entry(task).State = db.Set<WorkItem>().Any(t => t.Id == task.Id)
-                ? EntityState.Modified : EntityState.Added;
+        foreach (var batch in items.Chunk(LOOKUP_BATCH))
+        {
+            var ids = batch.Select(item => item.Id).ToArray();
+            var existing = db.Set<WorkItem>().Where(item => ids.Contains(item.Id)).Select(item => item.Id).ToHashSet();
+            foreach (var task in batch)
+                db.Entry(task).State = existing.Contains(task.Id) ? EntityState.Modified : EntityState.Added;
+        }
         if (entry != null) db.Add(entry);
         db.SaveChanges();
     }
@@ -364,10 +388,12 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
         connection.CreateFunction<string, string, bool>("selkie_contains",
             (value, phrase) => value.Contains(phrase, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
         return db.Database.SqlQuery<Guid>($"""
-            SELECT DISTINCT WorkItemId AS Value FROM Entry WHERE selkie_contains(Text, {text})
+            SELECT w.Id AS Value FROM WorkItem w
+            WHERE EXISTS (SELECT 1 FROM Entry e WHERE e.WorkItemId = w.Id AND selkie_contains(e.Text, {text}))
             """).AsEnumerable().Select(id => new WorkItemId(id)).ToHashSet();
     }
 
+    private const int LOOKUP_BATCH = 512;
     private const int BASELINE_VERSION = 1;
     private const int LOG_INDEX_VERSION = 2;
     private const int POLICY_VERSION = 3;

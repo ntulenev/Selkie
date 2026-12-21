@@ -16,6 +16,36 @@ namespace Selkie.Desktop.Tests;
 public sealed class BoardResponsivenessTests
 {
     [Fact]
+    public async Task CanStopWhileExecutionOutputWaitsForDisk()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var store = DispatchProxy.Create<IBoardStore, SlowStore>();
+            var delay = (SlowStore)store;
+            delay.Inner = new SqliteStore(options);
+            delay.PauseOnSource = "Output";
+            var project = new Project("Probe", new RepositoryPath(folder.FullName));
+            var item = new WorkItem(project.Id, SampleWorkspace.Migration);
+            delay.Inner.Save(project);
+            delay.Inner.Save([item]);
+            using var logs = new LoggerFactory();
+            var desktop = new SampleWorkspace();
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop,
+                new GitWorkspace(), new StackVerifier());
+            board.Start(item.Id);
+            try
+            {
+                await delay.Inside.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await Task.Run(() => board.Stop(item.Id)).WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            finally { delay.Release.Set(); }
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task PublishesManualMergeAndDependentLaunchTogether()
     {
         var folder = Directory.CreateTempSubdirectory();

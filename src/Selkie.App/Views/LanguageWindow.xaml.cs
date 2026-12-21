@@ -36,7 +36,8 @@ public partial class LanguageWindow : Window
         Notice.Text = "Looking for project files…";
         try
         {
-            _found = await Task.Run(() => LanguageDetection.Detect(_root).Take(DetectionLimit).ToList());
+            _found = await Task.Run(() => Directory.Exists(_root)
+                ? LanguageDetection.Detect(_root).Take(DetectionLimit).ToList() : []);
             Found.ItemsSource = _found.Select(p => new { Label = $"{p.Folder}   ·   {p.Language}   /   {p.Preset}" });
             Found.SelectedIndex = 0;
             Suggestions.Visibility = _found.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

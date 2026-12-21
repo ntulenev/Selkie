@@ -46,7 +46,7 @@ git status -sb
 
 1. Confirm the version under the Selkie logo. Leave the scheduler paused. Choose **New project → Open existing** or **+** beside Projects. Browse to the folder containing `CurrencyRatesMcp.slnx`.
 2. Name it **CurrencyRatesMcp**. Choose one concurrent task, leave worktrees off and use **Codex default** for model and effort. The lab uses one shared checkout, so you control the active branch.
-3. Enable **Wait for review before the next task**, **dotnet build** and **dotnet test**. Leave independent review off for this run. These checks execute repository code under your Windows account outside the Codex sandbox. Enable them only in a checkout you trust.
+3. Enable **Wait for review before the next task**, **Build** and **Test** with **Main language** set to **.NET**. Leave independent review off for this run. These checks execute repository code under your Windows account outside the Codex sandbox. Enable them only in a checkout you trust.
 4. Paste the following into **Project instructions** and save. These rules apply to all four cards.
 
 ```text

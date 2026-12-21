@@ -6,9 +6,15 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v6.0.0 · Windows x64** · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v7.0.0 · Windows x64** · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
+
+## Choose the language of your project
+
+Select **Main language** in **New project** or **Project settings**. The default is **.NET**. Select **Java**, **Node.js**, **Python**, **Rust**, **Go** or **Custom** to change the tools Selkie uses. **Configure…** suggests toolchains from the repository and lets you review commands for each component. [Walk through a Java API and a TypeScript frontend](docs/language-profiles.md).
+
+[![Maven commands for a Java project](assets/profiles.png)](assets/profiles.png)
 
 ## One machine, from idea to working prototype
 
@@ -30,9 +36,9 @@ Follow the [Selkie 5 walkthrough](docs/selkie-5.md) to inspect a local API, comp
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/6.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/7.0.0`.
 
-[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 6.0 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
+[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 7.0 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -98,7 +104,7 @@ Open **Settings → Workflow designer**. Start with **Simple implementation** or
 | Agent, Check | Agent performs a role. A read-only Check returns a structured verdict that determines the route. |
 | Parallel, Join | Connect two to six read-only Agent or Check nodes to the same Join. All branches receive the same prior context. Join waits for every answer and follows its failure route if any check fails. Interactive requests in parallel branches stop the attempt. |
 | Approval, Release | Approval waits for an explicit decision. Release requires a direct approval success connection and produces read-only preparation notes. |
-| Build, Test | Run the fixed .NET commands on the host. Enable the corresponding checks in trusted project settings first. Remaining project checks run before Finish. |
+| Build, Test | Run the selected language profile commands on the host. Enable the corresponding checks in trusted project settings first. Remaining project checks run before Finish. |
 
 Use **Validate** to check routes and permissions, then **Save**. Success links must be acyclic. A failure route consumes one retry at its source and one from the workflow budget. The remaining agent turns must cover the entire next successful pass. Missing routes and exhausted budgets stop the attempt.
 
@@ -118,7 +124,7 @@ In **New task → Workflow or agent**, choose **Standard task** for the usual si
 
 - Each role can override the task model and effort. Blank choices inherit task and project defaults. Enter exact enabled Codex skill names separated by commas. A missing or ambiguous skill stops that role.
 - Planning, review, QA and release preparation run read-only. Writing roles request workspace access with human approvals. Unrestricted access requires both **Workspace · allow task full access** on the profile and **Full access for this task**. Changing the workflow clears the grant.
-- Review and QA return a pass or a failure with findings. A failed check sends feedback to the developer and repeats the checks. Enable project **dotnet build** or **dotnet test** only for trusted repositories. These commands run on the host on each applicable pass. QA inspects available evidence and does not enable host commands. The separate project review remains advisory.
+- Review and QA return a pass or a failure with findings. A failed check sends feedback to the developer and repeats the checks. Enable project **Build** or **Test** only for trusted repositories. These commands run on the host on each applicable pass. QA inspects available evidence and does not enable host commands. The separate project review remains advisory.
 - Corrections, total agent turns and elapsed minutes are limited per attempt. Waiting for approval counts toward elapsed time. The independent project review costs an extra turn. Selkie stops before a round that cannot fit. A decline, invalid verdict or exhausted budget leaves the task **Blocked**. **Retry** opens another attempt and can reuse completed role results in an unchanged isolated checkout. A fresh start ignores checkpoints.
 - **Conversation** and **History** show role changes and verdicts. Successful workflows end in **Review**. Release preparation drafts notes and recommends a version. Publishing and marking work done remain manual.
 
@@ -156,7 +162,7 @@ Overview and task details show the last account limits supplied during execution
 
 ### Run and preview
 
-Choose **Run** or press **F5**. Select the project or the selected task's isolated checkout. Review a detected .NET, npm, Python static server or Docker Compose command, or enter your own PowerShell command. Set a relative folder, optional loopback URL and environment. Use a unique profile name for each service. Saved values are plain text in the workspace, including backups. Keep secrets out.
+Choose **Run** or press **F5**. Select the project or the selected task's isolated checkout. Review a language profile, a detected project or a Docker Compose command, or enter your own PowerShell command. Set a relative folder, optional loopback URL and environment. Use a unique profile name for each service. Saved values are plain text in the workspace, including backups. Keep secrets out.
 
 **Run** executes on Windows outside the agent sandbox. Trust the checkout, scripts and environment first. Keep each service in the foreground. Stop terminates the process tree and then runs the optional cleanup command. Services remain active when you close the workspace. When services are running or armed, **Stop services** appears in the title bar. It stops services across projects and disarms automatic runs after confirmation.
 
@@ -174,7 +180,7 @@ In **Run → Explorer**, filter by relative path, open a UTF-8 file up to 1 MiB 
 
 ### Prototype templates
 
-In **Run → Templates**, choose a .NET 10 API, console utility or static web app. Edit the code, launch command and architecture. Save under a unique name to reuse it across projects. **Create files and prepare run** writes to a new child folder in the selected checkout. Review the command before running. **Review in Project memory** prepares a separate update to stack, conventions and architecture. Save memory to apply it.
+In **Run → Templates**, choose a .NET API, Java, Node.js, Python, Go or Rust starter, a console utility or a static web app. Edit the code, launch command and architecture. Save under a unique name to reuse it across projects. **Create files and prepare run** writes to a new child folder in the selected checkout. Review the command before running. **Review in Project memory** prepares a separate update to stack, conventions and architecture. Save memory to apply it.
 
 ![An editable .NET starter](assets/templates.png)
 
@@ -331,7 +337,7 @@ Use **Prerequisite tasks** in the editor to link individual cards. Cycles, missi
 
 ### Verify work
 
-In **Project settings**, choose **dotnet build**, **dotnet test** or both. These commands run directly in the task checkout under your Windows account outside the Codex sandbox. Enable them only for trusted projects. Each check has a 15-minute timeout. A nonzero exit blocks the task and records output in the log. Selkie requests VSTest TRX reports. **Tests** in the log lists passed, failed and skipped counts and up to 20 failures. Enable **Block verification when no executed tests are reported** to require test discovery. Use a TRX-compatible runner.
+In **Project settings**, choose **Build**, **Test** or both. These commands run directly in the task checkout under your Windows account outside the Codex sandbox. Enable them only for trusted projects. Each check has a 15-minute timeout. A nonzero exit blocks the task and records output in the log. The default .NET profile requests VSTest TRX reports. **Tests** in the log lists passed, failed and skipped counts and up to 20 failures. Enable **Block verification when no executed tests are reported** to require test discovery. See [supported test evidence](docs/language-profiles.md#test-evidence).
 
 **Independent read-only Codex review** uses a separate turn after successful checks. Read its findings in **Conversation** before accepting the work. Findings are advisory and cannot mark a task done. All three options default to off.
 
@@ -347,7 +353,7 @@ Long execution logs show up to 256 events at a time. Use **Older**, **Newer** an
 
 ## Project tools
 
-Select a project and open **Project tools** to run environment checks without a model turn. Each task also checks the repository root, writable paths, free space, Git, the configured Codex CLI, local login, Windows sandbox and any required .NET SDK before dispatch. Worktrees need a base commit and a writable location. A missing required tool blocks execution. A custom provider may use alternative authentication, so login and sandbox diagnostics are advisory by default. Selkie never grants Full access to bypass an error.
+Select a project and open **Project tools** to run environment checks without a model turn. Each task also checks the repository root, writable paths, free space, Git, the configured Codex CLI, local login, Windows sandbox and the tools for enabled project checks before dispatch. Worktrees need a base commit and a writable location. A missing required tool blocks execution. A custom provider may use alternative authentication, so login and sandbox diagnostics are advisory by default. Selkie never grants Full access to bypass an error.
 
 [![Local readiness report with sample tool and sandbox results](assets/tools.png)](assets/tools.png)
 
@@ -355,7 +361,7 @@ The application provides extension points for local checks, pull requests, issue
 
 ### Permission limits and automatic fixes
 
-In **Project settings**, choose a maximum Codex access level. **Read-only** limits all roles. **Workspace with approvals** prevents task-level Full access. **Require a working sandbox** blocks failed sandbox probes and disables Full access. Host-side .NET checks still run outside the sandbox.
+In **Project settings**, choose a maximum Codex access level. **Read-only** limits all roles. **Workspace with approvals** prevents task-level Full access. **Require a working sandbox** blocks failed sandbox probes and disables Full access. Host-side language profile checks still run outside the sandbox.
 
 For trusted projects, choose one or two automatic fixes after a failed build or test. This opts standard tasks into workspace permissions unless explicitly restricted or granted Full access. A fix resumes the original developer thread, sends the tail of check output to Codex and repeats verification. Read-only and Full access turns never trigger this loop. Each correction has a ten-minute deadline and a best-effort cutoff after 32,000 additional reported output tokens. Missing usage events can delay or prevent token enforcement. Workflow budgets remain separate.
 

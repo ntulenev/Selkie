@@ -71,7 +71,7 @@ public sealed partial class Board
     private async Task<string> PreviewAsync(Project project, string goal, IReadOnlyList<WorkItem> tasks,
         CancellationToken token)
     {
-        var guidance = project.Guidance();
+        var guidance = project.Policy.Standards.Apply(project.Instructions);
         var context = await ContextAsync(project, goal, token, tasks);
         return (guidance + "\n\n" + context).Trim();
     }

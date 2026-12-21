@@ -85,7 +85,7 @@ public sealed record WorkItem
     /// </param>
     public WorkItem WithFullAccess(bool enabled)
     {
-        RequireRunnable();
+        if (Stage is not (Stage.Review or Stage.Done)) RequireRunnable();
         return this with { FullAccess = enabled, ThreadId = FullAccess && !enabled ? null : ThreadId };
     }
 
@@ -232,7 +232,7 @@ public sealed record WorkItem
     }
 
     /// <summary>
-    /// Starts a new turn on the reviewed conversation and retains the request for interrupted retries.
+    /// Continues the reviewed work, starting a fresh thread if the previous access was revoked.
     /// </summary>
     /// <param name="message">
     /// Requested changes to the previous result.
@@ -244,7 +244,6 @@ public sealed record WorkItem
     {
         Require(Stage.Review);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        if (ThreadId == null) throw new InvalidOperationException("This task has no saved Codex thread.");
         var images = files?.ToImmutableArray() ?? [];
         TaskAttachment.ValidateSet(images, imagesOnly: true);
         var next = this with { Stage = Stage.Todo, FollowUp = message.Trim(), FollowUpFiles = images };

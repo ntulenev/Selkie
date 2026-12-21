@@ -468,7 +468,9 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 
 ## Full access for one task
 
-Open **New task** or select an idle task and choose **Edit**. Turn on **Full access for this task** and save. If a running task is waiting for approval, choose **Stop**, wait for the attempt to end, then **Edit → Full access for this task → Save → Retry**.
+For a new task, check **Full access for this task** and save. For an existing card, open **Summary** and choose **Grant full access** or **Revoke full access**. Confirm the change. For an active session, choose **Stop**, wait for it to finish, change access and choose **Retry**. Revoking on a reviewed or completed card keeps the result. The next follow-up starts a fresh thread.
+
+Board badges show the saved task setting. **Full access off** leaves permissions to your configured defaults. **Grant restricted** means a saved grant is limited by the current project or workflow. Open **Overview → Full access grants** to find and open granted tasks across projects, including restricted grants.
 
 **Use Full access only for a trusted task and checkout.** It requests unrestricted filesystem and network access with no routine command approval prompts. This includes files outside the selected repository. The grant applies to the selected task and its retries, subject to project and role restrictions. Other tasks keep their own settings. Turning it off drops the saved privileged thread from the next attempt. The transcript stays on the board.
 

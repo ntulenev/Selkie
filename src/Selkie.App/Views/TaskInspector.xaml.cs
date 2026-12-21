@@ -74,6 +74,16 @@ public partial class TaskInspector : UserControl
             new DesignerWindow(Window.GetWindow(this), board, true).ShowDialog();
     }
 
+    internal DesktopDialogs Dialogs { get; set; } = new();
+
+    private async void ChangeAccess(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not BoardViewModel { Access: { CanChange: true } access } board) return;
+        if (Dialogs.Confirm(Window.GetWindow(this), access.Confirmation, "Task access", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+            await board.ChangeAccessAsync(access);
+    }
+
     private void OpenConversation(object sender, RoutedEventArgs e)
     {
         var reader = new TaskReader(Window.GetWindow(this), showLog: false);

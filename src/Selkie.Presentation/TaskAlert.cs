@@ -14,6 +14,7 @@ namespace Selkie.Presentation;
 /// </param>
 public sealed record TaskAlert(Project Project, WorkItem Item)
 {
+    public TaskAccess Access => new(Item, Project.Policy);
     public string Status => Item.Stage == Stage.Review ? "Ready for review" : Item.Block switch
     {
         Block.Approval => "Approval needed",

@@ -33,6 +33,17 @@ public interface ITaskCommands
     void Save(WorkItem draft);
 
     /// <summary>
+    /// Updates the access grant alone after checking the current task and project limits.
+    /// </summary>
+    /// <param name="expected">
+    /// Snapshot displayed when the user confirmed the change.
+    /// </param>
+    /// <param name="enabled">
+    /// Whether eligible roles may request full access on subsequent attempts.
+    /// </param>
+    void SetFullAccess(WorkItem expected, bool enabled);
+
+    /// <summary>
     /// Validates an entire proposed graph and enqueues it in one database transaction.
     /// </summary>
     /// <param name="drafts">
@@ -90,7 +101,7 @@ public interface ITaskCommands
     void Reopen(WorkItemId id);
 
     /// <summary>
-    /// Sends feedback to the reviewed thread if the project is idle.
+    /// Sends feedback when the project is idle. Revoked threads are replaced on the next turn.
     /// </summary>
     /// <param name="review">
     /// Snapshot containing the result seen by the reviewer.

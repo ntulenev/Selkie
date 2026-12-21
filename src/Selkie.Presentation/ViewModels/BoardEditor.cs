@@ -13,6 +13,7 @@ public sealed partial class BoardEditor : ObservableObject
 {
     internal BoardEditor(string mode, Project? project, WorkItem? selected, WorkspaceData data)
     {
+        _taskPolicy = project?.Policy ?? new ExecutionPolicy();
         EditingProject = mode is "Add" or "Settings";
         AddingProject = mode == "Add";
         IsDefaults = mode == "Defaults";
@@ -172,7 +173,7 @@ public sealed partial class BoardEditor : ObservableObject
         if (HasMissingPrerequisites) throw new InvalidOperationException(MISSING_PREREQUISITES);
         return (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions)
-            .WithFullAccess(FullAccess && Workflow.CanGrant).WithWorkflow(Workflow.Plan)
+            .WithFullAccess(FullAccess).WithWorkflow(Workflow.Plan)
             .WithAttachments(Attachments).WithDependencies(RequiredIds());
     }
 
@@ -194,7 +195,10 @@ public sealed partial class BoardEditor : ObservableObject
         get => _workflow;
         set
         {
-            if (value != null && SetProperty(ref _workflow, value)) FullAccess = false;
+            if (value == null || !SetProperty(ref _workflow, value)) return;
+            FullAccess = false;
+            OnPropertyChanged(nameof(CanChangeAccess));
+            OnPropertyChanged(nameof(AccessHelp));
         }
     }
 
@@ -259,6 +263,11 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial bool UseWorktrees { get; set; }
     [ObservableProperty] public partial bool WaitForReview { get; set; }
     public bool WasPrivileged => _draftTask is { FullAccess: true, ThreadId: not null };
+    public bool CanChangeAccess => FullAccess || _taskPolicy.FullAccessRestriction(Workflow.Plan) == null;
+    public string AccessHelp => _taskPolicy.FullAccessRestriction(Workflow.Plan) ??
+        "Eligible roles can run commands without approval, use the network and change files outside " +
+        "this repository. Applies to retries.";
+    [NotifyPropertyChangedFor(nameof(CanChangeAccess))]
     [ObservableProperty] public partial bool FullAccess { get; set; }
     [ObservableProperty] public partial string Stack { get; set; } = "";
     [ObservableProperty] public partial string Guidelines { get; set; } = "";
@@ -382,6 +391,7 @@ public sealed partial class BoardEditor : ObservableObject
     private const string IDEA = "From idea";
     private WorkItemId[] _missingPrerequisites = [];
     private WorkflowChoice _workflow;
+    private readonly ExecutionPolicy _taskPolicy;
     private readonly Project? _draftProject;
     private readonly WorkItem? _draftTask;
 }

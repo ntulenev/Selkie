@@ -14,6 +14,9 @@ public sealed partial class DashboardViewModel : ObservableObject
         var groups = items.ToLookup(t => t.ProjectId);
         Projects = projects.Select(p => new ProjectProgress(p, groups[p.Id].ToArray())).ToArray();
         var owners = projects.ToDictionary(p => p.Id);
+        Grants = items.Where(t => t.FullAccess).OrderBy(t => t.Stage == Stage.Done)
+            .ThenBy(t => owners[t.ProjectId].Name).ThenBy(t => t.Position)
+            .Select(t => new TaskAlert(owners[t.ProjectId], t)).ToArray();
         Running = items.Where(t => t.Stage == Stage.InProgress).OrderBy(t => t.StartedAt)
             .Select(t => new TaskAlert(owners[t.ProjectId], t)).ToArray();
         Stats = [
@@ -25,6 +28,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     [ObservableProperty] public partial DashboardCount[] Stats { get; set; } = [];
+    [ObservableProperty] public partial TaskAlert[] Grants { get; set; } = [];
     public bool Idle => Running.Length == 0;
     [NotifyPropertyChangedFor(nameof(Idle))]
     [ObservableProperty] public partial TaskAlert[] Running { get; set; } = [];

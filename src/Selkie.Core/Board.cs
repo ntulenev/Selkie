@@ -146,9 +146,14 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         lock (_gate)
         {
             using var batch = GroupChanges();
-            if (!_projects.ContainsKey(draft.ProjectId)) throw new ArgumentException("Select a project.");
+            if (!_projects.TryGetValue(draft.ProjectId, out var owner))
+                throw new ArgumentException("Select a project.");
             TaskDependencies.Validate([draft], _items);
-            if (_items.TryGetValue(draft.Id, out var current))
+            var current = _items.GetValueOrDefault(draft.Id);
+            if (draft.FullAccess && (current?.FullAccess != true || current.Workflow != draft.Workflow) &&
+                owner.Policy.FullAccessRestriction(draft.Workflow) is { } reason)
+                throw new InvalidOperationException(reason);
+            if (current != null)
             {
                 RequireIdle(current);
                 RequireMutableSelection(current.Id);
@@ -165,6 +170,24 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 Commit(draft.Place(checked(last + 1)), "Queued");
             }
             Dispatch();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetFullAccess(WorkItem expected, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        lock (_gate)
+        {
+            if (_closing || !ReferenceEquals(_items.GetValueOrDefault(expected.Id), expected))
+                throw new InvalidOperationException("The task changed. Review it before changing access.");
+            RequireIdle(expected);
+            RequireMutableSelection(expected.Id);
+            var project = _projects[expected.ProjectId];
+            if (enabled && project.Policy.FullAccessRestriction(expected.Workflow) is { } reason)
+                throw new InvalidOperationException(reason);
+            if (expected.FullAccess == enabled) return;
+            Commit(expected.WithFullAccess(enabled), enabled ? "Full access granted" : "Full access revoked");
         }
     }
 

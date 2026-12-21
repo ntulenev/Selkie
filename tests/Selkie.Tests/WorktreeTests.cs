@@ -347,7 +347,15 @@ public sealed class WorktreeTests
             var project = new Project("Lab", new RepositoryPath(root));
             var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(root, "db") }));
             using var logs = new LoggerFactory();
-            var agent = new FakeAgent { Run = (attempt, _) => Task.FromResult(attempt.Item.Title) };
+            var prompt = "";
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    prompt = attempt.Item.Title;
+                    return Task.FromResult("""[{"title":"Test"}]""");
+                }
+            };
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DotNetVerifier());
             board.Save(project);
@@ -360,7 +368,8 @@ public sealed class WorktreeTests
             Assert.DoesNotContain("private body", preview);
             Assert.DoesNotContain("secret.json", preview);
             Assert.DoesNotContain(".env", preview);
-            Assert.Contains(preview, await board.PlanAsync(project.Id, "Invoice", default));
+            await board.PlanAsync(project.Id, "Invoice", default);
+            Assert.Contains(preview, prompt);
             File.WriteAllText(Path.Combine(root, "Setup.cs"), """
                 namespace Company;
                 class InvoiceProcessor(IFeed feed) { void Refresh() { var key = "do not send"; } }

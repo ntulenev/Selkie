@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Ideas;
 using Selkie.Models.Workflows;
@@ -46,30 +47,21 @@ internal static class IdeaPlanner
             """;
     }
 
-    internal static ImmutableArray<IdeaTask> Parse(string answer, IReadOnlyDictionary<string, Workflow> workflows,
-        Workflow? fallback)
+    internal static ImmutableArray<IdeaTask> Resolve(IReadOnlyList<ProposedTask> rows,
+        IReadOnlyDictionary<string, Workflow> workflows, Workflow? fallback)
     {
-        var start = answer.IndexOf('[');
-        var end = answer.LastIndexOf(']');
-        if (start < 0 || end <= start) throw new InvalidDataException("No task array returned. Try generating again.");
-        using var json = JsonDocument.Parse(answer[start..(end + 1)]);
-        var rows = json.RootElement;
-        if (rows.GetArrayLength() is < 1 or > IdeaDraft.MAX_TASKS)
-            throw new InvalidDataException($"Generate between 1 and {IdeaDraft.MAX_TASKS} tasks.");
         var result = ImmutableArray.CreateBuilder<IdeaTask>();
-        foreach (var row in rows.EnumerateArray())
+        foreach (var row in rows)
         {
-            string Text(string key) => row.TryGetProperty(key, out var value) ? value.GetString()?.Trim() ?? "" : "";
-            var numbers = row.TryGetProperty("dependsOn", out var list)
-                ? list.EnumerateArray().Select(i => i.GetInt32()).Distinct().ToArray() : [];
-            var priority = Enum.TryParse<Priority>(Text("priority"), true, out var selected) &&
+            var numbers = row.DependsOn.Distinct().ToArray();
+            var priority = Enum.TryParse<Priority>(row.Priority.Trim(), true, out var selected) &&
                 Enum.IsDefined(selected) ? selected : Priority.Normal;
-            workflows.TryGetValue(Text("workflow"), out var workflow);
+            workflows.TryGetValue(row.Workflow.Trim(), out var workflow);
             var card = new IdeaTask
             {
-                Title = Text("title"), Description = Text("description"), Criteria = Text("criteria"),
-                Instructions = Text("instructions"), Priority = priority, Workflow = workflow ?? fallback,
-                Model = Text("model"), Effort = Text("effort"), Prerequisites = string.Join(", ", numbers)
+                Title = row.Title.Trim(), Description = row.Description.Trim(), Criteria = row.Criteria.Trim(),
+                Instructions = row.Instructions.Trim(), Priority = priority, Workflow = workflow ?? fallback,
+                Model = row.Model.Trim(), Effort = row.Effort.Trim(), Prerequisites = string.Join(", ", numbers)
             };
             if (card.Title.Length == 0 || card.Description.Length == 0 || card.Criteria.Length == 0 ||
                 numbers.Any(n => n < 1 || n > result.Count))

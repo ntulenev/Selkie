@@ -47,6 +47,7 @@ internal static class Composition
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
         services.AddSingleton<IAttemptExecution, AttemptExecution>();
         services.AddSingleton<IAutomaticDelivery, AutomaticDelivery>();
+        services.AddSingleton<IAgentResponses, AgentResponses>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IAttachmentStore, AttachmentStore>();

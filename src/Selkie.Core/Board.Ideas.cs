@@ -85,7 +85,7 @@ public sealed partial class Board
         if (!string.IsNullOrWhiteSpace(draft.Input) || !draft.Files.IsEmpty)
             messages = messages.Add(new IdeaMessage { Speaker = "You", Text = draft.Input, Files = draft.Files });
         var proposal = workflows == null ? draft.Proposal :
-            IdeaPlanner.Parse(answer, workflows, project.Policy.DefaultWorkflow);
+            IdeaPlanner.Resolve(_responses.ReadPlan(answer), workflows, project.Policy.DefaultWorkflow);
         var response = workflows == null ? answer : $"Proposed {proposal.Length} tasks.\n\n" +
             string.Join("\n", proposal.Select((card, index) => $"{index + 1}. {card.Title}"));
         messages = messages.Add(new IdeaMessage { Speaker = draft.Architect.Name, Text = response });

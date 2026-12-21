@@ -127,7 +127,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _agent.Run = (attempt, _) =>
         {
             calls.Add(attempt.AnalysisOnly ? attempt.Item.Title : attempt.Project.Instructions);
-            return Task.FromResult("Ready");
+            return Task.FromResult(attempt.AnalysisOnly ? """[{"title":"Test"}]""" : "Ready");
         };
         await _board.PlanAsync(_project.Id, "Currency", default);
         var idea = Idea.Start(_project.Id, new AgentProfile { Name = "Architect", Instructions = "Ask" });

@@ -22,6 +22,9 @@ namespace Selkie.Core;
 /// <param name="repositories">
 /// Repository availability checks.
 /// </param>
+/// <param name="responses">
+/// Review response decoder.
+/// </param>
 /// <param name="probe">
 /// Optional environment preflight.
 /// </param>
@@ -29,7 +32,8 @@ namespace Selkie.Core;
 /// Optional model selection.
 /// </param>
 public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVerifier verifier,
-    IGitWorkspace git, IRepositoryProbe repositories, IEnvironmentProbe? probe = null,
+    IGitWorkspace git, IRepositoryProbe repositories, IAgentResponses responses,
+    IEnvironmentProbe? probe = null,
     IModelCatalog? catalog = null) : IAttemptExecution
 {
     /// <inheritdoc/>
@@ -82,7 +86,7 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
                 attempt.Log("Routing", $"{project.Model} · {project.Effort}");
             }
         }
-        var workflow = new WorkflowRunner(agent, verifier, attempt with { Project = project }, session);
+        var workflow = new WorkflowRunner(agent, verifier, attempt with { Project = project }, session, responses);
         if (item.Workflow != null && item.Isolated && !item.FullAccess && item.Attachments.IsEmpty)
         {
             var previous = session.Resume ? store.Checkpoints(item.Id, item.Attempt - 1) : [];

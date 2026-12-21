@@ -10,8 +10,9 @@ internal static class TestBoard
         IRepositoryProbe repositories, IGitWorkspace git, IVerifier verifier, IEnvironmentProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        var execution = new AttemptExecution(store, agent, verifier, git, repositories, probe);
+        var responses = new Codex.AgentResponses();
+        var execution = new AttemptExecution(store, agent, verifier, git, repositories, responses, probe);
         return new Board(store, agent, logger, repositories, git, new AutomaticDelivery(git, verifier),
-            execution, probe);
+            execution, responses, probe);
     }
 }

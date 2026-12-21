@@ -20,8 +20,11 @@ namespace Selkie.Core;
 /// <param name="session">
 /// Outstanding request and transcript state.
 /// </param>
+/// <param name="responses">
+/// Strict review response decoder.
+/// </param>
 internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verifier,
-    Attempt attempt, IExecutionSession session)
+    Attempt attempt, IExecutionSession session, IAgentResponses responses)
 {
     internal async Task EnableCheckpointsAsync(Func<Task<string?>> fingerprint, IReadOnlyList<EventContext> previous)
     {
@@ -125,24 +128,11 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
             and nonempty string summary. Fail on unresolved issues or missing evidence for required checks.
             {context}
             """, token, verdict: true, parallel: parallel);
-        try
-        {
-            using var json = JsonDocument.Parse(text);
-            var root = json.RootElement;
-            if (root.ValueKind == JsonValueKind.Object && root.EnumerateObject().Count() == VERDICT_FIELDS &&
-                root.TryGetProperty("passed", out var passed) &&
-                passed.ValueKind is JsonValueKind.True or JsonValueKind.False &&
-                root.TryGetProperty("summary", out var summary) && summary.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrWhiteSpace(summary.GetString()))
-            {
-                var ok = passed.GetBoolean();
-                var message = summary.GetString()!;
-                attempt.Log("Workflow", $"{role.Name} · {(ok ? "Passed" : "Failed")}\n{message}");
-                return (ok, message);
-            }
-        }
-        catch (JsonException) { }
-        throw new TurnFailedException($"{role.Name} returned an invalid verdict. Check the execution log.");
+        var verdict = responses.ReadVerdict(text) ??
+            throw new TurnFailedException($"{role.Name} returned an invalid verdict. Check the execution log.");
+        var status = verdict.Passed ? "Passed" : "Failed";
+        attempt.Log("Workflow", $"{role.Name} · {status}\n{verdict.Summary}");
+        return (verdict.Passed, verdict.Summary);
     }
 
     private Task<string> RoleAsync(AgentProfile role, string context, CancellationToken token,
@@ -281,7 +271,6 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
     }
 
     private readonly object _turnGate = new();
-    private const int VERDICT_FIELDS = 2;
     private string? _thread = attempt.Item.ThreadId;
     private string _verification = "";
     private int _turns;

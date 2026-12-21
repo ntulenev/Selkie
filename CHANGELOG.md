@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.1](https://github.com/ntulenev/Selkie/tree/v4.3.1)
+
+- Preserve a cleared Full access checkbox in autosaved and kept task edits. Drafts cannot grant access.
+- Block saving a recovered draft until missing prerequisite links are explicitly removed. Keep all valid links.
+- Rerun workflow stages on retry when a request for changes includes screenshots.
+- Check the current workspace and managed screenshots before scheduling a restore. Keep any existing pending restore if validation fails. Startup still creates a fresh safety backup.
+
 ## [4.3.0](https://github.com/ntulenev/Selkie/tree/v4.3.0)
 
 - Separate queue selection, attempt execution and Git delivery from board synchronization. Keep exclusive Git access until the terminal state is ready.

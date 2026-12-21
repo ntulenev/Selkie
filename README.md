@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v4.3.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v4.3.1 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.3.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.3.1`.
 
 [Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.3 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
@@ -228,7 +228,8 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 
 - **Paste a screenshot** with Ctrl+V and check the thumbnail before saving or sending. Selkie stores pasted PNGs locally beside the workspace. Drafts retain images. A follow-up sends its own screenshots to the resumed thread and keeps them available for retries. Removing references lets Selkie clean up its own images. Files selected from your folders stay untouched.
 - **Attach files** accepts up to five local PNG, JPEG or WebP images (4 MiB each) or UTF-8 documents (128 KiB each). The app saves file paths and fingerprints. Keep files available until execution. If contents change, reattach the file. Approved contents go to Codex with the task.
-- Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the current form, **Cancel** discards it. Open the same editor to recover it. New Full access grants require confirmation again. Templates and **Duplicate** copy text and role choices without files, Full access grants or conversation history.
+- Task drafts autosave in `board.workspace.json` next to the database. **Keep draft** preserves the form. **Cancel** discards it. Open the same editor to recover it. A cleared **Full access** checkbox stays cleared. Click **Save** to apply the revocation to the task. Drafts cannot grant new access. Templates and **Duplicate** copy text and role choices without files, Full access grants or conversation history.
+- If a prerequisite was deleted while a draft was closed, review the remaining tasks, click **Remove missing links** and select any replacements before saving. Keeping the draft preserves unresolved links.
 - Drag a TODO card onto another in the same priority band. Press **Ctrl+K**, type a query and use **Ctrl+Enter** to find tasks by project, priority, status, description or log text. Use **Archive** on a Done card and **Show archived** to restore it. Drag the divider to resize the inspector panes.
 - **App settings** controls defaults for new projects, reader size, notifications and tray behavior. Keep the workspace file private alongside the database.
 
@@ -242,6 +243,7 @@ Open a project and select **Git history** or press **Ctrl+Shift+G**. The graph f
 - Press **Ctrl+F** to find a subject, author, branch, tag or commit hash in the loaded rows. Use the arrows to jump between matches without hiding the graph.
 - Select a commit to inspect its changed files. Select a path to load the unified diff. Merge changes use the first parent as their baseline. Root commits compare against an empty tree.
 - Expand **Working tree changes** for the checkout's pending paths and Git status codes. Press **F5** after commits or branch changes. Closing the window cancels pending reads.
+- For large repositories, use `git log --all --oneline --grep="search term"` to search beyond the loaded pages. Selkie reads the entire file list for one commit and loads patches individually. A Git command returning over 2,000,000 characters can prevent the file list, patch or working tree status from opening. Use **Copy ID** and `git show --stat <id>` to inspect a large commit in a terminal.
 
 The screenshot uses a temporary Git repository with sample commits. Git history is read-only. Use the task review for staging and delivery operations.
 

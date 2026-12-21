@@ -4,7 +4,9 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-Version 4.3.0 uses the same workspace format and SQLite schema 6. No database conversion is needed from 4.2.1. A plan with invalid JSON, duplicate fields or a missing task title must be regenerated. Reviewers must return a boolean decision and a nonempty summary.
+Version 4.3.1 keeps SQLite schema 6. Existing workspace files load without conversion. Older drafts have no record of a cleared Full access checkbox. Check the setting before saving those drafts. New drafts can record a pending revocation. Only saving the task changes its permissions.
+
+Since 4.3.0, a plan with invalid JSON, duplicate fields or a missing task title must be regenerated. Reviewers must return a boolean decision and a nonempty summary.
 
 Version 4.2.1 checks the saved board, idea history and prerequisites before export and restore. Every referenced managed screenshot must be present and match its recorded digest. If export fails, recover the original image or remove its references. A valid incoming backup can supply a missing image for the safety copy when the digest matches. Conflicting local images are never overwritten. External files remain outside the archive. If the current board is damaged and cannot be backed up, automatic replacement stops. Close Selkie and preserve the entire data directory before following the [recovery instructions](#recover).
 
@@ -25,7 +27,7 @@ Version 1.3.0 adds a nullable workflow column to the board. Old tasks continue a
 Save open task and idea drafts first. New backups include managed clipboard images referenced by the saved workspace, tasks and idea history. A removed image can still be present when another saved message refers to it. Earlier archives retain their original contents.
 
 1. In **App settings → Data & diagnostics**, choose **Create backup**. Use a new filename and store the ZIP privately. The archive is unencrypted and can contain source text, prompts, attachments and approval history. Back up repositories, worktrees, external files and the Codex session store separately.
-2. Pause scheduling and finish or stop active work. Choose **Restore on next launch** and select a trusted Selkie backup for the same Windows profile and storage paths. Confirm only if replacing current settings and board history is acceptable. **Cancel restore** removes the pending copy before exit.
+2. Pause scheduling and finish or stop active work. Choose **Restore on next launch** and select a trusted Selkie backup for the same Windows profile and storage paths. Confirm only if replacing current settings and board history is acceptable. Selkie checks both the incoming archive and the current data needed for a safety backup. A failed check leaves any earlier scheduled restore in place. **Cancel restore** removes the pending copy before exit.
 3. Exit completely, including the tray, then launch Selkie again. Startup validates the archive, saves a `before-restore-*.zip` safety copy in the data directory and applies the replacement. Changes since the backup will leave the board. Git files remain untouched. Review local diffs and attachment paths before resuming.
 4. If validation fails, keep the original archive. Check the error and export diagnostics from **Data & diagnostics**. A failed startup restore can leave a file ending in `.failed`. Use a known good backup or the safety copy. A standalone SQLite migration backup cannot be imported through this ZIP dialog.
 

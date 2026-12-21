@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.1
+
+- Reject incomplete review notes before a restore can be scheduled. Preserve damaged local settings for recovery.
+- Retry unsaved review drafts and show a warning until the latest edit is saved.
+- Keep screenshots available to backups and restores after a failed save. Check for other references before removing an image.
+
 ## 10.0.0
 
 - Start Studio sessions in a single operation. A busy project, worker limit or active plan can reject a request without leaving a queued task behind.

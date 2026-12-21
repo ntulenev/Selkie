@@ -16,7 +16,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount, _presentation];
+        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount, _presentation, _desktop];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -30,6 +30,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             var tests = bool.TryParse(test, out var value) && value;
             if (!tests && start.Compilation.AssemblyName == "Selkie.Presentation")
                 start.RegisterOperationAction(Presentation, OperationKind.Invocation, OperationKind.ObjectCreation,
+                    OperationKind.PropertyReference);
+            if (!tests && (start.Compilation.AssemblyName == "Selkie.Presentation" ||
+                start.Compilation.AssemblyName?.StartsWith("Selkie.App", StringComparison.Ordinal) == true))
+                start.RegisterOperationAction(Desktop, OperationKind.Invocation, OperationKind.ObjectCreation,
                     OperationKind.PropertyReference);
             start.RegisterSyntaxNodeAction(c => Member(c, tests),
                 SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration, SyntaxKind.RecordDeclaration,
@@ -121,6 +125,37 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 Report(context, _documentation, "Use a unique parameter name and nonempty description.");
         if (names.Count > 0)
             Report(context, _documentation, "Document parameters " + string.Join(", ", names));
+    }
+
+    private static void Desktop(OperationAnalysisContext context)
+    {
+        var owner = context.ContainingSymbol.ContainingType;
+        var scope = owner?.ContainingNamespace.ToDisplayString() ?? "";
+        if (!scope.StartsWith("Selkie.App.Views", StringComparison.Ordinal)
+            && !scope.StartsWith("Selkie.Presentation", StringComparison.Ordinal)
+            && owner?.ToDisplayString() != "Selkie.App.MainWindow") return;
+        var violation = context.Operation switch
+        {
+            IObjectCreationOperation creation => creation.Type?.ToDisplayString() is
+                "Selkie.App.Hosting.LocalRun" or "Selkie.App.Hosting.WindowsCredentials" or
+                "Selkie.Persistence.SqliteStore" or "Selkie.Persistence.GitWorkspace",
+            IInvocationOperation invocation => invocation.TargetMethod.Name switch
+            {
+                "GetResult" => invocation.TargetMethod.ContainingType.ContainingNamespace.ToDisplayString()
+                    == "System.Runtime.CompilerServices",
+                "Wait" or "WaitAll" or "WaitAny" => IsTask(invocation.TargetMethod.ContainingType),
+                _ => false
+            },
+            IPropertyReferenceOperation property => property.Property.Name == "Result"
+                && IsTask(property.Property.ContainingType),
+            _ => false
+        };
+        if (violation)
+            context.ReportDiagnostic(Diagnostic.Create(_desktop, context.Operation.Syntax.GetLocation(),
+                "Inject desktop services and await asynchronous operations in the UI."));
+
+        static bool IsTask(INamedTypeSymbol type) => type.Name is "Task" or "ValueTask"
+            && type.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks";
     }
 
     private static void Presentation(OperationAnalysisContext context)
@@ -235,6 +270,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title) =>
         new(id, title, "{0}", "Selkie", DiagnosticSeverity.Error, true);
 
+    private static readonly DiagnosticDescriptor _desktop = Rule("SEL008", "Desktop service boundaries");
     private static readonly DiagnosticDescriptor _presentation = Rule("SEL007", "Presentation I/O boundary");
     private static readonly DiagnosticDescriptor _typeCount = Rule("SEL006", "One type per file");
     private const int DEFAULT_WIDTH = 120;

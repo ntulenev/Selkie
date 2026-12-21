@@ -106,10 +106,22 @@ internal static class DirectRead
     internal static string Read(string path) => Disk.ReadAllText(path);
 }
 '@
+$blocking = @'
+namespace Selkie.Presentation.ViewModels;
+
+/// <summary>
+/// Attempts to synchronously wait for a pending operation.
+/// </summary>
+internal static class Blocking
+{
+    internal static int Read(System.Threading.Tasks.Task<int> task) => task.GetAwaiter().GetResult();
+}
+'@
 foreach ($probe in @(
     @{ Project = 'Core'; Source = $delegated; Rule = '' }
     @{ Project = 'Core'; Source = $unchecked; Rule = 'SEL003' }
     @{ Project = 'Core'; Source = $fakeRegistration; Rule = 'SEL004' }
+    @{ Project = 'Presentation'; Source = $blocking; Rule = 'SEL008' }
     @{ Project = 'Presentation'; Source = $directIo; Rule = 'SEL007' }
 )) {
     $project = "Selkie.$($probe.Project)"

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { api, rpc, read } from './selkie.mjs';
 
-for (const version of [4, 5, 6]) test('SQLite, CLI data, MCP and REST obey project sharing on schema ' + version, async t => {
+for (const version of [4, 5, 6, 7]) test('SQLite, CLI data, MCP and REST obey project sharing on schema ' + version, async t => {
   const temp = mkdtempSync(join(tmpdir(), 'selkie-local-'));
   const file = join(temp,'sample.db');
   t.after(() => rmSync(temp, {recursive:true, force:true}));

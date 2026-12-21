@@ -11,6 +11,70 @@ namespace Selkie.Tests;
 
 public sealed class StorageTests
 {
+    [Theory]
+    [InlineData("DROP TABLE TokenCharge")]
+    [InlineData("DROP TRIGGER RecordTokenCharge")]
+    [InlineData("INSERT INTO TokenCharge(WorkItemId,At,Context) VALUES('00000000-0000-0000-0000-000000000001','2026-01-01','{bad')")]
+    public void RestoreRejectsAnIncompleteOrUnreadableUsageLedger(string change)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "candidate.db");
+            _ = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = change;
+                command.ExecuteNonQuery();
+            }
+            Assert.Throws<InvalidDataException>(() => DatabaseSnapshot.Validate(path));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void UpgradesSchemaSixUsageOnceAndKeepsChargesAfterHistoryDeletion()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "test.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            var store = new SqliteStore(options);
+            var project = new Project("Example", new RepositoryPath(folder.FullName));
+            var item = new WorkItem(project.Id, "Read history");
+            store.Save(project);
+            store.Save([item], new Entry
+            {
+                WorkItemId = item.Id, Source = "Usage", Text = "Private summary",
+                Context = new EventContext { ThreadId = "one", TurnId = "two", Delta = 41 }
+            });
+            using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = """
+                    DROP TRIGGER RecordTokenCharge;
+                    DROP TABLE TokenCharge;
+                    DROP INDEX IX_Selkie_AttemptSource;
+                    PRAGMA user_version = 6;
+                    """;
+                command.ExecuteNonQuery();
+            }
+            store = new SqliteStore(options);
+            store.Delete(item);
+            var reopened = new SqliteStore(options);
+            var charge = Assert.Single(reopened.UsageSince(DateTime.UtcNow.AddDays(-1)));
+            Assert.Equal(41, charge.Context!.Delta);
+            Assert.Empty(charge.Text);
+            Assert.Empty(reopened.History(item.Id));
+            Assert.Single(folder.GetFiles("*.bak"));
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public void TypedPrerequisitesKeepTheSchemaSixGuidList()
     {

@@ -627,27 +627,33 @@ public sealed partial class Board : IBoard, IAsyncDisposable
 
             void Record(string source, string text, EventContext? context = null)
             {
+                Entry entry;
                 lock (_gate)
                 {
                     RequireCurrent(id, session);
-                    var delta = context?.Total == null ? 0 : usage.Add(context);
-                    if (context?.Total != null) context = context with { Delta = delta };
-                    var entry = Event(_items[id], source, text, context);
-                    if (scope == null || context?.Total == null) _store.Save([], entry);
                     if (source == "Agent") session.LastMessage = text;
                     session.Touch();
                     if (context?.Total != null)
                     {
+                        var delta = usage.Add(context);
+                        entry = Event(_items[id], source, text, context with { Delta = delta });
                         if (scope != null) CountPlanUsage(id, delta, entry);
+                        else _store.Save([], entry);
                         Account(entry);
                         if (project.Policy.TokenBudget > 0 && usage.Total >= project.Policy.TokenBudget)
                         {
                             session.BudgetReached = true;
                             session.Cancel();
                         }
+                        Interlocked.Increment(ref _revision);
+                        return;
                     }
-                    Interlocked.Increment(ref _revision);
+                    entry = Event(_items[id], source, text, context);
                 }
+                // The worker owns the active card until this callback returns. Ordinary output
+                // can wait for SQLite without holding up Stop or another project's scheduler.
+                _store.Save([], entry);
+                Interlocked.Increment(ref _revision);
             }
 
             var notes = await ContextAsync(project, item.Title + " " + item.Description, token);

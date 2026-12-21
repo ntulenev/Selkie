@@ -221,6 +221,8 @@ public sealed class SchedulerTests : IAsyncLifetime
             command.ExecuteNonQuery();
         }
         var reopened = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+        Assert.Contains(item.Id, reopened.SearchHistory("RESULT 100000"));
+        Assert.Empty(reopened.SearchHistory("result 100001"));
         var page = reopened.Page(item.Id, null, false);
         Assert.True(page.Older);
         Assert.Equal(HistoryPage.SIZE, page.Rows.Count);

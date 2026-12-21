@@ -66,11 +66,15 @@ The editor delegates draft recovery, template application and autosave to `TaskD
 
 `IAttachmentStore` owns bounded file reads, clipboard writes and digest-checked deletion. Backups enumerate references in the captured database and settings, including idea messages. Unregistered legacy files are left on disk. A restore validates the extracted copy before changing the local workspace. Startup can quarantine invalid local settings separately.
 
+The board screen composes the full `IBoard` interface. Editors and commands take narrower contracts for queries, scheduling, tasks, projects, repository operations, project memory and idea planning. Each contract resolves the same singleton. The board delegates completion decisions, plan admission and recent usage accounting to dedicated core types.
+
+Studio delegates service sequencing, checkout scans and browser replay to separate view models. `ILocalRunFactory` provides monitored processes for service launch, restore and acceptance checks. Workspace writes copy collections on the dispatcher, then serialize and replace the JSON file on one worker. Multiple pending changes share the most recent snapshot. Explicit saves await the write and a window close waits for the current draft.
+
 `IRunSession` owns the lifecycle of the approved processes and loopback readiness probes. Closing the studio cancels polling. Approved services continue until explicitly stopped or the application exits.
 
 The C# model uses `WorkItemId` for dependencies and review notes, `ProjectId` for checkout preferences and `IdeaId` for discussions. EF conversions and JSON key converters preserve existing stored values. Code building against the source should pass the typed identifiers directly.
 
-Run `build/Verify-Rules.ps1` after changing the analyzers. The control builds include valid and invalid constructor delegation, a misleading configuration helper name and direct file access through an alias. SEL007 keeps file, process and network operations out of the presentation assembly.
+Run `build/Verify-Rules.ps1` after changing the analyzers. The control builds include valid and invalid constructor delegation, a misleading configuration helper name and direct file access through an alias. SEL007 keeps file, process and network operations out of the presentation assembly. SEL008 detects blocking task waits and direct construction of launch, credential, SQLite and Git adapters in views and presentation code.
 
 ## Storage and upgrade
 
@@ -86,11 +90,11 @@ Verification runs inside the active slot. Fixed .NET commands run under the host
 
 ## Storage, recovery and diagnostics
 
-The host resolves the SQLite-backed board off the dispatcher. The presentation layer awaits an `IBoardWorker` for saves, searches and page reads. The WPF implementation runs synchronous SQLite operations on worker threads. The domain still serializes writes. A generation check discards stale pages after selection changes.
+The host resolves the SQLite-backed board off the dispatcher. The presentation layer awaits an `IBoardWorker` for saves, searches and page reads. The WPF implementation runs synchronous SQLite operations on worker threads. The board serializes state transitions and budget updates. Each execution worker writes ordinary output outside the board lock. A generation check discards stale pages after selection changes.
 
 History uses exclusive entry ID cursors and at most 256 events per page. Latest follows new output, while older pages stay fixed. Workflow node state for the latest attempt is retrieved separately. Optional pruning targets verbose rows for Done tasks only.
 
-SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3), roadmap paths (4), project ideas (5) and task memory overrides (6). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
+SQLite `user_version` marks the legacy baseline (1), log indexes (2), project execution policy (3), roadmap paths (4), project ideas (5), task memory overrides (6) and token charges independent of task history (7). The store backs up existing data before migration and refuses newer schemas. A staged restore is checked again on startup before board creation. The desktop keeps a safety ZIP and reports local failures. [Recovery instructions](release.md#restore-a-workspace-zip) list the files outside the archive.
 
 ## Project memory
 
@@ -134,7 +138,7 @@ The history reader asks Git for topologically ordered, NUL-delimited metadata. I
 
 Automatic delivery excludes Full access and advisory review. The board keeps its project slot while comparing committed patches, merging a fast-forward and rerunning the verifier in the target checkout. Failure after merge pauses the project for inspection. Host verification and the terminal run on the Windows account. Workflow templates cannot specify plugin executable paths.
 
-The optional Node bridge reads schemas 4, 5 and 6 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.
+The optional Node bridge reads schemas 4, 5, 6 and 7 with a read-only SQLite connection. It exposes paginated project names and card metadata for opted-in projects. It cannot change the queue, execute commands or grant access.
 
 ## Prototype workspace
 

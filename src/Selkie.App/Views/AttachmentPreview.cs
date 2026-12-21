@@ -88,7 +88,9 @@ public sealed class AttachmentPreview : Grid
     private readonly Image _image = new();
     private readonly TextBlock _message = new()
     {
-        VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center
+        VerticalAlignment = VerticalAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
+        TextAlignment = TextAlignment.Center
     };
     private CancellationTokenSource? _request;
     private const int THUMBNAIL_WIDTH = 240;

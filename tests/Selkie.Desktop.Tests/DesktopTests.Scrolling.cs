@@ -117,7 +117,8 @@ public sealed partial class DesktopTests
                 var visible = Cards();
                 Assert.InRange(visible.Length, 1, 32);
                 Assert.Contains(lane.Cards[0], visible);
-                measurements.Add($"{size} cards, {visible.Length} controls, initial layout {timer.ElapsedMilliseconds}ms");
+                measurements.Add(
+                    $"{size} cards, {visible.Length} controls, initial layout {timer.ElapsedMilliseconds}ms");
                 timer.Restart();
                 for (var index = 0; index < 20; index++)
                 {

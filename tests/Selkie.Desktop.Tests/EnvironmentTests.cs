@@ -31,7 +31,8 @@ public sealed class EnvironmentTests
         var error = await Record.ExceptionAsync(() => AcceptanceVerifier.Replay("checkout", suite, host,
             (_, text) => evidence.Add(text), () => true, cancel.Token));
         if (result == "fail") Assert.Equal("Original cause", Assert.IsType<FormatException>(error).Message);
-        if (result == "cancel") Assert.Equal(cancel.Token, Assert.IsType<OperationCanceledException>(error).CancellationToken);
+        if (result == "cancel")
+            Assert.Equal(cancel.Token, Assert.IsType<OperationCanceledException>(error).CancellationToken);
         if (result == "pass") Assert.Equal(2, Assert.IsType<AggregateException>(error).InnerExceptions.Count);
         Assert.Equal(["server", "database"], stops);
         foreach (var name in stops) Assert.Contains(evidence, line => line.Contains("Could not stop " + name));

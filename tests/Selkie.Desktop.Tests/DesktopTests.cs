@@ -1538,7 +1538,9 @@ public sealed partial class DesktopTests
         timer.Start();
         Dispatcher.PushFrame(frame);
         timer.Stop();
-        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>(), i => i.Parent is not AttachmentPreview).Source);
+        if (window is MainWindow)
+            Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>(),
+                i => i.Parent is not AttachmentPreview).Source);
         var output = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(output)) return;
         Directory.CreateDirectory(output);

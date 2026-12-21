@@ -1249,6 +1249,23 @@ public sealed class DesktopTests
         try
         {
             studio.Scenario.Text = "exists main\nfill #name|Selkie\nclick button\ntext Selkie";
+            var startup = studio.LaunchPrototype([profile], [new Selkie.Presentation.LaunchProfile
+            {
+                Name = "Restore", Command = "Set-Content -LiteralPath 'restored.txt' -Value 'ready'"
+            }]);
+            PumpPreview(() => startup.IsCompleted);
+            startup.GetAwaiter().GetResult();
+            Assert.True(File.Exists(Path.Combine(root, "restored.txt")));
+            Assert.True(studio.BrowserTab.IsSelected);
+            var active = services.Find(root, profile.Name);
+            Assert.True(active?.Running);
+            var bad = profile with { Name = "Bad", Command = "exit 1", Url = $"http://127.0.0.1:{ServiceGroup.Available(0)}/" };
+            var failure = studio.LaunchPrototype([profile, bad], []);
+            PumpPreview(() => failure.IsCompleted);
+            Assert.True(failure.IsFaulted);
+            Assert.IsType<InvalidOperationException>(failure.Exception!.GetBaseException());
+            Assert.Same(active, services.Find(root, profile.Name));
+            Assert.True(active.Running);
             var checks = studio.LaunchAndCheck(profile);
             PumpPreview(() => checks.IsCompleted);
             checks.GetAwaiter().GetResult();

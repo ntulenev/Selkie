@@ -1,6 +1,6 @@
 # Build an ASP.NET Core currency tool with Selkie
 
-**Using Selkie 4.3** · The currency screenshots show the original run. On the [current board](../README.md#find-your-way-around-the-board), use **•••** beside the project name for project settings, tools and pause. Use **Settings** in the sidebar for app preferences and workflows. The arrow beside **New task** opens **New idea** and **Plan with Codex**. Use **Ctrl+K** to find a command by name.
+**Using Selkie 5.0** · [Run just these cards, inspect the MCP endpoint and prepare a release](selkie-5.md) · The currency screenshots show the original run. On the [current board](../README.md#find-your-way-around-the-board), use **•••** beside the project name for project settings, tools and pause. Use **Settings** in the sidebar for app preferences and workflows. The arrow beside **New task** opens **New idea** and **Plan with Codex**. Use **Ctrl+K** to find a command by name.
 
 In 3.2 you can also [start a project from an idea](../README.md#start-a-project). For the currency example, use **Ctrl+Shift+N → From idea**, select a parent folder and enter `CurrencyRatesMcp` as the project name. Use `.NET 10, ASP.NET Core, xUnit` for the stack. Ask for a solution with a web host and a test project followed by the four features below. Choose **Create and discuss** to review your draft. This is an alternative exercise. The recorded walkthrough below uses a script that includes scaffolding and build analyzers. Follow it in a separate, fresh folder to reproduce the original run.
 

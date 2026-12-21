@@ -41,6 +41,7 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
                 log("Tests", $"Started {profile.Name}");
                 if (profile.Url.Length != 0 && !await host.ReadyAsync(run, token))
                 {
+                    InspectRuntime();
                     token.ThrowIfCancellationRequested();
                     log("Tests", $"FAIL · {profile.Name} did not start.");
                     throw new TurnFailedException("Local service startup failed.");
@@ -53,10 +54,12 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
                 {
                     if (running.Any(run => !run.Running)) throw new InvalidOperationException("Service exited.");
                     await CheckAsync(spec, token);
+                    InspectRuntime();
                     CheckPermission();
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested && enabled())
                 {
+                    InspectRuntime();
                     log("Tests", $"FAIL · {spec.Name} · {ex.GetType().Name}");
                     throw new TurnFailedException($"Local check failed · {spec.Name}");
                 }
@@ -66,9 +69,16 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
             {
                 CheckPermission();
                 var result = await suite.Browser(token);
+                InspectRuntime();
                 CheckPermission();
                 log("Tests", $"{(result.Passed ? "PASS" : "FAIL")} · {result.Evidence}");
                 if (!result.Passed) throw new TurnFailedException("Browser acceptance failed.");
+            }
+            if (suite.MonitorRuntime)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), token);
+                CheckPermission();
+                InspectRuntime();
             }
         }
         finally
@@ -80,6 +90,20 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
                 catch (Exception ex) { errors.Add(ex); }
             }
             if (errors.Count > 0) throw new AggregateException("Inspect local service cleanup.", errors);
+        }
+
+        void InspectRuntime()
+        {
+            if (!suite.MonitorRuntime) return;
+            foreach (var run in running)
+            {
+                var cause = RuntimeEvidence.Describe(run.Output);
+                if (cause.Length == 0 && run.Running) continue;
+                if (cause.Length == 0) cause = "Service exited during verification.";
+                var message = $"{run.Profile.Name} · {cause}";
+                log("Tests", "FAIL · " + message);
+                throw new TurnFailedException(message);
+            }
         }
 
         void CheckPermission()

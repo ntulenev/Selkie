@@ -29,14 +29,18 @@ public partial class StudioWindow
             var suite = (_board.Workspace.Requests.GetValueOrDefault(_project.Id) ?? [])
                 .Where(r => !string.IsNullOrWhiteSpace(r.Expect)).ToArray();
             var browser = TestBrowser.IsChecked == true ? CaptureBrowserTrial() : null;
-            if (suite.Length == 0 && browser == null)
+            var watch = WatchRuntime.IsChecked == true;
+            if (watch && TestServices.IsChecked != true)
+                throw new ArgumentException("Select Start services for tests to monitor service output.");
+            if (suite.Length == 0 && browser == null && !watch)
                 throw new ArgumentException("Save a request assertion or select a browser scenario.");
             var profiles = TestServices.IsChecked == true ? ServiceGroup.Order(_saved).ToArray() : [];
             foreach (var profile in profiles) _services.Validate(root, profile);
-            var snapshot = new AcceptanceSuite { Checks = suite, Profiles = profiles, Browser = browser };
+            var snapshot = new AcceptanceSuite { Checks = suite, Profiles = profiles, Browser = browser, MonitorRuntime = watch };
             var commands = string.Join("\n", profiles.Select(p =>
                 $"{p.Folder} · {p.Command} · stop {p.StopCommand} · secret variable {p.SecretName}"));
             var summary = commands + "\n" + string.Join("\n", suite.Select(s => $"{s.Method} {s.Address} {s.Tool} · {s.Expect} · {s.Body}"));
+            if (watch) summary += "\nFail on service exit or recognized runtime errors. Record source locations.";
             if (browser != null)
                 summary += $"\nBrowser · {Endpoint.Text}\n{Scenario.Text}\nSave screenshots under %LOCALAPPDATA%\\Selkie\\Evidence.";
             if (MessageBox.Show(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +

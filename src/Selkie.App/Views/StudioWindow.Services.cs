@@ -43,6 +43,24 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
+    private void Diagnose(object sender, RoutedEventArgs e)
+    {
+        var report = new List<string>();
+        foreach (var p in _saved.Where(p => p.Grouped).Append(Current()).DistinctBy(p => p.Name))
+        {
+            var run = _services.Find(_root, p.Name);
+            if (run == null) continue;
+            var hint = RuntimeEvidence.Describe(run.Output);
+            if (hint.Length == 0 && (run.Running || run.Status == "Exit 0")) continue;
+            report.Add($"{p.Name} · {run.Status} · {hint}");
+        }
+        if (report.Count == 0) { Notice.Text = "No recognized service failures in the latest output."; return; }
+        Prompt.Text = (Prompt.Text + "\nInvestigate and reproduce these local failures, add regression tests, " +
+            "fix their causes and rerun checks.\n" + string.Join("\n", report)).Trim();
+        Coding.Visibility = Visibility.Visible;
+        Notice.Text = "Review the incident summary before sending. Raw output stays local.";
+    }
+
     private void PrepareEnvironment(object sender, RoutedEventArgs e)
     {
         try

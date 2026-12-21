@@ -33,6 +33,24 @@ public sealed class TaskDraftTests : IAsyncLifetime
         _folder.Delete(true);
     }
 
+    [Fact]
+    public async Task BusyStudioRetriesNeverCreateQueuedSessions()
+    {
+        _board.Save(_project with { Name = "Harbor API" });
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(_board, _desktop, _desktop, _library, _desktop);
+        await screen.CodeAsync("Long running session", false);
+        var started = Assert.Single(_store.Tasks());
+        Assert.Equal(Stage.InProgress, started.Stage);
+        Assert.Equal(started.Id, screen.Selected!.Id);
+        for (var retry = 0; retry < 2; retry++)
+            await Assert.ThrowsAsync<InvalidOperationException>(() => screen.CodeAsync("Second", false));
+        Assert.Equal(started.Id, Assert.Single(_store.Tasks()).Id);
+        Assert.Equal(started.Id, Assert.Single(_board.Snapshot()).Id);
+        _board.Stop(started.Id);
+    }
+
     [Theory]
     [InlineData(true, false, false)]
     [InlineData(true, false, true)]

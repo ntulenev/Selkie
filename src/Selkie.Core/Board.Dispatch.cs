@@ -10,6 +10,27 @@ namespace Selkie.Core;
 /// </summary>
 public sealed partial class Board
 {
+    /// <inheritdoc/>
+    public WorkItem StartSession(ProjectId id, string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        const int titleLimit = 90;
+        var line = text.Trim().Split('\n')[0].Trim();
+        var title = line[..Math.Min(titleLimit, line.Length)];
+        lock (_gate)
+        {
+            var project = _projects[id];
+            var card = new WorkItem(id, title).Edit(title, text, Priority.Normal)
+                .WithWorkflow(project.Policy.DefaultWorkflow);
+            if (_closing || Busy(card))
+                throw new InvalidOperationException("No session started. Wait for a free worker and try again.");
+            var last = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
+            // The first durable write includes the running state. Admission is checked under the same gate.
+            Launch(card.Place(checked(last + 1)));
+            return _items[card.Id];
+        }
+    }
+
     private bool Busy(WorkItem candidate)
     {
         var project = _projects[candidate.ProjectId];

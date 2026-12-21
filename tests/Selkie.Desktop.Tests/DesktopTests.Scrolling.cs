@@ -78,6 +78,9 @@ public sealed partial class DesktopTests
         Assert.Equal(position, inner.VerticalOffset);
         Assert.Equal(selection, content.SelectedText);
 
+        CheckRollover(win, content, false);
+        CheckRollover(win, content, true);
+
         void Wheel()
         {
             var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
@@ -87,6 +90,51 @@ public sealed partial class DesktopTests
             inner.RaiseEvent(args);
             Assert.True(args.Handled);
         }
+    }
+
+    private static void CheckRollover(Window win, TextBox content, bool wrapped)
+    {
+        var transcript = new Transcript();
+        var task = WorkItemId.New();
+        var message = "Repeated output " + new string('x', 70) + "\r\nSecond line";
+        var entries = Enumerable.Range(1, HistoryPage.SIZE + 3).Select(i => new Entry
+        {
+            Id = i, WorkItemId = task, Source = "Tests", At = DateTime.UnixEpoch,
+            Text = wrapped ? message : $"Test-{i:000}"
+        }).ToArray();
+        content.TextWrapping = wrapped ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        var page = transcript.Read(new HistoryPage(entries[..^3], false, false), task);
+        LiveOutput.SetTranscript(content, page);
+        win.UpdateLayout();
+        var rowLength = page.Text.IndexOf("\r\n00:00:00", StringComparison.Ordinal) + Environment.NewLine.Length;
+        var label = wrapped ? "Second line" : "Test-100";
+        var selected = page.Text.IndexOf(label, rowLength * 99, StringComparison.Ordinal);
+        content.Select(selected, label.Length);
+        content.ScrollToLine(content.GetLineIndexFromCharacterIndex(selected) - 2);
+        win.UpdateLayout();
+        var first = content.GetCharacterIndexFromLineIndex(content.GetFirstVisibleLineIndex());
+        Assert.Equal(label, content.SelectedText);
+        var shift = wrapped ? 3 : 1;
+        var next = transcript.Read(new HistoryPage(entries[shift..(HistoryPage.SIZE + shift)], true, false), task);
+        LiveOutput.SetTranscript(content, next);
+        win.UpdateLayout();
+        Assert.Equal(label, content.SelectedText);
+        Assert.Equal(selected - rowLength * shift, content.SelectionStart);
+        Assert.Equal(first - rowLength * shift, content.GetCharacterIndexFromLineIndex(
+            content.GetFirstVisibleLineIndex()));
+
+        // Identical text on the next page must not turn a dropped event into a different selection.
+        LiveOutput.SetTranscript(content, page);
+        win.UpdateLayout();
+        content.Select(0, 5);
+        LiveOutput.SetTranscript(content, next);
+        win.UpdateLayout();
+        Assert.Empty(content.SelectedText);
+        content.ScrollToEnd();
+        win.UpdateLayout();
+        LiveOutput.SetTranscript(content, page);
+        win.UpdateLayout();
+        Assert.True(LiveOutput.AtEnd(content));
     }
 
     private static void CheckVirtualBoard(Window owner)

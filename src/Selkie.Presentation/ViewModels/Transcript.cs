@@ -1,4 +1,3 @@
-using System.Text;
 using Selkie.Models.Board;
 
 namespace Selkie.Presentation.ViewModels;
@@ -15,7 +14,7 @@ internal sealed class Transcript
     internal DateTime? LastActivity { get; private set; }
     internal string Activity { get; private set; } = "";
 
-    internal string Read(HistoryPage page, WorkItemId? id)
+    internal LogSnapshot Read(HistoryPage page, WorkItemId? id)
     {
         var entries = page.Rows;
         if (_current != id || _first != entries.FirstOrDefault()?.Id || entries.LastOrDefault()?.Id < _cursor)
@@ -31,7 +30,7 @@ internal sealed class Transcript
             _committed.Clear();
             _message.Clear();
             _output.Clear();
-            _snapshot = "";
+            _snapshot = new LogSnapshot("", id);
         }
         if (entries.Count == 0 || entries[^1].Id == _cursor) return _snapshot;
         foreach (var entry in entries)
@@ -44,27 +43,16 @@ internal sealed class Transcript
                 continue;
             }
             UpdateConversation(entry);
-            if (entry.Source == "Follow-up") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
             switch (entry.Source)
             {
-                case "Text": _message.Append(entry.Text); break;
-                case "Output": _output.Append(entry.Text); break;
+                case "Text": _message.Append(entry); break;
+                case "Output": _output.Append(entry); break;
                 default:
                     if (entry.Source == "Agent") _message.Clear();
                     if (entry.Source == "Command") _output.Clear();
-                    if (entry.Source != "Command" && _output.Length > 0)
-                    {
-                        _committed.AppendLine(_output.ToString());
-                        _output.Clear();
-                    }
-                    if (entry.Source == "Board")
-                    {
-                        if (_message.Length > 0) _committed.AppendLine(_message.ToString());
-                        _message.Clear();
-                        _output.Clear();
-                        if (entry.Text == "Started") _committed.AppendLine($"── Attempt {entry.Attempt} ──");
-                    }
-                    _committed.AppendLine($"{entry.At:HH:mm:ss}  {entry.Source}   {entry.Text}");
+                    else _committed.Flush(_output);
+                    if (entry.Source == "Board") _committed.Flush(_message);
+                    _committed.Commit(entry);
                     break;
             }
             LastActivity = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc);
@@ -81,7 +69,7 @@ internal sealed class Transcript
             };
             _cursor = entry.Id;
         }
-        _snapshot = string.Concat(_committed, _message, _output);
+        _snapshot = _committed.Snapshot(id, _message, _output);
         return _snapshot;
     }
 
@@ -106,10 +94,10 @@ internal sealed class Transcript
 
     private readonly Dictionary<(int Attempt, string? Item, bool Tool), ConversationMessage> _live = [];
     private long? _first;
-    private readonly StringBuilder _committed = new();
-    private readonly StringBuilder _message = new();
-    private readonly StringBuilder _output = new();
+    private readonly LogBuffer _committed = new();
+    private readonly LogBuffer _message = new();
+    private readonly LogBuffer _output = new();
     private WorkItemId? _current;
     private long _cursor;
-    private string _snapshot = "";
+    private LogSnapshot _snapshot = new("");
 }

@@ -184,7 +184,8 @@ public sealed class DesktopTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromMinutes(3));
+        var minutes = Environment.GetEnvironmentVariable("SELKIE_HISTORY_FIXTURES") == null ? 3 : 12;
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(minutes));
     }
 
     private static void ExerciseViews()
@@ -357,6 +358,8 @@ public sealed class DesktopTests
             {
                 CheckIdeas(window, screen, board);
                 CheckHistory(window);
+                if (Environment.GetEnvironmentVariable("SELKIE_HISTORY_FIXTURES") is { Length: > 0 } fixtures)
+                    GitHistoryScale.Run(window, fixtures);
             }
             finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
             var harbor = new Project("Harbor API", new RepositoryPath(@"C:\work\Harbor"));

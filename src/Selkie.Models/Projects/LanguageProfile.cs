@@ -13,6 +13,8 @@ public sealed record LanguageProfile
         if (string.IsNullOrWhiteSpace(Language) || string.IsNullOrWhiteSpace(Preset) ||
             Language.Length > NameLimit || Preset.Length > NameLimit)
             throw new ArgumentException("Choose a language and toolchain.");
+        if (!LanguageCatalog.Presets.Any(p => p.Language == Language && p.Preset == Preset))
+            throw new ArgumentException("Unsupported language or toolchain. Use Custom for other tools.");
         if (Folder != "." && (Folder.Contains('\\') || Folder.Contains(',') ||
             Folder.Split('/').Any(s => string.IsNullOrWhiteSpace(s) || s != s.Trim() ||
                 s.Equals(".git", StringComparison.OrdinalIgnoreCase) || s.EndsWith('.') || s.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0)))

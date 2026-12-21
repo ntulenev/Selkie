@@ -250,8 +250,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         }
     }
 
-    private bool Ready(WorkItem item) =>
-        item.Dependencies.All(id => _items.TryGetValue(id, out var task) && task.Stage == Stage.Done);
+    private bool Ready(WorkItem item) => QueuePolicy.Ready(item, _items);
 
     /// <inheritdoc/>
     public void Move(WorkItemId id, bool up)
@@ -515,12 +514,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         var project = _projects[candidate.ProjectId];
         if (_gitBusy.Contains(project.Id)) return true;
         var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
-        if (active.Length == 0) return false;
-        if (candidate.Roadmap.Length > 0 && active.Any(t => t.Roadmap.Equals(candidate.Roadmap,
-            StringComparison.OrdinalIgnoreCase))) return true;
-        var isolated = candidate.Attempt == 0 ? project.UseWorktrees : candidate.Isolated;
-        return !isolated || !project.UseWorktrees || active.Length >= project.MaxConcurrency ||
-            active.Any(t => !t.Isolated);
+        return !QueuePolicy.CanShare(project, candidate, active);
     }
 
     private void ScheduleReset()
@@ -549,17 +543,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
         foreach (var project in _projects.Values)
         {
-            if (project.QueuePaused || _gitBusy.Contains(project.Id)) continue;
-            var slots = project.MaxConcurrency - _active.Keys.Count(id => _items[id].ProjectId == project.Id);
-            if (slots <= 0) continue;
-            var tasks = OrderedTasks(_items.Values, project.Id);
-            if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) continue;
-            foreach (var next in tasks.Where(t => t.Stage == Stage.Todo && Ready(t)))
-            {
-                if (Busy(next)) continue;
-                Launch(next);
-                if (--slots == 0) break;
-            }
+            if (_gitBusy.Contains(project.Id)) continue;
+            foreach (var next in QueuePolicy.Select(project, _items, _active.Keys)) Launch(next);
         }
     }
 

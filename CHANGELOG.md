@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.4.0](https://github.com/ntulenev/Selkie/tree/v4.4.0)
+
+- Search all reachable local commits by message, author, hash prefix or UTC commit date. Limit results to the current branch and page back through matches.
+- Append graph rows without rebuilding earlier lanes or reloading the selected patch. Read working tree status separately with a 500-entry preview.
+- Stream changed paths into 250-file pages, pick a directory, and filter by current or previous name.
+- Preview large patches with an explicit truncation banner. The task review and delivery limits remain unchanged.
+- Add repeatable WPF checks for 100,000 commits, 1,000 merges, 10,000 changed files, 12,000 long paths and a 3.6 MB text patch.
+
 ## [4.3.1](https://github.com/ntulenev/Selkie/tree/v4.3.1)
 
 - Preserve a cleared Full access checkbox in autosaved and kept task edits. Drafts cannot grant access.

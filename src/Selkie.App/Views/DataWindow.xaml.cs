@@ -39,14 +39,19 @@ public partial class DataWindow : Window
         Closing += (_, args) => args.Cancel = !Panel.IsEnabled;
     }
 
-    private async Task RunAsync(Action work, string success)
+    private Task RunAsync(Action work, string success) => RunAsync(() =>
+    {
+        work();
+        return success;
+    });
+
+    private async Task RunAsync(Func<string> work)
     {
         Panel.IsEnabled = false;
         Status.Text = "Working…";
         try
         {
-            await Task.Run(work);
-            Status.Text = success;
+            Status.Text = await Task.Run(work);
         }
         catch (InvalidDataException error) { Status.Text = error.Message; }
         catch (Exception error) { Status.Text = error.GetBaseException().Message; }
@@ -91,14 +96,24 @@ public partial class DataWindow : Window
             return;
         }
         var dialog = new OpenFileDialog { Filter = FILTER };
-        if (!Dialogs.Pick(this, dialog) || Dialogs.Confirm(this,
-            "Restore this trusted backup on next launch? It replaces the board and settings, including later edits. " +
-            "A safety copy will be saved first.", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
-            MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!Dialogs.Pick(this, dialog)) return;
         try { await _board.SaveRetentionAsync(_board.Workspace.RetentionDays); }
         catch (Exception error) { Status.Text = error.Message; return; }
         var path = dialog.FileName;
-        await RunAsync(() => _archive.Stage(path), "Validated. Restore scheduled for the next launch.");
+        await RunAsync(() => _archive.Stage(path, summary => Dispatcher.Invoke(() => Confirm(summary)))
+            ? "Validated. Restore scheduled for the next launch."
+            : "No change to the restore schedule.");
+
+        bool Confirm(RestorePreview summary)
+        {
+            if (!_board.CanStageRestore) throw new InvalidOperationException("Pause active tasks and try again.");
+            var message = $"Restore {Path.GetFileName(path)} on next launch?\n\n" +
+                $"{summary.Tasks} tasks · {summary.Ideas} ideas · {summary.Drafts} drafts · " +
+                $"{summary.Images} screenshots\n\n" +
+                "This replaces the board and settings, including later edits. Selkie will save a safety copy first.";
+            return Dialogs.Confirm(this, message, "Review backup", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No, "Schedule restore") == MessageBoxResult.Yes;
+        }
     }
 
     private async void CancelPending(object sender, RoutedEventArgs e) =>

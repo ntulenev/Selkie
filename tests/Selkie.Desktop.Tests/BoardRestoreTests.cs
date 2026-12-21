@@ -63,7 +63,7 @@ public sealed class BoardRestoreTests
             File.WriteAllText(Path.ChangeExtension(path, "workspace.json"), "{}");
             var backup = Path.Combine(folder.FullName, "candidate.zip");
             ZipFile.CreateFromDirectory(source.FullName, backup);
-            Assert.Throws<InvalidDataException>(() => archive.Stage(backup));
+            Assert.Throws<InvalidDataException>(() => archive.Stage(backup, _ => true));
             Assert.False(archive.Pending);
             File.Copy(backup, options.Value.FilePath + ".restore.zip");
             Assert.Throws<InvalidDataException>(archive.ApplyPending);

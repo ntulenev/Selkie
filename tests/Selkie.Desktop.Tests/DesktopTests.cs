@@ -98,16 +98,27 @@ public sealed partial class DesktopTests
             store.Delete(task);
             library.Data.RetentionDays = 0;
             await library.SaveAsync();
-            service.Stage(backup);
+            Assert.False(service.Stage(backup, preview =>
+            {
+                Assert.Equal(new RestorePreview(1, 0, 0, 0), preview);
+                return false;
+            }));
+            Assert.False(service.Pending);
+            Assert.True(service.Stage(backup, _ => true));
+            var other = Path.Combine(folder.FullName, "empty.zip");
+            service.Backup(other);
+            Assert.False(service.Stage(other, _ => false));
+            Assert.True(service.Pending);
             Assert.Empty(store.Tasks());
             service.Cancel();
             Assert.False(service.Pending);
             var invalid = Path.Combine(folder.FullName, "bad.zip");
             using (var zip = System.IO.Compression.ZipFile.Open(invalid, System.IO.Compression.ZipArchiveMode.Create))
                 zip.CreateEntry("../escape");
-            Assert.Throws<InvalidDataException>(() => service.Stage(invalid));
+            Assert.Throws<InvalidDataException>(() => service.Stage(invalid, _ => true));
             Assert.False(service.Pending);
-            service.Stage(backup);
+            service.Stage(backup, _ => true);
+            Assert.False(service.Stage(other, _ => false));
             service.ApplyPending();
             Assert.False(service.Pending);
             Assert.Equal(task.Workflow, Assert.Single(store.Tasks()).Workflow);

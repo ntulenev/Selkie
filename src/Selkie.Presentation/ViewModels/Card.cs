@@ -28,8 +28,17 @@ public sealed class Card : ObservableObject
         Policy = policy;
     }
 
+    internal void RefreshPolicy(ExecutionPolicy policy)
+    {
+        var previous = Policy;
+        Policy = policy;
+        if (previous.Access == policy.Access && previous.RequireSandbox == policy.RequireSandbox) return;
+        if (previous.FullAccessRestriction(Task.Workflow) != policy.FullAccessRestriction(Task.Workflow))
+            OnPropertyChanged(nameof(Access));
+    }
+
     public WorkItem Task { get; }
-    public ExecutionPolicy Policy { get; }
+    public ExecutionPolicy Policy { get; private set; }
     public bool Selected { get => _selected; internal set => SetProperty(ref _selected, value); }
 
     public TaskAccess Access => new(Task, Policy);

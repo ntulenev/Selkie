@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.7.1
+
+- Match confirmation dialogs, warnings and notices to Selkie’s light or dark theme. Long messages scroll while the action buttons stay visible.
+- Name the action in task access and deletion prompts. **Cancel** has initial focus, and pressing Esc leaves the task unchanged.
+- Match standard tool window title bars to the active palette on Windows 11 while respecting high contrast settings.
+
 ## 9.7.0
 
 - Choose Full access for individual tasks or all eligible tasks when approving an idea plan. The architect stays read-only.

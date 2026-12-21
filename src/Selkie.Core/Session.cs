@@ -1,3 +1,4 @@
+using Selkie.Abstractions;
 using Selkie.Models.Board;
 
 namespace Selkie.Core;
@@ -5,9 +6,10 @@ namespace Selkie.Core;
 /// <summary>
 /// Owns cancellation and at most one outstanding user request per running attempt.
 /// </summary>
-internal sealed class Session : IDisposable
+internal sealed class Session : IDisposable, IExecutionSession
 {
-    internal void Watch(int option)
+    /// <inheritdoc/>
+    public void Watch(int option)
     {
         if (option == 0) return;
         _delay = TimeSpan.FromMinutes(_minutes[option]);
@@ -45,13 +47,11 @@ internal sealed class Session : IDisposable
     }
 
     internal bool BudgetReached { get; set; }
-    internal bool Resume { get; init; }
-    internal Func<Task<string?>>? Fingerprint { get; set; }
-    internal Queue<EventContext> Completed { get; set; } = new();
-    internal string? LastMessage { get; set; }
+    public bool Resume { get; init; }
+    public string? LastMessage { get; internal set; }
     internal Task Worker { get; set; } = Task.CompletedTask;
     internal CancellationToken Token => _stop.Token;
-    internal bool Waiting => _pending != null && !Token.IsCancellationRequested;
+    public bool Waiting => _pending != null && !Token.IsCancellationRequested;
 
     private static readonly int[] _minutes = [0, 10, 30, 60];
     private TimeSpan _delay = Timeout.InfiniteTimeSpan;

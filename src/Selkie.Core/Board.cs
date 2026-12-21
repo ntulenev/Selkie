@@ -32,21 +32,23 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <param name="verifier">
     /// Host-side checks selected per project.
     /// </param>
+    /// <param name="execution">
+    /// Attempt preparation and workflow execution.
+    /// </param>
     /// <param name="probe">
     /// Optional host preflight for interactive desktop sessions.
     /// </param>
-    /// <param name="catalog">
-    /// Optional provider models for adaptive task defaults.
-    /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
-        IGitWorkspace git, IVerifier verifier, IEnvironmentProbe? probe = null, IModelCatalog? catalog = null)
+        IGitWorkspace git, IVerifier verifier, IAttemptExecution execution,
+        IEnvironmentProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(repositories);
         ArgumentNullException.ThrowIfNull(git);
-        _catalog = catalog;
+        ArgumentNullException.ThrowIfNull(execution);
+        _execution = execution;
         _probe = probe;
         _git = git;
         ArgumentNullException.ThrowIfNull(verifier);
@@ -577,35 +579,19 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         Exception? failure = null;
         try
         {
-            token.ThrowIfCancellationRequested();
-            if (_probe != null)
+            var prepared = await _execution.PrepareAsync(project, item, dependencies,
+                (source, text) => Record(source, text), token);
+            project = prepared.Project;
+            if (prepared.Revision != null && item.BaseRevision == null)
             {
-                var findings = await _probe.InspectAsync(project with { UseWorktrees = item.Isolated }, token);
-                foreach (var issue in findings.Where(f => f.Warning || f.Blocks))
-                    Record("Preflight", $"{issue.Name} · {issue.Detail}");
-                if (findings.FirstOrDefault(f => f.Blocks) is { } stop)
-                    throw new InvalidOperationException($"{stop.Name} · {stop.Detail}");
-                Record("Preflight", "Required environment checks passed.");
-            }
-            if (!_repositories.Exists(project.Path)) throw new DirectoryNotFoundException(project.Path.Value);
-            if (dependencies.Length > 0)
-                await _git.CheckDependenciesAsync(project, item, dependencies, token);
-            if (item.Isolated)
-            {
-                var workspace = await _git.PrepareAsync(project, item, token);
-                if (dependencies.Length > 0 && item.BaseRevision != null)
-                    await _git.CheckDependenciesAsync(project, item, dependencies, token);
-                project = project with { Path = workspace.Path };
                 lock (_gate)
                 {
                     RequireCurrent(id, session);
-                    if (item.BaseRevision == null)
-                    {
-                        item = item.RecordBase(workspace.Revision);
-                        Commit(item, $"Worktree {workspace.Path} on {item.Branch}");
-                    }
+                    item = item.RecordBase(prepared.Revision);
+                    Commit(item, $"Worktree {project.Path} on {item.Branch}");
                 }
             }
+
             void Record(string source, string text, EventContext? context = null)
             {
                 lock (_gate)
@@ -627,23 +613,6 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 }
             }
 
-            if (project.Policy.RouteModels && _catalog != null && item.Model == "" && item.Effort == "" &&
-                project.Model == "" && project.Effort == "")
-            {
-                var choices = await _catalog.ListAsync(token);
-                var complex = item.Dependencies.Length > 0 || item.Workflow != null ||
-                    item.Description.Length >= DETAILED_TASK;
-                var model = complex ? choices.FirstOrDefault(m => m.IsDefault) :
-                    choices.FirstOrDefault(m => m.Id.Contains("mini", StringComparison.OrdinalIgnoreCase));
-                model ??= choices.FirstOrDefault(m => m.IsDefault);
-                if (model != null)
-                {
-                    var effort = complex ? "high" : "low";
-                    project = project with { Model = model.Id, Effort = model.Efforts.Contains(effort)
-                        ? effort : model.DefaultEffort };
-                    Record("Routing", $"{project.Model} · {project.Effort}");
-                }
-            }
             var notes = await ContextAsync(project, item.Title + " " + item.Description, token);
             if (notes.Length > 0)
                 project = project with { Instructions = (project.Instructions + "\n\n" + notes).Trim() };
@@ -677,18 +646,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                     }
                 }
             };
-            if (item.Workflow != null && item.Isolated && !item.FullAccess && item.Attachments.IsEmpty)
-            {
-                session.Fingerprint = () => _git.FingerprintAsync(project.Path, token);
-                if (session.Resume)
-                {
-                    var previous = _store.Checkpoints(id, item.Attempt - 1);
-                    if (previous.LastOrDefault()?.Checkout is { } saved && saved == await session.Fingerprint())
-                        session.Completed = new(previous);
-                }
-            }
-            session.Watch(project.Policy.IdleLimit);
-            result = await new WorkflowRunner(_agent, _verifier, attempt, session).ExecuteAsync(token);
+            result = await _execution.ExecuteAsync(attempt, session, token);
             if (sourceProject.Policy.AutoCommit && item.Isolated && item.Attempt == 1 && !attempt.ReadOnly)
             {
                 var ready = item.Complete(result);
@@ -837,12 +795,11 @@ public sealed partial class Board : IBoard, IAsyncDisposable
 
     private const int AUTO_FILES = 5;
     private const int AUTO_SIZE = 32000;
-    private const int DETAILED_TASK = 800;
     private const int EXHAUSTED = 100;
     private static readonly TimeSpan _day = TimeSpan.FromDays(1);
     private Timer? _reset;
     private readonly HashSet<ProjectId> _gitBusy = [];
-    private readonly IModelCatalog? _catalog;
+    private readonly IAttemptExecution _execution;
     private readonly IEnvironmentProbe? _probe;
     private readonly IVerifier _verifier;
     private readonly IGitWorkspace _git;

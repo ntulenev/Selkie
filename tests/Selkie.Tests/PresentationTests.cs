@@ -26,7 +26,7 @@ public sealed class PresentationTests
             var done = new WorkItem(project.Id, "Read ECB rates").Start().Complete("Original answer").Accept();
             store.Save([done, new WorkItem(project.Id, "Skip").Start().Complete("Pending")]);
             desktop.Data.LastProject = project.Id;
-            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             var editor = screen.EditMemory();
@@ -91,7 +91,7 @@ public sealed class PresentationTests
             var desktop = new TestDesktop { Folder = folder.FullName };
             var store = new SqliteStore(Options.Create(new StorageOptions
                 { FilePath = Path.Combine(folder.FullName, "board.db") }));
-            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             IdeaEditor? opened = null;
@@ -145,7 +145,7 @@ public sealed class PresentationTests
             File.WriteAllText(Path.Combine(folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");
             var store = new SqliteStore(Options.Create(new StorageOptions
                 { FilePath = Path.Combine(folder.FullName, "board.db") }));
-            await using var board = new Board(store, new FakeAgent(), logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             screen.EditCommand.Execute("Add");
@@ -203,7 +203,7 @@ public sealed class PresentationTests
             };
             var store = new SqliteStore(Options.Create(new StorageOptions
                 { FilePath = Path.Combine(folder.FullName, "board.db") }));
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             screen.EditCommand.Execute("Add");
@@ -271,7 +271,7 @@ public sealed class PresentationTests
             {
                 FilePath = Path.Combine(folder.FullName, "board.db")
             }));
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             Assert.True(screen.Welcome);

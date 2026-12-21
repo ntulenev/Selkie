@@ -34,7 +34,7 @@ public sealed class BoardResponsivenessTests
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
             var git = DispatchProxy.Create<IGitWorkspace, MergedWorkspace>();
-            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop, git, new DotNetVerifier());
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop, git, new DotNetVerifier());
             board.Schedule(true);
             var active = board.Snapshot().Single(t => t.Id == first.Id);
             var accept = Task.Run(() => board.GitAsync(active, GitAction.MergeAndAccept, MergedWorkspace.Review, CancellationToken.None));
@@ -66,7 +66,7 @@ public sealed class BoardResponsivenessTests
             library.Data.LastProject = project.Id;
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
-            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop, new GitWorkspace(), new DotNetVerifier());
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop, new GitWorkspace(), new DotNetVerifier());
             var screen = new Selkie.Presentation.ViewModels.BoardViewModel(board, desktop, desktop, library, desktop);
             screen.EditCommand.Execute("Settings");
             screen.Editor.Title = "Renamed";
@@ -103,7 +103,7 @@ public sealed class BoardResponsivenessTests
             delay.Inner.Save([first, second]);
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
-            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop,
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop,
                 new GitWorkspace(), new DotNetVerifier());
             board.Schedule(true);
             var accept = Task.Run(() => board.Accept(first.Id));
@@ -136,7 +136,7 @@ public sealed class BoardResponsivenessTests
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
-            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop,
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop,
                 new GitWorkspace(), new DotNetVerifier());
             var write = Task.Run(() => board.Save(project));
             await delay.Inside.Task.WaitAsync(TimeSpan.FromSeconds(5));

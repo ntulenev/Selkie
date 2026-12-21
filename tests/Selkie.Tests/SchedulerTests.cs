@@ -20,7 +20,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _project = new Project("Local", new RepositoryPath(_folder.FullName));
         var settings = new StorageOptions { FilePath = Path.Combine(_folder.FullName, "db") };
         _store = new SqliteStore(Options.Create(settings));
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+        _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
             new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         _board.Save(_project);
         return Task.CompletedTask;
@@ -73,7 +73,7 @@ public sealed class SchedulerTests : IAsyncLifetime
             NewTask($"Card {i}").Place(i + 1).Start().Complete(i == 0 ? "Курсы" : $"Result {i}").Accept()).ToList();
         done.Add(NewTask("Курсы hidden").Start().Complete("Excluded outcome").Accept().Annotate(""));
         _store.Save(done);
-        await using var reloaded = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+        await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
             new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         var preview = await reloaded.PreviewContextAsync(_project.Id, "КУРСЫ", default);
         Assert.Equal(6, preview.Split("Decision ").Length - 1);
@@ -319,7 +319,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         for (var cycle = 0; cycle < 3; cycle++)
         {
             await _board.DisposeAsync();
-            _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DotNetVerifier());
             Assert.Equal(cards[^2].Id, Items().Last().Dependencies.Single());
             Assert.Throws<InvalidOperationException>(() => _board.Start(cards[^1].Id));
@@ -456,7 +456,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         await _board.DisposeAsync();
         var checks = new RetryVerifier(recover);
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+        _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
             new GitWorkspace(), checks);
         _board.Save(_project with { VerifyBuild = true, Policy = new ExecutionPolicy { Corrections = 1 } });
         var calls = 0;
@@ -496,7 +496,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     public async Task FailedPreflightBlocksBeforeSpendingATurn()
     {
         await _board.DisposeAsync();
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+        _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
             new GitWorkspace(), new DotNetVerifier(), new BlockedEnvironment());
         _agent.Run = (_, _) => throw new InvalidOperationException("Unexpected turn");
         var item = NewTask("Preflight");
@@ -666,7 +666,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         _store.Save([NewTask("crash").Start().Attach("persisted")]);
         await _board.DisposeAsync();
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+        _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
             new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         var recovered = Assert.Single(Items());
         Assert.Equal(Block.Interrupted, recovered.Block);
@@ -698,7 +698,7 @@ public sealed class SchedulerTests : IAsyncLifetime
 
         // Simulate a process crash after a request was persisted but before a response.
         _store.Save([prompt]);
-        _board = new Board(_store, _agent, _logs.CreateLogger<Board>(),
+        _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
             new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
         Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
         Assert.Throws<InvalidOperationException>(() => _board.Respond(prompt, HumanReply.Decide(true)));

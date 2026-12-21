@@ -140,7 +140,7 @@ public sealed class WorktreeTests
                     return Task.FromResult("Done");
                 }
             };
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DeliveryVerifier(root, success));
             board.Save(project);
             var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
@@ -214,7 +214,7 @@ public sealed class WorktreeTests
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
             for (var pass = 0; pass < 2; pass++)
             {
-                await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                     new GitWorkspace(), new DotNetVerifier());
                 if (pass == 0) { board.Save(project); board.Save(task); }
                 else if (edit) File.WriteAllText(file, "// changed");
@@ -269,7 +269,7 @@ public sealed class WorktreeTests
                 }
             };
             var git = new GitWorkspace();
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 git, new DotNetVerifier());
             board.Save(project);
             var task = new WorkItem(project.Id, "Update demo");
@@ -348,7 +348,7 @@ public sealed class WorktreeTests
             var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(root, "db") }));
             using var logs = new LoggerFactory();
             var agent = new FakeAgent { Run = (attempt, _) => Task.FromResult(attempt.Item.Title) };
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DotNetVerifier());
             board.Save(project);
             Assert.Empty(await board.PreviewContextAsync(project.Id, "Invoice", default));
@@ -415,7 +415,7 @@ public sealed class WorktreeTests
                     return path;
                 }
             };
-            await using var board = new Board(store, agent, logs.CreateLogger<Board>(),
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), git, new DotNetVerifier());
             board.Save(project);
             board.Save(new WorkItem(project.Id, "One"));

@@ -38,6 +38,18 @@ The desktop composes a single board per application instance. All views share th
 
 A nullable graph inside the existing workflow snapshot selects the graph interpreter. Legacy workflows retain ordered execution. Validation requires a connected graph with one entry, primary implementation and finish. Only bounded failure routes may introduce cycles. Parallel groups admit read-only single-turn branches sharing one Join. Each branch uses an independent session and the board serializes event writes. Node state transitions live in the event context for replay.
 
+## Coordination in 4.3
+
+The board holds the writer lock for state changes and publishes a single revision after scheduling. Project settings retain the current pause state. Only a queue command, an explicit planning decision or an automatic delivery hold changes that state. Saving a stale settings draft rejects a conflicting project edit.
+
+- `QueuePolicy` checks prerequisites and reserves worker slots and roadmap paths for one batch. Manual starts share the checkout rules.
+- `IAttemptExecution` prepares the checkout, selects the model and runs the workflow. The board owns cancellation and pending replies. Each workflow keeps its own recovery queue and checkout fingerprint.
+- `IAutomaticDelivery` compares the actual commit to the reviewed diff and rechecks the target. The board keeps its Git reservation until it can publish completion or a pause. Manual merge acceptance and dispatch also share a publication. When optional cleanup stops after successful verification, the task remains accepted and the final event records a cleanup warning.
+- `IAgentResponses` decodes plans and verdicts in the Codex adapter. The application resolves local workflows and checks earlier-row prerequisites. The desktop receives typed suggestions through `IBoard.PlanAsync`. No response field grants access.
+- `BoardInbox`, `TaskCommands` and `ProjectEditorSession` own alerts, selected-task mutations and project editing. The window still binds to the same board command names.
+
+Dependency checks share an iterative traversal for ordinary edits and imported boards. The archive validates the copied database and workspace, resolves all managed references and checks the actual image bytes. It repeats validation before staging and when applying a pending restore. External attachments stay outside the archive.
+
 ## Desktop and storage boundaries in 4.2
 
 The board holds the writer lock through persistence, then publishes immutable project and task collections with a state revision. The dispatcher reads the most recent committed collections. The scheduler publishes completion and the resulting dependent launches together, so observers cannot see a false idle interval. Log-only changes update the refresh counter without copying the entire board. A concurrent reader can see the previous state until the write succeeds.

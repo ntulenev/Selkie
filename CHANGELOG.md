@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.3.0](https://github.com/ntulenev/Selkie/tree/v4.3.0)
+
+- Separate queue selection, attempt execution and Git delivery from board synchronization. Keep exclusive Git access until the terminal state is ready.
+- Keep a verified merge accepted if optional worktree cleanup is cancelled. The final event includes the cleanup warning.
+- Decode Codex plans and review verdicts behind a typed adapter. Reject malformed or ambiguous suggestions before they reach the editor.
+- Separate project editing, task commands and notifications while preserving desktop bindings.
+- Use shared attachment rules for drafts, tasks, idea history and imports. Resolve diagnostics, updates, archives and log retention through focused interfaces.
+
 ## [4.2.1](https://github.com/ntulenev/Selkie/tree/v4.2.1)
 
 - Preserve the active queue pause when saving project settings. Reject conflicting project edits.

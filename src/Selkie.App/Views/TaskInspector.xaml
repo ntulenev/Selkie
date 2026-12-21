@@ -186,8 +186,8 @@
                                Margin="0,0,8,0" FontSize="12" Foreground="{StaticResource Accent}"/>
                     <TextBlock Text="EXECUTION LOG   /   UTC" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
                 </DockPanel>
-                <TextBox x:Name="Output" Text="{Binding History, Mode=OneWay}" FontFamily="Consolas" FontSize="13"
-                         IsReadOnly="True" TextChanged="FollowLog" Foreground="{DynamicResource ConsoleText}" Background="{DynamicResource ConsoleSurface}"/>
+                <TextBox x:Name="Output" views:LiveOutput.Transcript="{Binding History, Mode=OneWay}" FontFamily="Consolas" FontSize="13"
+                         IsReadOnly="True" Foreground="{DynamicResource ConsoleText}" Background="{DynamicResource ConsoleSurface}"/>
             </DockPanel>
         </Grid>
     </DockPanel>

@@ -160,12 +160,6 @@ public partial class TaskReader : Window
         if (e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - e.ExtentHeightChange) view.ScrollToEnd();
     }
 
-    private void FollowOutput(object sender, TextChangedEventArgs e)
-    {
-        if (Log.SelectionLength == 0 && Log.VerticalOffset + Log.ViewportHeight >= Log.ExtentHeight)
-            Log.ScrollToEnd();
-    }
-
     private void HandleEscape(object sender, KeyEventArgs e)
     {
         if (FeedbackBox.IsKeyboardFocusWithin && DataContext is BoardViewModel board)

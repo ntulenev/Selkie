@@ -102,13 +102,6 @@ public partial class TaskInspector : UserControl
     private void ExpandLog(object sender, RoutedEventArgs e) =>
         new TaskReader(Window.GetWindow(this), showLog: true).ShowDialog();
 
-    private void FollowLog(object sender, TextChangedEventArgs e)
-    {
-        var box = (TextBox)sender;
-        if (box.SelectionLength == 0 && box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight)
-            box.ScrollToEnd();
-    }
-
     private object? _selection;
     private const double MIN_DETAILS = 340;
     private const double MIN_LOG = 300;

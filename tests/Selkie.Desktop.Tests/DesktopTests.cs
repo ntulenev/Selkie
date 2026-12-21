@@ -1122,10 +1122,13 @@ public sealed partial class DesktopTests
                 reader.UpdateLayout();
                 var position = log.VerticalOffset;
                 Assert.True(position > 0);
+                log.Select(log.Text.IndexOf("60", StringComparison.Ordinal), 2);
                 screen.History += Environment.NewLine + "New output";
                 reader.UpdateLayout();
                 Assert.EndsWith("New output", log.Text);
                 Assert.Equal(position, log.VerticalOffset);
+                Assert.Equal("60", log.SelectedText);
+                CheckWheelUp(log);
                 screen.History = history;
                 var tab = Descendants(reader).OfType<RadioButton>().Single(b => Equals(b.Content, "Task details"));
                 tab.IsChecked = true;
@@ -1227,6 +1230,14 @@ public sealed partial class DesktopTests
             Assert.Equal(2, history.Files.Length);
             Assert.Contains("GetQuote", history.Patch);
             Render(window, "git-history");
+            window.History.MaxHeight = 180;
+            window.UpdateLayout();
+            var commits = Assert.Single(Descendants(window.History).OfType<ScrollViewer>());
+            Assert.Equal(ScrollUnit.Pixel, VirtualizingPanel.GetScrollUnit(window.History));
+            commits.ScrollToEnd();
+            Pump(() => commits.VerticalOffset > 0);
+            CheckWheelUp(window.History);
+            window.History.ClearValue(FrameworkElement.MaxHeightProperty);
             Assert.Contains(Descendants(window.FieldPicker).OfType<TextBlock>(), text => text.Text == "Message");
             window.FieldPicker.SelectedIndex = 1;
             Assert.Equal(CommitField.Author, history.SearchField);
@@ -1372,6 +1383,7 @@ public sealed partial class DesktopTests
             window.UpdateLayout();
             Assert.True(box.VerticalOffset > 0);
             Assert.Equal(paragraphs, box.Text);
+            CheckWheelUp(box);
             box.SetCurrentValue(TextBox.TextProperty, text);
             box.ScrollToHome();
         }

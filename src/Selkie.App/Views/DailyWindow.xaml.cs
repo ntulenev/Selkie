@@ -51,6 +51,44 @@ public partial class DailyWindow : Window
         catch (Exception ex) { Usage.Text = ex.GetBaseException().Message; }
     }
 
+    private async void ReviewOutputs(object sender, RoutedEventArgs e)
+    {
+        if (_board.Project is not { } project) return;
+        IsEnabled = false;
+        StorageStatus.Text = "Checking Git and measuring build outputs…";
+        try
+        {
+            Outputs.ItemsSource = null;
+            _outputs = await Task.Run(() => Hosting.OutputReview.Discover(project.Path.Value, _stop.Token));
+            Outputs.ItemsSource = _outputs.Select(p => new Choice(p.Relative, $"{p.Bytes / MiB:N1} MiB   ·   {p.Relative}"));
+            Outputs.SelectedIndex = 0;
+            StorageStatus.Text = $"{_outputs.Count} directories · {_outputs.Sum(o => o.Bytes) / MiB:N1} MiB";
+        }
+        catch (Exception ex) { StorageStatus.Text = ex.GetBaseException().Message; }
+        finally { IsEnabled = true; }
+    }
+
+    private async void RecycleOutput(object sender, RoutedEventArgs e)
+    {
+        if (_board.Project is not { } project || Outputs.SelectedIndex < 0) return;
+        var selected = _outputs[Outputs.SelectedIndex];
+        var path = Path.Combine(project.Path.Value, selected.Relative);
+        if (_board.Roadmap.Any(t => t.Stage == Models.Board.Stage.InProgress))
+        { StorageStatus.Text = "Wait for project tasks to finish."; return; }
+        if (MessageBox.Show(this, $"Remove all contents of {path}? Stop builds and services first. " +
+            "Windows may permanently delete files if recycling is unavailable.", "Clean build output",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        IsEnabled = false;
+        try
+        {
+            await Task.Run(() => selected.Recycle(project.Path.Value, _stop.Token));
+            StorageStatus.Text = $"Removed {selected.Relative}. Run a normal build to regenerate it.";
+            Scan(sender, e);
+        }
+        catch (Exception ex) { StorageStatus.Text = ex.GetBaseException().Message; }
+        finally { Outputs.ItemsSource = null; IsEnabled = true; }
+    }
+
     private void UpdateKeys() => Bindings.Text = string.Join("    ", _board.Workspace.QuickKeys.Select(k =>
         $"Ctrl+Alt+{k.Key} · {k.Value}"));
 
@@ -70,6 +108,7 @@ public partial class DailyWindow : Window
         UpdateKeys();
     }
 
+    private List<Hosting.OutputReview> _outputs = [];
     private const double MiB = 1024 * 1024;
     private readonly BoardViewModel _board;
     private readonly CancellationTokenSource _stop = new();

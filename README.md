@@ -338,6 +338,8 @@ Use **Send** to discuss tradeoffs. Paste a screenshot with **Ctrl+V** or attach 
 
 Choose **Generate implementation plan** whenever you're ready. Edit titles, descriptions, acceptance criteria and instructions. Set the priority, model, effort and workflow for each task. Add, remove or move rows and use earlier task numbers for prerequisites. **Continue discussion** keeps the draft intact. Generating a replacement plan asks for confirmation.
 
+The architect stays read-only. In **Implementation plan**, check **Full access** under a trusted task or select **Grant to all eligible** and uncheck exceptions. The confirmation lists the selected task numbers. Grants apply to those tasks and their retries. Changing a workflow clears its grant. Reopening or regenerating a draft starts with no grants.
+
 ![Editable proposal with task settings and approval actions](assets/idea-plan.png)
 
 No cards are created until you confirm one of these actions.

@@ -1195,8 +1195,10 @@ public sealed partial class DesktopTests
         Assert.True(create.IsVisible);
         Assert.Contains(create.ContextMenu!.Items.OfType<MenuItem>(), b => Equals(b.Header, "New idea"));
         var editor = screen.EditIdeas();
+        var confirmation = new TestDialogs();
         var ideas = new IdeaWindow(window, editor)
         {
+            Dialogs = confirmation,
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowActivated = false, ShowInTaskbar = false
         };
@@ -1217,6 +1219,17 @@ public sealed partial class DesktopTests
         Pump(() => !editor.Busy);
         Assert.True(editor.HasPlan, editor.Status);
         Assert.Empty(board.Tasks(screen.Project!.Id));
+        ideas.UpdateLayout();
+        var boxes = Descendants(ideas).OfType<CheckBox>().Where(box => box.DataContext is IdeaPlanRow).ToList();
+        Assert.Equal(editor.Rows.Count, boxes.Count);
+        var grant = boxes.First(box => box.IsEnabled);
+        grant.IsChecked = true;
+        Assert.True(((IdeaPlanRow)grant.DataContext).FullAccess);
+        Click(ideas, "Create tasks");
+        Assert.Contains("Full access for task", confirmation.LastPrompt);
+        Assert.Empty(board.Tasks(screen.Project.Id));
+        grant.IsChecked = false;
+        Assert.Empty(editor.AccessWarning);
         Render(ideas, "idea-plan");
         var approval = editor.ApproveAsync(false);
         Pump(() => approval.IsCompleted);

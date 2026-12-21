@@ -49,7 +49,10 @@ public interface IIdeaPlanning : IBoardQueries
     /// <param name="start">
     /// Whether to enable scheduling and resume this project.
     /// </param>
-    Idea ApproveIdea(Idea idea, bool start);
+    /// <param name="fullAccessRows">
+    /// One-based task numbers explicitly granted access by the user for this approval only.
+    /// </param>
+    Idea ApproveIdea(Idea idea, bool start, IReadOnlySet<int>? fullAccessRows = null);
 
     /// <summary>
     /// Generates a read-only plan proposal without modifying the queue.

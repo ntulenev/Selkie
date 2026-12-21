@@ -21,6 +21,9 @@
             <Button Content="Stop" Click="Stop"/>
         </WrapPanel>
         <TextBlock DockPanel.Dock="Top" Name="Hint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"/>
+        <Expander DockPanel.Dock="Bottom" Header="Dependencies and shared files" Margin="0,6" Expanded="Diagram">
+            <TextBox Name="Edges" IsReadOnly="True" MaxHeight="180" VerticalScrollBarVisibility="Auto"/>
+        </Expander>
         <Expander DockPanel.Dock="Bottom" Header="Session history" Margin="0,8">
             <TextBox Name="History" IsReadOnly="True" MaxHeight="145" VerticalScrollBarVisibility="Auto"/>
         </Expander>

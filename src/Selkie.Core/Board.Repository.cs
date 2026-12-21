@@ -18,6 +18,7 @@ public sealed partial class Board
                 throw new InvalidOperationException("Finish active work and reopen the current project.");
             if (request.Operation is not (RepositoryOperation.Points or RepositoryOperation.Compare) &&
                 (_running && !project.QueuePaused ||
+                 request.Operation != RepositoryOperation.Integrate &&
                  _items.Values.Any(t => t.ProjectId == id && t.Stage == Stage.Review)))
                 throw new InvalidOperationException("Pause scheduling and finish pending reviews first.");
             if (request.Operation == RepositoryOperation.RevertTask)
@@ -32,6 +33,19 @@ public sealed partial class Board
         try
         {
             var result = await _git.RepositoryAsync(project, request, token).ConfigureAwait(false);
+            if (request.Operation == RepositoryOperation.Integrate)
+            {
+                var combined = project with { Path = new RepositoryPath(result) };
+                try
+                {
+                    var report = await _execution.VerifyReleaseAsync(combined, token).ConfigureAwait(false);
+                    return $"Integrated in a separate checkout · {result}\n{report}";
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    return $"Verification failed in {result}\n{ex.GetBaseException().Message}";
+                }
+            }
             if (request.Operation != RepositoryOperation.VerifyRelease) return result;
             var checks = await _execution.VerifyReleaseAsync(project, token).ConfigureAwait(false);
             await _git.RepositoryAsync(project, request, token).ConfigureAwait(false);

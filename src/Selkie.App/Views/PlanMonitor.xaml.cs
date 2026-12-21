@@ -64,6 +64,20 @@ public partial class PlanMonitor : Window
         ProgressText.Text = $"{_board.Project!.Name}   /   {Bar.Value} of {selected.Length} done{stats}";
     }
 
+    private void Diagram(object sender, RoutedEventArgs e)
+    {
+        var cards = Cards.SelectedItems.Cast<WorkItem>().Take(PlanRun.MaxCards).ToArray();
+        var rows = new List<string>();
+        foreach (var card in cards)
+        {
+            var parents = _items.Where(t => card.Dependencies.Contains(t.Id)).Select(t => t.Title);
+            rows.Add($"{string.Join(" + ", parents.DefaultIfEmpty("Start"))}   →   {card.Title}");
+            foreach (var other in cards.TakeWhile(t => t != card).Where(t => QueuePolicy.Overlaps(card, t)))
+                rows.Add($"    Same file · serialize {other.Title} ↔ {card.Title}");
+        }
+        Edges.Text = string.Join(Environment.NewLine, rows);
+    }
+
     private async void Resume(object sender, RoutedEventArgs e)
     {
         try

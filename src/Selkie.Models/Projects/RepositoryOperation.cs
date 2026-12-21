@@ -4,4 +4,4 @@ namespace Selkie.Models.Projects;
 /// Actions available for the committed project history.
 /// </summary>
 public enum RepositoryOperation { Points, Compare, Restore, Experiment, RevertTask,
-    VerifyRelease, ReleaseBranch, InspectTag, PushRelease, DraftRelease }
+    VerifyRelease, ReleaseBranch, InspectTag, PushRelease, DraftRelease, Integrate }

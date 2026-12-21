@@ -24,8 +24,26 @@ public static class QueuePolicy
         if (candidate.ProjectId != project.Id || active.Count >= project.MaxConcurrency) return false;
         if (active.Count == 0) return true;
         if (!project.UseWorktrees || candidate.Attempt > 0 && !candidate.Isolated) return false;
-        return active.All(item => (item.Attempt == 0 || item.Isolated) && (candidate.Roadmap.Length == 0 ||
+        return active.All(item => !Overlaps(item, candidate) && (item.Attempt == 0 || item.Isolated) && (candidate.Roadmap.Length == 0 ||
             !item.Roadmap.Equals(candidate.Roadmap, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>
+    /// Detects likely contention when both tasks name the same source file, including relative paths.
+    /// </summary>
+    /// <param name="first">
+    /// First card.
+    /// </param>
+    /// <param name="second">
+    /// Other candidate.
+    /// </param>
+    public static bool Overlaps(WorkItem first, WorkItem second)
+    {
+        var names = Names(first).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return names.Count > 0 && Names(second).Any(names.Contains);
+
+        static IEnumerable<string> Names(WorkItem card) => _source.Matches(card.Title + "\n" + card.Description)
+            .Select(m => m.Value);
     }
 
     /// <summary>
@@ -76,4 +94,9 @@ public static class QueuePolicy
     public static bool Ready(WorkItem task, IReadOnlyDictionary<WorkItemId, WorkItem> items) =>
         task.Dependencies.All(id => items.TryGetValue(id, out var other) &&
             other.ProjectId == task.ProjectId && other.Stage == Stage.Done);
+
+    private static readonly System.Text.RegularExpressions.Regex _source =
+        new(@"\b[\w.-]{1,140}\.(?:cs|xaml|csproj|slnx|json|razor|js|ts|tsx|py|rs|go|sql)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+            System.Text.RegularExpressions.RegexOptions.NonBacktracking);
 }

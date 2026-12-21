@@ -30,6 +30,8 @@
             <Button Content="Compare" Click="Execute" Tag="Compare" Style="{StaticResource Primary}" Margin="6,0"/>
             <Button Content="Restore…" Click="Execute" Tag="Restore"/>
             <Button Content="Experiment…" Click="Execute" Tag="Experiment" Margin="6,0"/>
+            <Button Content="Test together…" Click="Execute" Tag="Integrate" Margin="0,0,6,0"/>
+            <Button Content="Ask architect…" Click="Advise" Margin="0,0,6,0"/>
             <Button Content="Revert task…" Click="Execute" Tag="RevertTask"/>
         </WrapPanel>
         <TextBox Name="Changes" FontFamily="Consolas" IsReadOnly="True" TextWrapping="NoWrap"

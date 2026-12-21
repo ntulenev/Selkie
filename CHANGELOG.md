@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0
+
+- Run an approved set of cards in supervised, assisted or autonomous mode. Monitor reported tokens, pause or stop, resume a saved selection and copy a report.
+- Test local HTTP and MCP services, inspect OpenAPI operations, store reusable requests and prepare a fix from a response. Compare screenshots and locate exceptions in run output.
+- Save optional Git checkpoints before attempts. Compare committed versions and create recovery branches without rewriting the original branch.
+- Scan tracked .NET sources, view project and EF Core dependencies, discuss impact and review architecture suggestions before saving them.
+- Preview release increments, verify the checkout, prepare a .NET publishing profile, create release branches and optionally push a tag or create a GitHub draft after confirmation.
+- Group project settings and add keyboard shortcuts. Load workspace preferences outside the dispatcher and cache ordered tasks for each committed board snapshot.
+
+See the [5.0 walkthrough](docs/selkie-5.md) for operational limits and examples.
+
 ## [4.4.0](https://github.com/ntulenev/Selkie/tree/v4.4.0)
 
 - Search all reachable local commits by message, author, hash prefix or UTC commit date. Limit results to the current branch and page back through matches.

@@ -2,6 +2,12 @@
 
 The desktop composes a single board per application instance. All views share the same scheduler, active attempts and project queue. Closing a panel or switching projects leaves running work alone.
 
+## Scoped plans and project operations
+
+A scoped run uses the board's dispatch gate. The approved membership filters candidates before the queue reserves capacity. Dependencies, active workers and review holds still use the full board. Only a scoped worker can contribute to its plan budget or be stopped through the monitor. LastPlan in the project policy is a saved selection. Loading it cannot start the scheduler or grant permissions. Tokens and worker ownership belong to the live run.
+
+BoardSnapshot caches immutable ordered task lists per project until a committed transition replaces the snapshot. Project surveys use tracked paths, syntax analysis and bounded reads. Project operations reserve the same Git slot used by task delivery. Checkpoint refs retain committed objects locally. Release actions compare the reviewed branch and commit, and remote actions also validate the tag object and destination.
+
 ## Dependency direction
 
 | Layer | Owns | Allowed project references |

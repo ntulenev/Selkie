@@ -37,6 +37,33 @@ public sealed class LocalStudioTests
     }
 
     [Fact]
+    public async Task ReviewsOnlyIgnoredBuildFoldersAndRejectsChangedContent()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = RepositoryPath.NewChild(root.FullName, "Prototype");
+            await new GitWorkspace().InitializeAsync(path, default, new ProjectSetup());
+            var target = Directory.CreateDirectory(Path.Combine(path.Value, "src", "obj"));
+            var output = Path.Combine(target.FullName, "sample.txt");
+            File.WriteAllText(output, "example");
+            var snapshot = Assert.Single(await OutputReview.Discover(path.Value, default));
+            Assert.Equal(7, snapshot.Bytes);
+            File.WriteAllText(output, "a different file");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => snapshot.Recycle(path.Value, default));
+            Assert.True(File.Exists(output));
+            File.WriteAllText(Path.Combine(path.Value, ".gitignore"), "dist/");
+            Assert.Empty(await OutputReview.Discover(path.Value, default));
+            Assert.False(await GitWorkspace.IgnoredOutputAsync(path, "../bin", default));
+        }
+        finally
+        {
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public void RuntimeEvidenceOnlySharesCategoriesAndFileLocations()
     {
         const string log = "Unhandled exception: secret password\n at Run in C:\\src\\Widget.cs:line 22";

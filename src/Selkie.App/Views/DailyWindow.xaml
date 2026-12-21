@@ -1,5 +1,5 @@
 <Window x:Class="Selkie.App.Views.DailyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Local storage and shortcuts" Width="760" Height="570"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Local storage and shortcuts" Width="760" Height="650"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
         Foreground="{StaticResource Ink}" FontSize="14">
     <Border Padding="22"><DockPanel>
@@ -16,6 +16,16 @@
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="Approximate sizes skip links and inaccessible files. Use Git review to remove a clean merged worktree."/>
         <Button IsCancel="True" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Content="Close" Margin="0,10,0,0"/>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <TextBlock Text="Ignored .NET build outputs · project checkout" FontSize="16" FontWeight="SemiBold"/>
+            <DockPanel Margin="0,10">
+                <Button DockPanel.Dock="Left" Content="Scan outputs" Click="ReviewOutputs" Margin="0,0,8,0"/>
+                <Button DockPanel.Dock="Right" Content="Recycle selected…" Click="RecycleOutput" Margin="8,0,0,0"/>
+                <ComboBox Name="Outputs" AutomationProperties.Name="Ignored output folder"/>
+            </DockPanel>
+            <TextBlock Name="StorageStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                       Text="Checks Git and skips tracked files and links. Review each directory before removal."/>
+        </StackPanel>
         <TextBox Name="Usage" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="Calculating…"/>
     </DockPanel></Border>
 </Window>

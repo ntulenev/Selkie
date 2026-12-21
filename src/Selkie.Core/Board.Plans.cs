@@ -110,8 +110,12 @@ public sealed partial class Board
         _planTokens = checked(_planTokens + delta);
         var exceeded = plan.Tokens != 0 && _planTokens >= plan.Tokens;
         var updated = plan with { Used = _planTokens };
-        if (exceeded) _running = false;
-        UpdateRun(exceeded ? updated.Note("Budget exhausted") : updated, entry);
+        try { UpdateRun(exceeded ? updated.Note("Budget exhausted") : updated, entry); }
+        catch
+        {
+            _running = false;
+            throw;
+        }
         if (!exceeded) return;
         foreach (var pair in _active.Where(x => _planWorkers.Contains(x.Key)).ToArray())
         {

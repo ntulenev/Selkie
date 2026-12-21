@@ -1162,6 +1162,15 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(0, reloaded.Tasks(_project.Id).Single(t => t.Id != card.Id).Attempt);
     }
 
+    [Fact]
+    public void IsolatedTasksNamingTheSameFileCannotRunTogether()
+    {
+        var project = _project with { UseWorktrees = true, MaxConcurrency = 3 };
+        var first = NewTask("Update src/Api.cs");
+        Assert.False(QueuePolicy.CanShare(project, NewTask("Test API.cs"), [first]));
+        Assert.True(QueuePolicy.CanShare(project, NewTask("Test ApiTests.cs"), [first]));
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

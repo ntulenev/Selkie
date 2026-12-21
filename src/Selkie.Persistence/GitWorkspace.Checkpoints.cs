@@ -48,6 +48,23 @@ public sealed partial class GitWorkspace
             return await Publication(project, request, token);
         switch (request.Operation)
         {
+            case RepositoryOperation.Integrate:
+                RequireCommit(request.From);
+                RequireCommit(request.To);
+                var suffix = $"integration-{Guid.NewGuid():N}";
+                var path = Path.Combine(root, "..", ".selkie-worktrees", suffix);
+                path = Path.GetFullPath(path);
+                await Git(root, token, "worktree", "add", "-b", $"selkie/{suffix}", path, head);
+                try
+                {
+                    foreach (var revision in new[] { request.From, request.To }.Distinct())
+                        await Git(path, token, "merge", "--no-edit", "--no-ff", revision);
+                    return path;
+                }
+                catch (IOException error)
+                {
+                    throw new IOException($"Inspect the isolated merge in {path}. {error.Message}");
+                }
             case RepositoryOperation.Experiment:
             case RepositoryOperation.Restore:
                 RequireCommit(request.From);

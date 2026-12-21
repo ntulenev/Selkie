@@ -181,6 +181,8 @@
                         <Button Content="←" Click="Back"/>
                         <Button Content="→" Click="Forward" Margin="4,0"/>
                         <Button Content="↻" Click="ReloadPage"/>
+                        <Button Content="Pick element" Click="PickElement" Margin="4,0" ToolTip="Click a page element to capture it for feedback"/>
+                        <Button Content="Layout" Click="ScanLayout" ToolTip="Check for clipped or covered controls" Margin="4,0"/>
                         <Button DockPanel.Dock="Right" Content="Capture" Click="Capture" Style="{StaticResource Primary}"/>
                         <Button DockPanel.Dock="Right" Content="⛶" Click="Full" Margin="5,0" ToolTip="Toggle fullscreen"/>
                         <Button DockPanel.Dock="Right" Content="External" Click="External"/>
@@ -335,7 +337,7 @@
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Save profiles under Run → Environment and stop command. Add dependencies by name. A configured URL must be reachable before dependent services start."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <Button Content="Diagnose" Click="Diagnose" Margin="0,0,8,4"/>
+                        <Button Content="Diagnose" Click="DiagnoseGroup" Margin="0,0,8,4"/>
                         <Button Content="Prepare profiles…" Click="PrepareEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Restore dependencies…" Click="RestoreEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Start environment" Click="GroupAction" Style="{StaticResource Primary}"/>

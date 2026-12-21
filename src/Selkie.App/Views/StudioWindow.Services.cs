@@ -43,7 +43,7 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    private void Diagnose(object sender, RoutedEventArgs e)
+    private void DiagnoseGroup(object sender, RoutedEventArgs e)
     {
         var report = new List<string>();
         foreach (var p in _saved.Where(p => p.Grouped).Append(Current()).DistinctBy(p => p.Name))

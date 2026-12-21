@@ -14,7 +14,7 @@ public partial class StudioWindow
 {
     private void LoadRequests()
     {
-        RequestMethod.ItemsSource = SavedRequest.Operations;
+        RequestMethod.ItemsSource = SavedRequest.Operations.Select(value => new { Value = value, Label = value });
         RequestMethod.SelectedIndex = 0;
         Collection.ItemsSource = _board.Workspace.Requests.GetValueOrDefault(_project.Id) ?? [];
         RequestUrl.Text = Endpoint.Text;
@@ -22,7 +22,7 @@ public partial class StudioWindow
 
     private SavedRequest RequestSpec() => new()
     {
-        Name = RequestName.Text.Trim(), Address = RequestUrl.Text.Trim(), Method = (string)RequestMethod.SelectedItem,
+        Name = RequestName.Text.Trim(), Address = RequestUrl.Text.Trim(), Method = (string)RequestMethod.SelectedValue,
         Body = RequestBody.Text, Tool = ToolName.Text.Trim()
     };
 
@@ -30,7 +30,7 @@ public partial class StudioWindow
     {
         if (Collection.SelectedItem is not SavedRequest spec) return;
         RequestName.Text = spec.Name;
-        RequestMethod.SelectedItem = spec.Method;
+        RequestMethod.SelectedValue = spec.Method;
         RequestUrl.Text = spec.Address;
         ToolName.Text = spec.Tool;
         RequestBody.Text = spec.Body;
@@ -50,6 +50,7 @@ public partial class StudioWindow
             _board.Workspace.Requests[_project.Id] = updated;
             _board.SaveLayout();
             Collection.ItemsSource = updated;
+            if (sender == StoreRequest) Collection.SelectedItem = spec;
             Notice.Text = "Collection updated locally.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }

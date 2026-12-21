@@ -16,14 +16,14 @@ public partial class PlanMonitor : Window
         Owner = owner;
         _board = board;
         var last = board.Project!.Policy.LastPlan;
-        Mode.ItemsSource = Enum.GetValues<PlanMode>();
-        Mode.SelectionChanged += (_, _) => Hint.Text = Mode.SelectedItem switch
+        Mode.ItemsSource = Enum.GetValues<PlanMode>().Select(value => new { Value = value, Label = value.ToString() });
+        Mode.SelectionChanged += (_, _) => Hint.Text = Mode.SelectedValue switch
         {
             PlanMode.Supervised => "One card at a time. Review every result manually. Automatic delivery is off.",
             PlanMode.Assisted => "One card at a time. Continue after acceptance or policy-approved automatic merge.",
             _ => "Run eligible cards in parallel within project limits. Project checks and permissions still apply."
         };
-        Mode.SelectedItem = last?.Mode ?? PlanMode.Supervised;
+        Mode.SelectedValue = last?.Mode ?? PlanMode.Supervised;
         Limit.Text = (last?.Tokens ?? 0).ToString();
         Reload(approved ?? last?.Cards.ToArray() ?? []);
         Cards.SelectionChanged += (_, _) => UpdateStatus();
@@ -64,7 +64,7 @@ public partial class PlanMonitor : Window
         try
         {
             if (!long.TryParse(Limit.Text, out var budget)) throw new ArgumentException("Enter a token limit or 0.");
-            var run = new PlanRun { Cards = [.. Selection()], Mode = (PlanMode)Mode.SelectedItem, Tokens = budget };
+            var run = new PlanRun { Cards = [.. Selection()], Mode = (PlanMode)Mode.SelectedValue, Tokens = budget };
             run.Validate();
             await _board.StartBatchAsync(run);
             Notice.Text = "Only selected cards can start automatically. Zero disables the plan limit.";

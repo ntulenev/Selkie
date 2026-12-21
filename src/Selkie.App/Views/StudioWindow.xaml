@@ -81,14 +81,14 @@
             <TabItem Header="HTTP &amp; MCP" x:Name="InspectorTab">
                 <DockPanel>
                     <WrapPanel DockPanel.Dock="Top">
-                        <ComboBox Name="Collection" Width="200" DisplayMemberPath="Name" SelectionChanged="PickRequest"/>
+                        <ComboBox Name="Collection" Width="200" SelectionChanged="PickRequest" ToolTip="Saved requests"/>
                         <TextBox Name="RequestName" Width="176" Margin="8,0" ToolTip="Request name"/>
                         <Button Name="StoreRequest" Content="Save by name" Click="SaveRequest"/>
                         <Button Content="Remove" Click="SaveRequest" Margin="8,0"/>
                         <Button Content="Fix with Codex…" Click="FixRequest"/>
                     </WrapPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,10">
-                        <ComboBox Name="RequestMethod" Width="140"/>
+                        <ComboBox Name="RequestMethod" SelectedValuePath="Value" Width="140"/>
                         <Button DockPanel.Dock="Right" Name="SendButton" Content="Send" Click="SendRequest" Style="{StaticResource Primary}"/>
                         <TextBox Name="RequestUrl" Margin="8,0" ToolTip="Local endpoint, OpenAPI document URL or MCP URL"/>
                     </DockPanel>

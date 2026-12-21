@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Run plan" Width="910" Height="670"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
         Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
-    <DockPanel Margin="22">
+    <Border Padding="22">
+    <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <Button Content="Close" DockPanel.Dock="Right" IsCancel="True"/>
             <TextBlock Text="Run plan" FontSize="23" FontWeight="SemiBold"/>
@@ -12,7 +13,7 @@
         <TextBlock DockPanel.Dock="Top" Name="ProgressText" Margin="0,0,0,8"/>
         <ProgressBar DockPanel.Dock="Top" Name="Bar" Height="6" Foreground="{StaticResource Accent}"/>
         <WrapPanel DockPanel.Dock="Top" Margin="0,14">
-            <ComboBox Name="Mode" Width="160" Margin="0,0,12,0"/>
+            <ComboBox Name="Mode" SelectedValuePath="Value" Width="160" Margin="0,0,12,0"/>
             <TextBlock Text="Token limit per run" VerticalAlignment="Center"/>
             <TextBox Name="Limit" Width="122" Text="0" Margin="10,0" ToolTip="Zero disables the plan limit"/>
             <Button Content="Run selected" Click="Run" Style="{StaticResource Primary}" Margin="0,0,8,0"/>
@@ -36,4 +37,5 @@
             </ListBox.ItemTemplate>
         </ListBox>
     </DockPanel>
+    </Border>
 </Window>

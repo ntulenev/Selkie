@@ -10,13 +10,13 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow
 {
-    private void SaveScenario(object sender, RoutedEventArgs e)
+    private async void SaveScenario(object sender, RoutedEventArgs e)
     {
         try
         {
             _ = BrowserChecks.Parse(Scenario.Text);
             _board.Workspace.Scenarios[_project.Id] = Scenario.Text;
-            _board.SaveLayout();
+            await _board.SaveLayoutAsync();
             Notice.Text = "Scenario saved for this project.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
@@ -58,8 +58,8 @@ public partial class StudioWindow
             await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var passed = await Evaluate(browser, origin, steps,
                 (ok, step) => Results.AppendText((ok ? "PASS   " : "FAIL   ") + step + "\n"), token);
-            await Task.Delay(_retryDelay, token);
-            _evidence = await Snapshot().WaitAsync(_stepTimeout, token);
+            await Task.Delay(BrowserChecksViewModel.RetryDelay, token);
+            _evidence = await Snapshot().WaitAsync(BrowserChecksViewModel.StepTimeout, token);
             if (_exceptions > 0)
             {
                 Results.AppendText($"FAIL   {_exceptions} unhandled browser exceptions since navigation\n");
@@ -67,8 +67,8 @@ public partial class StudioWindow
             }
             if (!passed)
             {
-                _failedUrl = location;
-                _failedScenario = scenario;
+                _checks.FailedUrl = location;
+                _checks.FailedScenario = scenario;
                 ReplayButton.IsEnabled = true;
                 var runs = _services.Services.Where(r => r.Root == _root);
                 foreach (var run in runs)
@@ -100,9 +100,9 @@ public partial class StudioWindow
 
     private async void ConfirmReplay(object sender, RoutedEventArgs e)
     {
-        if (_failedScenario == null || _failedUrl == null || _check != null) return;
-        if (MessageBox.Show(this, $"Reload {_failedUrl} and repeat these actions? They may modify local data.\n\n" +
-            _failedScenario, "Replay last failure", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+        if (_checks.FailedScenario == null || _checks.FailedUrl == null || _check != null) return;
+        if (MessageBox.Show(this, $"Reload {_checks.FailedUrl} and repeat these actions? They may modify local data.\n\n" +
+            _checks.FailedScenario, "Replay last failure", MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try { await ReplayFailure(); }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
@@ -110,14 +110,14 @@ public partial class StudioWindow
 
     internal async Task ReplayFailure()
     {
-        if (_failedUrl == null || _failedScenario == null || _combined || _check != null) return;
+        if (_checks.FailedUrl == null || _checks.FailedScenario == null || _combined || _check != null) return;
         _combined = true;
         Pages.IsEnabled = Checkout.IsEnabled = false;
         try
         {
-            Address.Text = _failedUrl;
+            Address.Text = _checks.FailedUrl;
             await Navigate(true);
-            if (!_closed) await RunChecks(_failedScenario);
+            if (!_closed) await RunChecks(_checks.FailedScenario);
         }
         finally
         {
@@ -126,29 +126,11 @@ public partial class StudioWindow
         }
     }
 
-    private static async Task<bool> Evaluate(Microsoft.Web.WebView2.Core.CoreWebView2 browser,
-        string origin, string[] steps, Action<bool, string> report, CancellationToken token)
-    {
-        var passed = true;
-        foreach (var step in steps)
-        {
-            var script = BrowserChecks.Script(step);
-            var matched = false;
-            for (var attempt = 0; attempt < RETRIES; attempt++)
-            {
-                token.ThrowIfCancellationRequested();
-                if (!DeveloperWindow.Local(browser.Source) ||
-                    new Uri(browser.Source).GetLeftPart(UriPartial.Authority) != origin)
-                    throw new InvalidOperationException("Preview origin changed.");
-                var result = await browser.ExecuteScriptAsync(script).WaitAsync(_stepTimeout, token);
-                if (result == "true") { matched = true; break; }
-                await Task.Delay(_retryDelay, token);
-            }
-            report(matched, step);
-            if (!matched) { passed = false; break; }
-        }
-        return passed;
-    }
+    private static Task<bool> Evaluate(Microsoft.Web.WebView2.Core.CoreWebView2 browser,
+        string origin, string[] steps, Action<bool, string> report, CancellationToken token) =>
+        BrowserChecksViewModel.Evaluate(steps, () => DeveloperWindow.Local(browser.Source) &&
+            new Uri(browser.Source).GetLeftPart(UriPartial.Authority) == origin,
+            browser.ExecuteScriptAsync, report, token);
 
     private void ReviewChecks(object sender, RoutedEventArgs e)
     {
@@ -168,11 +150,7 @@ public partial class StudioWindow
 
     internal bool EvidenceReady => _evidence != null;
 
-    private const int RETRIES = 20;
-    private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan _stepTimeout = TimeSpan.FromSeconds(6);
-    private string? _failedScenario;
-    private string? _failedUrl;
+    private readonly BrowserChecksViewModel _checks = new();
     private CancellationTokenSource? _check;
     private byte[]? _evidence;
 }

@@ -14,7 +14,7 @@ public interface IWorkspaceLibrary
     Task SaveAsync();
 
     /// <summary>
-    /// Persists the current workspace state.
+    /// Queues a preference change and reports failure through the desktop host.
     /// </summary>
-    void Save();
+    void RequestSave();
 }

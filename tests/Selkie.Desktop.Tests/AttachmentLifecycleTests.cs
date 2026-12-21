@@ -16,7 +16,7 @@ namespace Selkie.Desktop.Tests;
 public sealed class AttachmentLifecycleTests
 {
     [Fact]
-    public void ChecksCurrentWorkspaceBeforeReplacingAPendingRestoreAndAgainAtStartup()
+    public async Task ChecksCurrentWorkspaceBeforeReplacingAPendingRestoreAndAgainAtStartup()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -25,7 +25,7 @@ public sealed class AttachmentLifecycleTests
             using var journal = new DiagnosticJournal(options);
             var archive = new WorkspaceArchive(options, journal);
             var library = new WorkspaceLibrary(options, new AttachmentStore(options));
-            library.Save();
+            await library.SaveAsync();
             var store = new SqliteStore(options);
             var project = new Project("Live", new RepositoryPath(folder.FullName));
             store.Save(project);
@@ -34,7 +34,7 @@ public sealed class AttachmentLifecycleTests
             var id = Guid.NewGuid();
             var file = library.Attachments.Create(id, [1, 2, 3]);
             library.Data.Screenshots.Add(id, file.Digest);
-            library.Save();
+            await library.SaveAsync();
             var task = new WorkItem(project.Id, "Newer").WithAttachments([file]);
             store.Save([task]);
             var newer = Path.Combine(folder.FullName, "newer.zip");
@@ -66,7 +66,7 @@ public sealed class AttachmentLifecycleTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ChecksManagedImageBytesAtExportStagingAndStartup(bool missing)
+    public async Task ChecksManagedImageBytesAtExportStagingAndStartup(bool missing)
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -81,7 +81,7 @@ public sealed class AttachmentLifecycleTests
             var id = Guid.NewGuid();
             var file = library.Attachments.Create(id, [1, 2, 3]);
             library.Data.Screenshots.Add(id, file.Digest);
-            library.Save();
+            await library.SaveAsync();
             var external = TaskAttachment.Create(Path.Combine(folder.FullName, "external.txt"), "hello"u8.ToArray());
             store.Save([new WorkItem(project.Id, "One").WithAttachments([file, external])]);
             var backup = Path.Combine(folder.FullName, "backup.zip");
@@ -139,7 +139,7 @@ public sealed class AttachmentLifecycleTests
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             store.Save(project);
             library.Data.LastProject = project.Id;
-            library.Save();
+            await library.SaveAsync();
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
             await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop,

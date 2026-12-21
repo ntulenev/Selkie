@@ -60,10 +60,17 @@ internal static class Composition
         services.AddSingleton<IRepositoryOperations>(p => p.GetRequiredService<IBoard>());
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IAttachmentStore, AttachmentStore>();
-        services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();
+        services.AddSingleton<IWorkspaceLibrary>(p =>
+        {
+            var library = new WorkspaceLibrary(p.GetRequiredService<IOptions<StorageOptions>>(),
+                p.GetRequiredService<IAttachmentStore>());
+            library.WriteFailed += p.GetRequiredService<IDesktopActions>().ReportError;
+            return library;
+        });
         services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
         services.AddSingleton<IDesktopUpdates, DesktopUpdates>();
+        services.AddSingleton<ILocalRunFactory, LocalRunFactory>();
         services.AddSingleton<IRunSession, RunSession>();
         services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>(),
             p.GetRequiredService<IRunSession>())

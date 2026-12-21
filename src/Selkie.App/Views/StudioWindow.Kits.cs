@@ -35,13 +35,14 @@ public partial class StudioWindow
         KitSource.Text = kit.Content;
     }
 
-    private void StoreKit(object sender, RoutedEventArgs e)
+    private async void StoreKit(object sender, RoutedEventArgs e)
     {
         var kit = EditedKit();
         if (kit.Label.Length == 0) { Notice.Text = "Name the template first."; return; }
         _board.Workspace.Starters.RemoveAll(k => k.Label == kit.Label);
         _board.Workspace.Starters.Insert(0, kit);
-        _board.SaveLayout();
+        try { await _board.SaveLayoutAsync(); }
+        catch (Exception error) { Notice.Text = error.GetBaseException().Message; return; }
         ListKits(kit.Label);
         Notice.Text = "Template saved for all local projects.";
     }

@@ -9,7 +9,7 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Stores local editor state beside the board using atomic file replacement.
 /// </summary>
-public sealed class WorkspaceLibrary : IWorkspaceLibrary
+public sealed class WorkspaceLibrary : IWorkspaceLibrary, IAsyncDisposable
 {
     /// <summary>
     /// Loads saved preferences and drafts when available.
@@ -47,13 +47,25 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     }
 
     /// <inheritdoc/>
-    public void Save() => SaveAsync().GetAwaiter().GetResult();
+    public async void RequestSave()
+    {
+        try { await SaveAsync(); }
+        catch (Exception error) { WriteFailed?.Invoke(error.GetBaseException().Message); }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask DisposeAsync()
+    {
+        lock (_gate) return new ValueTask(_drain);
+    }
+
+    internal event Action<string>? WriteFailed;
 
     /// <inheritdoc/>
     public Task SaveAsync()
     {
         // Freeze the UI-owned graph before handing it to the writer. Only the newest pending copy is needed.
-        var snapshot = JsonSerializer.SerializeToUtf8Bytes(Data, _writer);
+        var snapshot = Data.Snapshot();
         lock (_gate)
         {
             _pending = snapshot;
@@ -61,7 +73,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
             if (!_writing)
             {
                 _writing = true;
-                _ = Task.Run(Drain);
+                _drain = Task.Run(Drain);
             }
             return _completion.Task;
         }
@@ -71,7 +83,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     {
         while (true)
         {
-            byte[] snapshot;
+            WorkspaceData snapshot;
             TaskCompletionSource completion;
             lock (_gate)
             {
@@ -89,7 +101,7 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
                 var temporary = _path + ".tmp";
-                File.WriteAllBytes(temporary, snapshot);
+                File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(snapshot, _writer));
                 File.Move(temporary, _path, true);
                 completion.SetResult();
             }
@@ -103,7 +115,8 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary
     private static readonly JsonSerializerOptions _reader = StoredIdentifiers.Options(strict: true);
     private static readonly JsonSerializerOptions _writer = StoredIdentifiers.Options();
     private readonly object _gate = new();
-    private byte[]? _pending;
+    private Task _drain = Task.CompletedTask;
+    private WorkspaceData? _pending;
     private TaskCompletionSource? _completion;
     private bool _writing;
     private readonly string _path;

@@ -47,7 +47,6 @@ public partial class MainWindow : Window
             }
             _services.Started += RememberLaunch;
             Closed += (_, _) => _services.Started -= RememberLaunch;
-            Closing += (_, _) => model.SaveLayout();
             Closed += (_, _) => model.BoardChanged -= _services.Observe;
             Closed += (_, _) => model.DiscussionRequested -= OpenDiscussion;
         }
@@ -77,7 +76,7 @@ public partial class MainWindow : Window
             _timer.Start();
         };
         SizeChanged += (_, _) => ApplyLayout();
-        Closing += (_, args) =>
+        Closing += async (_, args) =>
         {
             if (screen is BoardViewModel { Available: false })
             {
@@ -87,7 +86,24 @@ public partial class MainWindow : Window
             if (screen is BoardViewModel board)
             {
                 board.GenerateCommand.Cancel();
-                if (!args.Cancel) board.FlushDraft();
+                if (!args.Cancel && !_flushed)
+                {
+                    args.Cancel = true;
+                    if (_flushing) return;
+                    _flushing = true;
+                    IsEnabled = false;
+                    try
+                    {
+                        if (await board.FlushDraftAsync())
+                        {
+                            _flushed = true;
+                            _ = Dispatcher.BeginInvoke(Close);
+                        }
+                    }
+                    catch (Exception error) { MessageBox.Show(this, error.GetBaseException().Message, "Save failed"); }
+                    finally { _flushing = false; IsEnabled = true; }
+                    return;
+                }
             }
             screen.RefreshIfChanged();
         };
@@ -463,6 +479,8 @@ public partial class MainWindow : Window
     internal Abstractions.IEnvironmentProbe? Probe { get; init; }
     internal Hosting.IWorkspaceArchive? Archive { get; init; }
 
+    private bool _flushed;
+    private bool _flushing;
     private bool _shutdown;
     private const int VersionComponents = 3;
     private const int SampleInterval = 10;

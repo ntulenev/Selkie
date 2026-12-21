@@ -44,12 +44,12 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
         _screen.Attention += Notify;
     }
 
-    private void SavePreferences()
+    private async void SavePreferences()
     {
         _library.Data.MinimizeToTray = _minimize.Checked;
         _library.Data.Notifications = _notifications.Checked;
         _library.Data.Chime = _sound.Checked;
-        try { _library.Save(); }
+        try { await _library.SaveAsync(); }
         catch (Exception error) { MessageBox.Show(_window, error.Message, "Selkie"); }
     }
 

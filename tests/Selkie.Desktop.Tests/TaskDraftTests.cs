@@ -45,7 +45,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         if (keep)
         {
             screen.Editor.Description = "Updated";
-            screen.KeepDraftCommand.Execute(null);
+            await screen.KeepDraftCommand.ExecuteAsync(null);
         }
         else
         {
@@ -72,7 +72,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         var screen = Open("New");
         screen.Editor.Title = "Dependent";
         foreach (var candidate in screen.Editor.Candidates) candidate.Required = true;
-        screen.KeepDraftCommand.Execute(null);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
         _board.Delete(removed.Id);
 
         var restored = Open("New");

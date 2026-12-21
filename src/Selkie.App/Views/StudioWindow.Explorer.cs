@@ -1,6 +1,5 @@
 using Selkie.App.Hosting;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,7 +14,7 @@ public partial class StudioWindow
     partial void ChangedRoot()
     {
         _check?.Cancel();
-        _failedUrl = _failedScenario = null;
+        _checks.FailedUrl = _checks.FailedScenario = null;
         ReplayButton.IsEnabled = false;
         Results.Clear();
         _evidence = null;
@@ -23,7 +22,7 @@ public partial class StudioWindow
         _releasePath = "";
         _manifest = [];
         Notes.Clear();
-        _files = [];
+        _explorer.Reset();
         Files.Items.Clear();
         SourceCode.Clear();
         FileName.Text = "Choose a file";
@@ -32,23 +31,18 @@ public partial class StudioWindow
 
     private void OpenExplorer(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is true && _files.Length == 0) RefreshFiles(sender, new RoutedEventArgs());
+        if (e.NewValue is true && _explorer.Empty) RefreshFiles(sender, new RoutedEventArgs());
     }
 
     private async void RefreshFiles(object sender, RoutedEventArgs e)
     {
         var root = _root;
-        var version = ++_scan;
         FileCount.Text = "Scanning project files…";
         try
         {
-            var files = await Task.Run(() => CheckoutFiles.Files(root)
-                .Order(StringComparer.OrdinalIgnoreCase).ToArray());
-            if (version != _scan || root != _root || _closed) return;
-            _files = files;
-            BuildTree();
+            if (await _explorer.RefreshAsync(root, _lifetime.Token) && root == _root && !_closed) BuildTree();
         }
-        catch (Exception ex) { if (version == _scan && !_closed) FileCount.Text = ex.Message; }
+        catch (Exception ex) { if (root == _root && !_closed) FileCount.Text = ex.Message; }
     }
 
     private void FilterFiles(object sender, TextChangedEventArgs e) => BuildTree();
@@ -59,7 +53,7 @@ public partial class StudioWindow
         SourceCode.Clear();
         FileName.Text = "Choose a file";
         var query = FilterPath.Text.Trim();
-        var paths = _files.Where(f => f.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var paths = _explorer.Filter(query);
         var nodes = new Dictionary<string, TreeViewItem>();
         foreach (var path in paths.Take(DISPLAY_LIMIT))
         {
@@ -95,15 +89,7 @@ public partial class StudioWindow
         label.SetResourceReference(TextBlock.ForegroundProperty, item.Tag == null ? "Accent" : "Ink");
     }
 
-    internal static string ReadSource(string root, string relative)
-    {
-        using var input = File.OpenRead(CheckoutFiles.Resolve(root, relative));
-        if (input.Length > FILE_LIMIT) throw new IOException("Choose a text file up to 1 MiB.");
-        var data = new byte[input.Length];
-        input.ReadExactly(data);
-        if (data.Contains((byte)0)) throw new IOException("Binary files cannot be previewed.");
-        return new UTF8Encoding(false, true).GetString(data).TrimStart('\uFEFF');
-    }
+    internal static string ReadSource(string root, string relative) => ExplorerViewModel.ReadSource(root, relative);
 
     private async void ReadFile(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
@@ -160,10 +146,8 @@ public partial class StudioWindow
         Message.Focus();
     }
 
-    private const int FILE_LIMIT = 1024 * 1024;
     private const int QUOTE_LIMIT = 8000;
     private const int DISPLAY_LIMIT = 500;
     private static readonly Thickness _indent = new(6, 3, 6, 3);
-    private int _scan;
-    private string[] _files = [];
+    private readonly ExplorerViewModel _explorer = new();
 }

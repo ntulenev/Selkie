@@ -69,7 +69,7 @@ public sealed class DesktopTests
     }
 
     [Fact]
-    public void RestoresBoardAndPreferencesOnlyAtStartupAndKeepsSafetyCopy()
+    public async Task RestoresBoardAndPreferencesOnlyAtStartupAndKeepsSafetyCopy()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -79,7 +79,7 @@ public sealed class DesktopTests
             var service = new WorkspaceArchive(options, journal);
             var library = new WorkspaceLibrary(options, new AttachmentStore(options));
             library.Data.RetentionDays = 30;
-            library.Save();
+            await library.SaveAsync();
             var store = new SqliteStore(options);
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             store.Save(project);
@@ -97,7 +97,7 @@ public sealed class DesktopTests
             service.Backup(backup);
             store.Delete(task);
             library.Data.RetentionDays = 0;
-            library.Save();
+            await library.SaveAsync();
             service.Stage(backup);
             Assert.Empty(store.Tasks());
             service.Cancel();
@@ -199,6 +199,7 @@ public sealed class DesktopTests
 
     private static void ExerciseViews()
     {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var app = new Selkie.App.App();
         app.InitializeComponent();
         var directory = Directory.CreateTempSubdirectory("selkie-ui-");
@@ -224,10 +225,10 @@ public sealed class DesktopTests
                 {
                     Policy = new ExecutionPolicy { Starter = setup, Languages = new() { Main = setup.Profile() } }
                 };
-                board.CreateProjectAsync(project, null, default).GetAwaiter().GetResult();
+                CompleteOnDispatcher(board.CreateProjectAsync(project, null, default));
                 library.Data.LastProject = project.Id;
                 var lab = new BoardViewModel(board, sample, sample, library, sample);
-                var shell = new MainWindow(lab, new RunSession())
+                var shell = new MainWindow(lab, new RunSession(new LocalRunFactory(new WindowsCredentials())))
                 {
                     Title = "Selkie · isolated prototype lab", HistoryReader = new GitWorkspace(),
                     Width = 1190, Height = 750, WindowStartupLocation = WindowStartupLocation.CenterScreen
@@ -237,14 +238,14 @@ public sealed class DesktopTests
             }
             finally
             {
-                board.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                CompleteOnDispatcher(board.DisposeAsync().AsTask());
                 foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
                 directory.Delete(true);
             }
             return;
         }
         var screen = new BoardViewModel(board, sample, sample, library, sample);
-        var window = new MainWindow(screen, new RunSession())
+        var window = new MainWindow(screen, new RunSession(new LocalRunFactory(new WindowsCredentials())))
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowInTaskbar = false, ShowActivated = false,
@@ -295,9 +296,9 @@ public sealed class DesktopTests
             agents.CopyFlowCommand.Execute(null);
             agents.Flow.Developer = agents.Profile;
             agents.Flow.Turns = "0";
-            Assert.False(agents.Save());
+            Assert.False(CompleteOnDispatcher(agents.SaveAsync()));
             agents.Flow.Turns = "12";
-            Assert.True(agents.Save(), agents.Error);
+            Assert.True(CompleteOnDispatcher(agents.SaveAsync()), agents.Error);
             Assert.Equal("Custom", new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.Agents.Workflows.Last().Developer.Name);
             dialog.Close();
             var designer = new DesignerWindow(window, screen)
@@ -314,11 +315,11 @@ public sealed class DesktopTests
             designer.Close();
             var draft = screen.Design();
             draft.Name = "Independent copy";
-            draft.Save(true);
+            CompleteOnDispatcher(draft.SaveAsync(true));
             Assert.Equal(draft.Snapshot(), new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.VisualWorkflows.Last());
             draft.Remove(draft.Nodes.First().Id);
-            Assert.Throws<ArgumentException>(() => draft.Save(false));
-            draft.Delete();
+            Assert.Throws<ArgumentException>(() => CompleteOnDispatcher(draft.SaveAsync(false)));
+            CompleteOnDispatcher(draft.DeleteAsync());
             CheckTitleBar(window);
             var side = Descendants(window).OfType<ProjectSidebar>().Single();
             var handle = Descendants(window).OfType<System.Windows.Controls.Primitives.Thumb>()
@@ -328,6 +329,7 @@ public sealed class DesktopTests
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
             handle.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(40, 0, false)
                 { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
+            CompleteOnDispatcher(screen.SaveLayoutAsync());
             Assert.Equal(width + 40, new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.SidebarWidth);
             var settingsMenu = side.Settings.ContextMenu!;
             side.Settings.OpenMenu();
@@ -450,7 +452,7 @@ public sealed class DesktopTests
             board.Save(active);
             board.Start(active.Id);
             screen.EditCommand.Execute("Settings");
-            screen.SaveCommand.Execute(null);
+            CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
 
             WorkItem Add(string title, Priority priority = Priority.Normal)
             {
@@ -461,14 +463,14 @@ public sealed class DesktopTests
 
             var done = Add("Fix invoice totals");
             board.Start(done.Id);
-            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
+            Pump(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
             board.Accept(done.Id);
             var review = Add("Document order filters");
             board.Start(review.Id);
-            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
+            Pump(() => board.Tasks(project.Id).Any(t => t.Stage == Stage.Review));
             var failed = Add("Refresh carrier rates", Priority.High);
             board.Start(failed.Id);
-            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Block == Block.Failure));
+            Pump(() => board.Tasks(project.Id).Any(t => t.Block == Block.Failure));
             Add("Paginate order history", Priority.High);
             Add("Test discount rules");
             Add("Update local fixtures", Priority.Low);
@@ -482,7 +484,7 @@ public sealed class DesktopTests
             Pump(() => screen.Editor.DraftStatus == "Draft saved");
             var recovered = new WorkspaceLibrary(settings, new AttachmentStore(settings));
             Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
-            screen.KeepDraftCommand.Execute(null);
+            CompleteOnDispatcher(screen.KeepDraftCommand.ExecuteAsync(null));
             screen.EditCommand.Execute("New");
             Assert.Equal("Feature delivery", screen.Editor.Workflow.Plan?.Name);
             Assert.Equal("Draft text", screen.Editor.Title);
@@ -525,13 +527,13 @@ public sealed class DesktopTests
             Assert.True(screen.Editor.FullAccess);
             access.IsChecked = false;
             Click(window, "Save");
-            WaitUntil(() => !screen.Editing);
+            Pump(() => !screen.Editing);
             screen.ToggleCommand.Execute(null);
-            WaitUntil(() => board.History(screen.Selected!.Id).Any(e => e.Source == "Output"));
+            Pump(() => board.History(screen.Selected!.Id).Any(e => e.Source == "Output"));
             screen.RefreshIfChanged();
             Render(window, "board");
             sample.Request.SetResult();
-            WaitUntil(() => board.Tasks(project.Id).Any(t => t.Block == Block.Approval));
+            Pump(() => board.Tasks(project.Id).Any(t => t.Block == Block.Approval));
             screen.RefreshIfChanged();
             var outputPosition = screen.History.IndexOf("Passed 8 tests", StringComparison.Ordinal);
             var promptPosition = screen.History.IndexOf("Apply the index", StringComparison.Ordinal);
@@ -545,7 +547,7 @@ public sealed class DesktopTests
             window.UpdateLayout();
             screen.ToggleCommand.Execute(null);
             Click(window, "Approve");
-            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
+            Pump(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout();
@@ -596,6 +598,7 @@ public sealed class DesktopTests
             Assert.False(inspector.Details.IsVisible);
             Click(window, "Pin log");
             Render(window, "pinned-log");
+            CompleteOnDispatcher(screen.SaveLayoutAsync());
             Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LogPinned);
             Assert.True(inspector.SummaryPanel.IsVisible);
             Assert.True(inspector.LogPanel.IsVisible);
@@ -604,6 +607,7 @@ public sealed class DesktopTests
             Click(window, "Unpin log");
             window.UpdateLayout();
             Assert.False(inspector.LogPanel.IsVisible);
+            CompleteOnDispatcher(screen.SaveLayoutAsync());
             Assert.False(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LogPinned);
             Click(window, "Mark done");
             Assert.Equal(Stage.Done, screen.Selected!.Stage);
@@ -623,7 +627,7 @@ public sealed class DesktopTests
             chat.UpdateLayout();
             screen.Feedback = "Add a regression test for duplicate addresses.";
             Click(chat, "Send changes");
-            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
+            Pump(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             Render(chat, "conversation");
             Assert.Equal(2, screen.Attempts.Attempts.Count);
@@ -649,14 +653,14 @@ public sealed class DesktopTests
             screen.CancelCommand.Execute(null);
             screen.EditCommand.Execute("Defaults");
             screen.Editor.LargeText = true;
-            screen.SaveCommand.Execute(null);
+            CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
             Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LargeText);
             var savedContext = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             var originalProject = screen.Project!;
             screen.Project = originalProject with { Path = new RepositoryPath(directory.FullName) };
             File.WriteAllText(Path.Combine(directory.FullName, "Program.cs"), "Console.WriteLine(\"Northwind\");");
-            var serviceRuns = new RunSession();
+            var serviceRuns = new RunSession(new LocalRunFactory(new WindowsCredentials()));
             var studio = new StudioWindow(window, screen, serviceRuns) { ShowActivated = false };
             studio.Show();
             var initialWidth = studio.Width;
@@ -815,7 +819,7 @@ public sealed class DesktopTests
                 .WithWorkflow(library.Data.VisualWorkflows.First());
             board.Save(graphTask);
             board.Start(graphTask.Id);
-            WaitUntil(() => board.Tasks(project.Id).Single(t => t.Id == graphTask.Id).AwaitingInput);
+            Pump(() => board.Tasks(project.Id).Single(t => t.Id == graphTask.Id).AwaitingInput);
             screen.ChooseCommand.Execute(project);
             screen.SelectCommand.Execute(graphTask);
             screen.RefreshIfChanged();
@@ -833,7 +837,9 @@ public sealed class DesktopTests
         finally
         {
             window.Close();
-            board.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            Pump(() => !window.IsVisible);
+            CompleteOnDispatcher(library.DisposeAsync().AsTask());
+            CompleteOnDispatcher(board.DisposeAsync().AsTask());
             directory.Delete(true);
             app.Shutdown();
         }
@@ -877,6 +883,7 @@ public sealed class DesktopTests
         screen.SelectedLine = screen.Lines.First(row => row.Right == 22);
         screen.NoteText = "Check that duplicate addresses are rejected.";
         screen.AddNoteCommand.Execute(null);
+        CompleteOnDispatcher(screen.SaveLayoutAsync());
         Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes).Line);
         Render(reader, "diff");
         var sides = Descendants(reader).OfType<ComboBox>().Single(c => c.IsVisible);
@@ -893,6 +900,7 @@ public sealed class DesktopTests
         draft.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("CustomerStore.cs:22", screen.Feedback);
         screen.RemoveNoteCommand.Execute(Assert.Single(screen.Notes));
+        CompleteOnDispatcher(screen.SaveLayoutAsync());
         Assert.Empty(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes);
         screen.Selected = original;
         screen.Changes = null;
@@ -1188,6 +1196,18 @@ public sealed class DesktopTests
         screen.ReturnFromIdeas(null);
     }
 
+    private static void CompleteOnDispatcher(Task task)
+    {
+        Pump(() => task.IsCompleted);
+        task.GetAwaiter().GetResult();
+    }
+
+    private static T CompleteOnDispatcher<T>(Task<T> task)
+    {
+        Pump(() => task.IsCompleted);
+        return task.GetAwaiter().GetResult();
+    }
+
     private static void Pump(Func<bool> ready)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
@@ -1266,11 +1286,6 @@ public sealed class DesktopTests
             yield return child;
             foreach (var descendant in Descendants(child)) yield return descendant;
         }
-    }
-
-    private static void WaitUntil(Func<bool> ready)
-    {
-        Assert.True(SpinWait.SpinUntil(ready, TimeSpan.FromSeconds(10)));
     }
 
     private static void ExerciseBrowser(StudioWindow studio, RunSession services, string root)

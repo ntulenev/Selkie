@@ -14,7 +14,7 @@ public sealed class RunProfileTests
     public async Task StartsOnlyForNewReviewedAttemptsOnTheArmedCheckout()
     {
         var root = Directory.CreateTempSubdirectory();
-        var session = new RunSession();
+        var session = new RunSession(new LocalRunFactory(new WindowsCredentials()));
         try
         {
             var project = new Project("Demo", new RepositoryPath(root.FullName));
@@ -63,23 +63,23 @@ public sealed class RunProfileTests
                 Url = "", Variables = "SAMPLE=ok=value",
                 Command = "'http://localhost:5173/'; $env:SAMPLE; Start-Sleep 30"
             };
-            var run = new LocalRun(root.FullName, profile);
+            var run = new LocalRun(root.FullName, profile, new WindowsCredentials());
             run.Start();
             try
             {
                 for (var i = 0; i < 150 && !run.Output.Contains("ok=value"); i++) await Task.Delay(100);
                 Assert.Contains("ok=value", run.Output);
                 Assert.Equal("http://localhost:5173", run.Url);
-                IRunSession services = new RunSession();
+                IRunSession services = new RunSession(new LocalRunFactory(new WindowsCredentials()));
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                     services.ReadyAsync(run, new CancellationToken(true)));
                 Assert.True(run.Running);
             }
             finally { await run.Stop(); }
             Assert.False(run.Running);
-            Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, profile with { Folder = ".." }));
+            Assert.Throws<ArgumentException>(() => new LocalRun(root.FullName, profile with { Folder = ".." }, new WindowsCredentials()));
             var external = profile with { Url = "https://example.com" };
-            Assert.Throws<ArgumentException>(() => new RunSession().Validate(root.FullName, external));
+            Assert.Throws<ArgumentException>(() => new RunSession(new LocalRunFactory(new WindowsCredentials())).Validate(root.FullName, external));
         }
         finally { root.Delete(true); }
     }

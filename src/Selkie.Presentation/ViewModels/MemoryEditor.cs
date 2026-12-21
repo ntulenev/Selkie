@@ -194,12 +194,12 @@ public sealed partial class MemoryEditor : ObservableObject
     }
 
     [RelayCommand]
-    private void StoreNote() => UpdateLibrary(false);
+    private Task StoreNote() => UpdateLibrary(false);
 
     [RelayCommand]
-    private void RemoveNote() => UpdateLibrary(true);
+    private Task RemoveNote() => UpdateLibrary(true);
 
-    private void UpdateLibrary(bool remove)
+    private async Task UpdateLibrary(bool remove)
     {
         var old = _library.Data.Library;
         try
@@ -211,7 +211,7 @@ public sealed partial class MemoryEditor : ObservableObject
             else revised[name] = EntryText.Trim();
             _library.Data.Library = revised;
             _library.Data.Validate();
-            _library.Save();
+            await _library.SaveAsync();
             OnPropertyChanged(nameof(Entries));
             Status = remove ? "Note removed from the local library." : "Saved locally. Project context unchanged.";
         }

@@ -74,7 +74,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     public void RefreshIfChanged()
     {
         if (!Available) return;
-        if (Editing && Editor.EditingTask) _drafts.Save();
+        if (Editing && Editor.EditingTask) _ = _drafts.SaveAsync();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
     }
@@ -177,7 +177,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     /// <summary>
     /// Saves the current pane sizes and sidebar preference.
     /// </summary>
-    public void SaveLayout() => Guard(_library.Save);
+    public void SaveLayout() => _library.RequestSave();
+
+    /// <summary>
+    /// Waits for confirmed settings to reach disk and propagates save failures to the caller.
+    /// </summary>
+    public Task SaveLayoutAsync() => _library.SaveAsync();
 
     private void Guard(Action action)
     {
@@ -349,7 +354,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     {
         if (item.Stage != Stage.Done) return;
         if (!_library.Data.Archived.Remove(item.Id)) _library.Data.Archived.Add(item.Id);
-        _library.Save();
+        _library.RequestSave();
         _selection = null;
     });
 
@@ -654,15 +659,17 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     /// <summary>
     /// Persists the latest open task draft before the window closes.
     /// </summary>
-    public void FlushDraft()
+    public async Task<bool> FlushDraftAsync()
     {
-        if (Editing && Editor.EditingTask) _drafts.Save(true);
+        if (Editing && Editor.EditingTask && !await _drafts.SaveAsync(true)) return false;
+        await _library.SaveAsync();
+        return true;
     }
 
     [RelayCommand]
-    private void KeepDraft()
+    private async Task KeepDraft()
     {
-        if (_drafts.Save(true)) Editing = false;
+        if (await _drafts.SaveAsync(true)) Editing = false;
     }
 
     [RelayCommand]
@@ -675,7 +682,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private void RemoveTemplate(string name) => Guard(() => _drafts.RemoveTemplate(name));
 
     [RelayCommand]
-    private void SaveStandards()
+    private async Task SaveStandards()
     {
         try
         {
@@ -683,7 +690,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             var standards = _library.Data.Standards;
             if (name.Length == 0 || !standards.TryAdd(name, Editor.Standards()))
                 throw new ArgumentException("Choose a new name for these standards.");
-            try { _library.Save(); }
+            try { await _library.SaveAsync(); }
             catch { standards.Remove(name); throw; }
             Editor.Presets = standards.Keys.Order().ToArray();
             Editor.PresetName = "";
@@ -713,7 +720,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
                 data.MinimizeToTray = Editor.MinimizeToTray;
                 data.Chime = Editor.Chime;
                 data.AutomaticUpdates = Editor.AutomaticUpdates;
-                _library.Save();
+                await _library.SaveAsync();
                 OnPropertyChanged(nameof(ReaderFontSize));
                 Editing = false;
                 return;
@@ -796,12 +803,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     /// <param name="days">
     /// Positive retention period, or zero to keep all log entries.
     /// </param>
-    public void SaveRetention(int days)
+    public async Task SaveRetentionAsync(int days)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(days);
         var old = Workspace.RetentionDays;
         Workspace.RetentionDays = days;
-        try { _library.Save(); }
+        try { await _library.SaveAsync(); }
         catch
         {
             Workspace.RetentionDays = old;

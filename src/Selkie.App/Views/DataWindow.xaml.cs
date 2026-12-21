@@ -70,7 +70,7 @@ public partial class DataWindow : Window
     private async void Backup(object sender, RoutedEventArgs e)
     {
         if (Destination("backup") is not { } path) return;
-        try { _board.SaveRetention(_board.Workspace.RetentionDays); }
+        try { await _board.SaveRetentionAsync(_board.Workspace.RetentionDays); }
         catch (Exception error) { Status.Text = error.Message; return; }
         await RunAsync(() => _archive.Backup(path), $"Saved {path}");
     }
@@ -93,7 +93,7 @@ public partial class DataWindow : Window
             "Restore this trusted backup on next launch? It replaces the board and settings, including later edits. " +
             "A safety copy will be saved first.", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        try { _board.SaveRetention(_board.Workspace.RetentionDays); }
+        try { await _board.SaveRetentionAsync(_board.Workspace.RetentionDays); }
         catch (Exception error) { Status.Text = error.Message; return; }
         var path = dialog.FileName;
         await RunAsync(() => _archive.Stage(path), "Validated. Restore scheduled for the next launch.");
@@ -127,19 +127,19 @@ public partial class DataWindow : Window
             };
             limits.Validate();
             _board.Workspace.Machine = limits;
-            _board.SaveRetention(_board.Workspace.RetentionDays);
+            await _board.SaveRetentionAsync(_board.Workspace.RetentionDays);
             Status.Text = "Limits saved. " + await _board.SampleAsync(new MachineProbe().Sample());
         }
         catch (Exception ex) { _board.Workspace.Machine = old; Status.Text = ex.Message; }
     }
 
-    private void ApplyRetention(object sender, RoutedEventArgs e)
+    private async void ApplyRetention(object sender, RoutedEventArgs e)
     {
         var previous = _board.Workspace.BackupCount;
         try
         {
             _board.Workspace.BackupCount = Backups.SelectedIndex;
-            _board.SaveRetention(_intervals[Retention.SelectedIndex]);
+            await _board.SaveRetentionAsync(_intervals[Retention.SelectedIndex]);
             Status.Text = "Retention saved.";
         }
         catch (Exception error) { _board.Workspace.BackupCount = previous; Status.Text = error.Message; }

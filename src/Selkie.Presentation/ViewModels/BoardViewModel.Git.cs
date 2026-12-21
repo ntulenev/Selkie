@@ -69,7 +69,7 @@ public sealed partial class BoardViewModel
         var note = new ReviewNote(Selected.Id, CurrentFile.File.Path, Changes.Commit, NoteSide, line.Value,
             before ? SelectedLine.Before : SelectedLine.After, NoteText.Trim());
         Workspace.ReviewNotes.Add(note);
-        _library.Save();
+        _library.RequestSave();
         NoteText = "";
         OnPropertyChanged(nameof(Notes));
     });
@@ -78,7 +78,7 @@ public sealed partial class BoardViewModel
     private void RemoveNote(ReviewNote note) => Guard(() =>
     {
         Workspace.ReviewNotes.Remove(note);
-        _library.Save();
+        _library.RequestSave();
         OnPropertyChanged(nameof(Notes));
     });
 

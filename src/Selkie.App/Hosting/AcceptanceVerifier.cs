@@ -28,15 +28,14 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
     internal static async Task Replay(string root, AcceptanceSuite suite, IRunSession host,
         Action<string, string> log, Func<bool> enabled, CancellationToken token)
     {
-        var running = new Stack<LocalRun>();
+        var running = new Stack<IRunHandle>();
         try
         {
             foreach (var profile in suite.Profiles)
             {
                 CheckPermission();
                 if (profile.Url.Length != 0) ServiceGroup.Available(new Uri(profile.Url).Port);
-                var run = new LocalRun(root, profile);
-                run.Start();
+                var run = host.Factory.Start(root, profile);
                 running.Push(run);
                 log("Tests", $"Started {profile.Name}");
                 if (profile.Url.Length != 0 && !await host.ReadyAsync(run, token))

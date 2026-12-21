@@ -8,7 +8,10 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Coordinates independently named services and explicitly armed checkout automation.
 /// </summary>
-internal sealed class RunSession : IRunSession
+/// <param name="factory">
+/// Trusted process launcher for this session.
+/// </param>
+internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
 {
     /// <inheritdoc/>
     public IRunHandle? Find(string root, string name) => _runs.GetValueOrDefault((root, name));
@@ -54,8 +57,7 @@ internal sealed class RunSession : IRunSession
         {
             if (_runs.TryGetValue(key, out var current)) await current.Stop();
             if (!launch || Closing || approval != null && (_occupied.Contains(root) || _approvedAt.GetValueOrDefault(key) != approval)) return;
-            var run = new LocalRun(root, profile);
-            run.Start();
+            var run = Factory.Start(root, profile);
             _runs[key] = run;
             Started?.Invoke(run);
         }
@@ -144,6 +146,7 @@ internal sealed class RunSession : IRunSession
         return false;
     }
 
+    public ILocalRunFactory Factory { get; } = factory;
     public event Action<IRunHandle>? Started;
     public string Notice { get; set; } = "";
     public System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; } =
@@ -168,7 +171,7 @@ internal sealed class RunSession : IRunSession
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
     private HashSet<string> _occupied = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<WorkItemId, (Stage Stage, int Attempt)> _states = [];
-    private readonly Dictionary<(string Root, string Name), LocalRun> _runs = [];
+    private readonly Dictionary<(string Root, string Name), IRunHandle> _runs = [];
     private readonly HashSet<(string Root, string Name)> _busy = [];
     private readonly Dictionary<(string Root, string Name), DateTime> _approvedAt = [];
     private readonly Dictionary<(string Root, string Name), LaunchProfile> _armed = [];

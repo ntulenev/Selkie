@@ -54,7 +54,7 @@ internal sealed partial class TaskCommands
         if (_view.Selected is not { } item) return Task.CompletedTask;
         return _view.ChangeAsync(() => _board.Reopen(item.Id), () =>
         {
-            if (_library.Data.Archived.Remove(item.Id)) _library.Save();
+            if (_library.Data.Archived.Remove(item.Id)) _library.RequestSave();
         });
     }
 
@@ -76,7 +76,7 @@ internal sealed partial class TaskCommands
         if (_view.Selected is not { } item || !_desktop.ConfirmDeletion(item.Title)) return Task.CompletedTask;
         return _view.ChangeAsync(() => _board.Delete(item.Id), () =>
         {
-            if (_library.Data.ReviewNotes.RemoveAll(n => n.TaskId == item.Id) > 0) _library.Save();
+            if (_library.Data.ReviewNotes.RemoveAll(n => n.TaskId == item.Id) > 0) _library.RequestSave();
             _view.Deleted();
         });
     }

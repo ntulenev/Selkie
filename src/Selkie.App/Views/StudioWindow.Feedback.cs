@@ -139,7 +139,7 @@ public partial class StudioWindow
             if (image?.Length > Selkie.Models.Board.TaskAttachment.MAX_BYTES)
                 throw new InvalidOperationException("Capture a smaller image for this task.");
             if (!follow && _board.Workspace.Drafts.ContainsKey($"new-{_project.Id.Value}") &&
-                MessageBox.Show(this, "Append to your existing task draft?", "New task",
+                Dialogs.Confirm(this, "Append to your existing task draft?", "New task",
                     MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             if (!follow) _board.EditCommand.Execute("New");
             if (image != null) _board.PasteScreenshot(image, follow);

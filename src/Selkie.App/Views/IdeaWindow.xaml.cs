@@ -13,6 +13,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class IdeaWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal IdeaWindow(Window owner, IdeaEditor editor)
     {
         InitializeComponent();
@@ -112,7 +114,7 @@ public partial class IdeaWindow : Window
             return;
         }
         await Task.Yield();
-        if (!await _editor.SaveAsync() && MessageBox.Show(this, _editor.Status + "\nClose without saving?",
+        if (!await _editor.SaveAsync() && Dialogs.Confirm(this, _editor.Status + "\nClose without saving?",
             "Unsaved idea", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             LinkedTask = null;
@@ -136,7 +138,7 @@ public partial class IdeaWindow : Window
 
     private void Generate(object sender, RoutedEventArgs e)
     {
-        if (_editor.HasPlan && MessageBox.Show(this, "Replace the current editable plan if generation succeeds?",
+        if (_editor.HasPlan && Dialogs.Confirm(this, "Replace the current editable plan if generation succeeds?",
             "Regenerate plan", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             != MessageBoxResult.Yes) return;
         _editor.GenerateCommand.Execute(null);
@@ -158,7 +160,7 @@ public partial class IdeaWindow : Window
     {
         if (Owner.DataContext is not BoardViewModel board) return;
         var count = _editor.Rows.Count;
-        if (MessageBox.Show(this, $"Create {count} tasks and select them for a scoped run? " +
+        if (Dialogs.Confirm(this, $"Create {count} tasks and select them for a scoped run? " +
             "Pause global scheduling before running.", "Stage plan", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             return;
         if (!await _editor.ApproveAsync(false)) return;
@@ -175,7 +177,7 @@ public partial class IdeaWindow : Window
         var scope = start
             ? "This resumes the project and starts the global scheduler. Other eligible tasks can start too."
             : "If scheduling is active, this pauses automatic starts for this project. Active tasks continue.";
-        if (MessageBox.Show(this, $"Create {_editor.Rows.Count} tasks in {_editor.ProjectName}?\n\n{scope}",
+        if (Dialogs.Confirm(this, $"Create {_editor.Rows.Count} tasks in {_editor.ProjectName}?\n\n{scope}",
             "Approve implementation plan", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             == MessageBoxResult.Yes)
             await _editor.ApproveAsync(start);

@@ -13,6 +13,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class ProjectTools : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal ProjectTools(Window owner, BoardViewModel board, IEnvironmentProbe probe)
     {
         InitializeComponent();
@@ -83,7 +85,7 @@ public partial class ProjectTools : Window
     {
         if (_preview is not { } preview) return;
         var question = $"Create local tag {preview.Tag} on {preview.Branch} at {preview.Revision}?";
-        if (MessageBox.Show(this, question, "Confirm local release", MessageBoxButton.YesNo,
+        if (Dialogs.Confirm(this, question, "Confirm local release", MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             await ReleaseAsync(preview);
     }

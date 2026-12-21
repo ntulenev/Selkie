@@ -127,7 +127,7 @@ public partial class StudioWindow
                     throw new InvalidOperationException("Inspect and select a pending file first.");
                 var file = _review.Files[Patches.SelectedIndex];
                 var operation = action == GitAction.RestoreSelected ? "Discard unstaged changes to" : "Commit";
-                if (MessageBox.Show(this, $"{operation} {file.Path} on {item.Branch}?", "Review file",
+                if (Dialogs.Confirm(this, $"{operation} {file.Path} on {item.Branch}?", "Review file",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 snapshot = _review with { SelectedPaths = [file.Path] };
             }

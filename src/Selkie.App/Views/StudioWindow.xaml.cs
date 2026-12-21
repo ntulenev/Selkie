@@ -16,6 +16,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal StudioWindow(Window owner, BoardViewModel board, IRunSession services)
     {
         Owner = owner;
@@ -171,7 +173,7 @@ public partial class StudioWindow : Window
     }
 
     private bool Confirm(LaunchProfile profile, string title) =>
-        MessageBox.Show(this, $"Run directly on Windows in {_root}\\{profile.Folder}?\n\n{profile.Command}\n" +
+        Dialogs.Confirm(this, $"Run directly on Windows in {_root}\\{profile.Folder}?\n\n{profile.Command}\n" +
             $"Credential variable: {profile.SecretName}\nStop command: {profile.StopCommand}\n\nOnly approve trusted projects and settings.",
             title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
@@ -264,7 +266,7 @@ public partial class StudioWindow : Window
             if (profile.Url.Length == 0) throw new ArgumentException("Enter the expected loopback URL first.");
             var prompt = $"Restart {profile.Name} in {_root}\\{profile.Folder} on Windows?\n{profile.Command}\n" +
                 $"Stop command: {profile.StopCommand}\n\nRun against {profile.Url}:\n{Scenario.Text}";
-            if (MessageBox.Show(this, prompt, "Run and check", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            if (Dialogs.Confirm(this, prompt, "Run and check", MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 MessageBoxResult.No) == MessageBoxResult.Yes) await LaunchAndCheck(profile);
         }
         catch (Exception ex) { Notice.Text = ex.Message; }

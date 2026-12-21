@@ -70,7 +70,7 @@ public partial class StudioWindow
                 s.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))).ToList();
             if (fresh.Count == 0) throw new ArgumentException("No new launch profiles. Edit existing services under Run.");
             var list = string.Join("\n\n", fresh.Select(p => $"{p.Name} · {p.Command}\n{p.Variables}"));
-            if (MessageBox.Show(this, list + "\n\nSave these profiles? Check port variables and remove any CLI-only " +
+            if (Dialogs.Confirm(this, list + "\n\nSave these profiles? Check port variables and remove any CLI-only " +
                 "programs before starting. Existing profiles stay unchanged.", "Prepare environment",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _saved.AddRange(fresh);
@@ -88,7 +88,7 @@ public partial class StudioWindow
         var commands = _environment.RestoreCommands();
         if (commands.Count == 0) { Notice.Text = "Configure restore commands first."; return; }
         var details = string.Join("\n", commands.Select(c => $"{c.Folder} · {c.Command}"));
-        if (MessageBox.Show(this, $"Download dependencies and run these commands on Windows in {root}?\n\n{details}",
+        if (Dialogs.Confirm(this, $"Download dependencies and run these commands on Windows in {root}?\n\n{details}",
             "Restore dependencies", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
             != MessageBoxResult.Yes) return;
         Pages.IsEnabled = Checkout.IsEnabled = false;
@@ -128,7 +128,7 @@ public partial class StudioWindow
             if (stop) ordered.Reverse();
             var operations = string.Join("\n", ordered.Select(p =>
                 $"{p.Name} · {p.Folder} · {p.Command} · stop {p.StopCommand} · secret variable {p.SecretName}"));
-            if (MessageBox.Show(this, $"{root}\n\n{operations}\n\nOnly run trusted commands.",
+            if (Dialogs.Confirm(this, $"{root}\n\n{operations}\n\nOnly run trusted commands.",
                 stop ? "Stop environment?" : "Run services on Windows?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Pages.IsEnabled = Checkout.IsEnabled = false;

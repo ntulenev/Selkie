@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class MemoryWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal MemoryWindow(Window owner, MemoryEditor editor)
     {
         InitializeComponent();
@@ -38,7 +40,7 @@ public partial class MemoryWindow : Window
 
     private void RemoveNote(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, $"Remove {_editor.EntryName} from the shared local library?", "Remove note",
+        if (Dialogs.Confirm(this, $"Remove {_editor.EntryName} from the shared local library?", "Remove note",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             _editor.RemoveNoteCommand.Execute(null);
     }
@@ -68,7 +70,7 @@ public partial class MemoryWindow : Window
             args.Cancel = true;
             return;
         }
-        args.Cancel = _editor.Changed && MessageBox.Show(this, "Discard unsaved memory changes?",
+        args.Cancel = _editor.Changed && Dialogs.Confirm(this, "Discard unsaved memory changes?",
             "Project memory", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             != MessageBoxResult.Yes;
     }

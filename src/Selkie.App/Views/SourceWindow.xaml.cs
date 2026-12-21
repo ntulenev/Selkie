@@ -12,10 +12,13 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class SourceWindow : Window
 {
-    internal SourceWindow(Window owner, string root, string file)
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
+    internal SourceWindow(Window owner, string root, SourceDocument document)
     {
         _root = root;
-        _document = new SourceDocument(root, file);
+        _document = document;
+        var file = document.FileName;
         InitializeComponent();
         Owner = owner;
         WindowBounds.Fit(this);
@@ -26,7 +29,7 @@ public partial class SourceWindow : Window
         Location.Text = file;
         Location.ToolTip = Path.Combine(root, file);
         Display();
-        Closing += (_, e) => e.Cancel = !CanDiscard();
+        Closing += (_, e) => e.Cancel = _busy || !CanDiscard();
         Loaded += (_, _) => Editor.Focus();
     }
 
@@ -52,30 +55,39 @@ public partial class SourceWindow : Window
         CursorPosition.Text = $"Ln {caret.Line:N0}   Col {caret.Column:N0}";
     }
 
-    private bool CanDiscard() => !SaveButton.IsEnabled || MessageBox.Show(this, "Discard your unsaved edits?",
+    private bool CanDiscard() => !SaveButton.IsEnabled || Dialogs.Confirm(this, "Discard your unsaved edits?",
         "Source editor", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
-    private void Reload(object sender, RoutedEventArgs e)
+    private async void Reload(object sender, RoutedEventArgs e)
     {
-        if (!CanDiscard()) return;
-        try
+        if (_busy || !CanDiscard()) return;
+        await EditAsync(async () =>
         {
-            _document = new SourceDocument(_root, _document.FileName);
+            _document = await Task.Run(() => new SourceDocument(_root, _document.FileName));
             Display();
-        }
-        catch (Exception ex) { Status.Text = ex.GetBaseException().Message; }
+        });
     }
 
-    private void Save(object sender, RoutedEventArgs e)
+    private async void Save(object sender, RoutedEventArgs e)
     {
-        try
+        if (_busy || !SaveButton.IsEnabled) return;
+        var text = Editor.Text;
+        await EditAsync(async () =>
         {
-            _document.Save(Editor.Text);
+            await Task.Run(() => _document.Save(text));
             Editor.Document.UndoStack.MarkAsOriginalFile();
             UpdateTitle();
             Status.Text = "Saved to the current checkout.";
-        }
+        });
+    }
+
+    private async Task EditAsync(Func<Task> edit)
+    {
+        _busy = true;
+        IsEnabled = false;
+        try { await edit(); }
         catch (Exception ex) { Status.Text = ex.GetBaseException().Message; }
+        finally { IsEnabled = true; _busy = false; }
     }
 
     private void Search(object sender, RoutedEventArgs e)
@@ -112,6 +124,7 @@ public partial class SourceWindow : Window
         e.Handled = true;
     }
 
+    private bool _busy;
     private readonly string _root;
     private readonly SearchPanel _search;
     private SourceDocument _document;

@@ -20,7 +20,7 @@ using Xunit;
 
 namespace Selkie.Desktop.Tests;
 
-public sealed class DesktopTests
+public sealed partial class DesktopTests
 {
     [Theory]
     [InlineData("https://localhost:5000/", true)]
@@ -272,14 +272,17 @@ public sealed class DesktopTests
             Render(window, "welcome");
             using var journal = new DiagnosticJournal(settings);
             journal.Record("App", "Starting");
+            var prompts = new TestDialogs();
             var tools = new DataWindow(window, screen, new WorkspaceArchive(settings, journal))
             {
+                Dialogs = prompts,
                 WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
                 ShowActivated = false
             };
             tools.Show();
             Render(tools, "data");
             Assert.Equal(0, tools.Retention.SelectedIndex);
+            CheckWorkspaceFiles(tools, prompts, directory.FullName);
             tools.Close();
             var agents = screen.EditAgents();
             var dialog = new AgentsWindow(window, agents)
@@ -304,6 +307,7 @@ public sealed class DesktopTests
             dialog.Close();
             var designer = new DesignerWindow(window, screen)
             {
+                Dialogs = prompts,
                 WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
                 ShowActivated = false
             };
@@ -313,6 +317,7 @@ public sealed class DesktopTests
             var validate = Descendants(designer).OfType<Button>().Single(b => Equals(b.Content, "Validate"));
             validate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.StartsWith("Valid workflow", designer.Status.Text);
+            CheckDesigner(designer, prompts, directory.FullName);
             designer.Close();
             var draft = screen.Design();
             draft.Name = "Independent copy";
@@ -368,13 +373,14 @@ public sealed class DesktopTests
                     { Folder = "web", DependsOn = "api" }],
                 AffectedOnly = true
             };
-            var profiles = new LanguageWindow(window, screen.Editor);
+            var profiles = new LanguageWindow(window, screen.Editor) { Dialogs = prompts };
             profiles.Show();
             Render(profiles, "profiles");
             Assert.Equal(2, profiles.Components.Items.Count);
             profiles.Components.SelectedIndex = 1;
             Assert.Equal("pnpm.cmd test", profiles.Test.Text);
             Assert.Equal("api", profiles.Depends.Text);
+            CheckProfiles(profiles, prompts, directory.FullName);
             profiles.Close();
             screen.Editor.Path = originalCheckout;
             screen.Editor.Languages = new LanguagePlan();
@@ -429,6 +435,7 @@ public sealed class DesktopTests
             Assert.Equal("medium", project.Effort);
             var projectTools = new ProjectTools(window, screen, new ExampleEnvironment())
             {
+                Dialogs = prompts,
                 WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
                 ShowActivated = false
             };
@@ -662,7 +669,7 @@ public sealed class DesktopTests
             screen.Project = originalProject with { Path = new RepositoryPath(directory.FullName) };
             File.WriteAllText(Path.Combine(directory.FullName, "Program.cs"), "Console.WriteLine(\"Northwind\");");
             var serviceRuns = new RunSession(new LocalRunFactory(new WindowsCredentials()));
-            var studio = new StudioWindow(window, screen, serviceRuns) { ShowActivated = false };
+            var studio = new StudioWindow(window, screen, serviceRuns) { ShowActivated = false, Dialogs = prompts };
             studio.Show();
             var initialWidth = studio.Width;
             studio.Width = 960;
@@ -735,9 +742,11 @@ public sealed class DesktopTests
                 demo.Query("INSERT INTO orders VALUES (101,'London','GBP',127.95),(102,'Paris','EUR',135.40)," +
                     "(103,'Seattle','USD',318.50),(104,'Sydney','AUD',94.25)");
             }
-            var database = new DatabaseWindow(studio) { ShowActivated = false };
+            var database = new DatabaseWindow(studio) { ShowActivated = false, Dialogs = prompts };
             database.Show();
-            database.Connection.Password = sampleFile;
+            prompts.Path = sampleFile;
+            Click(database, "SQLite file…");
+            Assert.Equal(sampleFile, database.Connection.Password);
             Click(database, "Connect");
             Pump(() => database.Body.IsEnabled);
             Assert.Single(database.Tables.Items.Cast<object>());
@@ -746,9 +755,11 @@ public sealed class DesktopTests
             Pump(() => database.Body.IsEnabled);
             Assert.Equal(4, database.Result.Items.Count);
             Render(database, "database");
+            CheckSql(database, prompts, directory.FullName);
             database.Close();
             Assert.True(studio.SourceCode.IsVisible);
-            var editorWindow = new SourceWindow(studio, directory.FullName, "Program.cs") { ShowActivated = false };
+            var editorWindow = new SourceWindow(studio, directory.FullName, new SourceDocument(directory.FullName, "Program.cs"))
+                { ShowActivated = false, Dialogs = prompts };
             editorWindow.Show();
             Assert.NotNull(editorWindow.Editor.SyntaxHighlighting);
             editorWindow.Editor.Text = "var builder = WebApplication.CreateBuilder(args);\n" +
@@ -757,8 +768,10 @@ public sealed class DesktopTests
             Click(editorWindow, "Go");
             Assert.Equal(4, editorWindow.Editor.TextArea.Caret.Line);
             Click(editorWindow, "Save");
+            Pump(() => editorWindow.IsEnabled);
             Assert.False(editorWindow.SaveButton.IsEnabled, editorWindow.Status.Text);
             Render(editorWindow, "source-editor");
+            CheckSource(editorWindow, prompts);
             editorWindow.Close();
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
@@ -771,6 +784,7 @@ public sealed class DesktopTests
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump(() => studio.Manifest.Text.Contains("index.html"));
             studio.Notes.Text = "Northwind status page\n\n## Run\n\nExtract the ZIP and open index.html in your browser.";
+            CheckDelivery(studio, prompts, directory.FullName);
             Render(studio, "delivery");
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);

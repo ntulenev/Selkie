@@ -28,7 +28,7 @@ public partial class StudioWindow
                 return;
             }
             var picker = new Microsoft.Win32.OpenFileDialog { Filter = ".NET project|*.csproj", InitialDirectory = _root };
-            if (picker.ShowDialog(this) != true) return;
+            if (!Dialogs.Pick(this, picker)) return;
             var path = Path.GetRelativePath(_root, picker.FileName);
             CheckoutFiles.Resolve(_root, path);
             if (!Version.TryParse(ReleaseVersion.Text.Trim(), out var version) || version.Build < 0 ||
@@ -69,7 +69,7 @@ public partial class StudioWindow
 
     private void GenerateNotes(object sender, RoutedEventArgs e)
     {
-        if (Notes.Text.Length > 0 && MessageBox.Show(this, "Replace the current notes?", "Generate README",
+        if (Notes.Text.Length > 0 && Dialogs.Confirm(this, "Replace the current notes?", "Generate README",
             MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         var accepted = _board.Roadmap.Where(t => t.Stage == Stage.Done && t.SummaryOverride != "")
             .OrderByDescending(t => t.CompletedAt).Take(RECENT).Select(t => "- " + t.Title);
@@ -87,14 +87,14 @@ public partial class StudioWindow
             return;
         }
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a release destination" };
-        if (picker.ShowDialog(this) != true) return;
+        if (!Dialogs.Pick(this, picker)) return;
         var root = _root;
         var source = _reviewedSource;
         var version = ReleaseVersion.Text.Trim();
         var notes = Notes.Text;
         var reviewed = _manifest;
         var destination = picker.FolderName;
-        if (MessageBox.Show(this, $"Package {reviewed.Length} files and README in {destination}\\v{version}?",
+        if (Dialogs.Confirm(this, $"Package {reviewed.Length} files and README in {destination}\\v{version}?",
             "Create release", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         using var lifetime = new CancellationTokenSource();
         _package = lifetime;

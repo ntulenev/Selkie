@@ -1,0 +1,28 @@
+using System.Windows;
+using Microsoft.Win32;
+using Selkie.App.Views;
+
+namespace Selkie.Desktop.Tests;
+
+internal sealed class TestDialogs : DesktopDialogs
+{
+    internal override bool Pick(Window owner, CommonDialog dialog)
+    {
+        if (Path == null) return false;
+        if (dialog is FileDialog file) file.FileName = Path;
+        else if (dialog is OpenFolderDialog folder) folder.FolderName = Path;
+        else throw new InvalidOperationException();
+        return true;
+    }
+
+    internal override MessageBoxResult Confirm(Window owner, string message, string title,
+        MessageBoxButton buttons, MessageBoxImage image, MessageBoxResult fallback)
+    {
+        LastPrompt = message;
+        return Answer;
+    }
+
+    internal string? Path { get; set; }
+    internal string LastPrompt { get; private set; } = "";
+    internal MessageBoxResult Answer { get; set; } = MessageBoxResult.No;
+}

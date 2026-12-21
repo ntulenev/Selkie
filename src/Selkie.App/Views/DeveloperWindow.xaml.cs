@@ -13,6 +13,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DeveloperWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal DeveloperWindow(Window owner, BoardViewModel board)
     {
         InitializeComponent();
@@ -198,7 +200,7 @@ public partial class DeveloperWindow : Window
         Open("Preview", panel).Tag = (Action)web.Dispose;
         open.Click += async (_, _) =>
         {
-            if (!Local(address.Text)) { MessageBox.Show(this, "Enter a loopback HTTP or HTTPS address."); return; }
+            if (!Local(address.Text)) { Dialogs.Confirm(this, "Enter a loopback HTTP or HTTPS address."); return; }
             try
             {
                 if (web.CoreWebView2 == null)
@@ -218,7 +220,7 @@ public partial class DeveloperWindow : Window
                 }
                 web.CoreWebView2?.Navigate(address.Text);
             }
-            catch (Exception ex) { if (IsLoaded) MessageBox.Show(this, ex.Message); }
+            catch (Exception ex) { if (IsLoaded) Dialogs.Confirm(this, ex.Message); }
         };
     }
 

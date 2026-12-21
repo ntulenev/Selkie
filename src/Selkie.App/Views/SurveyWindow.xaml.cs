@@ -11,6 +11,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class SurveyWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal SurveyWindow(Window owner, BoardViewModel board)
     {
         InitializeComponent();
@@ -63,13 +65,13 @@ public partial class SurveyWindow : Window
             var project = _board.Project!;
             var root = project.Path.Value;
             var picker = new Microsoft.Win32.OpenFileDialog { InitialDirectory = root, Title = "Choose a source file" };
-            if (picker.ShowDialog(this) != true) return;
+            if (!Dialogs.Pick(this, picker)) return;
             var relative = System.IO.Path.GetRelativePath(root, picker.FileName).Replace('\\', '/');
             var profile = project.Policy.Languages.Components().Where(c => c.Folder == "." ||
                 relative.StartsWith(c.Folder + "/", StringComparison.OrdinalIgnoreCase)).MaxBy(c => c.Folder.Length);
             if (profile == null || string.IsNullOrWhiteSpace(profile.Symbols))
                 throw new ArgumentException("Set a symbols tool under Project settings → Main language → Configure.");
-            if (MessageBox.Show(this, $"Start {profile.Symbols} in {root}\\{profile.Folder} for {relative}?\n" +
+            if (Dialogs.Confirm(this, $"Start {profile.Symbols} in {root}\\{profile.Folder} for {relative}?\n" +
                 "This runs outside the sandbox. Only use trusted tools and projects.", "Read symbols",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             FileSymbols.IsEnabled = false;

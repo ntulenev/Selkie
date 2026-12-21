@@ -10,6 +10,8 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class CheckpointsWindow : Window
 {
+    internal DesktopDialogs Dialogs { get; init; } = new();
+
     internal CheckpointsWindow(Window owner, BoardViewModel board)
     {
         InitializeComponent();
@@ -58,12 +60,12 @@ public partial class CheckpointsWindow : Window
                 To = TargetHash.Text.Trim(), Card = _board.Selected };
             var compare = action == RepositoryOperation.Compare;
             var description = action == RepositoryOperation.RevertTask ? $"Revert {request.Card?.Title}" : action.ToString();
-            if (action == RepositoryOperation.Integrate && MessageBox.Show(this,
+            if (action == RepositoryOperation.Integrate && Dialogs.Confirm(this,
                 $"Merge {request.From} and {request.To} into a new worktree based on {request.Head}?\n" +
                 "This runs trusted build and test commands on Windows and keeps the new branch for review.",
                 "Integration test", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
                 != MessageBoxResult.Yes) return;
-            if (action is not (RepositoryOperation.Compare or RepositoryOperation.Integrate) && MessageBox.Show(this, $"{description} · {request.From}\n\n" +
+            if (action is not (RepositoryOperation.Compare or RepositoryOperation.Integrate) && Dialogs.Confirm(this, $"{description} · {request.From}\n\n" +
                 $"Switch from {request.Branch} to a new local branch? Stop running services first.",
                 "Confirm Git operation", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
                 != MessageBoxResult.Yes) return;

@@ -28,7 +28,7 @@ public partial class StudioWindow
             var prompt = (generate ? "Save the suggested profiles for this project?\n" : "") +
                 $"Restore dependencies, start services and open a preview in {_root}?\n\n" +
                 string.Join("\n\n", steps) + "\n\nReview these local commands. Existing services keep running.";
-            if (MessageBox.Show(this, prompt, "Launch prototype", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            if (Dialogs.Confirm(this, prompt, "Launch prototype", MessageBoxButton.YesNo, MessageBoxImage.Warning,
                     MessageBoxResult.No) != MessageBoxResult.Yes) return;
             if (generate)
             {

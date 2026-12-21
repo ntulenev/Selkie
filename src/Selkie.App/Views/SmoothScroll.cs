@@ -68,6 +68,11 @@ internal sealed class SmoothScroll
         var position = horizontal ? view.HorizontalOffset : view.VerticalOffset;
         var page = horizontal ? view.ViewportWidth : view.ViewportHeight;
         var distance = lines < 0 ? page : Math.Min(page, lines * LINE_HEIGHT);
+        if (!animated)
+        {
+            _active?.Stop();
+            return WheelOffsets.Move(view, horizontal, position, -delta * distance / WHEEL_STEP, limit);
+        }
         var origin = position;
         if (_active is { } motion && motion._view == view && motion._horizontal == horizontal)
         {
@@ -77,12 +82,6 @@ internal sealed class SmoothScroll
         }
         var target = Math.Clamp(origin - delta * distance / WHEEL_STEP, 0, limit);
         if (target == position) return false;
-        if (!animated)
-        {
-            _active?.Stop();
-            Offset(view, horizontal, target);
-            return true;
-        }
         if (_active == null || _active._view != view || _active._horizontal != horizontal)
         {
             _active?.Stop();

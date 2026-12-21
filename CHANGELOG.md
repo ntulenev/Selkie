@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.7.0
+
+- Choose Full access for individual tasks or all eligible tasks when approving an idea plan. The architect stays read-only.
+- Grant or revoke access from an idle task’s Summary. Revocation keeps the result and transcript and starts a fresh thread on the next turn.
+- Show access on board cards and list saved grants across projects in Overview. Explain when project or workflow limits prevent a grant.
+- Use a high-contrast S on the Windows taskbar and notification tray. Keep the existing header logo and executable icon.
+
 ## 9.6.0
 
 - Add a Windows Release coverage check across all production assemblies with 80% line and 70% branch thresholds.

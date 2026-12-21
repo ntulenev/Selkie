@@ -4,6 +4,12 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+### Upgrading from 9.6.0 to 9.7.0
+
+Selkie keeps SQLite schema 7 and existing task permissions. To review saved grants across projects, open **Home** and look under **Full access grants**. Open a card and use **Summary** to change its access. Stop active tasks before changing their permissions.
+
+The idea architect remains read-only. Choose access for implementation tasks when reviewing a plan. Reopening a draft or generating a replacement plan clears pending grants.
+
 ### Upgrading from 9.3.0 to 9.6.0
 
 This release keeps SQLite schema 7. A failed automatic launch pauses scheduling and leaves the saved task on the board. Check available disk space and access to the board directory before restarting the scheduler. **Stop all** includes services whose launcher has already exited when a stop command is still pending. If a stop command fails, check the service and retry before exiting.

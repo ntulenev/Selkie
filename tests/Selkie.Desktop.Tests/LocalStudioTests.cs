@@ -1,0 +1,71 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+using Selkie.App.Hosting;
+using Selkie.App.Views;
+using Selkie.Models.Projects;
+using Selkie.Persistence;
+using Xunit;
+
+namespace Selkie.Desktop.Tests;
+
+public sealed class LocalStudioTests
+{
+    [Fact]
+    public void RuntimeEvidenceOnlySharesCategoriesAndFileLocations()
+    {
+        const string log = "Unhandled exception: secret password\n at Run in C:\\src\\Widget.cs:line 22";
+        var text = RuntimeEvidence.Describe(log);
+        Assert.Contains("Widget.cs:line 22", text);
+        Assert.DoesNotContain("secret", text);
+        Assert.Empty(RuntimeEvidence.Describe("healthy"));
+        Assert.Contains("elementFromPoint", BrowserChecks.Script("visible button"));
+    }
+
+    [Fact]
+    public void AllocatesIndependentServicePorts()
+    {
+        var plan = new LanguagePlan
+        {
+            Main = new() { Folder = "api" },
+            Additional = [LanguageCatalog.Presets.Single(p => p.Preset == "npm") with { Folder = "web", DependsOn = "api" }]
+        };
+        var profiles = EnvironmentPlan.Prepare(plan, true);
+        Assert.Equal(3, profiles.Count);
+        Assert.NotEqual(profiles[1].Url, profiles[2].Url);
+        Assert.Contains(profiles[1].Name, profiles[2].After);
+        Assert.Equal(profiles, ServiceGroup.Order(profiles));
+    }
+
+    [Fact]
+    public async Task TerminalRetainsSessionVariables()
+    {
+        using var shell = new ShellSession(Path.GetTempPath());
+        await shell.Send("$value = 31");
+        await shell.Send("Write-Output ($value + 19)");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!shell.Transcript().Contains("50")) await Task.Delay(100, timeout.Token);
+    }
+
+    [Fact]
+    public void RestoresSQLiteTableAndRollsBackOnFailure()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            using var db = new DevelopmentDatabase("SQLite", path);
+            db.Query("CREATE TABLE example(id INTEGER PRIMARY KEY,name TEXT)");
+            db.Query("INSERT INTO example VALUES (1,'demo')");
+            var name = Assert.Single(db.Tables());
+            Assert.Throws<ArgumentException>(() => db.Capture("example; DROP TABLE example"));
+            db.Capture(name);
+            db.Query("UPDATE example SET name='changed'");
+            db.Restore();
+            Assert.Equal("demo", db.Query("SELECT name FROM example").Rows[0][0]);
+            db.Query("ALTER TABLE example ADD COLUMN extra TEXT NOT NULL DEFAULT 'initial'");
+            db.Query("CREATE TRIGGER stop_insert BEFORE INSERT ON example BEGIN SELECT RAISE(FAIL,'blocked'); END");
+            Assert.Throws<SqliteException>(db.Restore);
+            Assert.Single(db.Query("SELECT name FROM example").Rows.Cast<System.Data.DataRow>());
+        }
+        finally { File.Delete(path); }
+    }
+}

@@ -50,43 +50,56 @@ public partial class CommandPalette : UserControl
         var query = Query.Text.Trim();
         if (query.Length == 0) return;
         var entries = _entries;
+        var active = board.Project;
+        var sourceOnly = active != null && query.StartsWith('#') && query.Length > 1;
+        var request = ++_request;
         Status.Text = "Searching…";
-        if (query.StartsWith('#') && query.Length > 1 && board.Project is { } project)
+        Results.ItemsSource = null;
+        bool Current() => request == _request && IsVisible && entries == _entries &&
+            Query.Text.Trim() == query && active == board.Project;
+        try
         {
-            var root = project.Path.Value;
-            try
+            var rows = new List<PaletteEntry>();
+            if (!sourceOnly)
             {
-                var files = await Task.Run(() => FindCode(root, query[1..].Trim()));
-                if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
-                Show(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(root, file))).ToArray(),
-                    "Current project · first 60 matching files");
+                board.Search.Query = query;
+                await board.Search.FindCommand.ExecuteAsync(null);
+                rows.AddRange(board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
+                    () => board.PickMatchCommand.Execute(match))));
+                if (active != null)
+                {
+                    var ideas = await board.SearchIdeasAsync(query);
+                    rows.AddRange(ideas.Select(i => new PaletteEntry(i.Draft.Title, "Conversation",
+                        () => board.OpenIdea(i))));
+                }
             }
-            catch (Exception ex) { Status.Text = ex.GetBaseException().Message; }
-            return;
+            if (active != null)
+            {
+                var root = active.Path.Value;
+                var term = sourceOnly ? query[1..].Trim() : query;
+                var files = await Task.Run(() => FindCode(root, term));
+                rows.AddRange(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(root, file))));
+            }
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!Current()) return;
+                Show(rows.ToArray(), sourceOnly ? "Current project · first 60 matching files" :
+                    $"{rows.Count} results · tasks, logs, conversations and code");
+                Query.Focus();
+            });
         }
-        board.Search.Query = query;
-        await board.Search.FindCommand.ExecuteAsync(null);
-        if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
-        var rows = board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
-            () => board.PickMatchCommand.Execute(match))).ToList();
-        if (board.Project is { } active)
+        catch (Exception ex)
         {
-            try
+            await Dispatcher.InvokeAsync(() =>
             {
-                var ideas = await board.SearchIdeasAsync(query);
-                var files = await Task.Run(() => FindCode(active.Path.Value, query));
-                if (!IsVisible || entries != _entries || Query.Text.Trim() != query || board.Project != active) return;
-                rows.AddRange(ideas.Select(i => new PaletteEntry(i.Draft.Title, "Conversation", () => board.OpenIdea(i))));
-                rows.AddRange(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(active.Path.Value, file))));
-            }
-            catch (Exception ex) { Status.Text = ex.GetBaseException().Message; return; }
+                if (Current()) Status.Text = ex.GetBaseException().Message;
+            });
         }
-        Show(rows.ToArray(), $"{rows.Count} results · tasks, logs, conversations and code");
-        Query.Focus();
     }
 
     private static string[] FindCode(string root, string query)
     {
+        if (!System.IO.Directory.Exists(root)) return [];
         const int fileLimit = 1200;
         const int resultLimit = 60;
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -165,6 +178,7 @@ public partial class CommandPalette : UserControl
         _returnFocus = null;
     }
 
+    private int _request;
     private IReadOnlyList<PaletteEntry> _entries = [];
     private IInputElement? _returnFocus;
 }

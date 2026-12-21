@@ -43,6 +43,14 @@ public partial class StudioWindow
         SessionStatus.Text = current == null ? "Start a new session" :
             $"{current.Stage} · {(current.Isolated ? current.Branch : "Project checkout")}";
         ResumeCode.IsEnabled = _board.CanContinue && !_sending;
+        StopSession.IsEnabled = current?.Stage == Stage.InProgress && !_sending;
+        if (Checkout.SelectedIndex == 0 && current?.Id != _task?.Id && Checkout.IsEnabled)
+        {
+            _task = current;
+            _variant = null;
+            if (Checkout.Items.Count > 1) Checkout.Items.RemoveAt(1);
+            if (current?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + current.Title });
+        }
     }
 
     private void PickSession(object sender, SelectionChangedEventArgs e)
@@ -89,7 +97,8 @@ public partial class StudioWindow
     }
 
     private void PickPatch(object sender, SelectionChangedEventArgs e) =>
-        Patch.Text = Patches.SelectedIndex >= 0 ? _review!.Files[Patches.SelectedIndex].Patch : "";
+        Patch.Text = _review != null && Patches.SelectedIndex >= 0 && Patches.SelectedIndex < _review.Files.Count
+            ? _review.Files[Patches.SelectedIndex].Patch : "";
 
     private async void ReviewFile(object sender, RoutedEventArgs e)
     {

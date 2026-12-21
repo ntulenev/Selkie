@@ -128,6 +128,13 @@ public sealed partial class BoardEditor : ObservableObject
     internal Project ProjectDraft()
     {
         if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");
+        if (Creating && Starter is { } starter)
+        {
+            var profile = starter.Profile();
+            if (Languages.Main.Folder != "." || Languages.Main.Language != profile.Language ||
+                Languages.Main.Preset != profile.Preset)
+                throw new ArgumentException("Reapply a matching starter or clear setup before changing the main profile.");
+        }
         var root = Creating ? RepositoryPath.NewChild(Path, Title) : new RepositoryPath(Path);
         return (_draftProject ?? new Project(Title, root)) with
         {

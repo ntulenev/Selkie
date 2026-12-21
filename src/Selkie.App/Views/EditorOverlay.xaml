@@ -283,7 +283,7 @@
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>
                                 <CheckBox Content="Include relevant tracked paths" IsChecked="{Binding IncludeMap}"
                                           Foreground="{StaticResource Ink}" Margin="0,10,0,0"/>
-                                <CheckBox Content="Include ranked C# symbols, dependencies and conventions" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Include ranked symbols and C# constructor dependencies" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Enabled context and prior feedback go to Codex. Keep secrets out. Preview in Project tools."
                                            TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>

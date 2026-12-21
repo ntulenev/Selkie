@@ -1,0 +1,21 @@
+<Window x:Class="Selkie.App.Views.DailyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Local storage and shortcuts" Width="760" Height="570"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Foreground="{StaticResource Ink}" FontSize="14">
+    <Border Padding="22"><DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Quick shortcuts" FontSize="21" FontWeight="SemiBold"/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,14">
+            <TextBlock Text="Ctrl + Alt +" VerticalAlignment="Center"/>
+            <TextBox Width="45" Name="Letter" MaxLength="1" Margin="8,0"/>
+            <Button DockPanel.Dock="Right" Content="Remove" Click="Forget" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="Assign" Click="Assign" Margin="8,0,0,0"/>
+            <ComboBox Name="Action"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Name="Bindings" TextWrapping="Wrap" Foreground="{StaticResource Accent}"/>
+        <TextBlock DockPanel.Dock="Top" Text="Checkout and isolated worktrees" FontSize="19" Margin="0,22,0,10"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="Approximate sizes skip links and inaccessible files. Use Git review to remove a clean merged worktree."/>
+        <Button IsCancel="True" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Content="Close" Margin="0,10,0,0"/>
+        <TextBox Name="Usage" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="Calculating…"/>
+    </DockPanel></Border>
+</Window>

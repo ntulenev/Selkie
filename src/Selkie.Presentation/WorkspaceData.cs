@@ -14,6 +14,11 @@ public sealed class WorkspaceData
     /// </summary>
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(RecentProjects);
+        ArgumentNullException.ThrowIfNull(LastTasks);
+        ArgumentNullException.ThrowIfNull(QuickKeys);
+        if (Blueprints == null || Blueprints.Values.Any(s => s == null))
+            throw new ArgumentException("Missing project template.");
         ArgumentNullException.ThrowIfNull(Blueprints);
         foreach (var setup in Blueprints.Values) setup.Validate();
         ArgumentNullException.ThrowIfNull(Machine);
@@ -62,6 +67,9 @@ public sealed class WorkspaceData
     public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<ProjectId, List<LaunchProfile>> Launches { get; set; } = [];
+    public List<Guid> RecentProjects { get; set; } = [];
+    public Dictionary<Guid, Guid> LastTasks { get; set; } = [];
+    public Dictionary<string, string> QuickKeys { get; set; } = [];
     public Dictionary<string, ProjectSetup> Blueprints { get; set; } = [];
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];
     public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();

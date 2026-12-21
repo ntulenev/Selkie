@@ -5,6 +5,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="26,20,20,24" MaxWidth="1400">
             <TextBlock Text="Overview" FontWeight="SemiBold" FontSize="26"/>
+            <TextBlock Text="{Binding Today}" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/>
             <TextBlock Text="{Binding Limits}" Foreground="{StaticResource Muted}" Margin="0,6,0,20"/>
             <ItemsControl ItemsSource="{Binding Dashboard.Stats}"
                           Visibility="{Binding Workspace.ShowStats, Converter={StaticResource Visible}}">

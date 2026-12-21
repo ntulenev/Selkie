@@ -50,6 +50,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         board.Machine(library.Data.Machine, "");
         Projects = board.Projects();
         Project = Projects.FirstOrDefault(p => p.Id == library.Data.LastProject);
+        RestoreSelection();
         CollectScreenshots();
         Refresh();
     }
@@ -187,6 +188,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private void Refresh()
     {
         _revision = _board.Revision;
+        OnPropertyChanged(nameof(Today));
         RefreshAlerts();
         var tasks = Project == null ? [] : _board.Tasks(Project.Id)
             .Where(t => ShowArchived || !IsArchived(t)).ToArray();
@@ -450,8 +452,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private void Choose(Project? project)
     {
         Project = project;
+        RestoreSelection();
         Guard(() => _projectEditor.Remember(project));
-        _selection = null;
         Refresh();
     }
 
@@ -460,6 +462,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     {
         if (task != null) _inbox.Read(task.Id);
         _selection = task?.Id;
+        if (Project != null)
+        {
+            if (task == null) Workspace.LastTasks.Remove(Project.Id.Value);
+            else Workspace.LastTasks[Project.Id.Value] = task.Id.Value;
+        }
         Refresh();
     }
 

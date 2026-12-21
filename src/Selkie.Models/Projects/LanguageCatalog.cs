@@ -40,6 +40,34 @@ public static class LanguageCatalog
         },
         new()
         {
+            Language = "Python", Preset = "pytest",
+            Restore = "python -m pip install -r requirements.txt", Build = "python -m compileall -q -x '[\\\\/](venv|.venv|node_modules)[\\\\/]' .",
+            Test = "python -m pytest -q", Run = "python main.py",
+            Package = "python -m build"
+        },
+        new()
+        {
+            Language = "Python", Preset = "uv",
+            Restore = "uv sync", Build = "uv run python -m compileall -q -x '[\\\\/](venv|.venv|node_modules)[\\\\/]' .",
+            Test = "uv run python -m pytest -q", Run = "uv run main.py",
+            Package = "uv run python -m build"
+        },
+        new()
+        {
+            Language = "Python", Preset = "FastAPI",
+            Restore = "python -m pip install -r requirements.txt", Build = "python -m compileall -q -x '[\\\\/](venv|.venv|node_modules)[\\\\/]' .",
+            Test = "python -m pytest -q", Run = "python -m uvicorn main:app",
+            Package = "python -m build"
+        },
+        new()
+        {
+            Language = "Python", Preset = "Django",
+            Restore = "python -m pip install -r requirements.txt", Build = "python -m compileall -q -x '[\\\\/](venv|.venv|node_modules)[\\\\/]' .",
+            Test = "python manage.py test", Run = "python manage.py runserver",
+            Package = "python -m build"
+        },
+        new()
+        {
             Language = "Custom", Preset = "PowerShell", Restore = "", Build = "", Test = "", Run = "", Package = ""
         }
     ];

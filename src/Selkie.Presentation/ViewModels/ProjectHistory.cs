@@ -181,33 +181,6 @@ public sealed partial class ProjectHistory : ObservableObject
             $"{_search.Field} · {_search.Text} · {Rows.Count} results loaded";
     }
 
-    partial void OnSelectedChanged(CommitRow? value)
-    {
-        _listing?.Cancel();
-        File = null;
-        Files = [];
-        Patch = "";
-        Detail = "";
-        if (value != null && !_closed) _ = ListAsync(value.Commit);
-    }
-
-    private async Task ListAsync(GitCommit commit)
-    {
-        using var request = new CancellationTokenSource();
-        _listing = request;
-        Detail = "Reading changes…";
-        try
-        {
-            var files = await Task.Run(() => _git.FilesAsync(_project.Path, commit, request.Token));
-            if (request.IsCancellationRequested) return;
-            Files = files;
-            Detail = files.Length == 0 ? "No file changes" : $"Changed files  ·  {files.Length}";
-            File = files.FirstOrDefault();
-        }
-        catch (Exception error) { if (!request.IsCancellationRequested) Detail = error.Message; }
-        finally { if (ReferenceEquals(_listing, request)) _listing = null; }
-    }
-
     partial void OnPatchChanged(string value) =>
         Lines = value.Replace("\r\n", "\n").Split('\n').Select(text => new PatchLine(text)).ToArray();
 

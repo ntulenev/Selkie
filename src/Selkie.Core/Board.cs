@@ -710,12 +710,31 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             using var batch = GroupChanges();
             if (session.Waiting || result == null && failure == null)
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
-            _active.Remove(id);
-            if (_planWorkers.Remove(id) && _plan != null)
+            try
+            {
+                FinishAttempt();
+            }
+            catch (Exception error)
+            {
+                _running = false;
+                RecoverCompletion(_items[id], error);
+            }
+            finally
+            {
+                _active.Remove(id);
+                _planWorkers.Remove(id);
+                session.Dispose();
+                if (reserved) _gitBusy.Remove(sourceProject.Id);
+            }
+            Dispatch();
+        }
+
+        void FinishAttempt()
+        {
+            var budgetReached = session.BudgetReached;
+            if (_planWorkers.Contains(id) && _plan != null)
                 UpdateRun(_plan.Note($"{item.Title} · attempt {item.Attempt} · " +
                     (token.IsCancellationRequested ? "stopped" : failure != null ? "failed" : "finished")));
-            session.Dispose();
-            if (reserved) _gitBusy.Remove(sourceProject.Id);
             if (delivery.VerificationError is { } verificationError)
             {
                 var paused = _projects[sourceProject.Id] with { QueuePaused = true };
@@ -731,7 +750,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 Commit(_items[id].Complete(result!).Accept(), message, "Delivery");
             }
             else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted,
-                session.BudgetReached ? "Reported token budget reached." : "Execution stopped.");
+                budgetReached ? "Reported token budget reached." : "Execution stopped.");
             else if (failure != null)
             {
                 _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
@@ -739,7 +758,21 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 Fail(_items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, detail);
             }
             else Commit(_items[id].Complete(result!), "Ready for review");
-            Dispatch();
+        }
+    }
+
+    private void RecoverCompletion(WorkItem current, Exception error)
+    {
+        _logger.LogError(error, "Unable to finalize {TaskId}. Scheduling paused.", current.Id);
+        const string message = "Could not save completion. Scheduling paused. Inspect the checkout and Git before retrying.";
+        var interrupted = current.Fail(Block.Interrupted, message);
+        try { Commit(interrupted, message); }
+        catch (Exception storageError)
+        {
+            // The on-disk running card will also be recovered on the next startup.
+            _logger.LogError(storageError, "Recovery of {TaskId} is in memory only.", current.Id);
+            _items[current.Id] = interrupted;
+            Publish();
         }
     }
 

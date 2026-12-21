@@ -183,7 +183,7 @@ public sealed class StorageTests
             db.Open();
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA user_version";
-            Assert.Equal(6L, command.ExecuteScalar());
+            Assert.Equal(7L, command.ExecuteScalar());
             command.CommandText = "DROP INDEX IX_Selkie_History; ALTER TABLE Project DROP COLUMN Policy; PRAGMA user_version = 1";
             command.ExecuteNonQuery();
             _ = new SqliteStore(options);

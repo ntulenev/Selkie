@@ -35,9 +35,10 @@ public sealed partial class Board
 
     private void Account(Entry entry)
     {
-        if (entry.Context is not { Delta: > 0 } usage || !_items.TryGetValue(entry.WorkItemId, out var item)) return;
+        if (entry.Context is not { Delta: > 0 } usage) return;
+        _items.TryGetValue(entry.WorkItemId, out var item);
         var date = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc).ToLocalTime().Date;
-        var label = $"{_projects[item.ProjectId].Name} · {usage.Model ?? item.Model} · " +
+        var label = item == null ? "Deleted tasks" : $"{_projects[item.ProjectId].Name} · {usage.Model ?? item.Model} · " +
             $"{usage.Role ?? "Developer"} · {item.Title}";
         var key = (date, label);
         _daily[key] = checked(_daily.GetValueOrDefault(key) + usage.Delta);

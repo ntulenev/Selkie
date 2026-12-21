@@ -83,6 +83,9 @@ public sealed partial class Board
         }
         var project = _projects[items[0]!.ProjectId];
         if (_gitBusy.Contains(project.Id) || project.QueuePaused) return;
+        if (project.WaitForReview && _items.Values.Any(t => t.ProjectId == project.Id && t.Stage == Stage.Review)) return;
+        if (run.Mode != PlanMode.Autonomous && items.Any(t => t!.Stage == Stage.Review ||
+            t.Stage == Stage.Blocked && (!_recover.Contains(t.Id) || !t.CanRecover))) return;
         if (_recover.Count != 0 && _active.Count == 0)
         {
             var retry = items.FirstOrDefault(t => t != null && _recover.Contains(t.Id) &&

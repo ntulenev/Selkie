@@ -133,6 +133,26 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
                 db.Database.ExecuteSqlRaw("ALTER TABLE WorkItem ADD COLUMN SummaryOverride TEXT");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 6");
         }
+        if (version < SCHEMA_VERSION)
+        {
+            // Copy only accounting data. Neither task deletion nor log pruning erases a charge.
+            db.Database.ExecuteSqlRaw("""
+                CREATE TABLE IF NOT EXISTS TokenCharge (
+                    Id INTEGER PRIMARY KEY, WorkItemId TEXT NOT NULL, At TEXT NOT NULL, Context TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS IX_TokenCharge_At ON TokenCharge(At);
+                INSERT OR IGNORE INTO TokenCharge (Id, WorkItemId, At, Context)
+                    SELECT Id, WorkItemId, At, Context FROM Entry
+                    WHERE Source = 'Usage' AND Context IS NOT NULL;
+                CREATE TRIGGER IF NOT EXISTS RecordTokenCharge AFTER INSERT ON Entry
+                    WHEN NEW.Source = 'Usage' AND NEW.Context IS NOT NULL
+                    BEGIN
+                        INSERT INTO TokenCharge (WorkItemId, At, Context)
+                            VALUES (NEW.WorkItemId, NEW.At, NEW.Context);
+                    END;
+                PRAGMA user_version = 7;
+                """);
+        }
         transaction.Commit();
     }
 
@@ -173,7 +193,10 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     public IReadOnlyList<Entry> UsageSince(DateTime since)
     {
         using var db = new BoardContext(_settings);
-        return db.Set<Entry>().AsNoTracking().Where(e => e.At >= since && e.Source == "Usage").ToList();
+        return db.Set<Entry>().FromSql($"""
+            SELECT Id, WorkItemId, At, Context, 0 AS Attempt, 'Usage' AS Source, '' AS Text
+            FROM TokenCharge WHERE At >= {since}
+            """).AsNoTracking().ToList();
     }
 
     /// <inheritdoc/>
@@ -347,6 +370,6 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     private const int ROADMAP_VERSION = 4;
     private const int IDEA_VERSION = 5;
     private const int MEMORY_VERSION = 6;
-    internal const int SCHEMA_VERSION = MEMORY_VERSION;
+    internal const int SCHEMA_VERSION = 7;
     private readonly DbContextOptions<BoardContext> _settings;
 }

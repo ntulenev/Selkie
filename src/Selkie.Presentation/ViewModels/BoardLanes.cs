@@ -11,12 +11,14 @@ internal sealed class BoardLanes
     internal Lane[] Update(Project? project, WorkItem[] tasks, WorkItemId? selection)
     {
         var policy = project?.Policy;
-        if (_project != project?.Id || _lanes.Length == 0 || !ReferenceEquals(_policy, policy) ||
-            !tasks.SequenceEqual(_previous))
+        if (_project == project?.Id && policy != null && !ReferenceEquals(_policy, policy))
+            foreach (var card in _cards.Values) card.RefreshPolicy(policy);
+        _policy = policy;
+        if (_project != project?.Id || _lanes.Length == 0 || !tasks.SequenceEqual(_previous))
         {
             var next = tasks.ToDictionary(t => t.Id, t =>
-                _cards.TryGetValue(t.Id, out var card) && ReferenceEquals(card.Task, t) &&
-                ReferenceEquals(card.Policy, policy) ? card : new Card(t, false, policy!));
+                _cards.TryGetValue(t.Id, out var card) && ReferenceEquals(card.Task, t)
+                    ? card : new Card(t, false, policy!));
             var groups = tasks.ToLookup(t => t.Stage, t => next[t.Id]);
             if (_lanes.Length == 0 || _project != project?.Id)
                 _lanes = Enum.GetValues<Stage>().Select(stage => new Lane(
@@ -25,7 +27,6 @@ internal sealed class BoardLanes
                 foreach (var stage in Enum.GetValues<Stage>()) _lanes[(int)stage].Update(groups[stage].ToArray());
             _cards = next;
             _project = project?.Id;
-            _policy = policy;
             _previous = tasks;
         }
 

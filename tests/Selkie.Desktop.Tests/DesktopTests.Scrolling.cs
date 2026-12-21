@@ -106,7 +106,7 @@ public sealed partial class DesktopTests
             foreach (var size in new[] { 8, 500, 5000 })
             {
                 var tasks = Enumerable.Range(1, size).Select(i =>
-                    new WorkItem(project.Id, "Sample " + i)).ToArray();
+                    new WorkItem(project.Id, "Sample " + i).WithFullAccess(true)).ToArray();
                 var lanes = new BoardLanes();
                 var lane = lanes.Update(project, tasks, null)[(int)Stage.Todo];
                 var timer = Stopwatch.StartNew();
@@ -135,6 +135,36 @@ public sealed partial class DesktopTests
                 scroll.ScrollToEnd();
                 Pump(() => Cards().Contains(lane.Cards[^1]));
                 Assert.InRange(Cards().Length, 1, 32);
+                var count = 0;
+                lane.Cards.CollectionChanged += (_, _) => count++;
+                var original = lane.Cards[^1];
+                var notices = new List<string?>();
+                original.PropertyChanged += (_, args) => notices.Add(args.PropertyName);
+                var before = scroll.VerticalOffset;
+                var run = new PlanRun { Cards = [tasks[0].Id], Used = 88 };
+                var running = project with { Policy = project.Policy with { LastPlan = run } };
+                lanes.Update(running, tasks, tasks[1].Id);
+                var usage = running with { Policy = running.Policy with { LastPlan = run with { Used = 89 } } };
+                timer.Restart();
+                lanes.Update(usage, tasks.ToArray(), tasks[1].Id);
+                win.UpdateLayout();
+                timer.Stop();
+                measurements.Add($"Usage change, {count} collection events in {timer.ElapsedMilliseconds}ms");
+                Assert.Equal(0, count);
+                Assert.Empty(notices);
+                Assert.Same(original, lane.Cards[^1]);
+                Assert.Same(usage.Policy, original.Policy);
+                Assert.Equal(before, scroll.VerticalOffset);
+                Assert.Equal("Full access", original.Access.Label);
+                var limited = usage with { Policy = usage.Policy with { RequireSandbox = true } };
+                lanes.Update(limited, tasks, tasks[1].Id);
+                Assert.Same(original, lane.Cards[^1]);
+                Assert.Equal("Grant restricted", original.Access.Label);
+                Assert.Equal(nameof(Card.Access), Assert.Single(notices));
+                lanes.Update(usage, tasks, tasks[1].Id);
+                Assert.Equal("Full access", original.Access.Label);
+                Assert.Equal(2, notices.Count);
+                Assert.Equal(0, count);
                 scroll.ScrollToTop();
                 Pump(() => Cards().Contains(lane.Cards[0]));
             }

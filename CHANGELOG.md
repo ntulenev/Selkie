@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.0.0
+
+- Start Studio sessions in a single operation. A busy project, worker limit or active plan can reject a request without leaving a queued task behind.
+- Save unsent review text and screenshots per task, flag drafts from earlier attempts and keep the draft after a failed send. Remove obsolete drafts when deleting a task.
+- Keep unconfirmed app defaults out of subsequent saves. Show where to find damaged settings and preview task, idea, draft and screenshot counts before scheduling a restore.
+- Render only the visible portion of large board lanes and reuse cards when selection changes. Smooth wheel movement, pass scrolling to the surrounding pane at a boundary and retain the reading position in live output.
+- Improve light and dark theme contrast for primary actions, priorities, validation messages and source code. Load attachment thumbnails and linked files in the background.
+- Include the latest test and delivery evidence from the current attempt in plan reports even when it falls outside the latest log page.
+- Keep CPU holds active across changes to scheduling limits. Report service cleanup failures without hiding an earlier acceptance failure or cancellation.
+- Check path-based file readers and writers at build time and exercise large lanes, nested scrolling, failed writes and interrupted reviews in desktop tests.
+
 ## 9.7.1
 
 - Match confirmation dialogs, warnings and notices to Selkie’s light or dark theme. Long messages scroll while the action buttons stay visible.

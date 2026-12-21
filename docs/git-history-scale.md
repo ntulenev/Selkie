@@ -51,6 +51,14 @@ On the original v4.3.1 fixtures, the final Windows Release run produced these ob
 
 The longest dispatcher interval on that run was 379 ms while opening the first window. During graph paging the longest was 119 ms. An earlier development run under heavier load recorded a 2.77 s interval. These are individual samples and visible pauses are still possible.
 
+## Version 10.0.0 scrolling checks
+
+The desktop walkthrough sends wheel input through a constrained Git history list, the task editor and execution logs. It checks the reading position during output updates and returns to the first card after scrolling to the last card in a 5,000-task lane. The test also checks fractional wheel steps, direct movement with animations disabled, horizontal scrolling and handoff from an inner editor to an outer pane.
+
+Set `SELKIE_SCREENSHOTS` to a private output directory before running the walkthrough to save the sample screens and `board-layout.txt`. The measurements cover a 342 × 560 window with 8, 500 and 5,000 cards. The test records the initial layout and 20 selection changes separately. It limits the number of realized buttons without setting a machine-specific time threshold.
+
+The Windows release check with coverage enabled displayed six file rows for the first page of a 10,000-file commit. It retained the selected patch while paging to 1,000 commits, found the root of the 100,000-commit history and opened the last of 12,000 long paths. These are offscreen input and layout checks. Physical touchpads, display refresh rates and screen scaling can affect perceived smoothness.
+
 ## Interpreting the results
 
 The timer records elapsed wall time and the longest interval between nominal 20 ms dispatcher ticks for each step. These observations include Git process startup, WPF rendering, hardware load and warm caches. The test gates correctness. It does not enforce a frame rate or load every graph row at once.

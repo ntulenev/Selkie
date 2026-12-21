@@ -337,6 +337,12 @@ public sealed record WorkItem
     public Workflow? Workflow { get; private init; }
     public bool FullAccess { get; private init; }
     public bool AwaitingInput => Stage == Stage.Blocked && Block is Block.Approval or Block.Question;
+    public bool CanRecover => Block == Block.Interrupted ||
+        Block == Block.Technical && Reason != null &&
+        _transient.Any(part => Reason.Contains(part, StringComparison.OrdinalIgnoreCase));
+    private static readonly string[] _transient =
+        ["connection reset", "network is unreachable", "rate limit", "temporarily unavailable", "connection refused",
+            "stream disconnected", "idle limit", "timed out"];
     public bool CanRun => Stage == Stage.Todo || Stage == Stage.Blocked && !AwaitingInput;
     public WorkItemId Id { get; private init; } = WorkItemId.New();
     public ProjectId ProjectId { get; private init; }

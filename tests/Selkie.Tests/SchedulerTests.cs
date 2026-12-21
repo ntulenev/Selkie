@@ -1128,7 +1128,38 @@ public sealed class SchedulerTests : IAsyncLifetime
         _board.Accept((await WaitFor(t => t.Stage == Stage.Review)).Id);
         Assert.Contains("budget", (await WaitFor(t => t.Stage == Stage.Blocked)).Reason);
         Assert.Equal(102, _board.PlanTokens);
+        var saved = _store.Projects().Single().Policy.LastPlan!;
+        Assert.Equal(102, saved.Used);
+        Assert.Throws<InvalidOperationException>(() => _board.RunPlan(_project.Id, saved));
         Assert.False(_board.Running);
+    }
+
+    [Fact]
+    public async Task ResumingAfterRestartKeepsTheOriginalLimitAndOnlyRetriesInterruptedWork()
+    {
+        var card = NewTask("Resume").Start();
+        var run = new PlanRun { Started = DateTimeOffset.UtcNow, Cards = [card.Id], Used = 60, Tokens = 100 };
+        _store.Save(_project with { Policy = _project.Policy with { LastPlan = run } });
+        _store.Save([card, NewTask("Unrelated")]);
+        await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+        Assert.False(reloaded.Running);
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "retry", Total = new TokenCounts { Total = 41 }
+            });
+            return Task.FromResult("Finished");
+        };
+        var last = reloaded.Projects().Single().Policy.LastPlan!;
+        Assert.Throws<InvalidOperationException>(() => reloaded.RunPlan(_project.Id, last with { Used = 0 }));
+        reloaded.RunPlan(_project.Id, last);
+        await Task.Delay(10);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (reloaded.Running) await Task.Delay(10, timeout.Token);
+        Assert.Equal(101, _store.Projects().Single().Policy.LastPlan!.Used);
+        Assert.Equal(0, reloaded.Tasks(_project.Id).Single(t => t.Id != card.Id).Attempt);
     }
 
     private WorkItem NewTask(string title) => new(_project.Id, title);

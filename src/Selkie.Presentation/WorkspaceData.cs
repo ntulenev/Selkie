@@ -23,7 +23,7 @@ public sealed class WorkspaceData
                 list.Any(p => string.IsNullOrWhiteSpace(p?.Name) || string.IsNullOrWhiteSpace(p.Command))))
             throw new ArgumentException("Invalid workspace state.");
         if (!double.IsFinite(SidebarWidth) || !double.IsFinite(InspectorHeight) ||
-            !double.IsFinite(DetailsShare) || RetentionDays < 0)
+            !double.IsFinite(DetailsShare) || RetentionDays < 0 || BackupCount is < 0 or > MaximumBackups)
             throw new ArgumentException("Invalid workspace preferences.");
         if (Standards == null || Standards.Values.Any(s => s == null))
             throw new ArgumentException("Invalid development standards.");
@@ -73,6 +73,8 @@ public sealed class WorkspaceData
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }
+    public const int MaximumBackups = 30;
+    public int BackupCount { get; set; }
     public int RetentionDays { get; set; }
     public bool Chime { get; set; }
     public bool MinimizeToTray { get; set; }

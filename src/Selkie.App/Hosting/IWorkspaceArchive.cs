@@ -39,5 +39,13 @@ internal interface IWorkspaceArchive
     /// </param>
     void ExportDiagnostics(string path);
 
+    /// <summary>
+    /// Rotates daily snapshots in the managed local directory.
+    /// </summary>
+    /// <param name="keep">
+    /// Number of automatic archives to keep.
+    /// </param>
+    void Rotate(int keep);
+
     bool Pending { get; }
 }

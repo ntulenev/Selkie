@@ -40,6 +40,8 @@
                     </Border>
                     <Border Style="{StaticResource Section}">
                         <StackPanel>
+                            <TextBlock Text="Daily workspace backups · stored under Daily" Margin="0,10,0,5"/>
+                            <ComboBox Name="Backups" Margin="0,0,0,10"/>
                             <TextBlock Text="Execution log retention" FontSize="18" FontWeight="SemiBold"/>
                             <TextBlock Style="{StaticResource Help}"
                                        Text="At startup and daily, delete older command output, commands, streaming fragments and verification logs from Done tasks. Keep final answers, approvals, usage and workflow events."/>

@@ -288,6 +288,15 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     }
 
     /// <inheritdoc/>
+    public void SaveUsage(Project project, Entry entry)
+    {
+        using var db = new BoardContext(_settings);
+        db.Entry(project).Property(p => p.Policy).IsModified = true;
+        db.Add(entry);
+        db.SaveChanges();
+    }
+
+    /// <inheritdoc/>
     public void Save(Project project)
     {
         using var db = new BoardContext(_settings);

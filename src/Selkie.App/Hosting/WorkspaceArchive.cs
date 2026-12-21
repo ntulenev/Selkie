@@ -35,6 +35,23 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     /// <inheritdoc/>
     public void Backup(string path) => PrepareBackup(path, null);
 
+    /// <inheritdoc/>
+    public void Rotate(int keep)
+    {
+        if (keep is < 1 or > WorkspaceData.MaximumBackups || !File.Exists(_settings)) return;
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "Daily"));
+        if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Unexpected backup link.");
+        var prefix = Path.GetFileName(_board) + "-";
+        var file = Path.Combine(folder.FullName, $"{prefix}{DateTime.UtcNow:yyyyMMdd}.zip");
+        if (!File.Exists(file)) Backup(file);
+        foreach (var old in folder.EnumerateFiles(prefix + "????????.zip")
+            .Where(f => DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(f.Name)[prefix.Length..],
+                "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _))
+            .OrderByDescending(f => f.Name).Skip(keep))
+            old.Delete();
+    }
+
     private void PrepareBackup(string? destination, string? incoming)
     {
         if (File.Exists(destination)) throw new IOException("Choose a new backup filename.");

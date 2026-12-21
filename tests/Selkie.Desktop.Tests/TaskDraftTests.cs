@@ -34,6 +34,63 @@ public sealed class TaskDraftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FailedCloseCanRetryImmediately()
+    {
+        var attempts = 0;
+        var autosave = new DraftAutosave(
+            () => ++attempts == 1 ? Task.FromException(new IOException("Busy")) : Task.CompletedTask, _ => { });
+        await Assert.ThrowsAsync<IOException>(autosave.FlushAsync);
+        await autosave.FlushAsync();
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task AutosaveRetriesAfterAWriteFailureWithoutFurtherTyping()
+    {
+        var card = new WorkItem(_project.Id, "One").Start().Complete("Ready");
+        _store.Save([card]);
+        await using var reloaded = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new StackVerifier());
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        vm.SelectCommand.Execute(card);
+        await vm.FlushDraftAsync();
+        var config = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using (File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            vm.Feedback = "Keep this review";
+            vm.RefreshIfChanged();
+            while (!vm.DraftSaveFailed) await Task.Delay(20, timeout.Token);
+        }
+        while (vm.DraftSaveFailed)
+        {
+            vm.RefreshIfChanged();
+            await Task.Delay(25, timeout.Token);
+        }
+        var disk = WorkspaceLibrary.ReadValidated(config);
+        Assert.Equal("Keep this review", disk.ReviewDrafts[card.Id.Value].Text);
+    }
+
+    [Fact]
+    public async Task AutosaveNeverAcknowledgesEditsMadeDuringAnEarlierWrite()
+    {
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes = 0;
+        var autosave = new DraftAutosave(() => ++writes == 1 ? first.Task : Task.CompletedTask, _ => { });
+        autosave.Changed();
+        var pending = autosave.TickAsync();
+        autosave.Changed();
+        Assert.Same(pending, autosave.TickAsync());
+        first.SetResult();
+        await pending;
+        await autosave.TickAsync();
+        await autosave.TickAsync();
+        Assert.Equal(2, writes);
+    }
+
+    [Fact]
     public async Task BusyStudioRetriesNeverCreateQueuedSessions()
     {
         _board.Save(_project with { Name = "Harbor API" });

@@ -8,7 +8,10 @@ namespace Selkie.Presentation.ViewModels;
 /// <param name="library">
 /// Workspace shared with backup and attachment collection.
 /// </param>
-internal sealed class ReviewDraftSession(IWorkspaceLibrary library)
+/// <param name="autosave">
+/// Tracks unsaved changes until a write succeeds.
+/// </param>
+internal sealed class ReviewDraftSession(IWorkspaceLibrary library, DraftAutosave autosave)
 {
     internal ReviewDraft? For(WorkItemId? id) =>
         id == null ? null : library.Data.ReviewDrafts.GetValueOrDefault(id.Value);
@@ -18,21 +21,14 @@ internal sealed class ReviewDraftSession(IWorkspaceLibrary library)
         var next = new ReviewDraft(item.Attempt, text, [.. images]);
         if (next.Text.Length == 0 && next.Files.IsEmpty) library.Data.ReviewDrafts.Remove(item.Id.Value);
         else library.Data.ReviewDrafts[item.Id.Value] = next;
-        _dirty = true;
-    }
-
-    internal void SavePending()
-    {
-        if (!_dirty) return;
-        _dirty = false;
-        library.RequestSave();
+        autosave.Changed();
     }
 
     internal bool Submitted(WorkItemId id, string text, IReadOnlyList<TaskAttachment> files)
     {
         var draft = For(id);
         if (draft != null && (draft.Text != text || !draft.Files.SequenceEqual(files))) return false;
-        if (library.Data.ReviewDrafts.Remove(id.Value)) library.RequestSave();
+        if (library.Data.ReviewDrafts.Remove(id.Value)) autosave.Request();
         return true;
     }
 
@@ -53,8 +49,6 @@ internal sealed class ReviewDraftSession(IWorkspaceLibrary library)
             if (Guid.TryParse(key.AsSpan(key.IndexOf('-') + 1), out var id) && !ids.Contains(id))
                 changed |= data.Drafts.Remove(key);
         }
-        if (changed) library.RequestSave();
+        if (changed) autosave.Request();
     }
-
-    private bool _dirty;
 }

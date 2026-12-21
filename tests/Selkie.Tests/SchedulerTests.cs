@@ -1099,6 +1099,8 @@ public sealed class SchedulerTests : IAsyncLifetime
             _board.RunPlan(_project.Id, new PlanRun { Cards = [next.Id] }));
         _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
         Assert.Equal(first.Id, (await WaitFor(t => t.Stage == Stage.Review)).Id);
+        Assert.Throws<InvalidOperationException>(() => _board.Save(next.Edit("Changed", "", Priority.High)));
+        Assert.Throws<InvalidOperationException>(() => _board.Delete(next.Id));
         Assert.Throws<InvalidOperationException>(() => _board.Start(other.Id));
         _board.Accept(first.Id);
         Assert.Equal(next.Id, (await WaitFor(t => t.Stage == Stage.Review)).Id);

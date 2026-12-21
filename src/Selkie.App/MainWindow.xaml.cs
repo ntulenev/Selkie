@@ -231,9 +231,9 @@ public partial class MainWindow : Window
         {
             Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
             Add("New idea", () => Ideas(this, e), "Ctrl+I");
-            Add("Ask project", () => Survey(this, e));
+            Add("Ask project", () => Survey(this, e), "Ctrl+Shift+A");
             Add("Git checkpoints", () => Checkpoints(this, e));
-            Add("Run plan", () => Plans(this, e));
+            Add("Run plan", () => Plans(this, e), "Ctrl+Shift+R");
             Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
             Add("Run and preview", () => OpenStudio(this, e), "F5");
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");
@@ -264,6 +264,12 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
         switch (Keyboard.Modifiers, e.Key)
         {
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.R) when board.HasProject:
+                Plans(this, e);
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.A) when board.HasProject:
+                Survey(this, e);
+                break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.P) when board.HasProject:
                 Workspace(this, e);
                 break;

@@ -42,8 +42,10 @@ public partial class App : Application
                     MessageBox.Show(error.GetBaseException().Message, "Selkie restore failed");
                 }
             }
-            await Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
-            var library = _provider.GetRequiredService<IWorkspaceLibrary>();
+            var boardReady = Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
+            var workspaceReady = Task.Run(() => _provider.GetRequiredService<IWorkspaceLibrary>());
+            await Task.WhenAll(boardReady, workspaceReady);
+            var library = await workspaceReady;
             if (library.Data.Light)
                 Resources.MergedDictionaries[0] = new ResourceDictionary
                 {

@@ -581,6 +581,19 @@ public sealed class DesktopTests
             studio.Command.Text = "dotnet run --project src/Northwind.Api";
             studio.Endpoint.Text = "http://localhost:5060/";
             Render(studio, "run");
+            studio.InspectorTab.IsSelected = true;
+            studio.RequestMethod.SelectedItem = "MCP call";
+            studio.RequestUrl.Text = "http://localhost:5077/mcp";
+            studio.RequestName.Text = "Currency · USD to GBP";
+            studio.ToolName.Text = "get_rate";
+            studio.RequestBody.Text = "{\n  \"from\": \"USD\",\n  \"to\": \"GBP\"\n}";
+            studio.RequestResult.Text = "Example response\n\n{\n  \"rate\": 0.781465,\n  \"source\": \"ECB\",\n" +
+                "  \"publicationDate\": \"2026-12-18\"\n}";
+            Render(studio, "inspector");
+            Assert.True(studio.SendButton.IsVisible);
+            studio.StoreRequest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(screen.Workspace.Requests[originalProject.Id]);
+            studio.Pages.SelectedIndex = 0;
             Assert.True(studio.StartButton.IsEnabled);
             studio.FeedbackTab.IsSelected = true;
             studio.UpdateLayout();
@@ -610,6 +623,12 @@ public sealed class DesktopTests
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);
             studio.Close();
             screen.Project = originalProject;
+            var ids = screen.Roadmap.Take(7).Select(t => t.Id).ToArray();
+            var monitor = new PlanMonitor(window, screen, ids) { ShowActivated = false };
+            monitor.Show();
+            Render(monitor, "run-plan");
+            Assert.Equal(ids.Length, monitor.Cards.SelectedItems.Count);
+            monitor.Close();
             try { CheckMemory(window, screen); }
             finally { SynchronizationContext.SetSynchronizationContext(savedContext); }
             var accepted = screen.Selected!;

@@ -22,7 +22,7 @@ public partial class SourceWindow : Window
         _search = SearchPanel.Install(Editor);
         Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(Path.GetExtension(file));
         Editor.TextArea.Caret.PositionChanged += (_, _) => UpdatePosition();
-        Editor.TextChanged += (_, _) => UpdateTitle();
+        Editor.Document.UndoStack.PropertyChanged += (_, _) => UpdateTitle();
         Location.Text = file;
         Location.ToolTip = Path.Combine(root, file);
         Display();
@@ -34,13 +34,14 @@ public partial class SourceWindow : Window
     {
         Editor.Text = _document.Text;
         Editor.Document.UndoStack.ClearAll();
+        Editor.Document.UndoStack.MarkAsOriginalFile();
         UpdatePosition();
         UpdateTitle();
     }
 
     private void UpdateTitle()
     {
-        SaveButton.IsEnabled = Editor.Text != _document.Text;
+        SaveButton.IsEnabled = !Editor.Document.UndoStack.IsOriginalFile;
         Title = (SaveButton.IsEnabled ? "* " : "") + _document.FileName + " · Selkie";
         Status.Text = SaveButton.IsEnabled ? "Unsaved changes" : "UTF-8   ·   Ctrl+F Find   ·   Ctrl+G Go to line";
     }
@@ -70,6 +71,7 @@ public partial class SourceWindow : Window
         try
         {
             _document.Save(Editor.Text);
+            Editor.Document.UndoStack.MarkAsOriginalFile();
             UpdateTitle();
             Status.Text = "Saved to the current checkout.";
         }

@@ -193,6 +193,7 @@ public sealed class DesktopTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         var minutes = Environment.GetEnvironmentVariable("SELKIE_HISTORY_FIXTURES") == null ? 3 : 12;
+        if (Environment.GetEnvironmentVariable("SELKIE_UI_LAB") == "1") minutes = 15;
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(minutes));
     }
 
@@ -213,6 +214,35 @@ public sealed class DesktopTests
         File.WriteAllText(Path.ChangeExtension(settings.Value.FilePath, ".workspace.json"), "{bad");
         var library = new WorkspaceLibrary(settings, new AttachmentStore(settings));
         Assert.Single(directory.GetFiles("*.invalid"));
+        if (Environment.GetEnvironmentVariable("SELKIE_UI_LAB") == "1")
+        {
+            try
+            {
+                var path = RepositoryPath.NewChild(directory.FullName, "Northwind");
+                var setup = new ProjectSetup { Goal = "Display daily store totals in a selected currency." };
+                var project = new Project("Northwind", path)
+                {
+                    Policy = new ExecutionPolicy { Starter = setup, Languages = new() { Main = setup.Profile() } }
+                };
+                board.CreateProjectAsync(project, null, default).GetAwaiter().GetResult();
+                library.Data.LastProject = project.Id;
+                var lab = new BoardViewModel(board, sample, sample, library, sample);
+                var shell = new MainWindow(lab, new RunSession())
+                {
+                    Title = "Selkie · isolated prototype lab", HistoryReader = new GitWorkspace(),
+                    Width = 1190, Height = 750, WindowStartupLocation = WindowStartupLocation.CenterScreen
+                };
+                app.MainWindow = shell;
+                app.Run(shell);
+            }
+            finally
+            {
+                board.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+                directory.Delete(true);
+            }
+            return;
+        }
         var screen = new BoardViewModel(board, sample, sample, library, sample);
         var window = new MainWindow(screen, new RunSession())
         {
@@ -639,8 +669,12 @@ public sealed class DesktopTests
             studio.Width = initialWidth;
             studio.UpdateLayout();
             Assert.True(studio.Pages.IsVisible);
-            studio.FocusMode.IsChecked = true;
-            studio.FocusMode.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(studio.HandleStudioKey(Key.F, ModifierKeys.Control | ModifierKeys.Shift));
+            Assert.True(studio.HandleStudioKey(Key.D4, ModifierKeys.Control));
+            Assert.True(studio.ExplorerTab.IsSelected);
+            Assert.True(studio.HandleStudioKey(Key.D1, ModifierKeys.Control));
+            Assert.True(studio.LaunchTab.IsSelected);
+            Assert.False(studio.HandleStudioKey(Key.D9, ModifierKeys.Control));
             Assert.Equal(Visibility.Collapsed, studio.DeliveryTab.Visibility);
             Assert.True(screen.Workspace.FocusStudio);
             studio.FocusMode.IsChecked = false;

@@ -24,6 +24,11 @@ internal static class BrowserChecks
         var quoted = JsonSerializer.Serialize(value);
         return line[..split] switch
         {
+            "visible" => $"(()=>{{const e=document.querySelector({quoted});if(!e)return false;" +
+                "const r=e.getBoundingClientRect(),s=getComputedStyle(e);" +
+                "if(!r.width||!r.height||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight||" +
+                "s.visibility==='hidden'||s.opacity==='0')return false;" +
+                "return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()",
             "text" => $"document.body.innerText.includes({quoted})",
             "exists" => $"!!document.querySelector({quoted})",
             "click" => $"(()=>{{const e=document.querySelector({quoted});if(!e||e.disabled)return false;" +

@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Use **Ctrl+Shift+C** to reopen project chat. Describe your prototype and turn a reply into a draft card or an editable plan. **Plan** shows the approved tasks, shared files and session history. **Resume last run** keeps the original token allowance and asks before retrying interrupted work.
 
-Under **Run**, save a service group and test it with HTTP or MCP assertions. You can arm those checks for the current desktop session. Under **Data & diagnostics**, set local hours, worker limits, daily token thresholds and optional backups. [Try the currency server walkthrough](docs/selkie-6.md).
+Under **Run**, save a service group and test it with HTTP, MCP and browser assertions. You can arm those checks for the current desktop session. Under **Data & diagnostics**, set local hours, worker limits, daily token thresholds and optional backups. [Try the currency server walkthrough](docs/selkie-6.md).
 
 ## From a plan to a release
 

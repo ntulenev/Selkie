@@ -110,6 +110,8 @@
                         <Button Name="EnableSuite" Content="Arm for dotnet test" Click="TestSuite" Margin="8,0"/>
                         <CheckBox Name="TestServices" Content="Start services for tests" VerticalAlignment="Center"
                                   Margin="4,0,10,0" ToolTip="Starts the saved environment before assertions and stops it afterward"/>
+                        <CheckBox Name="TestBrowser" Content="Include browser scenario" VerticalAlignment="Center"
+                                  Margin="4,0,10,0" ToolTip="Use the Run URL and the steps in Checks. Saves a local screenshot."/>
                         <Button Name="DisableSuite" Content="Disarm" Click="TestSuite"/>
                         <TextBlock Name="SuiteState" Margin="10,0" VerticalAlignment="Center"/>
                     </WrapPanel>

@@ -62,6 +62,14 @@ internal sealed class AcceptanceVerifier(DotNetVerifier checks, IRunSession serv
                 }
                 log("Tests", $"PASS · {spec.Name}");
             }
+            if (suite.Browser != null)
+            {
+                CheckPermission();
+                var result = await suite.Browser(token);
+                CheckPermission();
+                log("Tests", $"{(result.Passed ? "PASS" : "FAIL")} · {result.Evidence}");
+                if (!result.Passed) throw new TurnFailedException("Browser acceptance failed.");
+            }
         }
         finally
         {

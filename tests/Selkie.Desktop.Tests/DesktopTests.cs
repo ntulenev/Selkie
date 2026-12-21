@@ -603,6 +603,7 @@ public sealed class DesktopTests
             studio.RequestBody.Text = "{\n  \"from\": \"USD\",\n  \"to\": \"GBP\"\n}";
             studio.RequestResult.Text = "Example response\n\n{\n  \"rate\": 0.781465,\n  \"source\": \"ECB\",\n" +
                 "  \"publicationDate\": \"2026-12-18\"\n}";
+            studio.Expected.Text = "publicationDate";
             Render(studio, "inspector");
             Assert.Contains(Descendants(studio.RequestMethod).OfType<TextBlock>(), b => b.Text == "MCP call");
             Assert.True(studio.SendButton.IsVisible);
@@ -1155,6 +1156,11 @@ public sealed class DesktopTests
             checks.GetAwaiter().GetResult();
             Assert.Contains("PASS   text Selkie", studio.Results.Text);
             Assert.True(studio.EvidenceReady, studio.Results.Text);
+            var screenshot = StudioWindow.BrowserTrial(profile.Url, studio.Scenario.Text, root, default);
+            PumpPreview(() => screenshot.IsCompleted);
+            var trial = screenshot.GetAwaiter().GetResult();
+            Assert.True(trial.Passed, trial.Evidence);
+            Assert.Single(Directory.GetFiles(root, "check-*.png"));
             Render(studio, "checks");
             studio.Scenario.Text = "text Missing value\nclick button";
             var fail = studio.RunChecks();

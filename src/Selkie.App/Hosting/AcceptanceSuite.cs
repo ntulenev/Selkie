@@ -7,6 +7,7 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class AcceptanceSuite
 {
+    internal Func<CancellationToken, Task<(bool Passed, string Evidence)>>? Browser { get; init; }
     internal required SavedRequest[] Checks { get; init; }
     internal required LaunchProfile[] Profiles { get; init; }
 }

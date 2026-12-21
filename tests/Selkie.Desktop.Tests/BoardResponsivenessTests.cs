@@ -16,36 +16,73 @@ namespace Selkie.Desktop.Tests;
 public sealed class BoardResponsivenessTests
 {
     [Fact]
-    public async Task SettingsPreserveConcurrentPause()
+    public async Task PublishesManualMergeAndDependentLaunchTogether()
     {
-        var folder=Directory.CreateTempSubdirectory();
+        var folder = Directory.CreateTempSubdirectory();
         try
         {
-            var options=Options.Create(new StorageOptions { FilePath=Path.Combine(folder.FullName,"board.db") });
-            var library = new WorkspaceLibrary(options,new AttachmentStore(options));
-            var store=new SqliteStore(options);
-            var project=new Project("Original",new RepositoryPath(folder.FullName));
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var store = DispatchProxy.Create<IBoardStore, SlowStore>();
+            var delay = (SlowStore)store;
+            delay.Inner = new SqliteStore(options);
+            delay.PauseOnWrite = 2;
+            var project = new Project("Probe", new RepositoryPath(folder.FullName));
+            var first = new WorkItem(project.Id, "A").Start(isolated: true).Complete("done");
+            var next = new WorkItem(project.Id, "B").WithDependencies([first.Id]);
+            delay.Inner.Save(project);
+            delay.Inner.Save([first, next]);
+            using var logs = new LoggerFactory();
+            var desktop = new SampleWorkspace();
+            var git = DispatchProxy.Create<IGitWorkspace, MergedWorkspace>();
+            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop, git, new DotNetVerifier());
+            board.Schedule(true);
+            var active = board.Snapshot().Single(t => t.Id == first.Id);
+            var accept = Task.Run(() => board.GitAsync(active, GitAction.MergeAndAccept, MergedWorkspace.Review, CancellationToken.None));
+            try
+            {
+                await delay.Inside.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                var snapshot = board.Snapshot();
+                Assert.Equal(Stage.Review, snapshot.Single(t => t.Id == first.Id).Stage);
+                Assert.Equal(Stage.Todo, snapshot.Single(t => t.Id == next.Id).Stage);
+            }
+            finally { delay.Release.Set(); }
+            await accept;
+            Assert.NotEqual(Stage.Todo, board.Snapshot().Single(t => t.Id == next.Id).Stage);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task SettingsPreserveConcurrentPause()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            var store = new SqliteStore(options);
+            var project = new Project("Original", new RepositoryPath(folder.FullName));
             store.Save(project);
-            library.Data.LastProject=project.Id;
-            using var logs=new LoggerFactory();
-            var desktop=new SampleWorkspace();
-            await using var board=new Board(store,desktop,logs.CreateLogger<Board>(),desktop,new GitWorkspace(),new DotNetVerifier());
-            var screen=new Selkie.Presentation.ViewModels.BoardViewModel(board,desktop,desktop,library,desktop);
+            library.Data.LastProject = project.Id;
+            using var logs = new LoggerFactory();
+            var desktop = new SampleWorkspace();
+            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop, new GitWorkspace(), new DotNetVerifier());
+            var screen = new Selkie.Presentation.ViewModels.BoardViewModel(board, desktop, desktop, library, desktop);
             screen.EditCommand.Execute("Settings");
-            screen.Editor.Title="Renamed";
+            screen.Editor.Title = "Renamed";
             board.SetQueuePaused(project.Id, true);
             board.Schedule(true);
-            var item=new WorkItem(project.Id,"Queued");
+            var item = new WorkItem(project.Id, "Queued");
             board.Save(item);
             screen.RefreshIfChanged();
             Assert.True(Assert.Single(board.Projects()).QueuePaused);
-            Assert.Equal(Stage.Todo,Assert.Single(board.Snapshot()).Stage);
+            Assert.Equal(Stage.Todo, Assert.Single(board.Snapshot()).Stage);
             await screen.SaveCommand.ExecuteAsync(null);
-            Assert.Equal("Renamed",Assert.Single(board.Projects()).Name);
+            Assert.Equal("Renamed", Assert.Single(board.Projects()).Name);
             Assert.True(Assert.Single(board.Projects()).QueuePaused);
-            Assert.Equal(Stage.Todo,Assert.Single(board.Snapshot()).Stage);
+            Assert.Equal(Stage.Todo, Assert.Single(board.Snapshot()).Stage);
         }
-        finally {folder.Delete(true);}
+        finally { folder.Delete(true); }
     }
 
     [Fact]

@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.1](https://github.com/ntulenev/Selkie/tree/v4.2.1)
+
+- Preserve the active queue pause when saving project settings. Reject conflicting project edits.
+- Publish manual merge acceptance together with dependent launches.
+- Check idea records, prerequisite ownership and cycles before restoring a board.
+- Require referenced clipboard images to match their approved contents at backup and restore.
+
 ## [4.2.0](https://github.com/ntulenev/Selkie/tree/v4.2.0)
 
 - Keep removed clipboard images out of new backups. Preserve images referenced by tasks, follow-ups, saved drafts and idea conversations.

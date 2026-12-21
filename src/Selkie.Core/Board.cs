@@ -478,6 +478,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         Project project;
         WorkItem[] prerequisites;
+        GitReview? merged = null;
         var accept = action == GitAction.MergeAndAccept;
         if (accept) action = GitAction.Merge;
         lock (_gate)
@@ -503,19 +504,25 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (expected == null || !result.CanCleanup || result.Commit != expected.Commit ||
                 result.Target != expected.Target)
                 throw new InvalidOperationException("Verify the merged branch before accepting this task.");
-            lock (_gate)
-            {
-                if (!ReferenceEquals(_items[item.Id], item)) throw new InvalidOperationException("Review changed.");
-                Commit(item.Accept(), $"Merged {result.Commit} into {result.Target} and accepted.");
-            }
+            merged = result;
             return result;
         }
         finally
         {
             lock (_gate)
             {
+                using var batch = GroupChanges();
                 _gitBusy.Remove(project.Id);
-                Dispatch();
+                try
+                {
+                    if (merged != null)
+                    {
+                        if (!ReferenceEquals(_items[item.Id], item))
+                            throw new InvalidOperationException("Review changed.");
+                        Commit(item.Accept(), $"Merged {merged.Commit} into {merged.Target} and accepted.");
+                    }
+                }
+                finally { Dispatch(); }
             }
         }
     }

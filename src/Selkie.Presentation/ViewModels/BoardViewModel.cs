@@ -311,7 +311,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     {
         _page = page;
         _following = !page.Newer;
-        History = _transcript.Read(page, _logOwner);
+        LogSnapshot = _transcript.Read(page, _logOwner);
         HasOlder = page.Older;
         HasNewer = page.Newer;
         Paged = HasOlder || HasNewer;
@@ -856,7 +856,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial bool Running { get; set; }
     [ObservableProperty] public partial bool Editing { get; set; }
     [ObservableProperty] public partial string Summary { get; set; } = "";
-    [ObservableProperty] public partial string History { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(History))]
+    public partial LogSnapshot LogSnapshot { get; set; } = new("");
+    public string History { get => LogSnapshot.Text; set => LogSnapshot = new LogSnapshot(value); }
     [ObservableProperty] public partial string Answer { get; set; } = "";
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";

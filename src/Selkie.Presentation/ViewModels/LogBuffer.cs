@@ -1,0 +1,56 @@
+using System.Text;
+using Selkie.Models.Board;
+
+namespace Selkie.Presentation.ViewModels;
+
+/// <summary>
+/// Keeps event boundaries with each stream as text moves from partial output into the log.
+/// </summary>
+internal sealed class LogBuffer
+{
+    internal void Append(Entry entry)
+    {
+        if (entry.Text.Length == 0) return;
+        _events.Add((entry.Id, Length));
+        _text.Append(entry.Text);
+    }
+
+    internal void Commit(Entry entry)
+    {
+        _events.Add((entry.Id, Length));
+        if (entry.Source == "Follow-up" || entry.Source == "Board" && entry.Text == "Started")
+            _text.AppendLine($"── Attempt {entry.Attempt} ──");
+        _text.AppendLine($"{entry.At:HH:mm:ss}  {entry.Source}   {entry.Text}");
+    }
+
+    internal void Flush(LogBuffer stream)
+    {
+        if (stream.Length == 0) return;
+        stream.CopyEvents(_events, Length);
+        _text.Append(stream._text).AppendLine();
+        stream.Clear();
+    }
+
+    internal LogSnapshot Snapshot(WorkItemId? owner, LogBuffer message, LogBuffer output)
+    {
+        var events = new List<(long, int)>(_events);
+        message.CopyEvents(events, Length);
+        output.CopyEvents(events, Length + message.Length);
+        return new LogSnapshot(string.Concat(_text, message._text, output._text), owner, [.. events]);
+    }
+
+    internal void Clear()
+    {
+        _text.Clear();
+        _events.Clear();
+    }
+
+    private void CopyEvents(List<(long, int)> events, int offset)
+    {
+        foreach (var (id, start) in _events) events.Add((id, start + offset));
+    }
+
+    private int Length => _text.Length;
+    private readonly StringBuilder _text = new();
+    private readonly List<(long Id, int Start)> _events = [];
+}

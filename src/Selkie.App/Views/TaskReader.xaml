@@ -438,7 +438,7 @@
                              Visibility="{Binding IsChecked, ElementName=UnifiedMode, Converter={StaticResource Visible}}"/>
                 </Grid>
             </DockPanel>
-            <TextBox x:Name="Log" Margin="20" Padding="16" views:LiveOutput.Transcript="{Binding History, Mode=OneWay}" IsReadOnly="True"
+            <TextBox x:Name="Log" Margin="20" Padding="16" views:LiveOutput.Transcript="{Binding LogSnapshot, Mode=OneWay}" IsReadOnly="True"
                      Visibility="{Binding IsChecked, ElementName=LogTab, Converter={StaticResource Visible}}"
                      FontFamily="Consolas" Foreground="{StaticResource ConsoleText}" Background="{StaticResource ConsoleSurface}"
                      AutomationProperties.Name="Execution log"/>

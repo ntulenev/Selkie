@@ -128,6 +128,8 @@ internal sealed class LocalRun : IRunHandle
     public string Root { get; }
     public LaunchProfile Profile { get; }
     public string Status { get; private set; } = "Stopped";
+    public bool NeedsStop => Running || Started != default && Profile.StopCommand.Length > 0 &&
+        Volatile.Read(ref _cleanupStarted) == 0;
     public bool Running => _process != null;
     public string Url { get => _url; private set => _url = value; }
     public Task Completion { get; private set; } = Task.CompletedTask;

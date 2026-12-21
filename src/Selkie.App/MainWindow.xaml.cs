@@ -55,14 +55,14 @@ public partial class MainWindow : Window
         {
             var count = _services.Running;
             var armed = _services.ArmedCount;
-            StopAll.Visibility = armed > 0 || count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            StopAll.Visibility = armed > 0 || _services.NeedsStop ? Visibility.Visible : Visibility.Collapsed;
             StudioButton.Content = armed > 0 ? $"Auto · {armed}" : count > 0 ? $"▷  Run · {count}" : "▷  Run";
             if (_services.Notice.Length > 0) StudioButton.ToolTip = _services.Notice;
         };
         Closing += async (_, args) =>
         {
             if (screen is BoardViewModel { Available: false } || _shutdown ||
-                _services.Running == 0 && !_services.Closing && !_services.Busy) return;
+                !_services.NeedsStop && !_services.Closing && !_services.Busy) return;
             args.Cancel = true;
             if (_services.Closing) return;
             try { await _services.Shutdown(); }
@@ -295,7 +295,7 @@ public partial class MainWindow : Window
 
     private async void StopServices(object sender, RoutedEventArgs e)
     {
-        var running = _services.Services.Where(s => s.Running).ToArray();
+        var running = _services.Services.Where(s => s.NeedsStop).ToArray();
         if (running.Length == 0 && _services.ArmedCount == 0) return;
         var list = string.Join("\n", running.Select(s => $"{s.Profile.Name} · {s.Root}"));
         if (MessageBox.Show(this, $"Disable {_services.ArmedCount} automatic runs and stop these services?\n{list}",

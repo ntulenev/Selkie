@@ -120,6 +120,7 @@ internal interface IRunSession
     int ArmedCount { get; }
     bool Busy { get; }
     bool Closing { get; }
+    bool NeedsStop { get; }
     int Running { get; }
     IEnumerable<IRunHandle> Services { get; }
 }

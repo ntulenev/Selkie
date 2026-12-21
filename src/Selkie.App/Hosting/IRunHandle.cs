@@ -17,6 +17,7 @@ internal interface IRunHandle
     string Root { get; }
     LaunchProfile Profile { get; }
     string Status { get; }
+    bool NeedsStop { get; }
     bool Running { get; }
     string Url { get; }
     Task Completion { get; }

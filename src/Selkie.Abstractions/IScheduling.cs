@@ -26,6 +26,7 @@ public interface IScheduling
     /// </summary>
     string UsageReport();
 
+    string DispatchError { get; }
     string HoldReason { get; }
 
     /// <summary>

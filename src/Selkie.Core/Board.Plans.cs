@@ -58,11 +58,11 @@ public sealed partial class Board
         {
             if (_plan == null) return;
             _running = false;
-            UpdateRun(_plan.Note(stop ? "Stop requested" : "Paused"));
             if (stop)
                 foreach (var key in _planWorkers.ToArray())
                     if (_active.TryGetValue(key, out var worker)) worker.Cancel();
             Interlocked.Increment(ref _revision);
+            UpdateRun(_plan.Note(stop ? "Stop requested" : "Paused"));
         }
     }
 

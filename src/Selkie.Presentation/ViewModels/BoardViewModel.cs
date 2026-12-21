@@ -276,7 +276,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         Limits = UsageViewModel.DescribeLimits(_board.Limits);
         Running = _board.Running;
         ProjectAction = Project?.QueuePaused == true ? "Resume project" : "Pause project";
-        QueueStatus = Project?.QueuePaused == true ? "Project paused" :
+        QueueStatus = _board.DispatchError.Length > 0 ? _board.DispatchError :
+            Project?.QueuePaused == true ? "Project paused" :
             Running && _board.ActivePlan != null ? (MonitoredPlan == null ? "Other plan active" : "Plan active") :
             Project?.WaitForReview == true && tasks.Any(t => t.Stage == Stage.Review) ? "Waiting for review" : "";
         Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";

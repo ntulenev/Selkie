@@ -32,6 +32,22 @@ public sealed class ProjectBoundaryTests
     }
 
     [Fact]
+    public void KeepsWorkflowExecutionAndStructuredResponsesBehindInterfaces()
+    {
+        foreach (var type in new[] { typeof(AttemptExecution), typeof(AutomaticDelivery) })
+        {
+            var constructor = Assert.Single(type.GetConstructors());
+            Assert.All(constructor.GetParameters(), dependency => Assert.True(dependency.ParameterType.IsInterface));
+        }
+        var services = Assert.Single(typeof(Board).GetConstructors()).GetParameters();
+        Assert.Contains(services, p => p.ParameterType == typeof(IAttemptExecution));
+        Assert.Contains(services, p => p.ParameterType == typeof(IAutomaticDelivery));
+        Assert.Contains(services, p => p.ParameterType == typeof(IAgentResponses));
+        Assert.Equal(typeof(Task<IReadOnlyList<ProposedTask>>),
+            typeof(IBoard).GetMethod(nameof(IBoard.PlanAsync))!.ReturnType);
+    }
+
+    [Fact]
     public void KeepsViewModelsAndCoreIndependentOfDesktopAndInfrastructure()
     {
         foreach (var type in new[] { typeof(BoardViewModel), typeof(Board) })

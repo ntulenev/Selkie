@@ -11,7 +11,7 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Keeps a short local diagnostic journal without exception messages, user prompts or file paths.
 /// </summary>
-internal sealed class DiagnosticJournal : ILoggerProvider
+internal sealed class DiagnosticJournal : IDiagnosticJournal
 {
     /// <summary>
     /// Locates diagnostic files beside the configured board.
@@ -30,7 +30,8 @@ internal sealed class DiagnosticJournal : ILoggerProvider
     /// <inheritdoc/>
     public void Dispose() { }
 
-    internal void Record(string category, string severity, Exception? error = null, int eventId = 0)
+    /// <inheritdoc/>
+    public void Record(string category, string severity, Exception? error = null, int eventId = 0)
     {
         try
         {
@@ -60,7 +61,8 @@ internal sealed class DiagnosticJournal : ILoggerProvider
         catch (Exception) { /* Diagnostics must never replace the original failure. */ }
     }
 
-    internal void Export(string path)
+    /// <inheritdoc/>
+    public void Export(string path)
     {
         lock (_gate)
         {

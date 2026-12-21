@@ -24,17 +24,18 @@ internal static class Composition
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddDebug());
-        services.AddSingleton<DiagnosticJournal>();
-        services.AddSingleton<ILoggerProvider>(p => p.GetRequiredService<DiagnosticJournal>());
+        services.AddSingleton<IDiagnosticJournal, DiagnosticJournal>();
+        services.AddSingleton<ILoggerProvider>(p => p.GetRequiredService<IDiagnosticJournal>());
         services.AddOptions<StorageOptions>().Configure(o => o.FilePath = databasePath)
             .Validate(o => Path.IsPathFullyQualified(o.FilePath)).ValidateOnStart();
         services.AddOptions<CodexOptions>().Configure(o =>
             o.Executable = Environment.GetEnvironmentVariable(CODEX_EXECUTABLE) ?? o.Executable)
             .Validate(o => !string.IsNullOrWhiteSpace(o.Executable)).ValidateOnStart();
         services.AddSingleton<IEnvironmentProbe>(p => new LocalEnvironment(p.GetRequiredService<IOptions<CodexOptions>>()));
-        services.AddSingleton<WorkspaceArchive>();
+        services.AddSingleton<IWorkspaceArchive, WorkspaceArchive>();
         services.AddSingleton<SqliteStore>();
         services.AddSingleton<IBoardStore>(p => p.GetRequiredService<SqliteStore>());
+        services.AddSingleton<ILogRetention>(p => p.GetRequiredService<SqliteStore>());
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IModelCatalog, CodexAgent>();
         services.AddSingleton<IVerifier, DotNetVerifier>();
@@ -54,14 +55,14 @@ internal static class Composition
         services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();
         services.AddSingleton<IBoardWorker, BoardWorker>();
         services.AddSingleton<IBoardScreen, BoardViewModel>();
-        services.AddSingleton<DesktopUpdates>();
+        services.AddSingleton<IDesktopUpdates, DesktopUpdates>();
         services.AddSingleton<IRunSession, RunSession>();
         services.AddSingleton(p => new MainWindow(p.GetRequiredService<IBoardScreen>(),
             p.GetRequiredService<IRunSession>())
         {
             HistoryReader = p.GetRequiredService<IGitHistory>(),
             Probe = p.GetRequiredService<IEnvironmentProbe>(),
-            Archive = p.GetRequiredService<WorkspaceArchive>()
+            Archive = p.GetRequiredService<IWorkspaceArchive>()
         });
         return services.BuildServiceProvider(new ServiceProviderOptions
         {

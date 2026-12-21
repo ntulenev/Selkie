@@ -10,7 +10,7 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Creates local backups and stages validated restores for the next exclusive startup.
 /// </summary>
-internal sealed class WorkspaceArchive
+internal sealed class WorkspaceArchive : IWorkspaceArchive
 {
     /// <summary>
     /// Resolves the managed files relative to the board.
@@ -21,17 +21,19 @@ internal sealed class WorkspaceArchive
     /// <param name="journal">
     /// Local recovery diagnostics.
     /// </param>
-    public WorkspaceArchive(IOptions<StorageOptions> options, DiagnosticJournal journal)
+    public WorkspaceArchive(IOptions<StorageOptions> options, IDiagnosticJournal journal)
     {
         _board = options.Value.FilePath;
         _root = Path.GetDirectoryName(_board)!;
         _settings = Path.ChangeExtension(_board, "workspace.json");
         _screens = Path.ChangeExtension(_board, "workspace.screenshots");
         _pending = _board + ".restore.zip";
-        Journal = journal;
+        ArgumentNullException.ThrowIfNull(journal);
+        _journal = journal;
     }
 
-    internal void Backup(string path) => Backup(path, null);
+    /// <inheritdoc/>
+    public void Backup(string path) => Backup(path, null);
 
     private void Backup(string path, string? incoming)
     {
@@ -65,7 +67,8 @@ internal sealed class WorkspaceArchive
         finally { temp.Delete(true); }
     }
 
-    internal void Stage(string path)
+    /// <inheritdoc/>
+    public void Stage(string path)
     {
         var temp = Directory.CreateTempSubdirectory("selkie-validate-");
         try
@@ -78,9 +81,11 @@ internal sealed class WorkspaceArchive
         finally { temp.Delete(true); }
     }
 
-    internal void Cancel() => File.Delete(_pending);
+    /// <inheritdoc/>
+    public void Cancel() => File.Delete(_pending);
 
-    internal void ApplyPending()
+    /// <inheritdoc/>
+    public void ApplyPending()
     {
         if (!Pending) return;
         var temp = Directory.CreateTempSubdirectory("selkie-import-");
@@ -113,11 +118,11 @@ internal sealed class WorkspaceArchive
                 throw;
             }
             File.Delete(_pending);
-            Journal.Record("Restore", "Completed");
+            _journal.Record("Restore", "Completed");
         }
         catch (Exception error)
         {
-            Journal.Record("Restore", "Error", error);
+            _journal.Record("Restore", "Error", error);
             if (File.Exists(_pending)) File.Move(_pending, _pending + $".{Guid.NewGuid():N}.failed");
             throw;
         }
@@ -192,8 +197,10 @@ internal sealed class WorkspaceArchive
             throw new IOException("Linked screenshot locations are unsupported.");
     }
 
-    internal DiagnosticJournal Journal { get; }
-    internal bool Pending => File.Exists(_pending);
+    /// <inheritdoc/>
+    public void ExportDiagnostics(string path) => _journal.Export(path);
+
+    public bool Pending => File.Exists(_pending);
 
     private const string DATABASE = "board.db";
     private const string SETTINGS = "board.workspace.json";
@@ -201,6 +208,7 @@ internal sealed class WorkspaceArchive
     private const string SUFFIX = ".png";
     private const int GUID_LENGTH = 32;
     private const long MAX_BYTES = 4L * 1024 * 1024 * 1024;
+    private readonly IDiagnosticJournal _journal;
     private readonly string _board;
     private readonly string _root;
     private readonly string _settings;

@@ -11,7 +11,7 @@ namespace Selkie.Persistence;
 /// <summary>
 /// Uses a short-lived context for each transaction across UI and agent threads.
 /// </summary>
-public sealed class SqliteStore : IBoardStore
+public sealed class SqliteStore : IBoardStore, ILogRetention
 {
     /// <summary>
     /// Creates the local database on first use.

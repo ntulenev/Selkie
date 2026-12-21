@@ -11,17 +11,16 @@ public sealed partial class GitWorkspace
 {
     /// <inheritdoc/>
     public async Task<GitTimeline> TimelineAsync(RepositoryPath path, bool current, int skip, int limit,
-        CancellationToken token)
+        CancellationToken token, CommitSearch? search = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         var root = await ReadGit(path, token, "rev-parse", "--show-toplevel");
         if (new RepositoryPath(root.TrimEnd()) != path)
             throw new InvalidOperationException("The selected directory is no longer a repository root.");
-        var log = current && string.IsNullOrWhiteSpace(await ReadGit(path, token, "rev-parse", "--revs-only", "HEAD")) ? "" :
-            await ReadGit(path, token, "log", "--topo-order", "--no-color", "--no-show-signature",
-                "--encoding=UTF-8", "--decorate=short", "-z", "--format=%H%x00%P%x00%an%x00%aI%x00%D%x00%s",
-                $"--skip={skip}", $"--max-count={checked(limit + 1)}", current ? "HEAD" : "--all", "--");
+        var unborn = current && string.IsNullOrWhiteSpace(await ReadGit(path, token, "rev-parse", "--revs-only", "HEAD"));
+        var log = unborn ? "" : await ReadLogAsync(path, current ? "HEAD" : "--all", skip, checked(limit + 1),
+            search, token);
         var rows = new List<GitCommit>();
         if (log.Length > 0)
         {

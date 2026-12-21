@@ -26,14 +26,14 @@ public sealed partial class GitWorkspace
     }
 
     private static async Task ReadFieldsAsync(RepositoryPath path, string[] arguments, Func<string, bool> consume,
-        CancellationToken token)
+        CancellationToken token, char separator = '\0')
     {
         var field = new StringBuilder();
         await StreamGitAsync(path, arguments, block =>
         {
             var rest = block.Span;
             int end;
-            while ((end = rest.IndexOf('\0')) >= 0)
+            while ((end = rest.IndexOf(separator)) >= 0)
             {
                 field.Append(rest[..end]);
                 var next = consume(field.ToString());

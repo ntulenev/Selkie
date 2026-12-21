@@ -36,7 +36,11 @@ public interface IGitHistory
     /// <param name="token">
     /// Cancellation request.
     /// </param>
-    Task<GitTimeline> TimelineAsync(RepositoryPath path, bool current, int skip, int limit, CancellationToken token);
+    /// <param name="search">
+    /// Optional repository search applied before paging.
+    /// </param>
+    Task<GitTimeline> TimelineAsync(RepositoryPath path, bool current, int skip, int limit, CancellationToken token,
+        CommitSearch? search = null);
 
     /// <summary>
     /// Lists changes compared with the first parent or the empty tree.

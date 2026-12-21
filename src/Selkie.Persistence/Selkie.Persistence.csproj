@@ -4,7 +4,7 @@
     <ProjectReference Include="../Selkie.Abstractions/Selkie.Abstractions.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.Options" />
-    <EmbeddedResource Include="Scaffolds/**/*.template">
+    <EmbeddedResource Include="Scaffolds/**/*.template" WithCulture="false">
       <LogicalName>Starter/%(RecursiveDir)%(Filename)</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="../../build/Selkie.Analyzers/*.cs;../../build/Selkie.Analyzers/*.md;../../build/Selkie.Analyzers/*.csproj">

@@ -1,5 +1,6 @@
 using System.Net.NetworkInformation;
 using System.Windows;
+using Selkie.Presentation;
 using System.Windows.Controls;
 using Selkie.App.Hosting;
 
@@ -30,12 +31,75 @@ public partial class StudioWindow
         try
         {
             Endpoint.Text = $"http://127.0.0.1:{ServiceGroup.Available(0)}";
+            var language = _project.Policy.Languages.Components().FirstOrDefault(p =>
+                p.Folder == Folder.Text)?.Language ?? _project.Policy.Languages.Main.Language;
+            var variable = EnvironmentPlan.Variable(language, Endpoint.Text);
+            if (variable.Length == 0) variable = "PORT=" + new Uri(Endpoint.Text).Port;
             Variables.Text = string.Join("\n", Variables.Text.Split('\n')
-                .Where(line => !line.StartsWith("ASPNETCORE_URLS=", StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(line)).Append($"ASPNETCORE_URLS={Endpoint.Text}"));
+                .Where(line => !line.StartsWith(variable.Split('=')[0] + "=", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(line)).Append(variable));
             Notice.Text = "Review the port and disable conflicting launch settings before running.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
+    private void PrepareEnvironment(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var compose = new[] { "compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml" }
+                .Any(name => System.IO.File.Exists(System.IO.Path.Combine(_root, name)));
+            var profiles = EnvironmentPlan.Prepare(_project.Policy.Languages, compose);
+            foreach (var p in profiles) _services.Validate(_root, p);
+            var fresh = profiles.Where(p => !_saved.Any(s =>
+                s.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (fresh.Count == 0) throw new ArgumentException("No new launch profiles. Edit existing services under Run.");
+            var list = string.Join("\n\n", fresh.Select(p => $"{p.Name} · {p.Command}\n{p.Variables}"));
+            if (MessageBox.Show(this, list + "\n\nSave these profiles? Check port variables and remove any CLI-only " +
+                "programs before starting. Existing profiles stay unchanged.", "Prepare environment",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _saved.AddRange(fresh);
+            _board.Workspace.Launches[_project.Id] = _saved;
+            _board.SaveLayout();
+            Populate(fresh[0].Name);
+            Notice.Text = "Profiles saved. Confirm each port setting and supply required credentials under Run.";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    private async void RestoreEnvironment(object sender, RoutedEventArgs e)
+    {
+        var root = _root;
+        var commands = _project.Policy.Languages.Components().Where(c => !string.IsNullOrWhiteSpace(c.Restore))
+            .Select(c => new LaunchProfile { Name = $"Restore {c.Folder}", Command = c.Restore, Folder = c.Folder })
+            .ToList();
+        if (commands.Count == 0) { Notice.Text = "Configure restore commands first."; return; }
+        var details = string.Join("\n", commands.Select(c => $"{c.Folder} · {c.Command}"));
+        if (MessageBox.Show(this, $"Download dependencies and run these commands on Windows in {root}?\n\n{details}",
+            "Restore dependencies", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            != MessageBoxResult.Yes) return;
+        Pages.IsEnabled = Checkout.IsEnabled = false;
+        try
+        {
+            foreach (var command in commands)
+            {
+                _lifetime.Token.ThrowIfCancellationRequested();
+                Notice.Text = command.Name;
+                var run = new LocalRun(root, command);
+                run.Start();
+                try { await run.Completion.WaitAsync(RestoreLimit, _lifetime.Token); }
+                finally { await run.Stop(); }
+                if (run.Status != "Exit 0")
+                {
+                    _restoreResult = run.Output;
+                    throw new InvalidOperationException($"{command.Name} · {run.Status}");
+                }
+            }
+            _restoreResult = "Dependencies restored.";
+            Notice.Text = _restoreResult;
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+        finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
     }
 
     private void RefreshGroup()
@@ -49,7 +113,7 @@ public partial class StudioWindow
             return $"{p.Name}   ·   {run?.Status ?? "Idle"}   {run?.Url ?? p.Url}   " +
                 $"{_health.GetValueOrDefault((_root, p.Name))}\n{output[Math.Max(0, output.Length - tail)..]}";
         });
-        var text = string.Join("\n\n", rows);
+        var text = string.Join("\n\n", rows.Prepend(_restoreResult)).Trim();
         if (GroupLog.Text != text) GroupLog.Text = text;
     }
 
@@ -60,6 +124,7 @@ public partial class StudioWindow
         try
         {
             var stop = ((Button)sender).Tag as string == "stop";
+            var restart = ((Button)sender).Tag as string == "restart";
             var retry = ((Button)sender).Tag as string == "retry";
             var ordered = ServiceGroup.Order(_saved);
             if (stop) ordered.Reverse();
@@ -79,6 +144,11 @@ public partial class StudioWindow
                 if (_services.Find(root, profile.Name)?.Running != true &&
                     IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(ep => ep.Port == port))
                     throw new ArgumentException($"Port {port} is already listening.");
+            }
+            if (restart)
+            {
+                foreach (var profile in ordered.AsEnumerable().Reverse())
+                    await _services.Change(root, profile, false);
             }
             foreach (var profile in ordered)
             {
@@ -113,5 +183,7 @@ public partial class StudioWindow
         finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
     }
 
+    private static readonly TimeSpan RestoreLimit = TimeSpan.FromMinutes(15);
+    private string _restoreResult = "";
     private readonly Dictionary<(string Root, string Name), string> _health = [];
 }

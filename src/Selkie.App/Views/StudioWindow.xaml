@@ -46,7 +46,7 @@
                                     <CheckBox x:Name="Grouped" Content="Include in environment"/>
                                     <TextBlock Text="Start after · comma-separated profile names"/>
                                     <TextBox Name="Depends"/>
-                                    <Button Content="Choose free port for ASP.NET Core" Click="FreePort" Margin="0,6"/>
+                                    <Button Content="Choose free port" Click="FreePort" Margin="0,6"/>
                                     <TextBlock Text="Secret variable · Windows Credential Manager"/>
                                     <TextBox Name="SecretKey"/>
                                     <PasswordBox Name="SecretValue" Margin="0,4"/>
@@ -292,7 +292,10 @@
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Save profiles under Run → Environment and stop command. Add dependencies by name. A configured URL must be reachable before dependent services start."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button Content="Prepare profiles…" Click="PrepareEnvironment" Margin="0,0,8,4"/>
+                        <Button Content="Restore dependencies…" Click="RestoreEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Start environment" Click="GroupAction" Style="{StaticResource Primary}"/>
+                        <Button Content="Restart all" Click="GroupAction" Tag="restart" Margin="8,0,0,0"/>
                         <Button Content="Restart failed" Click="GroupAction" Tag="retry" Margin="8,0"/>
                         <Button Content="Stop environment" Click="GroupAction" Tag="stop"/>
                     </WrapPanel>

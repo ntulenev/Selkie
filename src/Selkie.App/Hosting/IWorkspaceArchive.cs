@@ -19,7 +19,10 @@ internal interface IWorkspaceArchive
     /// <param name="path">
     /// Candidate workspace archive.
     /// </param>
-    void Stage(string path);
+    /// <param name="confirm">
+    /// Authorizes replacement after reviewing the validated copy.
+    /// </param>
+    bool Stage(string path, Func<RestorePreview, bool> confirm);
 
     /// <summary>
     /// Cancels a scheduled restore.

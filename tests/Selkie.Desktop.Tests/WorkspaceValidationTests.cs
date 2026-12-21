@@ -138,7 +138,7 @@ public sealed class WorkspaceValidationTests
             }
             library.Data.Launches = [];
             await library.SaveAsync();
-            Assert.Throws<InvalidDataException>(() => service.Stage(backup));
+            Assert.Throws<InvalidDataException>(() => service.Stage(backup, _ => true));
             Assert.False(service.Pending);
             Assert.Empty(new WorkspaceLibrary(options, new AttachmentStore(options)).Data.Launches);
             Assert.Equal(project.Id, Assert.Single(store.Projects()).Id);

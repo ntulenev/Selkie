@@ -63,7 +63,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
             DatabaseSnapshot.Copy(_board, database);
             var settings = Path.Combine(temp.FullName, SETTINGS);
             File.Copy(_settings, settings);
-            var images = ReadManifest(temp.FullName);
+            var images = ReadManifest(temp.FullName, out _);
             var zipped = Path.Combine(temp.FullName, "backup.zip");
             var size = new FileInfo(database).Length + new FileInfo(settings).Length;
             // Staging checks the same snapshot and image bytes without compressing a second archive.
@@ -92,15 +92,16 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     }
 
     /// <inheritdoc/>
-    public void Stage(string path)
+    public bool Stage(string path, Func<RestorePreview, bool> confirm)
     {
+        ArgumentNullException.ThrowIfNull(confirm);
         RequireIdle();
         var temp = Directory.CreateTempSubdirectory("selkie-validate-");
         try
         {
             var copy = Path.Combine(temp.FullName, "candidate.zip");
             File.Copy(path, copy);
-            var images = Extract(copy, temp.FullName);
+            var images = Extract(copy, temp.FullName, out var preview);
             try
             {
                 PrepareBackup(null, temp.FullName);
@@ -112,7 +113,9 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
                 throw new InvalidDataException(
                     $"Restore blocked by the current workspace. {error.Message} Repair it before retrying.", error);
             }
+            if (!confirm(preview)) return false;
             File.Move(copy, _pending, true);
+            return true;
         }
         finally { temp.Delete(true); }
     }
@@ -137,7 +140,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         var temp = Directory.CreateTempSubdirectory("selkie-import-");
         try
         {
-            var images = Extract(_pending, temp.FullName);
+            var images = Extract(_pending, temp.FullName, out _);
             var safety = SafetyPath();
             PrepareBackup(safety, temp.FullName);
             InstallImages(temp.FullName, images);
@@ -171,7 +174,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
             var temp = Directory.CreateTempSubdirectory("selkie-recovery-");
             try
             {
-                var images = Extract(_rollback, temp.FullName);
+                var images = Extract(_rollback, temp.FullName, out _);
                 InstallImages(temp.FullName, images);
                 ReplaceWorkspace(temp.FullName);
                 _journal.Record("Restore", "Rolled back interrupted restore");
@@ -209,7 +212,8 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         }
     }
 
-    private IReadOnlyCollection<TaskAttachment> Extract(string source, string directory)
+    private IReadOnlyCollection<TaskAttachment> Extract(string source, string directory,
+        out RestorePreview preview)
     {
         using var zip = ZipFile.OpenRead(source);
         var remaining = MAX_BYTES;
@@ -227,12 +231,12 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         }
         if (!names.Contains(DATABASE) || !names.Contains(SETTINGS))
             throw new InvalidDataException("Backup must include the database and workspace settings.");
-        var images = ReadManifest(directory);
+        var images = ReadManifest(directory, out preview);
         foreach (var image in images) ReadImage(directory, image);
         return images;
     }
 
-    private IReadOnlyCollection<TaskAttachment> ReadManifest(string directory)
+    private IReadOnlyCollection<TaskAttachment> ReadManifest(string directory, out RestorePreview preview)
     {
         var (tasks, ideas) = DatabaseSnapshot.Validate(Path.Combine(directory, DATABASE));
         WorkspaceData workspace;
@@ -249,6 +253,8 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
             if (!ManagedName(file.Name) || !images.TryAdd(file.Name, file) && images[file.Name].Digest != file.Digest)
                 throw new InvalidDataException($"Invalid or conflicting screenshot reference: {file.Name}");
         }
+        preview = new RestorePreview(tasks.Count, ideas.Count,
+            workspace.Drafts.Count + workspace.ReviewDrafts.Count, images.Count);
         return images.Values;
     }
 

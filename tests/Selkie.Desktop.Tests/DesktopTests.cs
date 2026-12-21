@@ -457,6 +457,8 @@ public sealed partial class DesktopTests
                 ShowActivated = false
             };
             projectTools.Show();
+            Pump(() => projectTools.Run.IsEnabled && projectTools.Findings.ItemsSource != null,
+                () => projectTools.Status.Text);
             Render(projectTools, "tools");
             Assert.Equal(8, projectTools.Findings.Items.Count);
             Assert.False(projectTools.Create.IsEnabled);
@@ -1303,7 +1305,7 @@ public sealed partial class DesktopTests
         return task.GetAwaiter().GetResult();
     }
 
-    private static void Pump(Func<bool> ready)
+    private static void Pump(Func<bool> ready, Func<string>? failure = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!ready() && DateTime.UtcNow < deadline)
@@ -1311,7 +1313,7 @@ public sealed partial class DesktopTests
             Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () => { });
             Thread.Sleep(10);
         }
-        Assert.True(ready());
+        Assert.True(ready(), failure?.Invoke());
     }
 
     private static void Press(CommandPalette palette, Key key) =>

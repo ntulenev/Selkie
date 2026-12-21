@@ -49,6 +49,20 @@ public interface IBoardQueries
     IReadOnlyList<Entry> History(WorkItemId id, long after = 0, int limit = int.MaxValue);
 
     /// <summary>
+    /// Returns the most recent test and delivery events in chronological order across log pages.
+    /// </summary>
+    /// <param name="id">
+    /// Task to report.
+    /// </param>
+    /// <param name="attempt">
+    /// Attempt whose evidence belongs in the report.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of matching events.
+    /// </param>
+    IReadOnlyList<Entry> ReportEvents(WorkItemId id, int attempt, int limit);
+
+    /// <summary>
     /// Reads a bounded history page around an exclusive event cursor.
     /// </summary>
     /// <param name="id">

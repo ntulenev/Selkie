@@ -66,8 +66,7 @@ public sealed partial class BoardViewModel
         foreach (var task in items)
         {
             report.AppendLine($"\n## {task.Title} · {task.Stage}").AppendLine(task.Result ?? task.Reason);
-            foreach (var entry in _board.Page(task.Id, null, false).Rows.Where(x => x.Attempt == task.Attempt &&
-                x.Source is "Tests" or "Delivery").TakeLast(ReportLines))
+            foreach (var entry in _board.ReportEvents(task.Id, task.Attempt, ReportLines))
                 report.AppendLine($"- {entry.Text}");
         }
         return report.ToString();

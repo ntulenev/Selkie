@@ -126,6 +126,26 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.True(WorkspaceLibrary.ReadValidated(settings).AutomaticUpdates);
     }
 
+    [Fact]
+    public async Task PlanReportKeepsCurrentAttemptEvidenceBeyondTheLastPage()
+    {
+        var item = new WorkItem(_project.Id, "Sample").Start().Complete("Ready").Accept();
+        _store.Save([item]);
+        void Log(string source, string text, int attempt = 1) =>
+            _store.Save([], new Entry { WorkItemId = item.Id, Attempt = attempt, Source = source, Text = text });
+        Log("Tests", "Passed 10");
+        Log("Delivery", "Merged locally");
+        Log("Tests", "Different attempt", 2);
+        for (var index = 0; index < HistoryPage.SIZE; index++) Log("Output", "Noise");
+        var screen = await OpenAsync("New");
+        var report = await screen.PlanReportAsync([item]);
+        Assert.Contains("Passed 10", report);
+        Assert.Contains("Merged locally", report);
+        Assert.DoesNotContain("Different attempt", report);
+        Assert.DoesNotContain("Noise", report);
+        Assert.Equal("Merged locally", Assert.Single(_store.ReportEvents(item.Id, item.Attempt, 1)).Text);
+    }
+
     [Theory]
     [InlineData(true, false, false)]
     [InlineData(true, false, true)]

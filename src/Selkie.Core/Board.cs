@@ -90,6 +90,10 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         _store.History(id, after, limit);
 
     /// <inheritdoc/>
+    public IReadOnlyList<Entry> ReportEvents(WorkItemId id, int attempt, int limit) =>
+        _store.ReportEvents(id, attempt, limit);
+
+    /// <inheritdoc/>
     public HistoryPage Page(WorkItemId id, long? cursor, bool forward) => _store.Page(id, cursor, forward);
 
     /// <inheritdoc/>

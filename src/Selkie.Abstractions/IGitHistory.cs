@@ -57,7 +57,14 @@ public interface IGitHistory
     /// <param name="offset">
     /// Number of complete change records preceding this page.
     /// </param>
-    Task<GitChangePage> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token, int offset = 0);
+    /// <param name="filter">
+    /// Literal substring of either side of a rename.
+    /// </param>
+    /// <param name="directory">
+    /// Exact parent folder of the destination path, empty for root or null for all folders.
+    /// </param>
+    Task<GitChangePage> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token, int offset = 0,
+        string filter = "", string? directory = null);
 
     /// <summary>
     /// Loads one unified patch with external diff drivers disabled.

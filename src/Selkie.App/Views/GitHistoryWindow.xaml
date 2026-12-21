@@ -141,7 +141,24 @@
                                 <TextBlock Text="{Binding Selected.Commit.Id}" FontFamily="Consolas" FontSize="13" TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
                             </DockPanel>
-                            <DockPanel Margin="0,10,0,7">
+                            <DockPanel Margin="0,10,0,3">
+                                <ComboBox Width="140" ItemsSource="{Binding Folders}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding Folder}" ToolTip="{Binding Folder.Label}"
+                                          AutomationProperties.Name="Group by directory" IsTextSearchEnabled="True"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"/>
+                                <Button DockPanel.Dock="Right" Content="×" Padding="8,3" Margin="4,0,0,0"
+                                        Command="{Binding ClearFilterCommand}" ToolTip="Clear path and folder filters"
+                                        AutomationProperties.Name="Clear path and folder filters"/>
+                                <Button DockPanel.Dock="Right" Content="Filter" Padding="8,3" Margin="4,0,0,0"
+                                        Command="{Binding FilterFilesCommand}" ToolTip="Filter changed paths"/>
+                                <TextBox Margin="6,0,0,0" Text="{Binding FileFilter, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Match a path or its previous name" AutomationProperties.Name="Path filter">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding FilterFilesCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,7">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                             Visibility="{Binding ShowFilePaging, Converter={StaticResource Visible}}">
                                     <Button Content="‹" Command="{Binding PreviousFilesCommand}" IsEnabled="{Binding HasPreviousFiles}"

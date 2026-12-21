@@ -47,10 +47,11 @@ public sealed partial class GitWorkspace
 
     /// <inheritdoc/>
     public async Task<GitChangePage> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token,
-        int offset = 0)
+        int offset = 0, string filter = "", string? directory = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         var files = new List<GitChange>();
+        var directories = new Dictionary<string, int>(StringComparer.Ordinal);
         var total = 0;
         string? status = null;
         string? previous = null;
@@ -60,15 +61,24 @@ public sealed partial class GitWorkspace
             else if (previous == null && (status.StartsWith('R') || status.StartsWith('C'))) previous = field;
             else
             {
-                if (total++ >= offset && files.Count < GitChangePage.SIZE)
-                    files.Add(new GitChange { Status = status, Previous = previous, Path = field });
+                var separator = field.LastIndexOf('/');
+                var parent = separator < 0 ? "" : field[..separator];
+                directories[parent] = directories.GetValueOrDefault(parent) + 1;
+                if ((directory == null || parent == directory) &&
+                    (field.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                     previous?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true))
+                {
+                    if (total >= offset && files.Count < GitChangePage.SIZE)
+                        files.Add(new GitChange { Status = status, Previous = previous, Path = field });
+                    total++;
+                }
                 status = null;
                 previous = null;
             }
             return true;
         }, token);
         if (status != null) throw new InvalidDataException("Incomplete Git change record.");
-        return new GitChangePage { Files = [.. files], Total = total };
+        return new GitChangePage { Files = [.. files], Total = total, Directories = directories };
     }
 
     /// <inheritdoc/>

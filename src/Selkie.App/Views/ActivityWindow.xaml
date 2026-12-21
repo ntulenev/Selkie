@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Project activity" Width="1080" Height="706"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource CanvasBrush}"
         Foreground="{DynamicResource Ink}" FontSize="14">
-    <DockPanel Margin="24">
+    <Border Padding="24">
+    <DockPanel>
         <DockPanel DockPanel.Dock="Top">
             <Button Content="Refresh" Click="Refresh" DockPanel.Dock="Right" Name="Reload"/>
             <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="22" TextTrimming="CharacterEllipsis"/>
@@ -43,4 +44,5 @@
             </Border>
         </Grid>
     </DockPanel>
+    </Border>
 </Window>

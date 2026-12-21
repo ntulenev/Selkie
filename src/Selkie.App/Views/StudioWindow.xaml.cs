@@ -35,6 +35,7 @@ public partial class StudioWindow : Window
         Checkout.SelectedIndex = 0;
         FocusMode.IsChecked = board.Workspace.FocusStudio;
         ApplyMode();
+        Loaded += (_, _) => LaunchTab.Focus();
         SizeChanged += (_, _) => FitPanels();
         Coding.IsVisibleChanged += (_, _) => FitPanels();
         ListKits();
@@ -346,28 +347,32 @@ public partial class StudioWindow : Window
     private void Shortcut(object sender, KeyEventArgs e)
     {
         if (e.Handled || e.IsRepeat || Checkout.IsDropDownOpen) return;
-        var modifiers = Keyboard.Modifiers;
-        if (e.Key == Key.Escape && !Header.IsVisible) Full(sender, e);
-        else if (e.Key == Key.Escape && Coding.IsVisible) ToggleCoding(sender, e);
-        else if (e.Key == Key.Escape) Close();
-        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.F5)
-            StartPrototype(sender, e);
-        else if (modifiers == ModifierKeys.Control && e.Key == Key.J) ToggleCoding(sender, e);
-        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.F)
+        e.Handled = HandleStudioKey(e.Key, Keyboard.Modifiers);
+    }
+
+    internal bool HandleStudioKey(Key key, ModifierKeys modifiers)
+    {
+        if (key == Key.Escape && !Header.IsVisible) Full(this, new RoutedEventArgs());
+        else if (key == Key.Escape && Coding.IsVisible) ToggleCoding(this, new RoutedEventArgs());
+        else if (key == Key.Escape) Close();
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F5)
+            StartPrototype(this, new RoutedEventArgs());
+        else if (modifiers == ModifierKeys.Control && key == Key.J) ToggleCoding(this, new RoutedEventArgs());
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F)
         {
             FocusMode.IsChecked = !FocusMode.IsChecked;
-            ToggleFocus(sender, e);
+            ToggleFocus(this, new RoutedEventArgs());
         }
-        else if (modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && Pages.IsEnabled)
+        else if (modifiers == ModifierKeys.Control && key is >= Key.D1 and <= Key.D9 && Pages.IsEnabled)
         {
             var tabs = VisiblePages();
-            var index = e.Key - Key.D1;
-            if (index >= tabs.Length) return;
+            var index = key - Key.D1;
+            if (index >= tabs.Length) return false;
             Pages.SelectedItem = tabs[index];
             if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
         }
-        else return;
-        e.Handled = true;
+        else return false;
+        return true;
     }
 
     private TabItem[] VisiblePages() =>

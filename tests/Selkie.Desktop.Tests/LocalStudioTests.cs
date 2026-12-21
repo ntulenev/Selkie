@@ -88,6 +88,33 @@ public sealed class LocalStudioTests
     }
 
     [Fact]
+    public async Task LongSessionRetainsOnlyBoundedTailsOfCompletedRuns()
+    {
+        if (Environment.GetEnvironmentVariable("SELKIE_SESSION_STRESS") != "1") return;
+        var services = new RunSession();
+        try
+        {
+            for (var index = 0; index < 30; index++)
+            {
+                var profile = new Selkie.Presentation.LaunchProfile
+                {
+                    Name = $"Output {index}", Command = "[Console]::WriteLine(('A' * 524288) + 'done')"
+                };
+                await services.Change(Path.GetTempPath(), profile, true);
+                var run = services.Find(Path.GetTempPath(), profile.Name)!;
+                await run.Completion.WaitAsync(TimeSpan.FromSeconds(45));
+                Assert.Equal("Exit 0", run.Status);
+                Assert.Contains("done", run.Output);
+                Assert.Equal(64000, run.Output.Length);
+            }
+            Assert.Equal(24, services.Services.Count());
+            Assert.Null(services.Find(Path.GetTempPath(), "Output 0"));
+            Assert.NotNull(services.Find(Path.GetTempPath(), "Output 29"));
+        }
+        finally { await services.Shutdown(); }
+    }
+
+    [Fact]
     public void RuntimeEvidenceOnlySharesCategoriesAndFileLocations()
     {
         const string log = "Unhandled exception: secret password\n at Run in C:\\src\\Widget.cs:line 22";

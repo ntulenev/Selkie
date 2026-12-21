@@ -32,7 +32,7 @@ public partial class ActivityWindow : Window
         if (_board.Project is not { } project || !Reload.IsEnabled) return;
         Reload.IsEnabled = false;
         Status.Text = "Reading recent activity…";
-        var rows = new List<Entry>();
+        var rows = new List<ActivityEntry>();
         var errors = new List<string>();
         var owner = (MainWindow)Owner;
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { project.Path.Value };
@@ -41,7 +41,7 @@ public partial class ActivityWindow : Window
             foreach (var task in _board.Roadmap)
             {
                 if (task.Isolated) roots.Add(GitWorkspace.Location(project, task));
-                void Add(DateTime time, string state) => rows.Add(new Entry
+                void Add(DateTime time, string state) => rows.Add(new ActivityEntry
                 {
                     At = time, Kind = "Task", Title = $"{state} · {task.Title}",
                     Body = () => $"{task.Stage} · Attempt {task.Attempt}\n\n{task.Description}\n\n{task.Reason ?? task.Result}",
@@ -52,7 +52,7 @@ public partial class ActivityWindow : Window
                 if (task.CompletedAt is { } finished) Add(finished, "Finished");
             }
             foreach (var run in _board.Workspace.LaunchHistory.Where(r => roots.Contains(r.Root)))
-                rows.Add(new Entry
+                rows.Add(new ActivityEntry
                 {
                     At = run.Started, Kind = "Run", Title = run.Name,
                     Body = () => $"Started on this PC\n\n{run.Root}\n\nOpen Studio to inspect current services.",
@@ -61,7 +61,7 @@ public partial class ActivityWindow : Window
             try
             {
                 foreach (var idea in await _board.SearchIdeasAsync(""))
-                    rows.Add(new Entry
+                    rows.Add(new ActivityEntry
                     {
                         At = idea.Updated, Kind = "Conversation", Title = idea.Draft.Title,
                         Body = () => idea.Draft.Messages.LastOrDefault()?.Text ?? idea.Draft.Input,
@@ -75,7 +75,7 @@ public partial class ActivityWindow : Window
                 {
                     var history = await _git.TimelineAsync(project.Path, false, 0, CommitLimit, _stop.Token);
                     foreach (var commit in history.Commits)
-                        rows.Add(new Entry
+                        rows.Add(new ActivityEntry
                         {
                             At = commit.Authored.UtcDateTime, Kind = "Commit", Title = commit.Subject,
                             Body = () => $"{commit.Author}\n{commit.Id}\n\n{commit.References}\n\nOpen Git history to view the diff.",
@@ -107,7 +107,7 @@ public partial class ActivityWindow : Window
 
     private void SelectEntry(object sender, RoutedEventArgs e)
     {
-        var entry = Entries.SelectedItem as Entry;
+        var entry = Entries.SelectedItem as ActivityEntry;
         NameLabel.Text = entry?.Title ?? "";
         Details.Text = entry?.Body() ?? "";
         Open.IsEnabled = entry != null;
@@ -120,22 +120,9 @@ public partial class ActivityWindow : Window
 
     private void Follow(object sender, RoutedEventArgs e)
     {
-        if (Entries.SelectedItem is not Entry entry) return;
+        if (Entries.SelectedItem is not ActivityEntry entry) return;
         OpenSelected = entry.Open;
         Close();
-    }
-
-    /// <summary>
-    /// Defers detail text and navigation until the operator chooses a row.
-    /// </summary>
-    private sealed record Entry
-    {
-        public string When => At.ToLocalTime().ToString("ddd, dd MMM yyyy   HH:mm");
-        public required DateTime At { get; init; }
-        public required string Kind { get; init; }
-        public required string Title { get; init; }
-        public required Func<string> Body { get; init; }
-        public required Action Open { get; init; }
     }
 
     internal Action? OpenSelected { get; private set; }
@@ -144,6 +131,6 @@ public partial class ActivityWindow : Window
     private readonly CancellationTokenSource _stop = new();
     private readonly BoardViewModel _board;
     private readonly IGitHistory? _git;
-    private List<Entry> _rows = [];
+    private List<ActivityEntry> _rows = [];
     private string _hint = "";
 }

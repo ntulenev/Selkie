@@ -86,7 +86,15 @@ public partial class StudioWindow
         {
             _check = null;
             CheckButton.IsEnabled = Checkout.IsEnabled = true;
-            if (!_closed) QaTab.IsSelected = true;
+            if (!_closed)
+            {
+                if (QaTab.Visibility != Visibility.Visible)
+                {
+                    FocusMode.IsChecked = false;
+                    ApplyMode();
+                }
+                QaTab.IsSelected = true;
+            }
         }
     }
 

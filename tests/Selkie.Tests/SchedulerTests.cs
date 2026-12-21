@@ -202,6 +202,36 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void PagesLargeExecutionLogsAfterReopeningWithoutLosingTheirBoundaries()
+    {
+        var item = new WorkItem(_project.Id, "Read history");
+        _board.Save(item);
+        var path = Path.Combine(_folder.FullName, "db");
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 100000)
+                INSERT INTO Entry (WorkItemId, Attempt, At, Source, Text)
+                SELECT $task, 1, datetime('now'), 'Verification', 'result ' || i FROM n
+                """;
+            command.Parameters.AddWithValue("$task", item.Id.Value);
+            command.ExecuteNonQuery();
+        }
+        var reopened = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+        var page = reopened.Page(item.Id, null, false);
+        Assert.True(page.Older);
+        Assert.Equal(HistoryPage.SIZE, page.Rows.Count);
+        Assert.Equal("result 100000", page.Rows[^1].Text);
+        var earlier = reopened.Page(item.Id, page.Rows[0].Id, false);
+        Assert.True(earlier.Newer);
+        var forward = reopened.Page(item.Id, earlier.Rows[^1].Id, true);
+        Assert.Equal(page.Rows.Select(e => e.Id), forward.Rows.Select(e => e.Id));
+    }
+
+    [Fact]
     public async Task StarterPlanPersistsPausedAndInDependencyOrder()
     {
         var setup = new ProjectSetup

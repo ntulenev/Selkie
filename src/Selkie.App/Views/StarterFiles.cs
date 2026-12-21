@@ -34,6 +34,16 @@ internal static class StarterFiles
         },
         new()
         {
+            Label = "Java console", FileName = "Main.java", Stack = "Java",
+            Command = "java Main.java",
+            Architecture = "Keep the entry point small and extract domain logic into testable functions.",
+            Conventions = "Follow the existing project style and add tests for behavior.",
+            Content = """
+                class Main { public static void main(String[] args) { System.out.println("Ready"); } }
+                """
+        },
+        new()
+        {
             Label = "Static web app", FileName = "index.html", Stack = "HTML · CSS · JavaScript",
             Command = "python -m http.server 8000 --bind 127.0.0.1",
             Architecture = "Use semantic HTML and small ES modules.",

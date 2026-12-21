@@ -65,6 +65,7 @@ public sealed class StackVerifier : IVerifier
                 start.ArgumentList.Add("--results-directory");
                 start.ArgumentList.Add(results.FullName);
             }
+            var started = DateTime.UtcNow;
             using var process = Process.Start(start) ?? throw new IOException("Could not start the verification process.");
             process.StandardInput.Close();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -78,7 +79,9 @@ public sealed class StackVerifier : IVerifier
                 log("Verification", text);
                 if (test && results == null && process.ExitCode == 0)
                 {
-                    var ran = TestEvidence.Report(component, text, log);
+                    var ran = component.Language == "Java" && component.Preset is "Maven" or "Gradle"
+                        ? JUnitResults.Report(folder, component.Preset, started, log)
+                        : TestEvidence.Report(component, text, log);
                     if (!ran && project.Policy.RequireTests)
                         throw new TurnFailedException("No executed tests in a recognized test summary.");
                 }

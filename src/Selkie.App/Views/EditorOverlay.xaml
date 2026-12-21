@@ -319,10 +319,10 @@
                                     CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
                                 <StackPanel>
                                     <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
-                                              IsEnabled="{Binding Workflow.CanGrant}"
+                                              IsEnabled="{Binding CanChangeAccess}"
                                               Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                     <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                               Text="Allows commands without approval, network access and file changes outside this repository. Applies to retries and only to roles that allow task full access.">
+                                               Text="{Binding AccessHelp}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{StaticResource Muted}"/>

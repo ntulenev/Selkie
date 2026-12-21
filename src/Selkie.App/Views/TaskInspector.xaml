@@ -117,7 +117,17 @@
                 <ScrollViewer x:Name="SummaryPanel" VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsChecked, ElementName=SummaryTab, Converter={StaticResource Visible}}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Execution}" Style="{StaticResource Caption}" Margin="0,0,0,9"/>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button x:Name="AccessAction" DockPanel.Dock="Right" Content="{Binding Access.Action}"
+                                    IsEnabled="{Binding Access.CanChange}" Style="{StaticResource Quiet}"
+                                    ToolTip="{Binding Access.Hint}" ToolTipService.ShowOnDisabled="True"
+                                    Click="ChangeAccess" Padding="8,4"/>
+                            <TextBlock Text="{Binding Execution}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" Margin="0,0,8,0"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Access.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"
+                                   Foreground="{DynamicResource Muted}"
+                                   Visibility="{Binding Access.ShowHint, Converter={StaticResource Visible}}"/>
                         <TextBlock Text="{Binding Prerequisites}" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Muted}" Margin="0,0,6,10"/>

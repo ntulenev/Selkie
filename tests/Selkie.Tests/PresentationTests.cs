@@ -361,6 +361,17 @@ public sealed class PresentationTests
             screen.Editor.Title = "Unsaved";
             screen.CancelCommand.Execute(null);
             Assert.Equal("Update", screen.Selected.Title);
+            screen.ShowOverviewCommand.Execute(null);
+            var grant = Assert.Single(screen.Dashboard.Grants);
+            Assert.Equal("Full access", grant.Access.Label);
+            screen.OpenTaskCommand.Execute(grant);
+            Assert.True(screen.Access!.CanChange);
+            await screen.ChangeAccessAsync(screen.Access);
+            Assert.Empty(screen.Dashboard.Grants);
+            Assert.Equal("Full access off", screen.Access!.Label);
+            Assert.False(Assert.Single(screen.Lanes.SelectMany(lane => lane.Cards)).Access.Granted);
+            await screen.ChangeAccessAsync(screen.Access);
+            Assert.True(screen.Selected!.FullAccess);
 
             var alerts = new List<Selkie.Presentation.TaskAlert>();
             screen.Attention += alerts.Add;
@@ -368,6 +379,9 @@ public sealed class PresentationTests
             await WaitForAsync(screen, () => screen.Approval);
             var alert = Assert.Single(alerts);
             Assert.Equal("Approval needed", alert.Status);
+            Assert.True(alert.Access.Granted);
+            Assert.False(alert.Access.CanChange);
+            Assert.True(alert.Access.ShowHint);
             Assert.Equal(1, Assert.Single(screen.Sidebar).Unread);
             screen.SelectCommand.Execute(null);
             screen.OpenAlert(alert);

@@ -45,10 +45,6 @@ public sealed record WorkflowChoice(string Label, Workflow? Plan)
         }
     }
 
-    public bool CanGrant => Plan == null || Plan.Developer.Access == ProfileAccess.Task ||
-        Plan.Documentation?.Access == ProfileAccess.Task || Plan.Graph?.Nodes.Any(
-            n => n.Profile?.Access == ProfileAccess.Task) == true;
-
     // Reserve room for the optional independent project review.
     private const int SINGLE_ROLE_BUDGET = 2;
 }

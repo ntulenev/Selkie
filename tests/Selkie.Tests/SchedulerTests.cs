@@ -592,6 +592,74 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChangesAccessOnIdleCardsWithoutLosingResultsOrResumingPrivilegedThreads()
+    {
+        var card = NewTask("First pass");
+        _board.Save(card);
+        var original = Assert.Single(Items());
+        _board.SetFullAccess(original, true);
+        Assert.Throws<InvalidOperationException>(() => _board.SetFullAccess(original, false));
+        Assert.True(Assert.Single(_store.Tasks()).FullAccess);
+        _agent.Run = (attempt, _) =>
+        {
+            Assert.True(attempt.FullAccess);
+            attempt.Thread("privileged");
+            return Task.FromResult("First answer");
+        };
+        _board.Start(card.Id);
+        var review = await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(review.Id);
+        _board.SetFullAccess(Assert.Single(Items()), false);
+        var accepted = Assert.Single(_store.Tasks());
+        Assert.False(accepted.FullAccess);
+        Assert.Null(accepted.ThreadId);
+        Assert.Equal(Stage.Done, accepted.Stage);
+        Assert.Equal("First answer", accepted.Result);
+        _board.Reopen(card.Id);
+        _agent.Run = (attempt, _) =>
+        {
+            Assert.False(attempt.FullAccess);
+            Assert.Null(attempt.Conversation);
+            Assert.Equal("Follow up", attempt.Item.FollowUp);
+            attempt.Thread("restricted");
+            return Task.FromResult("Second answer");
+        };
+        _board.RequestChanges(Assert.Single(Items()), "Follow up");
+        var result = await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Equal("restricted", result.ThreadId);
+        _board.SetFullAccess(result, true);
+        Assert.True(Assert.Single(Items()).FullAccess);
+        Assert.Contains(_board.History(card.Id), entry => entry.Text == "Full access revoked");
+    }
+
+    [Fact]
+    public void ProjectLimitsBlockNewGrantsButAllowRevocationOfSavedOnes()
+    {
+        _board.Save(NewTask("Restricted").WithFullAccess(true));
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
+        screen.OpenTaskCommand.Execute(Assert.Single(screen.Dashboard.Grants));
+        Assert.Equal("Full access", Assert.Single(screen.Lanes.SelectMany(lane => lane.Cards)).Access.Label);
+        _board.Save(_project with { Policy = _project.Policy with { Access = ProfileAccess.Workspace } });
+        screen.RefreshIfChanged();
+        Assert.Equal("Grant restricted", Assert.Single(screen.Lanes.SelectMany(lane => lane.Cards)).Access.Label);
+        var alert = Assert.Single(screen.Dashboard.Grants);
+        Assert.Equal("Grant restricted", alert.Access.Label);
+        Assert.True(alert.Access.CanChange);
+        _board.SetFullAccess(alert.Item, false);
+        screen.RefreshIfChanged();
+        Assert.False(screen.Access!.CanChange);
+        Assert.True(screen.Access.ShowHint);
+        screen.EditCommand.Execute("Edit");
+        Assert.False(screen.Editor.CanChangeAccess);
+        Assert.Contains("Use task settings", screen.Editor.AccessHelp);
+        var item = Assert.Single(Items());
+        Assert.Throws<InvalidOperationException>(() => _board.SetFullAccess(item, true));
+        Assert.Throws<InvalidOperationException>(() => _board.Save(item.WithFullAccess(true)));
+        Assert.False(Assert.Single(_store.Tasks()).FullAccess);
+    }
+
+    [Fact]
     public void ProjectRestrictionCapsExistingFullAccess()
     {
         var item = NewTask("Limited").WithFullAccess(true);

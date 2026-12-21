@@ -11,8 +11,13 @@ namespace Selkie.Presentation.ViewModels;
 /// <param name="Selected">
 /// Whether the details pane shows this card.
 /// </param>
-public sealed record Card(WorkItem Task, bool Selected)
+/// <param name="Policy">
+/// Current access limits for the project.
+/// </param>
+public sealed record Card(WorkItem Task, bool Selected, Selkie.Models.Projects.ExecutionPolicy Policy)
 {
+    public TaskAccess Access => new(Task, Policy);
+
     public string Status => Task.Stage switch
     {
         Stage.Todo => "Queued",

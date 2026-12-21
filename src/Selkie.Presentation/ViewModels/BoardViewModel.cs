@@ -88,6 +88,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         if (project == null) return;
         var item = _board.Tasks(project.Id).FirstOrDefault(t => t.Id == alert.Item.Id);
         if (item == null) return;
+        if (IsArchived(item)) ShowArchived = true;
         Choose(project);
         Select(item);
     }
@@ -205,6 +206,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             GitStatus = "";
         }
         Selected = selected;
+        Access = selected != null && Project != null ? new TaskAccess(selected, Project.Policy) : null;
         if (selected != null && Project != null)
         {
             var model = Default(selected.Model, Project.Model, "Codex default");
@@ -216,15 +218,17 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
                 model = $"{plan.Name}   /   {model}";
             }
             Execution = $"{model}   /   {effort}   /   {selected.Priority} priority";
-            if (selected.FullAccess) Execution += "   /   Full access";
+            if (Access is { Granted: true }) Execution += $"   /   {Access.Label}";
         }
-        if (!tasks.SequenceEqual(_previous) || _shown != _selection || Lanes.Length == 0)
+        if (!tasks.SequenceEqual(_previous) || _shown != _selection || Lanes.Length == 0 ||
+            !ReferenceEquals(_shownPolicy, Project?.Policy))
         {
+            _shownPolicy = Project?.Policy;
             _previous = tasks;
             _shown = _selection;
             Lanes = Enum.GetValues<Stage>().Select(stage => new Lane(
                 _names[(int)stage], _colors[(int)stage], tasks.Where(t => t.Stage == stage)
-                    .Select(t => new Card(t, t.Id == _selection)).ToArray())).ToArray();
+                    .Select(t => new Card(t, t.Id == _selection, Project!.Policy)).ToArray())).ToArray();
         }
         if (_logOwner != selected?.Id)
         {
@@ -260,7 +264,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         Review = selected?.Stage == Stage.Review;
         Accepted = selected?.Stage == Stage.Done;
         ArchiveAction = selected != null && IsArchived(selected) ? "Restore" : "Archive";
-        CanContinue = Review && selected?.ThreadId != null;
+        CanContinue = Review;
         if (_feedbackTask != selected?.Id)
         {
             _feedbackTask = selected?.Id;
@@ -362,7 +366,6 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [RelayCommand]
     private void PickMatch(TaskAlert alert)
     {
-        if (IsArchived(alert.Item)) ShowArchived = true;
         OpenAlert(alert);
         Search.Clear();
     }
@@ -475,6 +478,15 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         }
         Refresh();
     }
+
+    /// <summary>
+    /// Applies a confirmed change to the original card even if the UI refreshes while the dialog is open.
+    /// </summary>
+    /// <param name="access">
+    /// Snapshot presented for confirmation.
+    /// </param>
+    public Task ChangeAccessAsync(TaskAccess access) =>
+        ChangeAsync(() => _board.SetFullAccess(access.Item, !access.Granted));
 
     [RelayCommand]
     private Task Toggle() => ChangeAsync(() => _board.Schedule(!_board.Running));
@@ -777,6 +789,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial bool Approval { get; set; }
     [ObservableProperty] public partial bool Blocked { get; set; }
     [ObservableProperty] public partial bool Active { get; set; }
+    [ObservableProperty] public partial TaskAccess? Access { get; set; }
     [ObservableProperty] public partial bool Editable { get; set; }
     [ObservableProperty] public partial bool Deletable { get; set; }
     [ObservableProperty] public partial bool Retryable { get; set; }
@@ -886,6 +899,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private readonly IBoard _board;
     private readonly IDesktopActions _desktop;
     private readonly Transcript _transcript = new();
+    private ExecutionPolicy? _shownPolicy;
     private IReadOnlyList<WorkItem> _previous = [];
     private WorkItemId? _selection;
     private WorkItemId? _feedbackTask;

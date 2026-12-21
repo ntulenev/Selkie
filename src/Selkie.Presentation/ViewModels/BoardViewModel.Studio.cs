@@ -24,7 +24,7 @@ public sealed partial class BoardViewModel
         if (Project is not { } project || Editing) throw new InvalidOperationException("Select a project first.");
         if (follow)
         {
-            if (Selected is not { Stage: Stage.Review, ThreadId: not null } review)
+            if (Selected is not { Stage: Stage.Review } review)
                 throw new InvalidOperationException("Select a completed conversation in Review.");
             await WriteAsync(() => _board.RequestChanges(review, text));
             Select(review);

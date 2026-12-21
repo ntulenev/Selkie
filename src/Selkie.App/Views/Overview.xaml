@@ -53,7 +53,12 @@
                                 <Button HorizontalContentAlignment="Stretch" Margin="0,0,0,8" CommandParameter="{Binding}"
                                         Command="{Binding DataContext.OpenTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Project.Name}" Foreground="{StaticResource Accent}"/>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <ContentPresenter DockPanel.Dock="Right" Content="{Binding Access}"
+                                                              ContentTemplate="{StaticResource AccessBadge}"/>
+                                            <TextBlock Text="{Binding Project.Name}" Foreground="{StaticResource Accent}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
                                         <TextBlock Text="{Binding Item.Title}" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding Item.StartedAt, StringFormat=Started at {0:HH:mm} UTC}" Style="{StaticResource Caption}"/>
                                     </StackPanel>
@@ -90,7 +95,11 @@
                                                     CommandParameter="{Binding Alert}"
                                                     Command="{Binding DataContext.OpenTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Alert.Status}" Foreground="{Binding Color}" FontWeight="SemiBold"/>
+                                                <WrapPanel>
+                                                    <TextBlock Text="{Binding Alert.Status}" Foreground="{Binding Color}"
+                                                               FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <ContentPresenter Content="{Binding Alert.Access}" ContentTemplate="{StaticResource AccessBadge}"/>
+                                                </WrapPanel>
                                                 <TextBlock Text="{Binding Alert.Project.Name}" Style="{StaticResource Caption}"/>
                                             </StackPanel>
                                         </DockPanel>
@@ -112,6 +121,28 @@
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Dashboard.Grants.Length, StringFormat=Full access grants   ·   {0}}"
+                               FontSize="18" FontWeight="SemiBold" Margin="0,22,0,12"/>
+                    <ItemsControl ItemsSource="{Binding Dashboard.Grants}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button HorizontalContentAlignment="Stretch" Margin="0,0,0,8" Padding="14,11"
+                                        CommandParameter="{Binding}" Background="{DynamicResource LaneSurface}"
+                                        Command="{Binding DataContext.OpenTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <DockPanel>
+                                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding Access}"
+                                                          ContentTemplate="{StaticResource AccessBadge}" Margin="10,0,0,0"/>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Project.Name, Mode=OneWay}"/>   ·   <Run Text="{Binding Item.Stage, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Item.Title}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

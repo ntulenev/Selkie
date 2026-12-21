@@ -43,7 +43,29 @@ public sealed partial class Board
             project = updated;
             tasks = Tasks(project.Id).Select(t => edits.GetValueOrDefault(t.Id, t)).ToArray();
         }
-        return PreviewAsync(project, goal, tasks, token);
+        return PreviewDraft();
+
+        async Task<string> PreviewDraft()
+        {
+            var preview = await PreviewAsync(project, goal, tasks, token);
+            var missing = MissingReferences(change);
+            return missing.Length == 0 ? preview :
+                $"[Local warning · check missing memory paths · {missing}]\n\n{preview}";
+        }
+    }
+
+    private static string MissingReferences(MemoryChange change)
+    {
+        const int maxReferences = 100;
+        const int maxWarnings = 4;
+        var notes = string.Join("\n", change.Knowledge.Decisions.Where(d => d.Retired == null)
+            .Select(d => d.Reason).Append(change.Knowledge.Architecture).Append(change.Notes));
+        var paths = System.Text.RegularExpressions.Regex.Matches(notes,
+                @"`([a-zA-Z0-9_./-]+\.(?:cs|csproj|slnx|xaml|md))`")
+            .Select(m => m.Groups[1].Value).Where(p => !Path.IsPathRooted(p) && !p.Split('/').Contains(".."))
+            .Distinct().Take(maxReferences);
+        return string.Join(", ", paths.Where(p => !File.Exists(Path.Combine(change.Original.Path.Value, p)))
+            .Take(maxWarnings));
     }
 
     private async Task<string> PreviewAsync(Project project, string goal, IReadOnlyList<WorkItem> tasks,

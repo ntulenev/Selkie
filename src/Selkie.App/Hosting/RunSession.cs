@@ -23,6 +23,7 @@ internal sealed class RunSession : IRunSession
     /// <inheritdoc/>
     public void DisarmAll()
     {
+        Suites.Clear();
         _armed.Clear();
         _approvedAt.Clear();
     }
@@ -132,7 +133,9 @@ internal sealed class RunSession : IRunSession
     }
 
     public string Notice { get; set; } = "";
-    public int ArmedCount => _armed.Count;
+    public System.Collections.Concurrent.ConcurrentDictionary<string, SavedRequest[]> Suites { get; } =
+        new(StringComparer.OrdinalIgnoreCase);
+    public int ArmedCount => _armed.Count + Suites.Count;
     public bool Busy => _busy.Count > 0;
     public bool Closing { get; private set; }
     public int Running => _runs.Values.Count(r => r.Running);

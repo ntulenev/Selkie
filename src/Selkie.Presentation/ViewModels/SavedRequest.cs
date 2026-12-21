@@ -10,7 +10,7 @@ public sealed record SavedRequest
     /// </summary>
     public void Validate()
     {
-        if (Name == null || Name.Length > MaxLabel || Body == null || Body.Length > MaxBody ||
+        if (Expect == null || Expect.Length > MaxLabel || Name == null || Name.Length > MaxLabel || Body == null || Body.Length > MaxBody ||
             Tool == null || Tool.Length > MaxLabel ||
             !Uri.TryCreate(Address, UriKind.Absolute, out var uri) || !uri.IsLoopback ||
             uri.UserInfo.Length != 0 || uri.Scheme is not ("http" or "https") ||
@@ -24,6 +24,7 @@ public sealed record SavedRequest
     public string Method { get; init; } = "GET";
     public string Address { get; init; } = "";
     public string Tool { get; init; } = "";
+    public string Expect { get; init; } = "";
     public string Body { get; init; } = "";
     public static IReadOnlyList<string> Operations { get; } =
         ["GET", "POST", "PUT", "PATCH", "DELETE", "OpenAPI", "MCP list", "MCP call"];

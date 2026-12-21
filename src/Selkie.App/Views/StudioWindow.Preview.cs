@@ -38,7 +38,11 @@ public partial class StudioWindow
                 if (_closed || _web != web) return;
                 var browser = web.CoreWebView2 ?? throw new InvalidOperationException("WebView2 unavailable.");
                 browser.Settings.AreHostObjectsAllowed = false;
+                var errors = browser.GetDevToolsProtocolEventReceiver("Runtime.exceptionThrown");
+                errors.DevToolsProtocolEventReceived += (_, _) => _exceptions++;
+                await browser.CallDevToolsProtocolMethodAsync("Runtime.enable", "{}");
                 browser.Settings.IsWebMessageEnabled = false;
+                browser.NavigationStarting += (_, _) => _exceptions = 0;
                 browser.NavigationStarting += (_, args) => args.Cancel = !DeveloperWindow.Local(args.Uri);
                 browser.NewWindowRequested += (_, args) => args.Handled = true;
                 browser.DownloadStarting += (_, args) => args.Cancel = true;

@@ -74,6 +74,11 @@ public partial class StudioWindow
             }
             await Task.Delay(_retryDelay, token);
             _evidence = await Snapshot().WaitAsync(_stepTimeout, token);
+            if (_exceptions > 0)
+            {
+                Results.AppendText($"FAIL   {_exceptions} unhandled browser exceptions since navigation\n");
+                passed = false;
+            }
             Notice.Text = passed ? "Checks passed · Screenshot ready" : "Check failed · Screenshot ready";
         }
         catch (OperationCanceledException) { Results.AppendText("Cancelled\n"); }

@@ -63,20 +63,6 @@ public sealed partial class MemoryEditor : ObservableObject
         };
     }
 
-    private static string MissingReferences(MemoryChange change)
-    {
-        const int maxReferences = 100;
-        const int maxWarnings = 4;
-        var notes = string.Join("\n", change.Knowledge.Decisions.Where(d => d.Retired == null)
-            .Select(d => d.Reason).Append(change.Knowledge.Architecture).Append(change.Notes));
-        var paths = System.Text.RegularExpressions.Regex.Matches(notes,
-                @"`([a-zA-Z0-9_./-]+\.(?:cs|csproj|slnx|xaml|md))`")
-            .Select(m => m.Groups[1].Value).Where(p => !Path.IsPathRooted(p) && !p.Split('/').Contains(".."))
-            .Distinct().Take(maxReferences);
-        return string.Join(", ", paths.Where(p => !File.Exists(Path.Combine(change.Original.Path.Value, p)))
-            .Take(maxWarnings));
-    }
-
     [RelayCommand]
     private async Task Preview(CancellationToken token)
     {
@@ -89,9 +75,7 @@ public sealed partial class MemoryEditor : ObservableObject
             var change = Snapshot();
             var goal = Goal;
             Context = await Task.Run(() => _board.PreviewMemoryAsync(change, goal, token), token);
-            var warnings = await Task.Run(() => MissingReferences(change), token);
-            Status = warnings.Length > 0 ? $"Check missing repository paths · {warnings}" :
-                Context.Length == 0 ? "No context configured." : $"Preview · {Context.Length:N0} characters. Nothing sent.";
+            Status = Context.Length == 0 ? "No context configured." : $"Preview · {Context.Length:N0} characters. Nothing sent.";
         }
         catch (OperationCanceledException) { Status = "Preview cancelled."; }
         catch (Exception error) { Status = error.Message; }

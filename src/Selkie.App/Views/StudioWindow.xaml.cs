@@ -56,6 +56,7 @@ public partial class StudioWindow : Window
         var root = Checkout.SelectedIndex == 1 ? GitWorkspace.Location(_project, _task!) : _project.Path.Value;
         _root = root;
         _before = null;
+        ShowSuite();
         Bearer.Clear();
         RootLabel.Text = _project.Name;
         RootLabel.ToolTip = root;

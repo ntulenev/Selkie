@@ -7,6 +7,16 @@ namespace Selkie.Desktop.Tests;
 public sealed class EnvironmentTests
 {
     [Fact]
+    public void FailedResponsesCannotPassEvenWhenTheyContainTheExpectedText()
+    {
+        var spec = new SavedRequest { Expect = "GBP" };
+        Assert.False(AcceptanceVerifier.Matches(spec, "HTTP 500\nGBP"));
+        Assert.True(AcceptanceVerifier.Matches(spec, "HTTP 200\nGBP"));
+        Assert.False(AcceptanceVerifier.Matches(spec with { Method = "MCP call" },
+            "{\"isError\":true,\"message\":\"GBP\"}"));
+    }
+
+    [Fact]
     public void StartsRequirementsOnceAndRejectsBrokenGroups()
     {
         var api = new LaunchProfile { Name = "api", After = "storage", Grouped = true };

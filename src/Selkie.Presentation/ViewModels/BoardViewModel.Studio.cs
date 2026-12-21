@@ -49,6 +49,38 @@ public sealed partial class BoardViewModel
     }
 
     /// <summary>
+    /// Creates independent alternatives with a shared experiment name and explicit worktree requirements.
+    /// </summary>
+    /// <param name="goal">
+    /// Common behavior all variants must provide.
+    /// </param>
+    /// <param name="alternatives">
+    /// One design direction per line.
+    /// </param>
+    public async Task ExperimentAsync(string goal, string alternatives)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(goal);
+        if (Project is not { UseWorktrees: true } project || project.Policy.AutoMerge || project.Policy.AutoCommit)
+            throw new InvalidOperationException("Enable worktrees and disable automatic delivery for experiments.");
+        var options = alternatives.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        const int maxVariants = 5;
+        const int minimum = 2;
+        if (options.Length is < minimum or > maxVariants || options.Any(o => o.Length > VariantLength))
+            throw new ArgumentException("Enter two to five distinct variants of up to 80 characters.");
+        var route = "Experiment / " + Guid.NewGuid().ToString("N")[..GroupLength];
+        var cards = options.Select(option =>
+        {
+            var title = $"Variant · {option}";
+            return new WorkItem(project.Id, title).Edit(title, $"{goal}\n\nDesign direction: {option}\n" +
+                "Work only in this checkout. Do not merge or publish. Explain how to compare the result.",
+                Priority.Normal).Plan(route);
+        }).ToArray();
+        await WriteAsync(() => _board.EnqueuePlan(cards, true));
+        Select(cards[0]);
+    }
+
+    /// <summary>
     /// Selects a task and loads its current transcript.
     /// </summary>
     /// <param name="id">
@@ -73,4 +105,7 @@ public sealed partial class BoardViewModel
     /// </param>
     public Task<GitReview> StudioGitAsync(WorkItem item, GitAction action, GitReview? expected, CancellationToken token) =>
         _board.GitAsync(item, action, expected, token);
+
+    private const int VariantLength = 80;
+    private const int GroupLength = 8;
 }

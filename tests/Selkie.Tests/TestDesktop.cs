@@ -17,6 +17,12 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLi
         Microsoft.Extensions.Options.Options.Create(new Persistence.StorageOptions
             { FilePath = Path.Combine(Folder, "board.db") }));
     public WorkspaceData Data { get; } = new();
+    public Task SaveDefaultsAsync(WorkspaceData proposed)
+    {
+        Data.ApplyDefaults(proposed);
+        return Task.CompletedTask;
+    }
+
     public Task SaveAsync() => Task.CompletedTask;
     public void RequestSave() { }
     public string? PickRepository() => Folder;

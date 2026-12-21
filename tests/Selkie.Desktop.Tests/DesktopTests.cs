@@ -214,7 +214,7 @@ public sealed partial class DesktopTests
         var settings = Options.Create(new StorageOptions { FilePath = Path.Combine(directory.FullName, "sample.db") });
         File.WriteAllText(Path.ChangeExtension(settings.Value.FilePath, ".workspace.json"), "{bad");
         var library = new WorkspaceLibrary(settings, new AttachmentStore(settings));
-        Assert.Single(directory.GetFiles("*.invalid"));
+        Assert.Equal(Assert.Single(directory.GetFiles("*.invalid")).FullName, library.RecoveryFile);
         if (Environment.GetEnvironmentVariable("SELKIE_UI_LAB") == "1")
         {
             try

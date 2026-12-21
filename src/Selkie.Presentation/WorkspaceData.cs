@@ -75,6 +75,24 @@ public sealed class WorkspaceData
     }
 
     /// <summary>
+    /// Applies just the fields owned by the app settings editor.
+    /// </summary>
+    /// <param name="proposed">
+    /// Saved default choices.
+    /// </param>
+    public void ApplyDefaults(WorkspaceData proposed)
+    {
+        ArgumentNullException.ThrowIfNull(proposed);
+        DefaultModel = proposed.DefaultModel;
+        DefaultEffort = proposed.DefaultEffort;
+        LargeText = proposed.LargeText;
+        Notifications = proposed.Notifications;
+        MinimizeToTray = proposed.MinimizeToTray;
+        Chime = proposed.Chime;
+        AutomaticUpdates = proposed.AutomaticUpdates;
+    }
+
+    /// <summary>
     /// Copies mutable collections on their owning thread before background serialization.
     /// Collection elements are immutable snapshots.
     /// </summary>

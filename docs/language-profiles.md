@@ -2,6 +2,8 @@
 
 Selkie runs on Windows x64. Pick the language of the repository you are working on in **New project → Main language**. You can change it later under **Project settings**. Existing projects and new projects start with **.NET**. You only need the development tools for your own projects when using the packaged app.
 
+For a new repository, [Set up project…](selkie-8.md) creates source files and tests and chooses a matching main profile. Choosing a language alone only configures commands. You can still add a second component later.
+
 ![Project editor](../assets/project.png)
 
 ## Try a Java API and a TypeScript frontend

@@ -11,6 +11,24 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Applies machine limits and the latest local pressure signal.
+    /// </summary>
+    /// <param name="limits">
+    /// Validated scheduling preferences.
+    /// </param>
+    /// <param name="pressure">
+    /// Human-readable reason to hold automatic work, or empty.
+    /// </param>
+    void Machine(MachineLimits limits, string pressure);
+
+    /// <summary>
+    /// Summarizes reported tokens across local tasks for the last seven days.
+    /// </summary>
+    string UsageReport();
+
+    string HoldReason { get; }
+
+    /// <summary>
     /// Surveys tracked source files without evaluating project build logic.
     /// </summary>
     /// <param name="project">

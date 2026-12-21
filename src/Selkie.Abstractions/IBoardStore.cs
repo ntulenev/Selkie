@@ -10,6 +10,14 @@ namespace Selkie.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Reads recent incremental usage reports without command output.
+    /// </summary>
+    /// <param name="since">
+    /// Start of the local accounting week in UTC.
+    /// </param>
+    IReadOnlyList<Entry> UsageSince(DateTime since) => [];
+
+    /// <summary>
     /// Commits a project memory revision and its edited task summaries together.
     /// </summary>
     /// <param name="project">

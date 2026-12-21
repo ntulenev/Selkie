@@ -20,6 +20,12 @@ public partial class DataWindow : Window
         _board = board;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        var limits = board.Workspace.Machine;
+        Workers.Text = limits.Workers.ToString();
+        Budget.Text = limits.DailyTokens.ToString();
+        StartHour.Text = limits.From.ToString();
+        EndHour.Text = limits.To.ToString();
+        Pressure.IsChecked = limits.Pressure;
         Backups.ItemsSource = Enumerable.Range(0, Selkie.Presentation.WorkspaceData.MaximumBackups + 1)
             .Select(i => new Choice(i.ToString(), i == 0 ? "Off" : $"Keep {i} backups")).ToList();
         Backups.SelectedIndex = board.Workspace.BackupCount;
@@ -95,6 +101,37 @@ public partial class DataWindow : Window
 
     private async void CancelPending(object sender, RoutedEventArgs e) =>
         await RunAsync(_archive.Cancel, "Restore cancelled.");
+
+    private async void Usage(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var probe = new MachineProbe();
+            await Task.Run(probe.Sample);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            await Task.Run(probe.Sample);
+            Totals.Text = probe.Status + "\n" + await Task.Run(_board.UsageReport);
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+
+    private async void ApplyMachine(object sender, RoutedEventArgs e)
+    {
+        var old = _board.Workspace.Machine;
+        try
+        {
+            var limits = new Selkie.Models.Board.MachineLimits
+            {
+                Workers = int.Parse(Workers.Text), DailyTokens = long.Parse(Budget.Text),
+                From = int.Parse(StartHour.Text), To = int.Parse(EndHour.Text), Pressure = Pressure.IsChecked == true
+            };
+            limits.Validate();
+            _board.Workspace.Machine = limits;
+            _board.SaveRetention(_board.Workspace.RetentionDays);
+            Status.Text = "Limits saved. " + await _board.SampleAsync(new MachineProbe().Sample());
+        }
+        catch (Exception ex) { _board.Workspace.Machine = old; Status.Text = ex.Message; }
+    }
 
     private void ApplyRetention(object sender, RoutedEventArgs e)
     {

@@ -47,6 +47,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             (project, id) => new IdeaEditor(board, worker, desktop, catalog, library, project, _models, id));
         _drafts = new TaskDraftSession(board, library, CollectScreenshots);
         Search = new BoardSearch(board, worker, desktop);
+        board.Machine(library.Data.Machine, "");
         Projects = board.Projects();
         Project = Projects.FirstOrDefault(p => p.Id == library.Data.LastProject);
         CollectScreenshots();
@@ -803,6 +804,27 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
 
     public bool CanStageRestore => !Running && !_board.Snapshot().Any(t => t.Stage == Stage.InProgress ||
         t.AwaitingInput);
+    /// <summary>
+    /// Rechecks the local scheduling window off the dispatcher.
+    /// </summary>
+    /// <param name="pressure">
+    /// Current resource hold reason.
+    /// </param>
+    public Task<string> SampleAsync(string pressure)
+    {
+        var limits = Workspace.Machine;
+        return _worker.RunAsync(() =>
+        {
+            _board.Machine(limits, pressure);
+            return _board.HoldReason;
+        });
+    }
+
+    /// <summary>
+    /// Returns seven-day task usage from local observations.
+    /// </summary>
+    public string UsageReport() => _board.UsageReport();
+
     public WorkspaceData Workspace => _library.Data;
     public DashboardViewModel Dashboard { get; } = new();
     [ObservableProperty] public partial bool Overview { get; set; }

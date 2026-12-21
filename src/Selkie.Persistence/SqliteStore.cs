@@ -170,6 +170,13 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<Entry> UsageSince(DateTime since)
+    {
+        using var db = new BoardContext(_settings);
+        return db.Set<Entry>().AsNoTracking().Where(e => e.At >= since && e.Source == "Usage").ToList();
+    }
+
+    /// <inheritdoc/>
     public IReadOnlyList<EventContext> Checkpoints(WorkItemId id, int number)
     {
         using var db = new BoardContext(_settings);

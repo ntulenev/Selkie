@@ -30,11 +30,11 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         InitializeComponent();
-        const int versionComponents = 3;
-        VersionLabel.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(versionComponents)}";
+        VersionLabel.Text = _version;
         DataContext = screen;
         if (screen is BoardViewModel model)
         {
+            _timer.Tick += async (_, _) => await Sample(model);
             model.DiscussionRequested += OpenDiscussion;
             model.BoardChanged += _services.Observe;
             Closed += (_, _) => model.BoardChanged -= _services.Observe;
@@ -81,6 +81,25 @@ public partial class MainWindow : Window
             screen.RefreshIfChanged();
         };
         Closed += (_, _) => _timer.Stop();
+    }
+
+    private async Task Sample(BoardViewModel model)
+    {
+        if (_sampling || DateTime.UtcNow < _sampleAt) return;
+        _sampling = true;
+        try
+        {
+            var pressure = await Task.Run(_probe.Sample);
+            var reason = await model.SampleAsync(pressure);
+            VersionLabel.ToolTip = $"{_probe.Status}\n{reason}";
+            VersionLabel.Text = reason.Length == 0 ? _version : _version + "  ⏸";
+        }
+        catch (Exception ex) { VersionLabel.ToolTip = ex.Message; }
+        finally
+        {
+            _sampleAt = DateTime.UtcNow.AddSeconds(SampleInterval);
+            _sampling = false;
+        }
     }
 
     private void ToggleProjects(object sender, RoutedEventArgs e)
@@ -357,6 +376,12 @@ public partial class MainWindow : Window
     internal Hosting.IWorkspaceArchive? Archive { get; init; }
 
     private bool _shutdown;
+    private const int VersionComponents = 3;
+    private const int SampleInterval = 10;
+    private readonly string _version = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(VersionComponents)}";
+    private readonly MachineProbe _probe = new();
+    private DateTime _sampleAt;
+    private bool _sampling;
     private readonly IRunSession _services;
     private const double COMPACT_HEADER = 1360;
     private const double BRAND_WIDTH = 190;

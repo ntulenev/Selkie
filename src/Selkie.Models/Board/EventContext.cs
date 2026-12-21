@@ -16,6 +16,7 @@ public sealed record EventContext
     public string? NodeStatus { get; init; }
     public string? ItemId { get; init; }
     public bool Resumed { get; init; }
+    public long Delta { get; init; }
     public TokenCounts? Total { get; init; }
     public EventKind Kind { get; init; }
 }

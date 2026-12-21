@@ -12,7 +12,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class MemoryEditor : ObservableObject
 {
-    internal MemoryEditor(IBoard board, IBoardWorker worker, IWorkspaceLibrary library, Project project, string goal)
+    internal MemoryEditor(IProjectMemory board, IBoardWorker worker, IWorkspaceLibrary library, Project project, string goal)
     {
         _library = library;
         _board = board;
@@ -267,7 +267,7 @@ public sealed partial class MemoryEditor : ObservableObject
     [ObservableProperty] public partial string Status { get; set; } = "";
 
     private const int PREVIEW_TAB = 3;
-    private readonly IBoard _board;
+    private readonly IProjectMemory _board;
     private readonly IBoardWorker _worker;
     private readonly Project _project;
     [ObservableProperty] public partial Choice[] Suggestions { get; set; } = [];

@@ -22,29 +22,14 @@ public sealed partial class Board
     /// <inheritdoc/>
     public string UsageReport()
     {
-        lock (_gate)
-        {
-            var now = DateTime.Today;
-            var recent = _daily.Where(p => p.Key.Date >= now.AddDays(-Lookback)).ToList();
-            var lines = recent.GroupBy(p => p.Key.Label).OrderByDescending(g => g.Sum(p => p.Value))
-                .Select(g => $"{g.Sum(p => p.Value),12:N0}   {g.Key}");
-            return $"Today {Today():N0}   ·   Last seven days {recent.Sum(p => p.Value):N0}\n" +
-                string.Join("\n", lines);
-        }
+        lock (_gate) return _usage.Report();
     }
 
     private void Account(Entry entry)
     {
-        if (entry.Context is not { Delta: > 0 } usage) return;
         _items.TryGetValue(entry.WorkItemId, out var item);
-        var date = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc).ToLocalTime().Date;
-        var label = item == null ? "Deleted tasks" : $"{_projects[item.ProjectId].Name} · {usage.Model ?? item.Model} · " +
-            $"{usage.Role ?? "Developer"} · {item.Title}";
-        var key = (date, label);
-        _daily[key] = checked(_daily.GetValueOrDefault(key) + usage.Delta);
+        _usage.Account(entry, item, item == null ? null : _projects[item.ProjectId].Name);
     }
-
-    private long Today() => _daily.Where(p => p.Key.Date == DateTime.Today).Sum(p => p.Value);
 
     private bool Capacity() => _machine.Workers == 0 || _active.Count < _machine.Workers;
 
@@ -52,13 +37,12 @@ public sealed partial class Board
     {
         if (!Capacity()) return "Worker limit reached";
         if (!_machine.Permits(DateTime.Now.Hour)) return "Outside scheduled hours";
-        if (_machine.DailyTokens > 0 && Today() >= _machine.DailyTokens) return "Daily token limit reached";
+        if (_machine.DailyTokens > 0 && _usage.Today() >= _machine.DailyTokens) return "Daily token limit reached";
         return _pressure;
     }
 
     public string HoldReason { get { lock (_gate) return Hold(); } }
-    private const int Lookback = 6;
+    private readonly TokenUsageService _usage = new();
     private MachineLimits _machine = new();
     private string _pressure = "";
-    private readonly Dictionary<(DateTime Date, string Label), long> _daily = [];
 }

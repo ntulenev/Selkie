@@ -14,7 +14,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class IdeaEditor : ObservableObject
 {
-    internal IdeaEditor(IBoard board, IBoardWorker worker, IDesktopActions desktop, IModelCatalog catalog,
+    internal IdeaEditor(IIdeaPlanning board, IBoardWorker worker, IDesktopActions desktop, IModelCatalog catalog,
         IWorkspaceLibrary library, Project project, IReadOnlyList<AgentModel> models, IdeaId? initial = null)
     {
         _initial = initial;
@@ -421,7 +421,7 @@ public sealed partial class IdeaEditor : ObservableObject
     private readonly WorkflowChoice[] _choices;
     private readonly AgentProfile[] _profiles;
     private readonly AgentProfile _default;
-    private readonly IBoard _board;
+    private readonly IIdeaPlanning _board;
     private readonly IBoardWorker _worker;
     private readonly IDesktopActions _desktop;
     private readonly Dictionary<Guid, string> _pendingImages = [];

@@ -9,7 +9,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class BoardSearch : ObservableObject
 {
-    internal BoardSearch(IBoard board, IBoardWorker worker, IDesktopActions desktop)
+    internal BoardSearch(IBoardQueries board, IBoardWorker worker, IDesktopActions desktop)
     {
         _board = board;
         _worker = worker;
@@ -51,7 +51,7 @@ public sealed partial class BoardSearch : ObservableObject
     [ObservableProperty] public partial string SearchStatus { get; set; } = "";
     [ObservableProperty] public partial TaskAlert[] Matches { get; set; } = [];
 
-    private readonly IBoard _board;
+    private readonly IBoardQueries _board;
     private readonly IBoardWorker _worker;
     private readonly IDesktopActions _desktop;
 }

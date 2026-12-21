@@ -20,7 +20,7 @@ namespace Selkie.Presentation.ViewModels;
 /// <param name="discussion">
 /// Opens a project discussion using the current model catalog.
 /// </param>
-internal sealed class ProjectEditorSession(IBoard board, IBoardWorker worker, IWorkspaceLibrary library,
+internal sealed class ProjectEditorSession(IProjectCommands board, IBoardWorker worker, IWorkspaceLibrary library,
     Func<Project, IdeaId?, IdeaEditor> discussion)
 {
     internal async Task<(Project Project, IdeaEditor? Discussion)> SaveAsync(BoardEditor editor)

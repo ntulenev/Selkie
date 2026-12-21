@@ -9,7 +9,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 internal static class ProjectReport
 {
-    internal static string Create(IReadOnlyList<WorkItem> cards, IBoard board, CancellationToken token)
+    internal static string Create(IReadOnlyList<WorkItem> cards, IBoardQueries board, CancellationToken token)
     {
         var days = new Dictionary<DateOnly, long>();
         var agents = new Dictionary<string, long>();

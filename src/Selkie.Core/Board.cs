@@ -66,7 +66,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         _projects = store.Projects().ToDictionary(p => p.Id);
         foreach (var project in _projects.Values) project.ValidateScheduling();
         _items = store.Tasks().ToDictionary(t => t.Id);
-        foreach (var entry in store.UsageSince(DateTime.Today.AddDays(-Lookback).ToUniversalTime())) Account(entry);
+        foreach (var entry in store.UsageSince(DateTime.Today.AddDays(-TokenUsageService.Lookback).ToUniversalTime())) Account(entry);
         _published = Capture(0);
         foreach (var task in _items.Values.ToArray())
             if (task.Stage == Stage.InProgress || task.AwaitingInput)
@@ -737,29 +737,17 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (_planWorkers.Contains(id) && _plan != null)
                 UpdateRun(_plan.Note($"{item.Title} · attempt {item.Attempt} · " +
                     (token.IsCancellationRequested ? "stopped" : failure != null ? "failed" : "finished")));
-            if (delivery.VerificationError is { } verificationError)
+            var completion = AttemptCompletion.Decide(_items[id], delivery, result, failure,
+                token.IsCancellationRequested, budgetReached);
+            if (failure != null && !token.IsCancellationRequested)
+                _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
+            if (completion.Pause)
             {
                 var paused = _projects[sourceProject.Id] with { QueuePaused = true };
                 _store.Save(paused);
                 _projects[paused.Id] = paused;
-                Commit(_items[id].Complete(result!), "Post-merge verification stopped. Project paused. " +
-                    "Inspect the delivery log and merged revision before resuming. " + verificationError, "Delivery");
             }
-            else if (delivery.Accepted)
-            {
-                var message = delivery.CleanupWarning is { } warning
-                    ? $"Merged and verified. Check worktree cleanup. {warning}" : "Merged and verified.";
-                Commit(_items[id].Complete(result!).Accept(), message, "Delivery");
-            }
-            else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted,
-                budgetReached ? "Reported token budget reached." : "Execution stopped.");
-            else if (failure != null)
-            {
-                _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
-                var detail = string.IsNullOrWhiteSpace(failure.Message) ? failure.GetType().Name : failure.Message;
-                Fail(_items[id], failure is TurnFailedException ? Block.Failure : Block.Technical, detail);
-            }
-            else Commit(_items[id].Complete(result!), "Ready for review");
+            Commit(completion.Card, completion.Message, completion.Source);
         }
     }
 

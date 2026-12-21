@@ -9,7 +9,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 internal sealed class TaskDraftSession
 {
-    internal TaskDraftSession(IBoard board, IWorkspaceLibrary library, Action collect)
+    internal TaskDraftSession(IBoardQueries board, IWorkspaceLibrary library, Action collect)
     {
         _board = board;
         _library = library;
@@ -125,7 +125,7 @@ internal sealed class TaskDraftSession
     }
 
     private BoardEditor Editor { get; set; } = new("Add", null, null, new());
-    private readonly IBoard _board;
+    private readonly IBoardQueries _board;
     private readonly IWorkspaceLibrary _library;
     private readonly Action _collect;
     private string _draftKey = "";

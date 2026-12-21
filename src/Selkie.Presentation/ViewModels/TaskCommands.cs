@@ -9,7 +9,7 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 internal sealed partial class TaskCommands
 {
-    internal TaskCommands(IBoard board, IDesktopActions desktop, IWorkspaceLibrary library, ITaskInteraction view)
+    internal TaskCommands(ITaskCommands board, IDesktopActions desktop, IWorkspaceLibrary library, ITaskInteraction view)
     {
         _board = board;
         _desktop = desktop;
@@ -81,7 +81,7 @@ internal sealed partial class TaskCommands
         });
     }
 
-    private readonly IBoard _board;
+    private readonly ITaskCommands _board;
     private readonly IDesktopActions _desktop;
     private readonly IWorkspaceLibrary _library;
     private readonly ITaskInteraction _view;

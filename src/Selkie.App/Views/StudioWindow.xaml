@@ -105,6 +105,12 @@
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"
                                Text="Use a loopback URL. OpenAPI reads the document at that URL. Saved URLs and bodies are plain text in backups. Bearer tokens are used once."/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Test saved assertions" Click="TestSuite"/>
+                        <Button Name="EnableSuite" Content="Arm for dotnet test" Click="TestSuite" Margin="8,0"/>
+                        <Button Name="DisableSuite" Content="Disarm" Click="TestSuite"/>
+                        <TextBlock Name="SuiteState" Margin="10,0" VerticalAlignment="Center"/>
+                    </WrapPanel>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
                         <DockPanel Margin="0,0,12,0">
@@ -112,6 +118,8 @@
                             <TextBox Name="ToolName" DockPanel.Dock="Top" Margin="0,5,0,10"/>
                             <TextBlock DockPanel.Dock="Top" Text="Bearer token (optional)"/>
                             <PasswordBox DockPanel.Dock="Top" Name="Bearer" Margin="0,5,0,10" Padding="8" Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}"/>
+                            <TextBlock DockPanel.Dock="Top" Text="Test assertion · response contains"/>
+                            <TextBox Name="Expected" DockPanel.Dock="Top" Margin="0,5,0,10"/>
                             <TextBlock DockPanel.Dock="Top" Text="JSON body or tool arguments" Margin="0,0,0,6"/>
                             <TextBox Name="RequestBody" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"/>
                         </DockPanel>
@@ -227,6 +235,13 @@
                         </WrapPanel>
                         <TextBlock DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"
                                    Text="Examples&#10;exists main&#10;fill #search|Northwind&#10;click #submit&#10;text Results"/>
+                        <Expander DockPanel.Dock="Top" Header="Windows UI Automation · read-only" Margin="0,0,0,10">
+                            <WrapPanel>
+                                <TextBox Name="ProcessNumber" Width="78" ToolTip="Process ID"/>
+                                <TextBox Name="AutomationKey" Width="150" Margin="6,0" ToolTip="Expected AutomationId"/>
+                                <Button Content="Check control" Click="ProbeControl"/>
+                            </WrapPanel>
+                        </Expander>
                         <TextBox x:Name="Scenario" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                     </DockPanel>
                     <DockPanel Grid.Column="1" Margin="12,0,0,0">

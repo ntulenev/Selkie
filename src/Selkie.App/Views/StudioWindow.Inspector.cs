@@ -23,7 +23,7 @@ public partial class StudioWindow
     private SavedRequest RequestSpec() => new()
     {
         Name = RequestName.Text.Trim(), Address = RequestUrl.Text.Trim(), Method = (string)RequestMethod.SelectedValue,
-        Body = RequestBody.Text, Tool = ToolName.Text.Trim()
+        Expect = Expected.Text.Trim(), Body = RequestBody.Text, Tool = ToolName.Text.Trim()
     };
 
     private void PickRequest(object sender, SelectionChangedEventArgs e)
@@ -33,6 +33,7 @@ public partial class StudioWindow
         RequestMethod.SelectedValue = spec.Method;
         RequestUrl.Text = spec.Address;
         ToolName.Text = spec.Tool;
+        Expected.Text = spec.Expect;
         RequestBody.Text = spec.Body;
         Bearer.Clear();
     }
@@ -106,7 +107,7 @@ public partial class StudioWindow
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
         grid.Children.Add(new Image { Source = _before, Stretch = Stretch.Uniform });
         grid.Children.Add(new Image { Source = current, Stretch = Stretch.Uniform });
-        new Window { Owner = this, Title = "Before     /     After", Width = ActualWidth, Height = ActualHeight,
+        new Window { Owner = this, Title = "Before / After · " + Difference(_before, current), Width = ActualWidth, Height = ActualHeight,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Content = grid }.ShowDialog();
     }
 

@@ -77,7 +77,8 @@ public partial class CommandPalette : UserControl
         const int fileLimit = 1200;
         const int resultLimit = 60;
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { ".cs", ".xaml", ".csproj", ".razor", ".ts", ".js", ".css", ".md", ".rs", ".py", ".go" };
+            { ".cs", ".xaml", ".csproj", ".razor", ".ts", ".js", ".css", ".md", ".rs", ".py", ".go",
+                ".java", ".kt", ".tsx", ".jsx", ".mjs", ".cjs" };
         return Hosting.CheckoutFiles.Files(root).Where(f => sources.Contains(System.IO.Path.GetExtension(f)))
             .Take(fileLimit).Where(file =>
             {

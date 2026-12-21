@@ -122,7 +122,7 @@ public sealed class StackVerifier : IVerifier
         Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
         "-NoProfile", "-NonInteractive", "-Command",
         "$ErrorActionPreference='Stop'; " + command +
-        "\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (!$?) { exit 1 }"
+        "\n$ok = $?; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (!$ok) { exit 1 }"
     ];
 
     internal static bool Report(DirectoryInfo folder, Action<string, string> log)

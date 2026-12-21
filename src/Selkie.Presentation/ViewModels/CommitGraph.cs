@@ -5,7 +5,7 @@ namespace Selkie.Presentation.ViewModels;
 /// <summary>
 /// Routes pending parent edges through topologically ordered commits without moving unrelated branches.
 /// </summary>
-public static class CommitGraph
+public sealed class CommitGraph
 {
     /// <summary>
     /// Assigns a stable column to each pending parent until that commit appears.
@@ -13,10 +13,18 @@ public static class CommitGraph
     /// <param name="commits">
     /// Git history ordered with children before their parents.
     /// </param>
-    public static CommitRow[] Layout(IEnumerable<GitCommit> commits)
+    public static CommitRow[] Layout(IEnumerable<GitCommit> commits) => new CommitGraph().Append(commits);
+
+    /// <summary>
+    /// Continues the current lanes with the next page, returning only newly laid out rows.
+    /// </summary>
+    /// <param name="commits">
+    /// The next consecutive commits in child-before-parent order.
+    /// </param>
+    public CommitRow[] Append(IEnumerable<GitCommit> commits)
     {
         ArgumentNullException.ThrowIfNull(commits);
-        var lanes = new List<string?>();
+        var lanes = _lanes;
         var result = new List<CommitRow>();
         foreach (var commit in commits)
         {
@@ -51,4 +59,7 @@ public static class CommitGraph
         lanes.Add(null);
         return lanes.Count - 1;
     }
+
+    internal int Width => _lanes.Count;
+    private readonly List<string?> _lanes = [];
 }

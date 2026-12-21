@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Selkie.Abstractions;
@@ -71,21 +72,29 @@ public sealed partial class ProjectHistory : ObservableObject
         _reading = request;
         try
         {
-            var skip = append && Rows.Length > 0 ? Rows.Length - 1 : 0;
+            var skip = append ? Rows.Count - 1 : 0;
             var count = append ? PAGE + 1 : PAGE;
             var page = await Task.Run(() =>
                 _git.TimelineAsync(_project.Path, CurrentOnly, skip, count, request.Token));
             if (_closed) return;
-            if (append && page.Commits.FirstOrDefault()?.Id != Rows.Last().Commit.Id)
+            if (append && page.Commits.FirstOrDefault()?.Id != Rows[^1].Commit.Id)
                 throw new InvalidOperationException("History changed. Refresh before loading older commits.");
-            var selected = Selected?.Commit.Id;
-            var commits = append ? Rows.Select(r => r.Commit).Concat(page.Commits.Skip(1)) : page.Commits;
-            var result = CommitGraph.Layout(commits);
-            var lanes = result.SelectMany(r => r.Outgoing.Append(r.Lane)).DefaultIfEmpty().Max() + 1;
-            GraphWidth = lanes * SPACING + PADDING;
+            var graph = append ? _graph : new CommitGraph();
+            var result = await Task.Run(() => graph.Append(page.Commits.Skip(append ? 1 : 0)));
+            if (_closed) return;
+            _graph = graph;
+            GraphWidth = graph.Width * SPACING + PADDING;
             More = page.More;
-            Rows = result;
-            Selected = Rows.FirstOrDefault(r => r.Commit.Id == selected) ?? Rows.FirstOrDefault();
+            if (append)
+            {
+                foreach (var row in result) Rows.Add(row);
+            }
+            else
+            {
+                var selected = Selected?.Commit.Id;
+                Rows = new ObservableCollection<CommitRow>(result);
+                Selected = Rows.FirstOrDefault(r => r.Commit.Id == selected) ?? Rows.FirstOrDefault();
+            }
             UpdateCount();
         }
         catch (OperationCanceledException) { }
@@ -133,8 +142,8 @@ public sealed partial class ProjectHistory : ObservableObject
     private void UpdateCount()
     {
         var term = Query.Trim();
-        Status = term.Length == 0 ? $"{Rows.Length} commits loaded" :
-            $"{Rows.Count(r => r.Matches(term))} matches in {Rows.Length} loaded commits";
+        Status = term.Length == 0 ? $"{Rows.Count} commits loaded" :
+            $"{Rows.Count(r => r.Matches(term))} matches in {Rows.Count} loaded commits";
     }
 
     partial void OnSelectedChanged(CommitRow? value)
@@ -210,7 +219,7 @@ public sealed partial class ProjectHistory : ObservableObject
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "";
     [ObservableProperty] public partial int GraphWidth { get; set; }
-    [ObservableProperty] public partial CommitRow[] Rows { get; set; } = [];
+    [ObservableProperty] public partial ObservableCollection<CommitRow> Rows { get; set; } = [];
     [ObservableProperty] public partial CommitRow? Selected { get; set; }
     [ObservableProperty] public partial string Detail { get; set; } = "";
     [ObservableProperty] public partial GitChange[] Files { get; set; } = [];
@@ -222,6 +231,7 @@ public sealed partial class ProjectHistory : ObservableObject
     public const int SPACING = 18;
     private const int PADDING = 22;
     private const int PAGE = 200;
+    private CommitGraph _graph = new();
     private readonly IGitHistory _git;
     private readonly Project _project;
     private CancellationTokenSource? _reading;

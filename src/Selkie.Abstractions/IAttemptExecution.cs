@@ -9,6 +9,17 @@ namespace Selkie.Abstractions;
 public interface IAttemptExecution
 {
     /// <summary>
+    /// Runs .NET checks on a trusted checkout before release.
+    /// </summary>
+    /// <param name="project">
+    /// Approved target repository.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> VerifyReleaseAsync(Project project, CancellationToken token);
+
+    /// <summary>
     /// Checks the environment and resolves the checkout before the board records its base.
     /// </summary>
     /// <param name="project">

@@ -73,6 +73,8 @@ public partial class ProjectTools : Window
         Create.IsEnabled = false;
         ReleaseText.Text = "";
         _preview = null;
+        _candidate = null;
+        ReleaseStatus.Text = "";
     }
 
     private async void CalculateTag(object sender, RoutedEventArgs e) => await ReleaseAsync(null);
@@ -95,6 +97,8 @@ public partial class ProjectTools : Window
         {
             var bump = (ReleaseBump)Increment.SelectedItem;
             var plan = await _board.ReleaseAsync(_project, bump, confirmation, _lifetime.Token);
+            _candidate = plan;
+            ExistingTag.Text = plan.Tag;
             if (confirmation != null)
             {
                 ReleaseText.Text = $"Created {plan.Tag} locally at {plan.Revision}.";
@@ -102,7 +106,9 @@ public partial class ProjectTools : Window
             }
             _preview = plan;
             var previous = plan.Previous.Length == 0 ? "Initial version" : plan.Previous;
-            ReleaseText.Text = $"{previous} → {plan.Tag} · {plan.Branch} · {plan.Revision}\n\n{plan.Notes}";
+            ReleaseStatus.Text = $"Suggested increment from commit subjects · {plan.Suggest()}. Review before tagging.";
+            ReleaseText.Text = $"# {plan.Tag} · {previous} → {plan.Branch} · {plan.Revision}\n\n- " +
+                plan.Notes.ReplaceLineEndings("\n- ");
             Create.IsEnabled = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

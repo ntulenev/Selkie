@@ -29,7 +29,14 @@ public sealed partial class Board
             }
             if (!_gitBusy.Add(id)) throw new InvalidOperationException("Git is busy.");
         }
-        try { return await _git.RepositoryAsync(project, request, token).ConfigureAwait(false); }
+        try
+        {
+            var result = await _git.RepositoryAsync(project, request, token).ConfigureAwait(false);
+            if (request.Operation != RepositoryOperation.VerifyRelease) return result;
+            var checks = await _execution.VerifyReleaseAsync(project, token).ConfigureAwait(false);
+            await _git.RepositoryAsync(project, request, token).ConfigureAwait(false);
+            return checks;
+        }
         finally
         {
             lock (_gate)

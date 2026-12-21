@@ -43,6 +43,9 @@ public sealed partial class GitWorkspace
         }
         if (branch.Length == 0 || !await Clean(root, token))
             throw new InvalidOperationException("Select a named branch and commit or set aside local edits first.");
+        if (request.Operation is RepositoryOperation.ReleaseBranch or RepositoryOperation.InspectTag or
+            RepositoryOperation.PushRelease or RepositoryOperation.DraftRelease or RepositoryOperation.VerifyRelease)
+            return await Publication(project, request, token);
         switch (request.Operation)
         {
             case RepositoryOperation.Experiment:

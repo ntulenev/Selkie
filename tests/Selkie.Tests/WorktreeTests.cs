@@ -536,7 +536,8 @@ public sealed class WorktreeTests
             Git(root, "config", "user.name", "Selkie Test");
             Git(root, "config", "user.email", "test@example.invalid");
             File.WriteAllText(Path.Combine(root, "base.txt"), "base");
-            Git(root, "add", "base.txt");
+            File.WriteAllText(Path.Combine(root, "demo.cs"), "original");
+            Git(root, "add", "base.txt", "demo.cs");
             Git(root, "commit", "-m", "base");
             var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true, MaxConcurrency = 2 };
             var store = new SqliteStore(Options.Create(new StorageOptions
@@ -576,6 +577,18 @@ public sealed class WorktreeTests
             var next = board.Tasks(project.Id).Single(t => t.Id == task.Id);
             Assert.Equal(task.Result, next.Result);
             Assert.Equal(task.BaseRevision, next.BaseRevision);
+            var source = Path.Combine(next.Result!, "demo.cs");
+            File.WriteAllText(source, "draft");
+            var snapshot = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
+            var selection = snapshot with { SelectedPaths = ["demo.cs"] };
+            File.WriteAllText(source, "later edit");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                board.GitAsync(next, GitAction.RestoreSelected, selection, timeout.Token));
+            Assert.Equal("later edit", File.ReadAllText(source));
+            snapshot = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
+            await board.GitAsync(next, GitAction.RestoreSelected,
+                snapshot with { SelectedPaths = ["demo.cs"] }, timeout.Token);
+            Assert.Equal("original", File.ReadAllText(source));
             File.WriteAllText(Path.Combine(next.Result!, "added.txt"), "added");
             var diff = await board.GitAsync(next, GitAction.Inspect, null, timeout.Token);
             Assert.Contains("+added", diff.Diff);

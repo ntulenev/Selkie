@@ -12,7 +12,8 @@
                 <ComboBox Name="Engine" Width="160" Margin="0,0,8,0"/>
                 <Button DockPanel.Dock="Right" Content="Connect" Click="Connect" Margin="8,0,0,0"/>
                 <Button DockPanel.Dock="Right" Content="SQLite file…" Click="Browse" Margin="8,0,0,0"/>
-                <PasswordBox Name="Connection" Padding="8" ToolTip="Paste a development connection string or an existing SQLite path"/>
+                <PasswordBox Name="Connection" Padding="8" Background="{DynamicResource Sidebar}"
+                             Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}" ToolTip="Paste a development connection string or an existing SQLite path"/>
             </DockPanel>
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                 <ComboBox Name="Tables" Width="200" Margin="0,0,8,0"/>
@@ -30,8 +31,32 @@
             </WrapPanel>
             <DataGrid Name="Result" IsReadOnly="True" CanUserAddRows="False" AutoGenerateColumns="True"
                       EnableRowVirtualization="True" EnableColumnVirtualization="True" MaxColumnWidth="460"
-                      Background="{StaticResource EditorSurface}" Foreground="#182234" RowBackground="#EBF0F6"
-                      AlternatingRowBackground="#D9E4EE"/>
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="32" MinColumnWidth="124"
+                      BorderBrush="{DynamicResource Line}" HorizontalGridLinesBrush="{DynamicResource Line}"
+                      Background="{DynamicResource EditorSurface}" Foreground="{DynamicResource Ink}"
+                      RowBackground="{DynamicResource EditorSurface}" AlternatingRowBackground="{DynamicResource Sidebar}">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{DynamicResource Sidebar}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Background="{TemplateBinding Background}" Padding="10,0">
+                                        <ContentPresenter VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </DataGrid.CellStyle>
+            </DataGrid>
         </DockPanel>
     </Border>
 </Window>

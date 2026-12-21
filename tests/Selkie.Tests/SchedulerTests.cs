@@ -202,6 +202,53 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StarterPlanPersistsPausedAndInDependencyOrder()
+    {
+        var setup = new ProjectSetup
+        {
+            Database = "SQLite", Authentication = "JWT bearer", Frontend = true, Goal = "Store currency rates"
+        };
+        var project = new Project("Prototype", RepositoryPath.NewChild(_folder.FullName, "Prototype"))
+        {
+            Policy = new ExecutionPolicy { Starter = setup, Languages = new() { Main = setup.Profile() } }
+        };
+        await _board.CreateProjectAsync(project, null, default);
+        var stored = _store.Projects().Single(p => p.Id == project.Id);
+        Assert.True(stored.QueuePaused);
+        Assert.Equal(setup, stored.Policy.Starter);
+        var cards = _board.Tasks(project.Id).OrderBy(t => t.Position).ToArray();
+        Assert.Equal(5, cards.Length);
+        Assert.Empty(cards[0].Dependencies);
+        Assert.All(cards, t => Assert.Equal(Stage.Todo, t.Stage));
+        for (var i = 1; i < cards.Length; ++i)
+            Assert.Equal(cards[i - 1].Id, Assert.Single(cards[i].Dependencies));
+        Assert.Contains(setup.Goal, File.ReadAllText(Path.Combine(project.Path.Value, "AGENTS.md")));
+    }
+
+    [Fact]
+    public async Task AlternativesRequireWorktreesAndProduceIndependentCards()
+    {
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        desktop.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
+        const string goal = "Present the daily total";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => screen.ExperimentAsync(goal, "List\nTable"));
+        _board.Save(_project with { UseWorktrees = true });
+        screen.Project = Assert.Single(_board.Projects());
+        await Assert.ThrowsAsync<ArgumentException>(() => screen.ExperimentAsync(goal, "List\nlist"));
+        await screen.ExperimentAsync(goal, "List\nTable");
+        var cards = _board.Tasks(_project.Id);
+        Assert.Equal(2, cards.Count);
+        Assert.StartsWith("Experiment / ", Assert.Single(cards.Select(t => t.Roadmap).Distinct()));
+        Assert.All(cards, t =>
+        {
+            Assert.Equal(Stage.Todo, t.Stage);
+            Assert.Empty(t.Dependencies);
+            Assert.False(t.FullAccess);
+        });
+    }
+
+    [Fact]
     public async Task ProjectCreationRegistersCleanMainWithUnsentIdeaAndNoCards()
     {
         var path = RepositoryPath.NewChild(_folder.FullName, "Rates demo");

@@ -376,6 +376,14 @@ public sealed class DesktopTests
                 "Maximum Codex access");
             Assert.Equal("Use task settings", Assert.IsType<Choice>(projectAccess.SelectedItem).Label);
             Render(window, "new-project");
+            var setup = new SetupWindow(window, screen) { ShowActivated = false };
+            setup.Show();
+            setup.Db.SelectedIndex = 2;
+            setup.Auth.SelectedIndex = 1;
+            setup.Docker.IsChecked = true;
+            setup.Client.IsChecked = true;
+            Render(setup, "setup");
+            setup.Close();
             source.SelectedIndex = 0;
             screen.Editor.Path = checkout;
             screen.Editor.Stack = "";
@@ -652,6 +660,37 @@ public sealed class DesktopTests
             studio.SourceCode.SelectAll();
             studio.SourceCode.Focus();
             Render(studio, "explorer");
+
+            Click(studio, "Coding chat");
+            studio.Prompt.Text = "Add a health endpoint and a test for the currency feed.";
+            Render(studio, "coding");
+            Click(studio, "Coding chat");
+            var experiments = new ExperimentWindow(studio, screen) { ShowActivated = false };
+            experiments.Show();
+            experiments.Goal.Text = "Help store managers compare daily sales in their own currency.";
+            Render(experiments, "experiments");
+            experiments.Close();
+
+            var sampleFile = Path.Combine(directory.FullName, "orders.db");
+            File.Open(sampleFile, FileMode.CreateNew).Dispose();
+            using (var demo = new DevelopmentDatabase("SQLite", sampleFile))
+            {
+                demo.Query("CREATE TABLE orders(order_id INTEGER PRIMARY KEY, store TEXT, currency TEXT, total REAL)");
+                demo.Query("INSERT INTO orders VALUES (101,'London','GBP',127.95),(102,'Paris','EUR',135.40)," +
+                    "(103,'Seattle','USD',318.50),(104,'Sydney','AUD',94.25)");
+            }
+            var database = new DatabaseWindow(studio) { ShowActivated = false };
+            database.Show();
+            database.Connection.Password = sampleFile;
+            Click(database, "Connect");
+            Pump(() => database.Body.IsEnabled);
+            Assert.Single(database.Tables.Items.Cast<object>());
+            database.Sql.Text = "SELECT * FROM orders";
+            Click(database, "Browse rows");
+            Pump(() => database.Body.IsEnabled);
+            Assert.Equal(4, database.Result.Items.Count);
+            Render(database, "database");
+            database.Close();
             Assert.True(studio.SourceCode.IsVisible);
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
@@ -684,7 +723,7 @@ public sealed class DesktopTests
             window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             palette.Query.Text = "regression test";
             palette.FindAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Pump(() => !screen.Search.FindCommand.IsRunning);
+            Pump(() => !screen.Search.FindCommand.IsRunning && palette.Status.Text != "Searching…");
             Assert.Single(screen.Search.Matches);
             Press(palette, Key.Enter);
             Assert.False(palette.IsVisible);

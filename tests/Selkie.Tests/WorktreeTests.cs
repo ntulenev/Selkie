@@ -197,9 +197,12 @@ public sealed class WorktreeTests
     }
 
     [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 2)]
-    public async Task ResumesOnlyMatchingCheckoutsAfterReopening(bool edit, int implementations)
+    [InlineData("unchanged", 1)]
+    [InlineData("edited", 2)]
+    [InlineData("fresh", 2)]
+    [InlineData("attachment", 2)]
+    [InlineData("follow-up attachment", 3)]
+    public async Task ResumesOnlyMatchingCheckoutsAfterReopening(string scenario, int implementations)
     {
         var folder = Directory.CreateTempSubdirectory("selkie-recovery-");
         try
@@ -219,6 +222,10 @@ public sealed class WorktreeTests
                 Name = "Review", Developer = developer,
                 Reviewer = developer with { Name = "Review", Access = ProfileAccess.ReadOnly }
             });
+            var followUp = scenario == "follow-up attachment";
+            var disconnectOn = followUp ? 2 : 1;
+            var image = TaskAttachment.Create(Path.Combine(folder.FullName, "screenshot.png"), [1, 2, 3]);
+            if (scenario == "attachment") task = task.WithAttachments([image]);
             var file = "";
             var writes = 0;
             var reviews = 0;
@@ -228,10 +235,11 @@ public sealed class WorktreeTests
                 {
                     if (attempt.RequireVerdict)
                     {
-                        if (++reviews == 1) throw new IOException("Disconnected");
+                        if (++reviews == disconnectOn) throw new IOException("Disconnected");
                         return Task.FromResult("""{"passed":true,"summary":"Good"}""");
                     }
                     writes++;
+                    attempt.Thread("worktree-thread");
                     file = Path.Combine(attempt.Project.Path.Value, "Demo.cs");
                     File.WriteAllText(file, "// original");
                     return Task.FromResult("Done");
@@ -243,14 +251,23 @@ public sealed class WorktreeTests
                 await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                     new GitWorkspace(), new DotNetVerifier());
                 if (pass == 0) { board.Save(project); board.Save(task); }
-                else if (edit) File.WriteAllText(file, "// changed");
-                board.Start(task.Id);
+                else if (scenario == "edited") File.WriteAllText(file, "// changed");
+                board.Start(task.Id, fresh: pass == 1 && scenario == "fresh");
+                if (pass == 0 && followUp)
+                {
+                    while (board.Snapshot().Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
+                    var ready = board.Snapshot().Single();
+                    Assert.Equal(Stage.Review, ready.Stage);
+                    board.RequestChanges(ready, "Match this screenshot", [image]);
+                }
                 while (board.Tasks(project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
                 var result = board.Tasks(project.Id).Single();
                 Assert.True(result.Stage == (pass == 0 ? Stage.Blocked : Stage.Review), result.Reason);
+                if (pass == 0 && (followUp || scenario == "attachment"))
+                    Assert.Empty(store.Checkpoints(task.Id, result.Attempt));
             }
             Assert.Equal(implementations, writes);
-            Assert.Equal(2, reviews);
+            Assert.Equal(disconnectOn + 1, reviews);
         }
         finally
         {

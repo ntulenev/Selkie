@@ -50,6 +50,7 @@ public sealed partial class DesktopTests
         Assert.Equal(24, inner.VerticalOffset, 1);
         Assert.True(SmoothScroll.Move(inner, 120, false, false, 3));
         Pump(() => inner.VerticalOffset == 0);
+        CheckDirectWheel(win, inner, outer);
         if (SystemParameters.WheelScrollLines != 0)
         {
             Wheel();
@@ -90,6 +91,39 @@ public sealed partial class DesktopTests
             inner.RaiseEvent(args);
             Assert.True(args.Handled);
         }
+    }
+
+    private static void CheckDirectWheel(Window win, ScrollViewer inner, ScrollViewer outer)
+    {
+        Assert.True(SmoothScroll.Move(inner, -30, false, false, 3));
+        Assert.True(SmoothScroll.Move(inner, -30, false, false, 3));
+        Assert.True(SmoothScroll.Move(outer, -30, true, false, 3));
+        Assert.True(SmoothScroll.Move(outer, -30, false, false, 3));
+        Assert.True(SmoothScroll.Move(outer, -30, true, false, 3));
+        win.UpdateLayout();
+        Assert.Equal(24, inner.VerticalOffset, 1);
+        Assert.Equal(24, outer.HorizontalOffset, 1);
+        Assert.Equal(12, outer.VerticalOffset, 1);
+
+        Assert.True(SmoothScroll.Move(inner, 30, false, false, 3));
+        Assert.True(SmoothScroll.Move(inner, 30, false, false, 3));
+        Assert.False(SmoothScroll.Move(inner, 30, false, false, 3));
+        Assert.True(SmoothScroll.Move(outer, 30, false, false, 3));
+        Assert.True(SmoothScroll.Move(outer, 60, true, false, 3));
+        win.UpdateLayout();
+        Assert.Equal(0, inner.VerticalOffset);
+        Assert.Equal(0, outer.VerticalOffset);
+        Assert.Equal(0, outer.HorizontalOffset);
+
+        Assert.True(SmoothScroll.Move(inner, -30, false, false, 3));
+        Assert.True(SmoothScroll.Move(inner, 30, false, false, 3));
+        win.UpdateLayout();
+        Assert.Equal(0, inner.VerticalOffset);
+        inner.ScrollToEnd();
+        win.UpdateLayout();
+        Assert.False(SmoothScroll.Move(inner, -30, false, false, 3));
+        inner.ScrollToTop();
+        win.UpdateLayout();
     }
 
     private static void CheckRollover(Window win, TextBox content, bool wrapped)

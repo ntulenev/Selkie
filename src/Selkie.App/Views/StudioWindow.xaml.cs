@@ -35,6 +35,7 @@ public partial class StudioWindow : Window
         if (_task?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + _task.Title });
         Checkout.SelectedIndex = 0;
         ListKits();
+        LoadRequests();
         Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id, "exists body");
         Closed += (_, _) => _check?.Cancel();
         Closed += (_, _) => _package?.Cancel();
@@ -54,6 +55,8 @@ public partial class StudioWindow : Window
     {
         var root = Checkout.SelectedIndex == 1 ? GitWorkspace.Location(_project, _task!) : _project.Path.Value;
         _root = root;
+        _before = null;
+        Bearer.Clear();
         RootLabel.Text = _project.Name;
         RootLabel.ToolTip = root;
         _web?.Dispose();

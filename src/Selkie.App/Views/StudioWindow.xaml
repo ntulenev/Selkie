@@ -71,11 +71,43 @@
                             <Button Content="Explain error" Click="Diagnose"/>
                             <Button Content="Create fix task" Click="Diagnose" Margin="6,0"/>
                             <Button Content="Copy diagnostics" Click="CopyReport"/>
+                            <Button Content="Next exception" Click="FindError" Margin="6,0"/>
                         </WrapPanel>
                         <TextBox x:Name="Output" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" Padding="12" Text="Start a configuration to see its output here."/>
                     </DockPanel>
                 </Grid>
+            </TabItem>
+            <TabItem Header="HTTP &amp; MCP">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Top">
+                        <ComboBox Name="Collection" Width="200" DisplayMemberPath="Name" SelectionChanged="PickRequest"/>
+                        <TextBox Name="RequestName" Width="176" Margin="8,0" ToolTip="Request name"/>
+                        <Button Name="StoreRequest" Content="Save by name" Click="SaveRequest"/>
+                        <Button Content="Remove" Click="SaveRequest" Margin="8,0"/>
+                        <Button Content="Fix with Codex…" Click="FixRequest"/>
+                    </WrapPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,10">
+                        <ComboBox Name="RequestMethod" Width="140"/>
+                        <Button DockPanel.Dock="Right" Name="SendButton" Content="Send" Click="SendRequest" Style="{StaticResource Primary}"/>
+                        <TextBox Name="RequestUrl" Margin="8,0" ToolTip="Local endpoint, OpenAPI document URL or MCP URL"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"
+                               Text="Use a loopback URL. OpenAPI reads the document at that URL. Saved URLs and bodies are plain text in backups. Bearer tokens are used once."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,12,0">
+                            <TextBlock DockPanel.Dock="Top" Text="MCP tool name"/>
+                            <TextBox Name="ToolName" DockPanel.Dock="Top" Margin="0,5,0,10"/>
+                            <TextBlock DockPanel.Dock="Top" Text="Bearer token (optional)"/>
+                            <PasswordBox DockPanel.Dock="Top" Name="Bearer" Margin="0,5,0,10" Padding="8" Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}"/>
+                            <TextBlock DockPanel.Dock="Top" Text="JSON body or tool arguments" Margin="0,0,0,6"/>
+                            <TextBox Name="RequestBody" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"/>
+                        </DockPanel>
+                        <TextBox Grid.Column="1" Name="RequestResult" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas"
+                                 VerticalScrollBarVisibility="Auto" Text="Send a request or list tools to see the response."/>
+                    </Grid>
+                </DockPanel>
             </TabItem>
             <TabItem Header="Preview" x:Name="BrowserTab">
                 <DockPanel>
@@ -102,7 +134,8 @@
                         <Button Content="Undo" Click="Undo"/>
                         <Button Content="Paste screenshot" Click="Paste" Margin="6,0"/>
                         <Button Content="Remove image" Click="ClearImage"/>
-                        <TextBlock Text="Drag over the capture to annotate it." Margin="16,0" VerticalAlignment="Center"/>
+                        <Button Name="RememberImage" Content="Set baseline" Click="Compare" Margin="8,0"/>
+                        <Button Content="Compare" Click="Compare"/>
                     </WrapPanel>
                     <TextBox x:Name="Message" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="150" AcceptsReturn="True"
                              TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>

@@ -246,8 +246,7 @@ public sealed record WorkItem
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         if (ThreadId == null) throw new InvalidOperationException("This task has no saved Codex thread.");
         var images = files?.ToImmutableArray() ?? [];
-        if (images.Length > TaskAttachment.MAX_COUNT || images.Any(f => f.ImageType == null))
-            throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} images.");
+        TaskAttachment.ValidateSet(images, imagesOnly: true);
         var next = this with { Stage = Stage.Todo, FollowUp = message.Trim(), FollowUpFiles = images };
         return next.Start();
     }
@@ -263,10 +262,7 @@ public sealed record WorkItem
         RequireRunnable();
         ArgumentNullException.ThrowIfNull(files);
         var inputs = files.ToImmutableArray();
-        if (inputs.Length > TaskAttachment.MAX_COUNT)
-            throw new ArgumentException($"Attach up to {TaskAttachment.MAX_COUNT} files.");
-        if (inputs.DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Count() != inputs.Length)
-            throw new ArgumentException("This file is already attached.");
+        TaskAttachment.ValidateSet(inputs);
         return this with { Attachments = inputs };
     }
 

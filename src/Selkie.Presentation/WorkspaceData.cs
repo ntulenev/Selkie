@@ -34,11 +34,12 @@ public sealed class WorkspaceData
         foreach (var graph in VisualWorkflows) graph.Validate();
         foreach (var preset in Drafts.Values.Concat(Templates.Values))
         {
-            if (preset?.Files == null || preset.Files.Any(f => f == null) ||
+            if (preset?.Files == null ||
                 preset.Dependencies?.Any(id => id == null) == true ||
                 preset.Title == null || preset.Description == null || preset.Instructions == null ||
                 preset.Model == null || preset.Effort == null || !Enum.IsDefined(preset.Priority))
                 throw new ArgumentException("Invalid task preset.");
+            TaskAttachment.ValidateSet(preset.Files);
             preset.Workflow?.Validate();
         }
     }

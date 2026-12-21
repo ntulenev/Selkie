@@ -54,24 +54,8 @@ public partial class StudioWindow
         try
         {
             await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            var passed = true;
-            foreach (var step in steps)
-            {
-                var script = BrowserChecks.Script(step);
-                var matched = false;
-                for (var attempt = 0; attempt < RETRIES; attempt++)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (!DeveloperWindow.Local(browser.Source) ||
-                        new Uri(browser.Source).GetLeftPart(UriPartial.Authority) != origin)
-                        throw new InvalidOperationException("Preview origin changed.");
-                    var result = await browser.ExecuteScriptAsync(script).WaitAsync(_stepTimeout, token);
-                    if (result == "true") { matched = true; break; }
-                    await Task.Delay(_retryDelay, token);
-                }
-                Results.AppendText((matched ? "PASS   " : "FAIL   ") + step + "\n");
-                if (!matched) { passed = false; break; }
-            }
+            var passed = await Evaluate(browser, origin, steps,
+                (ok, step) => Results.AppendText((ok ? "PASS   " : "FAIL   ") + step + "\n"), token);
             await Task.Delay(_retryDelay, token);
             _evidence = await Snapshot().WaitAsync(_stepTimeout, token);
             if (_exceptions > 0)
@@ -89,6 +73,30 @@ public partial class StudioWindow
             CheckButton.IsEnabled = Checkout.IsEnabled = true;
             if (!_closed) QaTab.IsSelected = true;
         }
+    }
+
+    private static async Task<bool> Evaluate(Microsoft.Web.WebView2.Core.CoreWebView2 browser,
+        string origin, string[] steps, Action<bool, string> report, CancellationToken token)
+    {
+        var passed = true;
+        foreach (var step in steps)
+        {
+            var script = BrowserChecks.Script(step);
+            var matched = false;
+            for (var attempt = 0; attempt < RETRIES; attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!DeveloperWindow.Local(browser.Source) ||
+                    new Uri(browser.Source).GetLeftPart(UriPartial.Authority) != origin)
+                    throw new InvalidOperationException("Preview origin changed.");
+                var result = await browser.ExecuteScriptAsync(script).WaitAsync(_stepTimeout, token);
+                if (result == "true") { matched = true; break; }
+                await Task.Delay(_retryDelay, token);
+            }
+            report(matched, step);
+            if (!matched) { passed = false; break; }
+        }
+        return passed;
     }
 
     private void ReviewChecks(object sender, RoutedEventArgs e)

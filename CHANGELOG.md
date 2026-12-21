@@ -3,7 +3,7 @@
 ## 6.0.0
 
 - Resume approved plans with their original reported budget and inspect a bounded timeline. Rotate local workspace backups on a daily schedule.
-- Start dependent services from saved profiles, inspect logs, check ports and inject a per-checkout credential. Run HTTP and MCP assertions after .NET tests with optional service startup and cleanup.
+- Start dependent services from saved profiles, inspect logs, check ports and inject a per-checkout credential. Run HTTP, MCP and browser assertions after .NET tests with optional service startup and cleanup.
 - Cache C# declaration summaries by content, flag stale memory paths, report browser exceptions and compare screenshot pixels.
 - Serialize likely overlapping edits and validate two committed tips in an independent Git integration checkout.
 - Resume project chat, attach files, fork excerpts, draft cards and explicitly reuse notes across projects.

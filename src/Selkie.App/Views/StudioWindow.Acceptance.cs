@@ -13,7 +13,7 @@ namespace Selkie.App.Views;
 public partial class StudioWindow
 {
     private void ShowSuite() => SuiteState.Text = _services.Suites.TryGetValue(_root, out var saved)
-        ? $"{saved.Checks.Length} armed · checkout only" : "Off";
+        ? $"{saved.Checks.Length + (saved.Browser == null ? 0 : 1)} armed · checkout only" : "Off";
 
     private async void TestSuite(object sender, RoutedEventArgs e)
     {
@@ -28,13 +28,17 @@ public partial class StudioWindow
             }
             var suite = (_board.Workspace.Requests.GetValueOrDefault(_project.Id) ?? [])
                 .Where(r => !string.IsNullOrWhiteSpace(r.Expect)).ToArray();
-            if (suite.Length == 0) throw new ArgumentException("Save a named request with a response assertion.");
+            var browser = TestBrowser.IsChecked == true ? CaptureBrowserTrial() : null;
+            if (suite.Length == 0 && browser == null)
+                throw new ArgumentException("Save a request assertion or select a browser scenario.");
             var profiles = TestServices.IsChecked == true ? ServiceGroup.Order(_saved).ToArray() : [];
             foreach (var profile in profiles) _services.Validate(root, profile);
-            var snapshot = new AcceptanceSuite { Checks = suite, Profiles = profiles };
+            var snapshot = new AcceptanceSuite { Checks = suite, Profiles = profiles, Browser = browser };
             var commands = string.Join("\n", profiles.Select(p =>
                 $"{p.Folder} · {p.Command} · stop {p.StopCommand} · secret variable {p.SecretName}"));
             var summary = commands + "\n" + string.Join("\n", suite.Select(s => $"{s.Method} {s.Address} {s.Tool} · {s.Expect} · {s.Body}"));
+            if (browser != null)
+                summary += $"\nBrowser · {Endpoint.Text}\n{Scenario.Text}\nSave screenshots under %LOCALAPPDATA%\\Selkie\\Evidence.";
             if (MessageBox.Show(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +
                 "Armed requests repeat after successful dotnet test runs in this checkout until disarmed or exit.",
                 sender == EnableSuite ? "Arm these requests?" : "Test once?", MessageBoxButton.YesNo,

@@ -31,7 +31,7 @@ public partial class ProjectTools
                 RepositoryOperation.PushRelease => $"Push branch and annotated tag to {request.Destination}?",
                 RepositoryOperation.DraftRelease => $"Create a GitHub draft with generated notes on {request.Destination}?",
                 RepositoryOperation.ReleaseBranch => $"Create local branch release/{plan.Tag}?",
-                _ => "Run dotnet build, dotnet test and configured checks on this trusted checkout?"
+                _ => "Run all profile builds, tests and configured checks on this trusted checkout?"
             };
             if (MessageBox.Show(this, $"{detail}\n\n{plan.Branch} · {plan.Tag}\n{plan.Revision}",
                 "Review release action", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)

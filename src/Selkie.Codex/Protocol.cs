@@ -73,7 +73,7 @@ internal sealed class Protocol(Attempt attempt, TextReader reader, TextWriter wr
         var includeOriginal = profile != null || attempt.Conversation == null || task.FollowUp == null;
         var text = string.Join("\n\n", new[]
         {
-            project.Policy.Standards.Apply(project.Instructions), task.Instructions, profile?.Instructions, attempt.StagePrompt,
+            project.Guidance(), task.Instructions, profile?.Instructions, attempt.StagePrompt,
             includeOriginal ? task.Title : null,
             includeOriginal ? task.Description : null, task.FollowUp,
             "Do not commit, merge or push without explicit user authorization. " +

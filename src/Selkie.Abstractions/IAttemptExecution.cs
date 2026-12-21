@@ -9,7 +9,7 @@ namespace Selkie.Abstractions;
 public interface IAttemptExecution
 {
     /// <summary>
-    /// Runs .NET checks on a trusted checkout before release.
+    /// Runs project checks on a trusted checkout before release.
     /// </summary>
     /// <param name="project">
     /// Approved target repository.

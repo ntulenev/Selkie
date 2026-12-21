@@ -238,6 +238,18 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<Entry> ReportEvents(WorkItemId id, int attempt, int limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        using var db = new BoardContext(_settings);
+        var events = db.Set<Entry>().AsNoTracking()
+            .Where(e => e.WorkItemId == id && e.Attempt == attempt && (e.Source == "Tests" || e.Source == "Delivery"))
+            .OrderByDescending(e => e.Id).Take(limit).ToArray();
+        Array.Reverse(events);
+        return events;
+    }
+
+    /// <inheritdoc/>
     public HistoryPage Page(WorkItemId id, long? cursor, bool forward)
     {
         using var db = new BoardContext(_settings);

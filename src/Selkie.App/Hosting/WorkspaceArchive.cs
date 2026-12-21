@@ -33,11 +33,11 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
     }
 
     /// <inheritdoc/>
-    public void Backup(string path) => Backup(path, null);
+    public void Backup(string path) => PrepareBackup(path, null);
 
-    private void Backup(string path, string? incoming)
+    private void PrepareBackup(string? destination, string? incoming)
     {
-        if (File.Exists(path)) throw new IOException("Choose a new backup filename.");
+        if (File.Exists(destination)) throw new IOException("Choose a new backup filename.");
         var temp = Directory.CreateTempSubdirectory("selkie-export-");
         try
         {
@@ -47,22 +47,28 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
             File.Copy(_settings, settings);
             var images = ReadManifest(temp.FullName);
             var zipped = Path.Combine(temp.FullName, "backup.zip");
-            using (var zip = ZipFile.Open(zipped, ZipArchiveMode.Create))
+            var size = new FileInfo(database).Length + new FileInfo(settings).Length;
+            // Staging checks the same snapshot and image bytes without compressing a second archive.
+            using (var zip = destination == null ? null : ZipFile.Open(zipped, ZipArchiveMode.Create))
             {
-                zip.CreateEntryFromFile(database, DATABASE);
-                zip.CreateEntryFromFile(settings, SETTINGS);
+                zip?.CreateEntryFromFile(database, DATABASE);
+                zip?.CreateEntryFromFile(settings, SETTINGS);
                 foreach (var image in images)
                 {
                     var folder = incoming != null && !File.Exists(image.Path) ? incoming : _screens;
                     var bytes = ReadImage(folder, image);
+                    size += bytes.Length;
+                    if (zip == null) continue;
                     using var entry = zip.CreateEntry(image.Name).Open();
                     entry.Write(bytes);
                 }
             }
+            if (size > MAX_BYTES) throw new InvalidDataException("Backup exceeds the 4 GiB restore limit.");
+            if (destination == null) return;
             using (var created = ZipFile.OpenRead(zipped))
-                if (created.Entries.Sum(entry => entry.Length) > MAX_BYTES)
-                    throw new InvalidDataException("Backup exceeds the 4 GiB restore limit.");
-            File.Move(zipped, path);
+                if (created.Entries.Sum(entry => entry.Length) != size)
+                    throw new InvalidDataException("Backup size does not match the workspace snapshot.");
+            File.Move(zipped, destination);
         }
         finally { temp.Delete(true); }
     }
@@ -75,7 +81,18 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         {
             var copy = Path.Combine(temp.FullName, "candidate.zip");
             File.Copy(path, copy);
-            Extract(copy, temp.FullName);
+            var images = Extract(copy, temp.FullName);
+            try
+            {
+                PrepareBackup(null, temp.FullName);
+                foreach (var image in images)
+                    if (File.Exists(Path.Combine(_screens, image.Name))) ReadImage(_screens, image);
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidDataException(
+                    $"Restore blocked by the current workspace. {error.Message} Repair it before retrying.", error);
+            }
             File.Move(copy, _pending, true);
         }
         finally { temp.Delete(true); }
@@ -93,7 +110,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         try
         {
             var images = Extract(_pending, temp.FullName);
-            Backup(previous, temp.FullName);
+            PrepareBackup(previous, temp.FullName);
             Directory.CreateDirectory(_screens);
             RequireRegular(_screens);
             foreach (var image in images)

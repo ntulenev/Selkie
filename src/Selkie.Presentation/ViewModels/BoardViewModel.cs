@@ -45,6 +45,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         _commands = new TaskCommands(board, desktop, library, this);
         _projectEditor = new ProjectEditorSession(board, worker, library,
             (project, id) => new IdeaEditor(board, worker, desktop, catalog, library, project, _models, id));
+        _reviews = new ReviewDraftSession(library);
+        _reviews.Reconcile(board.Snapshot());
         _drafts = new TaskDraftSession(board, library, CollectScreenshots);
         Search = new BoardSearch(board, worker, desktop);
         board.Machine(library.Data.Machine, "");
@@ -74,6 +76,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     public void RefreshIfChanged()
     {
         if (!Available) return;
+        _reviews.SavePending();
         if (Editing && Editor.EditingTask) _ = _drafts.SaveAsync();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
@@ -265,17 +268,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         Accepted = selected?.Stage == Stage.Done;
         ArchiveAction = selected != null && IsArchived(selected) ? "Restore" : "Archive";
         CanContinue = Review;
-        if (_feedbackTask != selected?.Id)
-        {
-            _feedbackTask = selected?.Id;
-            ResetNotes();
-            Feedback = "";
-            if (FeedbackFiles.Count > 0)
-            {
-                FeedbackFiles.Clear();
-                CollectScreenshots();
-            }
-        }
+        DisplayFeedback(selected);
         UpdateActivity();
         Limits = UsageViewModel.DescribeLimits(_board.Limits);
         Running = _board.Running;
@@ -494,17 +487,18 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     Task ITaskInteraction.ChangeAsync(Action change, Action? after) => ChangeAsync(change, after);
     IEnumerable<TaskAttachment> ITaskInteraction.Files => FeedbackFiles;
 
-    void ITaskInteraction.FeedbackSent()
+    void ITaskInteraction.FeedbackSent(WorkItemId id, string text, IReadOnlyList<TaskAttachment> files)
     {
-        Feedback = "";
-        FeedbackFiles.Clear();
+        if (_reviews.Submitted(id, text, files) && _feedbackTask == id) LoadFeedback(null);
         CollectScreenshots();
     }
 
     void ITaskInteraction.Deleted()
     {
-        CollectScreenshots();
+        _reviews.Reconcile(_board.Snapshot());
         _selection = null;
+        Refresh();
+        CollectScreenshots();
     }
 
     private void Apply(Action<WorkItem> action) => Guard(() =>
@@ -887,6 +881,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private bool _following = true;
     private HistoryPage _page = new([], false, false);
     private readonly IWorkspaceLibrary _library;
+    private readonly ReviewDraftSession _reviews;
     private readonly TaskDraftSession _drafts;
     private readonly BoardInbox _inbox = new();
     private readonly TaskCommands _commands;

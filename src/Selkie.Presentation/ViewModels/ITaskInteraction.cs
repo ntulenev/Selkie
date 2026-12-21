@@ -26,7 +26,16 @@ internal interface ITaskInteraction
     /// <summary>
     /// Clears the submitted feedback and its attachments.
     /// </summary>
-    void FeedbackSent();
+    /// <param name="id">
+    /// Task that accepted the follow-up.
+    /// </param>
+    /// <param name="text">
+    /// Submitted message.
+    /// </param>
+    /// <param name="files">
+    /// Submitted images.
+    /// </param>
+    void FeedbackSent(WorkItemId id, string text, IReadOnlyList<TaskAttachment> files);
 
     WorkItem? Selected { get; }
     string Answer { get; }

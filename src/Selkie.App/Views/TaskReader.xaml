@@ -109,8 +109,15 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button DockPanel.Dock="Right" Content="Send changes" Command="{Binding RequestChangesCommand}"
-                            Margin="12,0,0,0" VerticalAlignment="Bottom" Style="{StaticResource Primary}" FontSize="14"/>
+                    <TextBlock DockPanel.Dock="Top" Text="Draft from an earlier attempt. Review it before sending."
+                               Foreground="{DynamicResource RequestText}" Margin="0,0,0,6" TextWrapping="Wrap"
+                               Visibility="{Binding PreviousFeedback, Converter={StaticResource Visible}}"/>
+                    <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Bottom">
+                        <Button Content="Discard draft" Click="DiscardFeedback" Style="{StaticResource Quiet}"
+                                Margin="0,0,0,6"/>
+                        <Button Content="Send changes" Command="{Binding RequestChangesCommand}"
+                                Style="{StaticResource Primary}" FontSize="14"/>
+                    </StackPanel>
                     <TextBox x:Name="FeedbackBox" ToolTip="Paste a screenshot with Ctrl+V" Text="{Binding Feedback, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="110"
                              AutomationProperties.Name="Requested changes"/>
                 </DockPanel>

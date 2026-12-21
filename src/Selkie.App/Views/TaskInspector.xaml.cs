@@ -80,7 +80,7 @@ public partial class TaskInspector : UserControl
     {
         if (DataContext is not BoardViewModel { Access: { CanChange: true } access } board) return;
         if (Dialogs.Confirm(Window.GetWindow(this), access.Confirmation, "Task access", MessageBoxButton.YesNo,
-            MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+            MessageBoxImage.Warning, MessageBoxResult.No, access.ActionLabel) == MessageBoxResult.Yes)
             await board.ChangeAccessAsync(access);
     }
 

@@ -553,10 +553,12 @@ public sealed partial class DesktopTests
             Click(window, "Save");
             Pump(() => !screen.Editing);
             window.UpdateLayout();
+            CheckPrompts(window, screen.Access!);
             var accessPrompts = new TestDialogs();
             window.Inspector.Dialogs = accessPrompts;
             Click(window, "Grant full access…");
             Assert.Contains("without approval", accessPrompts.LastPrompt);
+            Assert.Equal("Grant full access", accessPrompts.LastAction);
             Assert.False(screen.Selected!.FullAccess);
             accessPrompts.Answer = MessageBoxResult.Yes;
             Click(window, "Grant full access…");
@@ -575,6 +577,7 @@ public sealed partial class DesktopTests
             window.UpdateLayout();
             Assert.Equal(grantedId, screen.Selected!.Id);
             Click(window, "Revoke full access…");
+            Assert.Equal("Revoke full access", accessPrompts.LastAction);
             Pump(() => !screen.Selected!.FullAccess);
             screen.ToggleCommand.Execute(null);
             Pump(() => board.History(screen.Selected!.Id).Any(e => e.Source == "Output"));

@@ -12,8 +12,19 @@ internal class DesktopDialogs
 
     internal virtual bool Pick(Window owner, CommonDialog dialog) => dialog.ShowDialog(owner) == true;
 
-    internal virtual MessageBoxResult Confirm(Window owner, string message, string title = "",
+    internal static void Notify(string message, string title, Window? owner = null,
+        MessageBoxImage image = MessageBoxImage.Warning) =>
+        new DesktopDialogs().Confirm(owner, message, title, image: image);
+
+    internal virtual MessageBoxResult Confirm(Window? owner, string message, string title = "",
         MessageBoxButton buttons = MessageBoxButton.OK, MessageBoxImage image = MessageBoxImage.None,
-        MessageBoxResult fallback = MessageBoxResult.None) =>
-        MessageBox.Show(owner, message, title, buttons, image, fallback);
+        MessageBoxResult fallback = MessageBoxResult.None, string? action = null)
+    {
+        owner ??= Application.Current.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive)
+            ?? Application.Current.MainWindow;
+        var prompt = new PromptWindow(owner, message, title, buttons, image, fallback, action);
+        Open(prompt);
+        if (buttons == MessageBoxButton.OK) return MessageBoxResult.OK;
+        return prompt.DialogResult == true ? MessageBoxResult.Yes : MessageBoxResult.No;
+    }
 }

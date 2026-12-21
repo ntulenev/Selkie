@@ -23,14 +23,16 @@ internal sealed class TestDialogs : DesktopDialogs
         return true;
     }
 
-    internal override MessageBoxResult Confirm(Window owner, string message, string title,
-        MessageBoxButton buttons, MessageBoxImage image, MessageBoxResult fallback)
+    internal override MessageBoxResult Confirm(Window? owner, string message, string title,
+        MessageBoxButton buttons, MessageBoxImage image, MessageBoxResult fallback, string? action)
     {
         LastPrompt = message;
+        LastAction = action;
         return Answer;
     }
 
     internal string? Path { get; set; }
+    internal string? LastAction { get; private set; }
     internal string LastPrompt { get; private set; } = "";
     internal MessageBoxResult Answer { get; set; } = MessageBoxResult.No;
 }

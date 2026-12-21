@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
+using Selkie.App.Views;
 using Selkie.Presentation;
 
 namespace Selkie.App;
@@ -17,10 +18,13 @@ public partial class App : Application
         base.OnStartup(e);
         // A desktop test host can supply a window with isolated services before the dispatcher starts.
         if (MainWindow != null) return;
+        // An early restore notice may be the only window until the board has loaded.
+        var shutdownMode = ShutdownMode;
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _instance = new Mutex(true, @"Local\Selkie.Desktop", out var owns);
         if (!owns)
         {
-            MessageBox.Show("Selkie is already running.", "Selkie");
+            DesktopDialogs.Notify("Selkie is already running.", "Selkie", image: MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -40,7 +44,7 @@ public partial class App : Application
                 catch (Exception error)
                 {
                     if (archive.Pending) throw;
-                    MessageBox.Show(error.GetBaseException().Message, "Selkie restore failed");
+                    DesktopDialogs.Notify(error.GetBaseException().Message, "Selkie restore failed");
                 }
             }
             var boardReady = Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
@@ -54,6 +58,7 @@ public partial class App : Application
                 };
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
+            ShutdownMode = shutdownMode;
             _retention.Tick += async (_, _) => await PruneAsync(library);
             _retention.Start();
             _ = PruneAsync(library);
@@ -64,7 +69,13 @@ public partial class App : Application
         catch (Exception error)
         {
             _journal?.Record("Startup", "Critical", error);
-            MessageBox.Show(error.GetBaseException().Message, "Selkie startup failed");
+            var message = error.GetBaseException().Message;
+            try { DesktopDialogs.Notify(message, "Selkie startup failed"); }
+            catch (Exception themeError)
+            {
+                _journal?.Record("Startup dialog", "Warning", themeError);
+                MessageBox.Show(message, "Selkie startup failed");
+            }
             Shutdown(1);
         }
     }

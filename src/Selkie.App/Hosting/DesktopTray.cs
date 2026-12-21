@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows;
+using Selkie.App.Views;
 using Selkie.Presentation;
 using Forms = System.Windows.Forms;
 
@@ -50,7 +51,7 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
         _library.Data.Notifications = _notifications.Checked;
         _library.Data.Chime = _sound.Checked;
         try { await _library.SaveAsync(); }
-        catch (Exception error) { MessageBox.Show(_window, error.Message, "Selkie"); }
+        catch (Exception error) { DesktopDialogs.Notify(error.Message, "Selkie", _window); }
     }
 
     private void OnStateChanged(object? sender, EventArgs e)

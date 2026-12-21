@@ -191,7 +191,7 @@ public sealed class MarkdownText : RichTextBox
             catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException
                 or NotSupportedException)
             {
-                MessageBox.Show(owner, error.Message, "File preview");
+                DesktopDialogs.Notify(error.Message, "File preview", owner);
             }
         };
         return link;

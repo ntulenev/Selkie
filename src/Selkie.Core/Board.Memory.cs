@@ -12,7 +12,7 @@ public sealed partial class Board
     /// <inheritdoc/>
     public async Task<string> SurveyAsync(Project project, string goal, CancellationToken token)
     {
-        if (!_published.Projects.Contains(project)) throw new InvalidOperationException("Reopen the project.");
+        if (!_published.Projects.Any(p => p == WithHistory(project, p))) throw new InvalidOperationException("Reopen the project.");
         var paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
         return await Task.Run(() => ProjectSurvey.Describe(project.Path.Value, paths, goal, token), token);
     }
@@ -59,7 +59,7 @@ public sealed partial class Board
         ArgumentNullException.ThrowIfNull(change);
         var original = change.Original;
         var current = _projects[original.Id];
-        if (current.Path != original.Path || current.Policy != original.Policy)
+        if (current.Path != original.Path || current.Policy != WithHistory(original, current).Policy)
             throw new InvalidOperationException("Project settings changed. Reopen project memory before saving.");
         var edits = new Dictionary<WorkItemId, WorkItem>();
         foreach (var (item, text) in change.Summaries)

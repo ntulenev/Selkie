@@ -506,6 +506,13 @@ public sealed class WorktreeTests
             Assert.Contains("InvoiceProcessor", symbols);
             Assert.Contains("IFeed", symbols);
             Assert.Contains("Refresh", symbols);
+            var file = Path.Combine(root, "Setup.cs");
+            var time = File.GetLastWriteTimeUtc(file);
+            File.WriteAllText(file, File.ReadAllText(file).Replace("Refresh", "Replace"));
+            File.SetLastWriteTimeUtc(file, time);
+            var revised = await board.PreviewContextAsync(project.Id, "Invoice", default);
+            Assert.Contains("Replace", revised);
+            Assert.DoesNotContain("Refresh", revised);
             Assert.DoesNotContain("do not send", symbols);
         }
         finally

@@ -23,22 +23,21 @@ internal static class SourceMap
             token.ThrowIfCancellationRequested();
             var file = new FileInfo(Path.Combine(root, path));
             if (!file.Exists || file.Length > MAX_BYTES || !Safe(root, path)) continue;
-            var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file.FullName), cancellationToken: token);
-            var syntax = tree.GetCompilationUnitRoot(token);
-            inspected++;
-            if (syntax.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Any()) fileScoped++;
-            foreach (var type in syntax.DescendantNodes().OfType<TypeDeclarationSyntax>().Take(TYPES))
+            var bytes = File.ReadAllBytes(file.FullName);
+            if (bytes.Length > MAX_BYTES) continue;
+            var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            if (!_index.TryGetValue(file.FullName, out var item) || item.Digest != digest || item.Path != path)
             {
-                var methods = type.Members.OfType<MethodDeclarationSyntax>()
-                    .Select(m => m.Identifier.ValueText).Take(MEMBERS);
-                var dependencies = type.DescendantNodes().OfType<ConstructorDeclarationSyntax>()
-                    .SelectMany(c => c.ParameterList.Parameters)
-                    .Concat(type.ParameterList?.Parameters ?? default)
-                    .Select(p => p.Type?.ToString()).Where(t => t != null).Distinct().Take(MEMBERS);
-                var label = $"{path} · {type.Identifier.ValueText} ({string.Join(", ", methods)})" +
-                    $" → {string.Join(", ", dependencies)}";
-                if (label.Length <= LINE)
-                    results.Add((ProjectContext.Words(label).Count(terms.Contains), JsonSerializer.Serialize(label)));
+                item = Index(path, bytes, digest, token);
+                if (_index.Count >= CacheCapacity) _index.Clear();
+                _index[file.FullName] = item;
+            }
+            inspected++;
+            if (item.Scoped) fileScoped++;
+            foreach (var label in item.Labels)
+            {
+                var score = ProjectContext.Words(label).Count(terms.Contains);
+                results.Add((score, JsonSerializer.Serialize(label)));
             }
         }
         if (inspected == 0) return "";
@@ -50,6 +49,30 @@ internal static class SourceMap
             text.AppendLine(row.Text);
         }
         return text.ToString();
+    }
+
+    private static FileSymbols Index(string path, byte[] bytes, string digest, CancellationToken token)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var reader = new StreamReader(stream);
+        var syntax = CSharpSyntaxTree.ParseText(reader.ReadToEnd(), cancellationToken: token)
+            .GetCompilationUnitRoot(token);
+        var labels = new List<string>();
+        foreach (var type in syntax.DescendantNodes().OfType<TypeDeclarationSyntax>().Take(TYPES))
+        {
+            var methods = type.Members.OfType<MethodDeclarationSyntax>()
+                .Select(m => m.Identifier.ValueText).Take(MEMBERS);
+            var dependencies = type.DescendantNodes().OfType<ConstructorDeclarationSyntax>()
+                .SelectMany(c => c.ParameterList.Parameters)
+                .Concat(type.ParameterList?.Parameters ?? default)
+                .Select(p => p.Type?.ToString()).Where(t => t != null).Distinct().Take(MEMBERS);
+            var label = $"{path} · {type.Identifier.ValueText} ({string.Join(", ", methods)})" +
+                $" → {string.Join(", ", dependencies)}";
+            if (label.Length <= LINE)
+                labels.Add(label);
+        }
+        return new FileSymbols { Path = path, Digest = digest, Labels = labels,
+            Scoped = syntax.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Any() };
     }
 
     internal static bool Safe(string root, string path)
@@ -64,6 +87,8 @@ internal static class SourceMap
         return true;
     }
 
+    private const int CacheCapacity = 1600;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileSymbols> _index = new();
     private const int MAX_FILES = 400;
     private const int MAX_BYTES = 192 * 1024;
     private const int TYPES = 16;

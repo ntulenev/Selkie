@@ -153,6 +153,8 @@
                                   Margin="4,0,10,0" ToolTip="Starts the saved environment before assertions and stops it afterward"/>
                         <CheckBox Name="TestBrowser" Content="Include browser scenario" VerticalAlignment="Center"
                                   Margin="4,0,10,0" ToolTip="Use the Run URL and the steps in Checks. Saves a local screenshot."/>
+                        <CheckBox Name="WatchRuntime" Content="Fail on runtime errors" VerticalAlignment="Center"
+                                  Margin="4,0,10,0" ToolTip="Check started services during replay. Standard tasks may retry within project limits."/>
                         <Button Name="DisableSuite" Content="Disarm" Click="TestSuite"/>
                         <TextBlock Name="SuiteState" Margin="10,0" VerticalAlignment="Center"/>
                     </WrapPanel>
@@ -333,6 +335,7 @@
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Save profiles under Run → Environment and stop command. Add dependencies by name. A configured URL must be reachable before dependent services start."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button Content="Diagnose" Click="Diagnose" Margin="0,0,8,4"/>
                         <Button Content="Prepare profiles…" Click="PrepareEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Restore dependencies…" Click="RestoreEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Start environment" Click="GroupAction" Style="{StaticResource Primary}"/>

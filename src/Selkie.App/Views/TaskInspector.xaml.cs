@@ -27,8 +27,15 @@ public partial class TaskInspector : UserControl
     internal void RestoreSplit(double share)
     {
         var pinned = DataContext is BoardViewModel { Workspace.LogPinned: true };
-        if (pinned && LogTab.IsChecked == true) SummaryTab.IsChecked = true;
+        if (pinned && LogTab.IsChecked == true)
+        {
+            // Unchecking the log tab calls RestoreSplit with the new selection.
+            SummaryTab.IsChecked = true;
+            return;
+        }
         var logOnly = LogTab.IsChecked == true;
+        var pinning = pinned && Divider.Visibility != Visibility.Visible && LogPanel.IsVisible;
+        var anchor = pinning && !LiveOutput.AtEnd(Output) ? FirstCharacter() : -1;
         var ratio = Math.Clamp(share, MIN_SHARE, 1 - MIN_SHARE);
         DetailColumn.MinWidth = pinned ? MIN_DETAILS : 0;
         OutputColumn.MinWidth = pinned ? MIN_LOG : 0;
@@ -40,10 +47,29 @@ public partial class TaskInspector : UserControl
         var revealingLog = LogPanel.Visibility != Visibility.Visible && (pinned || logOnly);
         LogPanel.Visibility = pinned || logOnly ? Visibility.Visible : Visibility.Collapsed;
         ExpandTask.Visibility = Details.Visibility;
-        if (revealingLog && Output.SelectionLength == 0) Output.ScrollToEnd();
+        if (revealingLog || pinning)
+            Dispatcher.InvokeAsync(() => RestoreLog(anchor), System.Windows.Threading.DispatcherPriority.Loaded);
         LogTab.Visibility = pinned ? Visibility.Collapsed : Visibility.Visible;
         Pin.Content = pinned ? "Unpin log" : "Pin log";
         Pin.ToolTip = pinned ? "Return the log to its tab" : "Keep the execution log beside this task";
+    }
+
+    private int FirstCharacter()
+    {
+        var line = Output.GetFirstVisibleLineIndex();
+        return line < 0 ? -1 : Output.GetCharacterIndexFromLineIndex(line);
+    }
+
+    private void RestoreLog(int anchor)
+    {
+        if (!Output.IsVisible || Output.SelectionLength != 0 || SmoothScroll.IsMoving) return;
+        // Pinning changes line wrapping. Resolve the visible character against the new width.
+        if (anchor < 0 || anchor >= Output.Text.Length) Output.ScrollToEnd();
+        else
+        {
+            var line = Output.GetLineIndexFromCharacterIndex(anchor);
+            if (line >= 0) Output.ScrollToLine(line);
+        }
     }
 
     private void TogglePin(object sender, RoutedEventArgs e)

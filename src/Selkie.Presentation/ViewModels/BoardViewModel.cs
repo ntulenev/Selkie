@@ -598,7 +598,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
             token.ThrowIfCancellationRequested();
             if (_models.Count == 0) await RefreshModelsAsync(token);
             token.ThrowIfCancellationRequested();
-            Proposal = PlanRow.Parse(response, Project, _models);
+            Proposal = PlanRow.Create(response, Project, _models);
             PlanStatus = $"Review {Proposal.Length} proposed tasks before adding them.";
         }
         catch (OperationCanceledException) { PlanStatus = "Cancelled"; }

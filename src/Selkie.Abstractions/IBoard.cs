@@ -234,7 +234,7 @@ public interface IBoard
     /// <param name="token">
     /// Cancels generation.
     /// </param>
-    Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token);
+    Task<IReadOnlyList<ProposedTask>> PlanAsync(ProjectId project, string goal, CancellationToken token);
 
     /// <summary>
     /// Swaps adjacent tasks of equal priority.

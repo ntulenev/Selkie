@@ -35,11 +35,15 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <param name="execution">
     /// Attempt preparation and workflow execution.
     /// </param>
+    /// <param name="responses">
+    /// Typed planning responses.
+    /// </param>
     /// <param name="probe">
     /// Optional host preflight for interactive desktop sessions.
     /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
         IGitWorkspace git, IAutomaticDelivery delivery, IAttemptExecution execution,
+        IAgentResponses responses,
         IEnvironmentProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -49,6 +53,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(git);
         ArgumentNullException.ThrowIfNull(execution);
         _execution = execution;
+        ArgumentNullException.ThrowIfNull(responses);
+        _responses = responses;
         _probe = probe;
         _git = git;
         ArgumentNullException.ThrowIfNull(delivery);
@@ -190,7 +196,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public async Task<string> PlanAsync(ProjectId project, string goal, CancellationToken token)
+    public async Task<IReadOnlyList<ProposedTask>> PlanAsync(ProjectId project, string goal, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(goal);
         Project target;
@@ -209,7 +215,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         var guidance = target.Policy.Standards.Apply(target.Instructions);
         if (guidance.Length > 0) prompt += Environment.NewLine + guidance;
         if (context.Length > 0) prompt += Environment.NewLine + context;
-        return await _agent.ExecuteAsync(Attempt.Analysis(target, prompt), token);
+        return _responses.ReadPlan(await _agent.ExecuteAsync(Attempt.Analysis(target, prompt), token));
     }
 
     /// <inheritdoc/>
@@ -763,6 +769,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private Timer? _reset;
     private readonly HashSet<ProjectId> _gitBusy = [];
     private readonly IAttemptExecution _execution;
+    private readonly IAgentResponses _responses;
     private readonly IEnvironmentProbe? _probe;
     private readonly IAutomaticDelivery _delivery;
     private readonly IGitWorkspace _git;

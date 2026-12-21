@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Selkie.Abstractions;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 
@@ -9,17 +9,19 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed class PlanRow
 {
-    internal static PlanRow[] Parse(string answer, Project project, IReadOnlyList<AgentModel> models)
+    internal static PlanRow[] Create(IReadOnlyList<ProposedTask> proposal, Project project,
+        IReadOnlyList<AgentModel> models)
     {
-        var start = answer.IndexOf('[');
-        var end = answer.LastIndexOf(']');
-        if (start < 0 || end <= start) throw new InvalidDataException("Codex returned no task list.");
-        var rows = JsonSerializer.Deserialize<PlanRow[]>(answer[start..(end + 1)], JsonSerializerOptions.Web);
-        if (rows == null || rows.Length is 0 or > MAX_ROWS)
-            throw new ArgumentException($"A plan must contain 1 to {MAX_ROWS} tasks.");
+        var rows = new PlanRow[proposal.Count];
         for (var index = 0; index < rows.Length; index++)
         {
-            var row = rows[index];
+            var task = proposal[index];
+            var row = rows[index] = new PlanRow
+            {
+                Title = task.Title, Description = task.Description, Priority = task.Priority,
+                Model = task.Model, Effort = task.Effort, Roadmap = task.Roadmap,
+                DependsOn = task.DependsOn.ToArray()
+            };
             row.Number = index + 1;
             var model = models.FirstOrDefault(m => m.Id == row.Model);
             var effort = model?.Efforts.Contains(row.Effort) == true ? row.Effort : "";
@@ -56,6 +58,4 @@ public sealed class PlanRow
     public string Effort { get; set; } = "";
     public int[] DependsOn { get; set; } = [];
     public string Prerequisites { get; set; } = "";
-
-    private const int MAX_ROWS = 50;
 }

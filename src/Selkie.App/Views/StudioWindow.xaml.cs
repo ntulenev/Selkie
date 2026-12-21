@@ -230,12 +230,7 @@ public partial class StudioWindow : Window
             return;
         }
         State.Text = run.Running ? $"Running  ·  {DateTime.UtcNow - run.Started:hh\\:mm\\:ss}" : run.Status;
-        var output = run.Output;
-        if (Output.Text != output)
-        {
-            Output.Text = output;
-            Output.ScrollToEnd();
-        }
+        LiveOutput.Update(Output, run.Output);
         if (_combined || _check != null || !run.Running || run.Url.Length == 0 || _previewed == run) return;
         _previewed = run;
         Address.Text = run.Url;

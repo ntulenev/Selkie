@@ -179,9 +179,8 @@ public partial class DeveloperWindow : Window
             var buffer = new char[BUFFER];
             while (await reader.ReadAsync(buffer.AsMemory(), lifetime.Token) is var length && length > 0)
             {
-                output.AppendText(new string(buffer, 0, length));
-                if (output.Text.Length > MAX_OUTPUT) output.Text = output.Text[^MAX_OUTPUT..];
-                output.ScrollToEnd();
+                var text = string.Concat(output.Text, buffer.AsSpan(0, length));
+                LiveOutput.Update(output, text.Length > MAX_OUTPUT ? text[^MAX_OUTPUT..] : text);
             }
         }
     }

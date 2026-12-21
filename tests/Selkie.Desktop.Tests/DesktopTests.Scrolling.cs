@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using Selkie.App.Views;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Presentation.ViewModels;
@@ -11,6 +13,66 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    private static void CheckScrolling(Window win)
+    {
+        var content = new TextBox
+        {
+            Text = string.Join("\r\n", Enumerable.Range(1, 200)),
+            Height = 140, Width = 260, AcceptsReturn = true, IsReadOnly = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        var panel = new StackPanel { Height = 2500, Width = 1200, HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(content);
+        var outer = new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        win.Content = outer;
+        win.UpdateLayout();
+        var inner = Assert.Single(Descendants(content).OfType<ScrollViewer>());
+        Assert.False(SmoothScroll.Move(inner, 120, false, true, 3));
+        Assert.True(SmoothScroll.Move(inner, -30, false, true, 3));
+        Assert.True(SmoothScroll.Move(inner, -30, false, true, 3));
+        Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset > 0);
+        Assert.Equal(24, inner.VerticalOffset, 1);
+        Assert.True(SmoothScroll.Move(inner, 120, false, false, 3));
+        Pump(() => inner.VerticalOffset == 0);
+        if (SystemParameters.WheelScrollLines != 0)
+        {
+            Wheel();
+            Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset > 0);
+            Assert.Equal(0, outer.VerticalOffset);
+            content.ScrollToEnd();
+            Pump(() => inner.VerticalOffset >= inner.ScrollableHeight);
+            Wheel();
+            Pump(() => !SmoothScroll.IsMoving && outer.VerticalOffset > 0);
+        }
+        Assert.True(SmoothScroll.Move(outer, -120, true, false, 3));
+        Pump(() => outer.HorizontalOffset == 48);
+        content.ScrollToEnd();
+        Pump(() => inner.VerticalOffset >= inner.ScrollableHeight);
+        LiveOutput.Update(content, content.Text + "\r\nend");
+        win.UpdateLayout();
+        Pump(() => inner.VerticalOffset >= inner.ScrollableHeight);
+        inner.PageUp();
+        Pump(() => inner.VerticalOffset < inner.ScrollableHeight);
+        content.Select(0, 3);
+        win.UpdateLayout();
+        var selection = content.SelectedText;
+        var position = inner.VerticalOffset;
+        LiveOutput.Update(content, content.Text + "\r\nanother");
+        win.UpdateLayout();
+        Assert.Equal(position, inner.VerticalOffset);
+        Assert.Equal(selection, content.SelectedText);
+
+        void Wheel()
+        {
+            var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
+            {
+                RoutedEvent = Mouse.PreviewMouseWheelEvent
+            };
+            inner.RaiseEvent(args);
+            Assert.True(args.Handled);
+        }
+    }
+
     private static void CheckVirtualBoard(Window owner)
     {
         var presenter = new ContentControl { ContentTemplate = (DataTemplate)owner.FindResource("Lane") };
@@ -38,12 +100,15 @@ public sealed partial class DesktopTests
                 Assert.InRange(visible.Length, 1, 32);
                 Assert.Contains(lane.Cards[0], visible);
                 measurements.Add($"{size} cards, {visible.Length} controls, initial layout {timer.ElapsedMilliseconds}ms");
+                Assert.True(SmoothScroll.Move(scroll, -120, false, true, 3));
+                Pump(() => !SmoothScroll.IsMoving && scroll.VerticalOffset > 0);
                 scroll.ScrollToEnd();
                 Pump(() => Cards().Contains(lane.Cards[^1]));
                 Assert.InRange(Cards().Length, 1, 32);
                 scroll.ScrollToTop();
                 Pump(() => Cards().Contains(lane.Cards[0]));
             }
+            CheckScrolling(win);
             var directory = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
             if (!string.IsNullOrEmpty(directory))
             {

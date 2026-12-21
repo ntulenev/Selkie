@@ -50,10 +50,7 @@ public partial class ShellWindow : Window
     private void Refresh()
     {
         if (Terminals.SelectedItem is not TabItem { Tag: ShellSession session, Content: TextBox text }) return;
-        var output = session.Transcript();
-        if (output == text.Text) return;
-        text.Text = output;
-        text.ScrollToEnd();
+        LiveOutput.Update(text, session.Transcript());
     }
 
     private void Enter(object sender, KeyEventArgs e)

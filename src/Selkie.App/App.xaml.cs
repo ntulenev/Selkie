@@ -12,9 +12,12 @@ namespace Selkie.App;
 /// </summary>
 public partial class App : Application
 {
-    static App() =>
+    static App()
+    {
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
             new RoutedEventHandler((sender, _) => WindowCaption.Apply((Window)sender)));
+        SmoothScroll.Register();
+    }
 
     /// <inheritdoc/>
     protected override async void OnStartup(StartupEventArgs e)

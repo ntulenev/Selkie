@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:Selkie.App.Views"
         PreviewKeyDown="HandleShortcut"
-        Title="Selkie" Icon="/Selkie.App;component/Assets/selkie.png" Width="1400" Height="870" MinWidth="1060" MinHeight="670"
+        Title="Selkie" Icon="/Selkie.App;component/Assets/selkie-shell.ico" Width="1400" Height="870" MinWidth="1060" MinHeight="670"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <WindowChrome.WindowChrome>
@@ -73,7 +73,7 @@
                     </Grid>
                     <Viewbox Height="33" Margin="9,0,8,0">
                         <Canvas Width="680" Height="430" ClipToBounds="True">
-                            <Image Width="1024" Height="1024" Canvas.Left="-172" Canvas.Top="-210"
+                            <Image x:Name="HeaderLogo" Width="1024" Height="1024" Canvas.Left="-172" Canvas.Top="-210"
                                    Source="/Selkie.App;component/Assets/selkie.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Canvas>
                     </Viewbox>

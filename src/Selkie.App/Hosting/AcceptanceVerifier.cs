@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Selkie.Abstractions;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
@@ -29,6 +30,7 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
         Action<string, string> log, Func<bool> enabled, CancellationToken token)
     {
         var running = new Stack<IRunHandle>();
+        ExceptionDispatchInfo? failure = null;
         try
         {
             foreach (var profile in suite.Profiles)
@@ -80,16 +82,25 @@ internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession servi
                 InspectRuntime();
             }
         }
-        finally
+        catch (Exception error)
         {
-            var errors = new List<Exception>();
-            foreach (var run in running)
-            {
-                try { await run.Stop(); }
-                catch (Exception ex) { errors.Add(ex); }
-            }
-            if (errors.Count > 0) throw new AggregateException("Inspect local service cleanup.", errors);
+            failure = ExceptionDispatchInfo.Capture(error);
         }
+
+        var errors = new List<Exception>();
+        foreach (var run in running)
+        {
+            try { await run.Stop(); }
+            catch (Exception error)
+            {
+                var message = $"Could not stop {run.Profile.Name} · {error.GetType().Name}";
+                errors.Add(new InvalidOperationException(message, error));
+                try { log("Tests", message); }
+                catch (Exception loggingError) { errors.Add(loggingError); }
+            }
+        }
+        failure?.Throw();
+        if (errors.Count > 0) throw new AggregateException("Inspect local service cleanup.", errors);
 
         void InspectRuntime()
         {

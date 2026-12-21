@@ -17,9 +17,9 @@ public interface IScheduling
     /// Validated scheduling preferences.
     /// </param>
     /// <param name="pressure">
-    /// Human-readable reason to hold automatic work, or empty.
+    /// Hold reason, empty to release a hold, or null to retain the last measurement.
     /// </param>
-    void Machine(MachineLimits limits, string pressure);
+    void Machine(MachineLimits limits, string? pressure);
 
     /// <summary>
     /// Summarizes reported tokens across local tasks for the last seven days.

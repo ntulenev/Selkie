@@ -46,19 +46,29 @@ public sealed partial class GitWorkspace
     }
 
     /// <inheritdoc/>
-    public async Task<GitChange[]> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token)
+    public async Task<GitChangePage> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token,
+        int offset = 0)
     {
-        var raw = await ReadGit(path, token, [.. Comparison(commit), "--name-status", "-z", "--"]);
-        var entries = raw.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
         var files = new List<GitChange>();
-        var cursor = 0;
-        while (cursor < entries.Length)
+        var total = 0;
+        string? status = null;
+        string? previous = null;
+        await ReadFieldsAsync(path, [.. Comparison(commit), "--name-status", "-z", "--"], field =>
         {
-            var status = entries[cursor++];
-            var previous = status.StartsWith('R') || status.StartsWith('C') ? entries[cursor++] : null;
-            files.Add(new GitChange { Status = status, Previous = previous, Path = entries[cursor++] });
-        }
-        return files.ToArray();
+            if (status == null) status = field;
+            else if (previous == null && (status.StartsWith('R') || status.StartsWith('C'))) previous = field;
+            else
+            {
+                if (total++ >= offset && files.Count < GitChangePage.SIZE)
+                    files.Add(new GitChange { Status = status, Previous = previous, Path = field });
+                status = null;
+                previous = null;
+            }
+            return true;
+        }, token);
+        if (status != null) throw new InvalidDataException("Incomplete Git change record.");
+        return new GitChangePage { Files = [.. files], Total = total };
     }
 
     /// <inheritdoc/>

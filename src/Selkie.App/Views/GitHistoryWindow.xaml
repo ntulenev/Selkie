@@ -141,12 +141,22 @@
                                 <TextBlock Text="{Binding Selected.Commit.Id}" FontFamily="Consolas" FontSize="13" TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
                             </DockPanel>
-                            <DockPanel Margin="0,15,0,7">
-                                <TextBlock Text="{Binding Selected.Comparison}" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+                            <DockPanel Margin="0,10,0,7">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                            Visibility="{Binding ShowFilePaging, Converter={StaticResource Visible}}">
+                                    <Button Content="‹" Command="{Binding PreviousFilesCommand}" IsEnabled="{Binding HasPreviousFiles}"
+                                            ToolTip="Previous files" AutomationProperties.Name="Previous files" Padding="9,1"/>
+                                    <Button Content="›" Command="{Binding NextFilesCommand}" IsEnabled="{Binding HasNextFiles}"
+                                            ToolTip="Next files" AutomationProperties.Name="Next files" Padding="9,1" Margin="4,0"/>
+                                    <Button Content="Last" Command="{Binding LastFilesCommand}" IsEnabled="{Binding HasNextFiles}"
+                                            ToolTip="Last files" Padding="8,1" FontSize="12"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Selected.Comparison}" DockPanel.Dock="Right" Style="{StaticResource Hint}" Margin="6,0"/>
                                 <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="13"/>
                             </DockPanel>
                         </StackPanel>
                         <ListBox Grid.Row="1" ItemsSource="{Binding Files}" SelectedItem="{Binding File}" BorderThickness="0"
+                                 VirtualizingPanel.VirtualizationMode="Recycling"
                                  ItemContainerStyle="{StaticResource Entry}" Background="{DynamicResource Sidebar}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Changed files">
                             <ListBox.ItemTemplate>

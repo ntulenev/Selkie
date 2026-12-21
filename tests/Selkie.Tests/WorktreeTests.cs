@@ -83,7 +83,7 @@ public sealed class WorktreeTests
             var status = await git.StatusAsync(path, default);
             Assert.Contains("main", status.Checkout);
             Assert.Contains("pending.txt", Assert.Single(status.Pending));
-            var rename = Assert.Single(await git.FilesAsync(path, merge, default));
+            var rename = Assert.Single((await git.FilesAsync(path, merge, default)).Files);
             Assert.Equal("before.txt", rename.Previous);
             Assert.Equal("[demo] rates.txt", rename.Path);
             Assert.Contains("rename to", await git.PatchAsync(path, merge, rename, default));
@@ -101,7 +101,7 @@ public sealed class WorktreeTests
                 c => c.Id == merge.Id);
             await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Date, "bad"));
             await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Hash, "--all"));
-            var added = Assert.Single(await git.FilesAsync(path, initial, default));
+            var added = Assert.Single((await git.FilesAsync(path, initial, default)).Files);
             Assert.Contains("+initial value", await git.PatchAsync(path, initial, added, default));
             await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));
             var history = new ProjectHistory(git, new Project("Demo", path));

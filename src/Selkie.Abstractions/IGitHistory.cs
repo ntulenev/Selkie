@@ -54,7 +54,10 @@ public interface IGitHistory
     /// <param name="token">
     /// Cancellation request.
     /// </param>
-    Task<GitChange[]> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token);
+    /// <param name="offset">
+    /// Number of complete change records preceding this page.
+    /// </param>
+    Task<GitChangePage> FilesAsync(RepositoryPath path, GitCommit commit, CancellationToken token, int offset = 0);
 
     /// <summary>
     /// Loads one unified patch with external diff drivers disabled.

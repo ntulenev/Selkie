@@ -88,7 +88,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     public HistoryPage Page(WorkItemId id, long? cursor, bool forward) => _store.Page(id, cursor, forward);
 
     /// <inheritdoc/>
-    public void Save(Project project)
+    public void Save(Project project, Project? original = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         project.ValidateScheduling();
@@ -100,14 +100,34 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");
             if (_projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
-            if (_projects.TryGetValue(project.Id, out var previous) && project.Path != previous.Path &&
+            var previous = _projects.GetValueOrDefault(project.Id);
+            if (original != null && (previous == null || original with { QueuePaused = previous.QueuePaused } != previous))
+                throw new InvalidOperationException("Project settings changed. Reopen the editor before saving.");
+            if (previous != null && project.Path != previous.Path &&
                 _items.Values.Any(t => t.ProjectId == project.Id))
                 throw new InvalidOperationException("Create a new project for a different repository.");
-            _store.Save(project);
-            _projects[project.Id] = project;
-            Publish();
-            Dispatch();
+            SaveProject(previous == null ? project : project with { QueuePaused = previous.QueuePaused });
         }
+    }
+
+    /// <inheritdoc/>
+    public void SetQueuePaused(ProjectId id, bool paused)
+    {
+        lock (_gate)
+        {
+            using var batch = GroupChanges();
+            if (_gitBusy.Contains(id)) throw new InvalidOperationException("Wait for Git to finish.");
+            var current = _projects[id];
+            if (current.QueuePaused != paused) SaveProject(current with { QueuePaused = paused });
+        }
+    }
+
+    private void SaveProject(Project project)
+    {
+        _store.Save(project);
+        _projects[project.Id] = project;
+        Publish();
+        Dispatch();
     }
 
     /// <inheritdoc/>

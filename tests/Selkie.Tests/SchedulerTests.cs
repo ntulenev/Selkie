@@ -35,6 +35,16 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void RejectsStaleSettingsAndPreservesCurrentPolicy()
+    {
+        var original = _board.Projects().Single();
+        var updated = original with { Policy = original.Policy with { IncludeMap = !original.Policy.IncludeMap } };
+        _board.Save(updated, original);
+        Assert.Throws<InvalidOperationException>(() => _board.Save(original with { Name = "Changed" }, original));
+        Assert.Equal(updated, _board.Projects().Single());
+    }
+
+    [Fact]
     public async Task SharedMemoryBoundsHistoryAndRanksMultilingualMatchesAheadOfRecency()
     {
         var decisions = Enumerable.Range(0, 10).Select(i => new ArchitectureDecision
@@ -147,7 +157,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => _board.SaveMemory(change with
             { Summaries = new Dictionary<WorkItem, string?> { [done] = "Outdated" } }));
         Assert.Empty(await _board.PreviewContextAsync(_project.Id, "", default));
-        _board.Save(_project with { QueuePaused = true });
+        _board.SetQueuePaused(_project.Id, true);
         _board.SaveMemory(change);
         Assert.True(Assert.Single(_board.Projects()).QueuePaused);
         var visible = await _board.PreviewContextAsync(_project.Id, "", default);
@@ -732,6 +742,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _agent.Run = (_, _) => Task.FromResult("Ready");
         var paused = _project with { QueuePaused = true, WaitForReview = true };
         _board.Save(paused);
+        _board.SetQueuePaused(paused.Id, true);
         _board.Schedule(true);
         var first = NewTask("First");
         _board.Save(first);
@@ -739,7 +750,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.All(Items(), t => Assert.Equal(Stage.Todo, t.Stage));
         _board.Start(first.Id);
         await WaitFor(t => t.Stage == Stage.Review);
-        _board.Save(paused with { QueuePaused = false });
+        _board.SetQueuePaused(paused.Id, false);
         Assert.True(Assert.Single(_store.Projects()).WaitForReview);
         Assert.Contains(Items(), t => t.Title == "Next" && t.Stage == Stage.Todo);
         _board.Accept(first.Id);

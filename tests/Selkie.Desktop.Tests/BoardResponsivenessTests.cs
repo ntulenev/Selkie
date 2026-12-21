@@ -16,6 +16,39 @@ namespace Selkie.Desktop.Tests;
 public sealed class BoardResponsivenessTests
 {
     [Fact]
+    public async Task SettingsPreserveConcurrentPause()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var options=Options.Create(new StorageOptions { FilePath=Path.Combine(folder.FullName,"board.db") });
+            var library = new WorkspaceLibrary(options,new AttachmentStore(options));
+            var store=new SqliteStore(options);
+            var project=new Project("Original",new RepositoryPath(folder.FullName));
+            store.Save(project);
+            library.Data.LastProject=project.Id;
+            using var logs=new LoggerFactory();
+            var desktop=new SampleWorkspace();
+            await using var board=new Board(store,desktop,logs.CreateLogger<Board>(),desktop,new GitWorkspace(),new DotNetVerifier());
+            var screen=new Selkie.Presentation.ViewModels.BoardViewModel(board,desktop,desktop,library,desktop);
+            screen.EditCommand.Execute("Settings");
+            screen.Editor.Title="Renamed";
+            board.SetQueuePaused(project.Id, true);
+            board.Schedule(true);
+            var item=new WorkItem(project.Id,"Queued");
+            board.Save(item);
+            screen.RefreshIfChanged();
+            Assert.True(Assert.Single(board.Projects()).QueuePaused);
+            Assert.Equal(Stage.Todo,Assert.Single(board.Snapshot()).Stage);
+            await screen.SaveCommand.ExecuteAsync(null);
+            Assert.Equal("Renamed",Assert.Single(board.Projects()).Name);
+            Assert.True(Assert.Single(board.Projects()).QueuePaused);
+            Assert.Equal(Stage.Todo,Assert.Single(board.Snapshot()).Stage);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
     public async Task PublishesAcceptanceAndDependentLaunchTogether()
     {
         var folder = Directory.CreateTempSubdirectory();

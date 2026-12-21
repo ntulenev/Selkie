@@ -120,6 +120,8 @@ public sealed partial class BoardEditor : ObservableObject
         Skills = standards.Skills;
     }
 
+    internal Project? OriginalProject => _draftProject;
+
     internal Project ProjectDraft()
     {
         if (!int.TryParse(Limit, out var max)) throw new ArgumentException("Enter a numeric limit.");

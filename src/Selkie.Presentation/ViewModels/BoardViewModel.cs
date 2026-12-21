@@ -455,8 +455,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
     private Task ToggleProject()
     {
         if (Project == null) return Task.CompletedTask;
-        var changed = Project with { QueuePaused = !Project.QueuePaused };
-        return ChangeAsync(() => _board.Save(changed));
+        var project = Project;
+        return ChangeAsync(() => _board.SetQueuePaused(project.Id, !project.QueuePaused));
     }
 
     private static string Default(string value, string inherited, string fallback) =>
@@ -811,7 +811,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen
                             project, _models, draft.Id));
                     return;
                 }
-                await WriteAsync(() => _board.Save(project));
+                var original = Editor.OriginalProject;
+                await WriteAsync(() => _board.Save(project, original));
                 Projects = _board.Projects();
                 Choose(Projects.Single(p => p.Id == project.Id));
             }

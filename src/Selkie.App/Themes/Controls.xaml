@@ -47,6 +47,14 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="DraftWarning" TargetType="TextBlock">
+        <Setter Property="Text" Value="Draft not saved. Retrying…"/>
+        <Setter Property="Visibility" Value="{Binding DraftSaveFailed, Converter={StaticResource Visible}}"/>
+        <Setter Property="ToolTip" Value="{Binding DraftSaveError}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ErrorText}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+    </Style>
     <Style TargetType="TextBlock" x:Key="Caption">
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         <Setter Property="FontSize" Value="12"/>

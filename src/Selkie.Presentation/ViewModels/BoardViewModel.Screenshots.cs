@@ -74,7 +74,7 @@ public sealed partial class BoardViewModel
         if (_loadingFeedback || Selected is not { Stage: Stage.Review } item || item.Id != _feedbackTask) return;
         _reviews.Update(item, Feedback, FeedbackFiles);
         PreviousFeedback = false;
-        if (saveNow) _reviews.SavePending();
+        if (saveNow) _ = _autosave.TickAsync();
     }
 
     [RelayCommand]
@@ -122,6 +122,11 @@ public sealed partial class BoardViewModel
     }
 
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial bool PreviousFeedback { get; set; }
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(DraftSaveFailed))]
+    public partial string DraftSaveError { get; set; } = "";
+    public bool DraftSaveFailed => DraftSaveError.Length != 0;
+
     public ObservableCollection<TaskAttachment> FeedbackFiles { get; } = [];
 
     private bool _loadingFeedback;

@@ -210,6 +210,7 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </views:ActionButton>
+                    <TextBlock Style="{StaticResource DraftWarning}" Margin="0,0,10,0"/>
                     <TextBlock Text="{Binding QueueStatus}" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>

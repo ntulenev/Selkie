@@ -45,7 +45,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         _commands = new TaskCommands(board, desktop, library, this);
         _projectEditor = new ProjectEditorSession(board, worker, library,
             (project, id) => new IdeaEditor(board, worker, desktop, catalog, library, project, _models, id));
-        _reviews = new ReviewDraftSession(library);
+        _autosave = new DraftAutosave(library.SaveAsync, error => DraftSaveError = error);
+        _reviews = new ReviewDraftSession(library, _autosave);
         _reviews.Reconcile(board.Snapshot());
         _drafts = new TaskDraftSession(board, library, CollectScreenshots);
         Search = new BoardSearch(board, worker, desktop);
@@ -76,7 +77,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     public void RefreshIfChanged()
     {
         if (!Available) return;
-        _reviews.SavePending();
+        _ = _autosave.TickAsync();
         if (Editing && Editor.EditingTask) _ = _drafts.SaveAsync();
         if (_revision != _board.Revision) Guard(Refresh);
         else if (Active) UpdateActivity();
@@ -660,7 +661,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     public async Task<bool> FlushDraftAsync()
     {
         if (Editing && Editor.EditingTask && !await _drafts.SaveAsync(true)) return false;
-        await _library.SaveAsync();
+        await _autosave.FlushAsync();
         return true;
     }
 
@@ -876,6 +877,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private bool _following = true;
     private HistoryPage _page = new([], false, false);
     private readonly IWorkspaceLibrary _library;
+    private readonly DraftAutosave _autosave;
     private readonly ReviewDraftSession _reviews;
     private readonly TaskDraftSession _drafts;
     private readonly BoardLanes _lanes = new();

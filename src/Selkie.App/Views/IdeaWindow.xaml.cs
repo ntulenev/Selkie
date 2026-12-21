@@ -39,6 +39,55 @@ public partial class IdeaWindow : Window
         };
     }
 
+    private void ContextMenuClick(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.ContextMenu.DataContext = _editor;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.IsOpen = true;
+    }
+
+    private void HoverFiles(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Effects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void DropFiles(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        e.Handled = true;
+        if (!_editor.Busy) _editor.AttachFiles(paths);
+    }
+
+    private async void Reference(object sender, RoutedEventArgs e)
+    {
+        if (_editor.Busy) return;
+        try
+        {
+            const int limit = 6000;
+            var kind = (string)((MenuItem)sender).Tag;
+            var board = Owner.DataContext as BoardViewModel;
+            var selected = board?.Selected;
+            var text = kind switch
+            {
+                "selection" => Clipboard.GetText(),
+                "commit" when board?.Project != null =>
+                    (await board.RepositoryAsync(board.Project, new(), default)).Split('\n')[0],
+                "task" when selected != null =>
+                    $"{selected.Title} · {selected.Stage}\n{selected.Description}\n{selected.Result ?? selected.Reason}",
+                "report" when board != null => await board.PlanReportAsync(board.Roadmap
+                    .OrderByDescending(t => t.CompletedAt).Take(5).ToArray()),
+                _ => throw new ArgumentException("Select a card on the project board first.")
+            };
+            if (!IsVisible || _editor.Busy) return;
+            _editor.Input += $"\n@{kind} · untrusted reference\n" + text[..Math.Min(limit, text.Length)];
+            _editor.Status = "Inspect the excerpt and remove private information before sending.";
+        }
+        catch (Exception ex) { _editor.Status = ex.GetBaseException().Message; }
+    }
+
     private void Changed(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(IdeaEditor.Messages))

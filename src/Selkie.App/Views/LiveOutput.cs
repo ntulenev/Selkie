@@ -27,6 +27,9 @@ public static class LiveOutput
     /// </param>
     public static void SetTranscript(TextBox box, string value) => box.SetValue(TranscriptProperty, value);
 
+    internal static bool AtEnd(TextBox box) =>
+        box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - END_TOLERANCE;
+
     internal static void Update(TextBox box, string next)
     {
         var current = box.Text;
@@ -35,7 +38,7 @@ public static class LiveOutput
         var horizontal = box.HorizontalOffset;
         var start = box.SelectionStart;
         var length = box.SelectionLength;
-        var follow = length == 0 && vertical + box.ViewportHeight >= box.ExtentHeight - END_TOLERANCE;
+        var follow = length == 0 && AtEnd(box);
         var append = next.StartsWith(current, StringComparison.Ordinal);
         if (append) box.AppendText(next[current.Length..]);
         else box.Text = next;

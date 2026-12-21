@@ -166,6 +166,15 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                 if (!remote.StartsWith(snapshot.Commit + "\t", StringComparison.Ordinal))
                     throw new InvalidOperationException("Push the reviewed branch before creating a draft PR.");
                 return await _pulls.QueryAsync(snapshot, item.Title, Gh);
+            case GitAction.RestoreSelected:
+                if (expected!.SelectedPaths.Count != 1)
+                    throw new InvalidOperationException("Choose one tracked text file to restore.");
+                var restore = expected.SelectedPaths.Single();
+                if (!snapshot.Files.Any(f => f.Path == restore && f.CanAutoCommit) ||
+                    (await Git(path, token, "--literal-pathspecs", "diff", "--cached", "--name-only", "--", restore)).Length != 0)
+                    throw new InvalidOperationException("Restore only unstaged changes to a tracked source file.");
+                await Git(path, token, "--literal-pathspecs", "restore", "--worktree", "--", restore);
+                break;
             case GitAction.Commit:
             case GitAction.CommitSelected:
                 var dirty = snapshot.Files.Where(f => f.Pending).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);

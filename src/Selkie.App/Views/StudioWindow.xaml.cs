@@ -207,6 +207,7 @@ public partial class StudioWindow : Window
     private async void RefreshRun()
     {
         RefreshGroup();
+        RefreshCoding();
         ContinueTask.IsEnabled = _board.CanContinue && _task?.Id == _board.Selected?.Id;
         var profile = Current();
         Automatic.IsChecked = _services.Armed(_root, profile);

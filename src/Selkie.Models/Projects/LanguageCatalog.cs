@@ -68,6 +68,20 @@ public static class LanguageCatalog
         },
         new()
         {
+            Language = "Rust", Preset = "Cargo",
+            Restore = "cargo fetch", Build = "cargo build",
+            Test = "cargo test", Run = "cargo run",
+            Package = "cargo package --no-verify"
+        },
+        new()
+        {
+            Language = "Go", Preset = "Go modules",
+            Restore = "go mod download", Build = "go build ./...",
+            Test = "go test -count=1 -v ./...", Run = "go run .",
+            Package = "go build -o app.exe ."
+        },
+        new()
+        {
             Language = "Custom", Preset = "PowerShell", Restore = "", Build = "", Test = "", Run = "", Package = ""
         }
     ];

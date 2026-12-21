@@ -96,8 +96,10 @@ public partial class StudioWindow : Window
             var profiles = await Task.Run(() => LanguageRuns().Concat(CheckoutFiles.Detect(root))
                 .Take(MAX_PROFILES).ToList());
             if (_closed || _root != root) return;
+            if (_variant is { } variant && Checkout.SelectedIndex == 1) profiles.Insert(0, variant);
             _detected = profiles;
-            if (Current() == Profiles.SelectedItem as LaunchProfile && !_combined) Populate();
+            if (Current() == Profiles.SelectedItem as LaunchProfile && !_combined)
+                Populate(Checkout.SelectedIndex == 1 ? _variant?.Name : null);
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
@@ -298,6 +300,30 @@ public partial class StudioWindow : Window
         if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
+    private void Experiments(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ExperimentWindow(this, _board);
+        if (dialog.ShowDialog() != true || dialog.Selected is not { } item) return;
+        _board.OpenSession(item.Id);
+        Checkout.SelectedIndex = 0;
+        if (Checkout.Items.Count > 1) Checkout.Items.RemoveAt(1);
+        _task = item;
+        Checkout.Items.Add(new { Label = item.Title });
+        Checkout.SelectedIndex = 1;
+        var main = _project.Policy.Languages.Main;
+        var url = $"http://127.0.0.1:{ServiceGroup.Available(0)}";
+        var config = new LaunchProfile
+        {
+            Name = item.Title, Folder = main.Folder, Command = main.Run, Url = url,
+            Variables = EnvironmentPlan.Variable(main.Language, url)
+        };
+        _variant = config;
+        _detected.Insert(0, config);
+        Populate(config.Name);
+        Pages.SelectedIndex = 0;
+        Notice.Text = "Check the port variable and command before launching this variant.";
+    }
+
     private void WorkspaceTools(object sender, RoutedEventArgs e)
     {
         var control = (Button)sender;
@@ -329,7 +355,8 @@ public partial class StudioWindow : Window
     private readonly BoardViewModel _board;
     private readonly IRunSession _services;
     private readonly Project _project;
-    private readonly WorkItem? _task;
+    private LaunchProfile? _variant;
+    private WorkItem? _task;
     private readonly List<LaunchProfile> _saved;
     private List<LaunchProfile> _detected = [];
     private string _root = "";

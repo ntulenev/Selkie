@@ -16,6 +16,7 @@
             <Button Content="Tools ▾" Click="WorkspaceTools" Margin="12,9,0,9">
                 <Button.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Header="Experiments…" Click="Experiments"/>
                         <MenuItem Header="Development database…" Click="OpenDatabase"/>
                     </ContextMenu>
                 </Button.ContextMenu>

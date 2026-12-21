@@ -105,6 +105,10 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");
             if (_projects.Values.Any(p => p.Id != project.Id && p.Path == project.Path))
                 throw new InvalidOperationException("This repository is already registered.");
+            if ((!project.UseWorktrees || project.Policy.AutoCommit || project.Policy.AutoMerge) &&
+                _items.Values.Any(t => t.ProjectId == project.Id && t.Stage == Stage.Todo &&
+                    t.Roadmap.StartsWith("Experiment / ", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Keep worktrees and manual delivery until all variants have started.");
             var previous = _projects.GetValueOrDefault(project.Id);
             if (original != null && (previous == null || WithHistory(original, previous) with { QueuePaused = previous.QueuePaused } != previous))
                 throw new InvalidOperationException("Project settings changed. Reopen the editor before saving.");

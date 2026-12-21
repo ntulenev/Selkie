@@ -50,6 +50,7 @@ public sealed partial class BoardEditor : ObservableObject
         if (_draftTask != null)
             foreach (var file in _draftTask.Attachments) Attachments.Add(file);
         var policy = _draftProject?.Policy ?? new ExecutionPolicy();
+        Languages = policy.Languages;
         ApplyStandards(policy.Standards);
         AutoCommit = policy.AutoCommit;
         FastForwardOnly = policy.FastForwardOnly;
@@ -132,7 +133,7 @@ public sealed partial class BoardEditor : ObservableObject
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
             {
-                Standards = Standards(), DefaultWorkflow = Workflow.Plan,
+                Languages = Languages, Standards = Standards(), DefaultWorkflow = Workflow.Plan,
                 AutoCommit = AutoCommit, FastForwardOnly = FastForwardOnly, TargetBranch = TargetBranch.Trim(),
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
                 IdleLimit = IdleLimit,
@@ -303,6 +304,28 @@ public sealed partial class BoardEditor : ObservableObject
         new("1", "One additional turn"),
         new("2", "Up to two additional turns")
     ];
+    public Choice[] LanguageChoices { get; } = LanguageCatalog.Presets.Select(p => p.Language)
+        .Distinct().Select(name => new Choice(name, name)).ToArray();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MainLanguage))]
+    [NotifyPropertyChangedFor(nameof(ToolSummary))]
+    public partial LanguagePlan Languages { get; set; } = new();
+
+    public string ToolSummary => Languages.Main.Preset +
+        (Languages.Additional.IsEmpty ? "" : $" + {Languages.Additional.Length} more");
+
+    public string MainLanguage
+    {
+        get => Languages.Main.Language;
+        set
+        {
+            if (string.IsNullOrEmpty(value) || value == MainLanguage) return;
+            var preset = LanguageCatalog.Presets.First(p => p.Language == value);
+            Languages = Languages with { Main = preset with { Folder = Languages.Main.Folder } };
+        }
+    }
+
     public Choice[] CheckPresetChoices { get; } =
     [
         new("0", "Off"),

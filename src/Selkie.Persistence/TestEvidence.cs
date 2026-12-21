@@ -22,10 +22,10 @@ internal static class TestEvidence
             .Sum(m => profile.Language == "Go" ? 1 : long.TryParse(m.Groups[1].Value, out var value) ? value : 0L);
         if (profile.Language == "Python" && count == 0)
         {
-            var match = Regex.Match(output, @"(?m)^Ran (\d+) tests? in [^\n]+\s+OK(?: \(skipped=(\d+)\))?\s*$",
+            var match = Regex.Match(output, @"(?m)^Ran (\d+) tests? in [^\n]+\s+OK(?: \(skipped=(?<skip>\d+)\))?\s*$",
                 RegexOptions.None, _timeout);
             if (match.Success && long.TryParse(match.Groups[1].Value, out var ran))
-                count = ran - (long.TryParse(match.Groups[2].Value, out var skipped) ? skipped : 0);
+                count = ran - (long.TryParse(match.Groups["skip"].Value, out var skipped) ? skipped : 0);
         }
         log("Tests", count > 0 ? $"Passed {count}" : "No executed tests recognized.");
         return count > 0;

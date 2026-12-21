@@ -316,7 +316,18 @@ public sealed class DesktopTests
             agentSettings.IsExpanded = true;
             window.UpdateLayout();
             var pickers = Descendants(window).OfType<ComboBox>().Where(c => c.IsVisible).ToList();
-            Assert.Equal(7, pickers.Count);
+            Assert.Equal(8, pickers.Count);
+            var language = Assert.Single(pickers, c =>
+                System.Windows.Automation.AutomationProperties.GetName(c) == "Main language");
+            Assert.Equal(".NET", language.SelectedValue);
+            language.SelectedValue = "Java";
+            Assert.Equal("Maven", screen.Editor.Languages.Main.Preset);
+            var profiles = new LanguageWindow(window, screen.Editor);
+            profiles.Show();
+            Render(profiles, "profiles");
+            profiles.Close();
+            language.SelectedValue = ".NET";
+            pickers.Remove(language);
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
                 "Verification preset");
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==

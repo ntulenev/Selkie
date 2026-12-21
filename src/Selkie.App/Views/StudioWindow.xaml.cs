@@ -51,6 +51,27 @@ public partial class StudioWindow : Window
         };
     }
 
+    private IEnumerable<LaunchProfile> LanguageRuns()
+    {
+        foreach (var component in _project.Policy.Languages.Components())
+        {
+            if (string.IsNullOrWhiteSpace(component.Run)) continue;
+            yield return new LaunchProfile
+            {
+                Name = $"{component.Language} · {component.Folder}", Command = component.Run, Folder = component.Folder
+            };
+        }
+        foreach (var component in _project.Policy.Languages.Components())
+        {
+            if (string.IsNullOrWhiteSpace(component.Package)) continue;
+            yield return new LaunchProfile
+            {
+                Name = $"Package {component.Language} · {component.Folder}",
+                Command = component.Package, Folder = component.Folder
+            };
+        }
+    }
+
     private async void SwitchRoot(object sender, SelectionChangedEventArgs e)
     {
         var root = Checkout.SelectedIndex == 1 ? GitWorkspace.Location(_project, _task!) : _project.Path.Value;
@@ -72,7 +93,8 @@ public partial class StudioWindow : Window
         ChangedRoot();
         try
         {
-            var profiles = await Task.Run(() => CheckoutFiles.Detect(root).Take(MAX_PROFILES).ToList());
+            var profiles = await Task.Run(() => LanguageRuns().Concat(CheckoutFiles.Detect(root))
+                .Take(MAX_PROFILES).ToList());
             if (_closed || _root != root) return;
             _detected = profiles;
             if (Current() == Profiles.SelectedItem as LaunchProfile && !_combined) Populate();

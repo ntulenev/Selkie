@@ -9,6 +9,14 @@ public interface IWorkspaceLibrary
     WorkspaceData Data { get; }
 
     /// <summary>
+    /// Commits edited application defaults before exposing them to the live workspace.
+    /// </summary>
+    /// <param name="proposed">
+    /// Snapshot containing only the proposed default values to apply.
+    /// </param>
+    Task SaveDefaultsAsync(WorkspaceData proposed);
+
+    /// <summary>
     /// Queues a snapshot and completes when it or a newer snapshot is durable.
     /// </summary>
     Task SaveAsync();

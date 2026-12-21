@@ -719,15 +719,19 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         {
             if (Editor.IsDefaults)
             {
-                var data = _library.Data;
-                data.DefaultModel = Editor.Picker.Model.Value;
-                data.DefaultEffort = Editor.Picker.Effort.Value;
-                data.LargeText = Editor.LargeText;
-                data.Notifications = Editor.Notifications;
-                data.MinimizeToTray = Editor.MinimizeToTray;
-                data.Chime = Editor.Chime;
-                data.AutomaticUpdates = Editor.AutomaticUpdates;
-                await _library.SaveAsync();
+                if (!Available) return;
+                Available = false;
+                try
+                {
+                    await _library.SaveDefaultsAsync(new WorkspaceData
+                    {
+                        DefaultModel = Editor.Picker.Model.Value, DefaultEffort = Editor.Picker.Effort.Value,
+                        LargeText = Editor.LargeText, Notifications = Editor.Notifications,
+                        MinimizeToTray = Editor.MinimizeToTray, Chime = Editor.Chime,
+                        AutomaticUpdates = Editor.AutomaticUpdates
+                    });
+                }
+                finally { Available = true; }
                 OnPropertyChanged(nameof(ReaderFontSize));
                 Editing = false;
                 return;

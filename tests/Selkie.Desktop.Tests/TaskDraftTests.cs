@@ -103,6 +103,29 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.False(File.Exists(file.Path));
     }
 
+    [Fact]
+    public async Task FailedSettingsSaveDoesNotSurviveCancelOrClose()
+    {
+        var screen = await OpenAsync("Defaults");
+        var settings = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
+        await _library!.SaveAsync();
+        screen.Editor.AutomaticUpdates = true;
+        using (File.Open(settings, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await screen.SaveCommand.ExecuteAsync(null);
+            Assert.True(screen.Editing);
+            Assert.NotEmpty(screen.Editor.Error);
+            screen.CancelCommand.Execute(null);
+        }
+        Assert.False(_library.Data.AutomaticUpdates);
+        await screen.FlushDraftAsync();
+        Assert.False(WorkspaceLibrary.ReadValidated(settings).AutomaticUpdates);
+        screen.EditCommand.Execute("Defaults");
+        screen.Editor.AutomaticUpdates = true;
+        await screen.SaveCommand.ExecuteAsync(null);
+        Assert.True(WorkspaceLibrary.ReadValidated(settings).AutomaticUpdates);
+    }
+
     [Theory]
     [InlineData(true, false, false)]
     [InlineData(true, false, true)]

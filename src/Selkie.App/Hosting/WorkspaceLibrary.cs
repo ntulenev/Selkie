@@ -34,7 +34,8 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary, IAsyncDisposable
         }
         catch (Exception error) when (error is JsonException or ArgumentException)
         {
-            File.Move(_path, $"{_path}.{Guid.NewGuid():N}.invalid");
+            RecoveryFile = $"{_path}.{Guid.NewGuid():N}.invalid";
+            File.Move(_path, RecoveryFile);
         }
     }
 
@@ -62,10 +63,35 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary, IAsyncDisposable
     internal event Action<string>? WriteFailed;
 
     /// <inheritdoc/>
-    public Task SaveAsync()
+    public async Task SaveDefaultsAsync(WorkspaceData proposed)
     {
-        // Freeze the UI-owned graph before handing it to the writer. Only the newest pending copy is needed.
+        if (_preferences != null) throw new InvalidOperationException("Settings are already being saved.");
         var snapshot = Data.Snapshot();
+        snapshot.ApplyDefaults(proposed);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _preferences = completion.Task;
+        try
+        {
+            await QueueAsync(snapshot);
+            Data.ApplyDefaults(snapshot);
+        }
+        finally
+        {
+            _preferences = null;
+            completion.SetResult();
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task SaveAsync()
+    {
+        // A layout or draft save must never publish unconfirmed settings or overwrite a successful edit.
+        while (_preferences is { } pending) await pending;
+        await QueueAsync(Data.Snapshot()).ConfigureAwait(false);
+    }
+
+    private Task QueueAsync(WorkspaceData snapshot)
+    {
         lock (_gate)
         {
             _pending = snapshot;
@@ -115,6 +141,8 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary, IAsyncDisposable
     private static readonly JsonSerializerOptions _reader = StoredIdentifiers.Options(strict: true);
     private static readonly JsonSerializerOptions _writer = StoredIdentifiers.Options();
     private readonly object _gate = new();
+    internal string? RecoveryFile { get; }
+    private Task? _preferences;
     private Task _drain = Task.CompletedTask;
     private WorkspaceData? _pending;
     private TaskCompletionSource? _completion;

@@ -63,6 +63,7 @@ public partial class App : Application
             MainWindow = _provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
             ShutdownMode = shutdownMode;
+            if (library is WorkspaceLibrary { RecoveryFile: { } file }) ShowRecovery(file);
             _retention.Tick += async (_, _) => await PruneAsync(library);
             _retention.Start();
             _ = PruneAsync(library);
@@ -81,6 +82,24 @@ public partial class App : Application
                 MessageBox.Show(message, "Selkie startup failed");
             }
             Shutdown(1);
+        }
+    }
+
+    private void ShowRecovery(string file)
+    {
+        var message = "Selkie could not load your workspace settings. Your task board is still available.\n\n" +
+            $"The original settings and drafts are preserved in:\n{file}\n\n" +
+            "To restore a backup, open App settings → Data & diagnostics.";
+        if (new DesktopDialogs().Confirm(MainWindow, message, "Workspace recovery", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No, "Open folder") != MessageBoxResult.Yes) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                System.IO.Path.GetDirectoryName(file)!) { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            DesktopDialogs.Notify(error.Message, "Open recovery folder", MainWindow);
         }
     }
 

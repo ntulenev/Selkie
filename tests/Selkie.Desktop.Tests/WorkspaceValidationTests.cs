@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.IO;
 using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
@@ -59,7 +60,13 @@ public sealed class WorkspaceValidationTests
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             store.Save(project);
             var backup = Path.Combine(folder.FullName, "snapshot.zip");
-            service.Backup(backup);
+            Assert.Throws<InvalidDataException>(() => service.Backup(backup));
+            using (var zip = System.IO.Compression.ZipFile.Open(backup, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                zip.CreateEntryFromFile(options.Value.FilePath, "board.db");
+                zip.CreateEntryFromFile(Path.ChangeExtension(options.Value.FilePath, "workspace.json"),
+                    "board.workspace.json");
+            }
             library.Data.Launches = [];
             library.Save();
             Assert.Throws<InvalidDataException>(() => service.Stage(backup));

@@ -30,6 +30,15 @@ public partial class TaskReader : Window
         (showLog ? LogTab : DetailsTab).IsChecked = true;
     }
 
+    private void DiscardFeedback(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel board || board.Feedback.Length == 0 && board.FeedbackFiles.Count == 0)
+            return;
+        if (Dialogs.Confirm(this, "Discard the unsent message and its screenshots?", "Review feedback",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, "Discard draft") == MessageBoxResult.Yes)
+            board.DiscardFeedbackCommand.Execute(null);
+    }
+
     private void ConfirmGit(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Changes: { } changes } board || board.GitCommand.IsRunning) return;

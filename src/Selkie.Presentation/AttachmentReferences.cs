@@ -32,6 +32,7 @@ public static class AttachmentReferences
     public static IEnumerable<TaskAttachment> All(WorkspaceData workspace, IEnumerable<WorkItem> items, IEnumerable<Idea> ideas) =>
         items.SelectMany(item => item.Attachments.Concat(item.FollowUpFiles))
             .Concat(workspace.Drafts.Values.Concat(workspace.Templates.Values).SelectMany(draft => draft.Files))
+            .Concat(workspace.ReviewDrafts.Values.SelectMany(draft => draft.Files))
             .Concat(IdeaFiles(ideas));
 
     /// <summary>

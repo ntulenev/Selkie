@@ -30,7 +30,7 @@ public sealed partial class BoardViewModel
         var file = _library.Attachments.Create(id, png);
         _library.Data.Screenshots.Add(id, file.Digest);
         files.Add(file);
-        if (feedback) _library.RequestSave();
+        if (feedback) CaptureFeedback(saveNow: true);
         else _ = _drafts.SaveAsync(true);
     }
 
@@ -38,6 +38,50 @@ public sealed partial class BoardViewModel
     private void RemoveFeedbackFile(TaskAttachment file)
     {
         FeedbackFiles.Remove(file);
+        CaptureFeedback(saveNow: true);
+        CollectScreenshots();
+    }
+
+    private void DisplayFeedback(WorkItem? selected)
+    {
+        var saved = _reviews.For(selected?.Id);
+        if (_feedbackTask != selected?.Id)
+        {
+            _feedbackTask = selected?.Id;
+            ResetNotes();
+            LoadFeedback(saved);
+        }
+        PreviousFeedback = saved != null && saved.Attempt != selected?.Attempt;
+    }
+
+    private void LoadFeedback(ReviewDraft? draft)
+    {
+        _loadingFeedback = true;
+        try
+        {
+            Feedback = draft?.Text ?? "";
+            FeedbackFiles.Clear();
+            if (draft != null)
+                foreach (var file in draft.Files) FeedbackFiles.Add(file);
+        }
+        finally { _loadingFeedback = false; }
+    }
+
+    partial void OnFeedbackChanged(string value) => CaptureFeedback(saveNow: false);
+
+    private void CaptureFeedback(bool saveNow)
+    {
+        if (_loadingFeedback || Selected is not { Stage: Stage.Review } item || item.Id != _feedbackTask) return;
+        _reviews.Update(item, Feedback, FeedbackFiles);
+        PreviousFeedback = false;
+        if (saveNow) _reviews.SavePending();
+    }
+
+    [RelayCommand]
+    private void DiscardFeedback()
+    {
+        LoadFeedback(null);
+        CaptureFeedback(saveNow: true);
         CollectScreenshots();
     }
 
@@ -77,5 +121,8 @@ public sealed partial class BoardViewModel
         return keep;
     }
 
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial bool PreviousFeedback { get; set; }
     public ObservableCollection<TaskAttachment> FeedbackFiles { get; } = [];
+
+    private bool _loadingFeedback;
 }

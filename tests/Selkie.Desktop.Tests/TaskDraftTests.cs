@@ -51,6 +51,58 @@ public sealed class TaskDraftTests : IAsyncLifetime
         _board.Stop(started.Id);
     }
 
+    [Fact]
+    public async Task FeedbackIsIsolatedRestoredAndReleasedOnDiscard()
+    {
+        var a = new WorkItem(_project.Id, "One").Start().Complete("Ready");
+        var b = new WorkItem(_project.Id, "Two");
+        _store.Save([a, b]);
+        await using var reloaded = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new StackVerifier());
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        vm.SelectCommand.Execute(a);
+        vm.Feedback = "Keep this paragraph";
+        vm.PasteScreenshot([1, 2, 3], true);
+        var file = Assert.Single(vm.FeedbackFiles);
+        vm.SelectCommand.Execute(b);
+        Assert.Empty(vm.Feedback);
+        Assert.Empty(vm.FeedbackFiles);
+        Assert.True(File.Exists(file.Path));
+        await vm.FlushDraftAsync();
+        await _library.DisposeAsync();
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        var again = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        again.SelectCommand.Execute(a);
+        Assert.Equal("Keep this paragraph", again.Feedback);
+        Assert.Equal(file.Path, Assert.Single(again.FeedbackFiles).Path);
+        again.DiscardFeedbackCommand.Execute(null);
+        Assert.Empty(_library.Data.ReviewDrafts);
+        Assert.False(File.Exists(file.Path));
+    }
+
+    [Fact]
+    public async Task DeletingATaskRemovesItsDraftAndUnsharedImage()
+    {
+        var item = new WorkItem(_project.Id, "Sample");
+        _board.Save(item);
+        var screen = await OpenAsync("Edit");
+        screen.Editor.Description = "Abandoned task draft";
+        screen.PasteScreenshot([1, 2, 3], false);
+        var file = Assert.Single(screen.Editor.Attachments);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        _desktop.AllowDeletion = true;
+        await screen.DeleteCommand.ExecuteAsync(null);
+        await _library!.SaveAsync();
+        var data = WorkspaceLibrary.ReadValidated(Path.ChangeExtension(_options.Value.FilePath, ".workspace.json"));
+        Assert.Empty(_store.Tasks());
+        Assert.Empty(data.Drafts);
+        Assert.Empty(data.Screenshots);
+        Assert.DoesNotContain(item.Id.Value, data.LastTasks.Values);
+        Assert.False(File.Exists(file.Path));
+    }
+
     [Theory]
     [InlineData(true, false, false)]
     [InlineData(true, false, true)]

@@ -55,6 +55,13 @@ public sealed class WorkspaceData
         if (VisualWorkflows == null || VisualWorkflows.Any(w => w?.Graph == null))
             throw new ArgumentException("Invalid graph library.");
         foreach (var graph in VisualWorkflows) graph.Validate();
+        if (ReviewDrafts == null) throw new ArgumentException("Missing feedback drafts.");
+        foreach (var (id, draft) in ReviewDrafts)
+        {
+            if (id == Guid.Empty || draft?.Text == null || draft.Attempt <= 0 || draft.Files.IsDefault)
+                throw new ArgumentException("Invalid feedback draft.");
+            TaskAttachment.ValidateSet(draft.Files, imagesOnly: true);
+        }
         foreach (var preset in Drafts.Values.Concat(Templates.Values))
         {
             if (preset?.Files == null ||
@@ -84,6 +91,7 @@ public sealed class WorkspaceData
         copy.Blueprints = new(Blueprints);
         copy.Standards = new(Standards);
         copy.VisualWorkflows = new(VisualWorkflows);
+        copy.ReviewDrafts = new(ReviewDrafts);
         copy.Drafts = new(Drafts);
         copy.Templates = new(Templates);
         copy.Archived = new(Archived);
@@ -106,6 +114,7 @@ public sealed class WorkspaceData
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];
     public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();
     public AgentLibrary Agents { get; set; } = AgentLibrary.Defaults();
+    public Dictionary<Guid, ReviewDraft> ReviewDrafts { get; set; } = [];
     public Dictionary<string, TaskPreset> Drafts { get; set; } = [];
     public Dictionary<string, TaskPreset> Templates { get; set; } = [];
     public string DefaultModel { get; set; } = "";

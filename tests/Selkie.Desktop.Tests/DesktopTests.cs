@@ -257,6 +257,7 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckVirtualBoard(window);
             Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.HeaderLogo.Source).PixelWidth);
             Assert.Contains("selkie.png", window.HeaderLogo.Source.ToString());
             Assert.Contains("selkie-shell.ico", window.Icon.ToString());

@@ -146,6 +146,24 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Merged locally", Assert.Single(_store.ReportEvents(item.Id, item.Attempt, 1)).Text);
     }
 
+    [Fact]
+    public async Task SelectionChangesOnlyTheTwoCards()
+    {
+        _board.Save(new WorkItem(_project.Id, "First"));
+        _board.Save(new WorkItem(_project.Id, "Second"));
+        var screen = await OpenAsync("New");
+        screen.CancelCommand.Execute(null);
+        var lanes = screen.Lanes;
+        var cards = lanes.SelectMany(lane => lane.Cards).ToArray();
+        screen.SelectCommand.Execute(cards[0].Task);
+        Assert.True(cards[0].Selected);
+        screen.SelectCommand.Execute(cards[1].Task);
+        Assert.False(cards[0].Selected);
+        Assert.True(cards[1].Selected);
+        Assert.Same(lanes, screen.Lanes);
+        Assert.Same(cards[1], screen.Lanes.SelectMany(lane => lane.Cards).Last());
+    }
+
     [Theory]
     [InlineData(true, false, false)]
     [InlineData(true, false, true)]

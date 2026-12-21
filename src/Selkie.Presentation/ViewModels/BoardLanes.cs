@@ -1,0 +1,50 @@
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+
+namespace Selkie.Presentation.ViewModels;
+
+/// <summary>
+/// Maintains lane and card identity across selection, task transitions and unrelated board refreshes.
+/// </summary>
+internal sealed class BoardLanes
+{
+    internal Lane[] Update(Project? project, WorkItem[] tasks, WorkItemId? selection)
+    {
+        var policy = project?.Policy;
+        if (_project != project?.Id || _lanes.Length == 0 || !ReferenceEquals(_policy, policy) ||
+            !tasks.SequenceEqual(_previous))
+        {
+            var next = tasks.ToDictionary(t => t.Id, t =>
+                _cards.TryGetValue(t.Id, out var card) && ReferenceEquals(card.Task, t) &&
+                ReferenceEquals(card.Policy, policy) ? card : new Card(t, false, policy!));
+            var groups = tasks.ToLookup(t => t.Stage, t => next[t.Id]);
+            if (_lanes.Length == 0 || _project != project?.Id)
+                _lanes = Enum.GetValues<Stage>().Select(stage => new Lane(
+                    _names[(int)stage], _colors[(int)stage], groups[stage].ToArray())).ToArray();
+            else
+                foreach (var stage in Enum.GetValues<Stage>()) _lanes[(int)stage].Update(groups[stage].ToArray());
+            _cards = next;
+            _project = project?.Id;
+            _policy = policy;
+            _previous = tasks;
+        }
+
+        var current = selection == null ? null : _cards.GetValueOrDefault(selection);
+        if (_selected != current)
+        {
+            if (_selected != null) _selected.Selected = false;
+            if (current != null) current.Selected = true;
+            _selected = current;
+        }
+        return _lanes;
+    }
+
+    private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
+    private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
+    private Dictionary<WorkItemId, Card> _cards = [];
+    private WorkItem[] _previous = [];
+    private Lane[] _lanes = [];
+    private ProjectId? _project;
+    private ExecutionPolicy? _policy;
+    private Card? _selected;
+}

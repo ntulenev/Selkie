@@ -131,6 +131,45 @@ public partial class LanguageWindow : Window
         return result;
     }
 
+    private void Import(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Filter = Filter };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            using var stream = File.OpenRead(picker.FileName);
+            if (stream.Length > ProfileTemplate.MaxBytes) throw new IOException("Template exceeds 1 MiB.");
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            var plan = ProfileTemplate.Parse(bytes);
+            var commands = string.Join("\n\n", plan.Components().Select(c =>
+                $"{c.Language} · {c.Folder}\n{c.Restore}\n{c.Build}\n{c.Test}\n{c.Run}\n{c.Package}\n{c.Symbols}"));
+            if (MessageBox.Show(this, "Replace this draft with local commands from a trusted file?\n" +
+                "Review every component before saving. Existing project checks will use these commands.\n\n" +
+                commands[..Math.Min(PreviewLimit, commands.Length)], "Import profiles", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            _items.Clear();
+            _items.AddRange(plan.Components());
+            RestoreFirst.IsChecked = plan.RestoreFirst;
+            Affected.IsChecked = plan.AffectedOnly;
+            Refresh(0);
+            Notice.Text = "Review all imported commands before applying this draft.";
+        }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
+    private void Export(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.SaveFileDialog { Filter = Filter, FileName = "selkie-profile.json" };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllBytes(picker.FileName, ProfileTemplate.Export(Draft()));
+            Notice.Text = "Profile exported. Check command text for sensitive values before sharing.";
+        }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
     private void Apply(object sender, RoutedEventArgs e)
     {
         try { Result = Draft(); DialogResult = true; }
@@ -138,6 +177,8 @@ public partial class LanguageWindow : Window
     }
 
     internal LanguagePlan Result { get; private set; }
+    private const int PreviewLimit = 800;
+    private const string Filter = "Selkie language profile|*.json";
     private const int DetectionLimit = 100;
     private readonly string _root;
     private readonly List<LanguageProfile> _items;

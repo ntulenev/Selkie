@@ -102,6 +102,32 @@ public sealed class WorktreeTests
         }
     }
 
+    [Fact]
+    public async Task CancellationDuringCleanupPreservesVerifiedDelivery()
+    {
+        using var stop = new CancellationTokenSource();
+        var git = System.Reflection.DispatchProxy.Create<IGitWorkspace, CancelledCleanupGit>();
+        ((CancelledCleanupGit)git).Stop = stop;
+        var project = new Project("Demo", new RepositoryPath(Path.GetTempPath()))
+        {
+            UseWorktrees = true, VerifyBuild = true, VerifyTests = true,
+            Policy = new ExecutionPolicy
+            {
+                AutoCommit = true, AutoMerge = true, TargetBranch = "main", FastForwardOnly = true,
+                RequireTests = true, CleanMerged = true
+            }
+        };
+        project.ValidateScheduling();
+        var review = new WorkItem(project.Id, "One").Start(isolated: true).RecordBase("aaaa").Complete("done");
+        var delivery = new AutomaticDelivery(git, new DeliveryVerifier(project.Path.Value, true));
+        var result = await delivery.DeliverAsync(project, review, [], () => { },
+            (_, _) => stop.Token.ThrowIfCancellationRequested(), stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        Assert.True(result.Accepted);
+        Assert.Equal("Cleanup cancelled", result.CleanupWarning);
+        Assert.Null(result.VerificationError);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

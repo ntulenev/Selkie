@@ -692,7 +692,12 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 Commit(_items[id].Complete(result!), "Post-merge verification stopped. Project paused. " +
                     "Inspect the delivery log and merged revision before resuming. " + verificationError, "Delivery");
             }
-            else if (delivery.Accepted) Commit(_items[id].Complete(result!).Accept(), "Merged and verified.", "Delivery");
+            else if (delivery.Accepted)
+            {
+                var message = delivery.CleanupWarning is { } warning
+                    ? $"Merged and verified. Check worktree cleanup. {warning}" : "Merged and verified.";
+                Commit(_items[id].Complete(result!).Accept(), message, "Delivery");
+            }
             else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted,
                 session.BudgetReached ? "Reported token budget reached." : "Execution stopped.");
             else if (failure != null)

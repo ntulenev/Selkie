@@ -51,9 +51,11 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
         if (project.Policy.CleanMerged)
         {
             try { await git.GitAsync(project, review, GitAction.Cleanup, merged, token); }
-            catch (Exception error) when (error is IOException or InvalidOperationException)
+            catch (Exception error) when (error is IOException or InvalidOperationException or
+                OperationCanceledException or UnauthorizedAccessException)
             {
-                log("Delivery", $"Retained worktree. {error.Message}");
+                // A cancelled session can no longer append log events. Carry the warning to the board commit.
+                return DeliveryOutcome.CleanupFailed(error.Message);
             }
         }
         return DeliveryOutcome.Verified;

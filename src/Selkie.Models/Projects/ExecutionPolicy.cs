@@ -46,6 +46,7 @@ public sealed record ExecutionPolicy
     public bool AutoMerge { get; init; }
     public bool CleanMerged { get; init; }
     public int TokenBudget { get; init; }
+    public bool SaveCheckpoints { get; init; }
     public bool ExposeBoard { get; init; }
     public bool ListMcp { get; init; }
     public int CheckPreset { get; init; }

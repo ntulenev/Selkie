@@ -680,6 +680,49 @@ public sealed class WorktreeTests
         }
     }
 
+    [Fact]
+    public async Task CheckpointRestoresOnSeparateBranchOnlyFromReviewedCleanTip()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-checkpoints-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "config", "user.name", "Test");
+            var file = Path.Combine(root, "sample.txt");
+            File.WriteAllText(file, "first");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "first");
+            var git = new GitWorkspace();
+            var project = new Project("Example", new RepositoryPath(root));
+            var card = new WorkItem(project.Id, "Sample").Start();
+            var first = (await git.CheckpointAsync(project, card, default)).Split(' ')[0];
+            File.WriteAllText(file, "second");
+            Git(root, "commit", "-am", "second");
+            var points = await git.RepositoryAsync(project, new(), default);
+            Assert.Contains(card.Id.Value.ToString("N"), points);
+            var head = points.Split(' ')[0];
+            var request = new RepositoryRequest { Operation = RepositoryOperation.Compare,
+                From = first, Head = head, Branch = "main", To = head };
+            Assert.Contains("+second", await git.RepositoryAsync(project, request, default));
+            request = request with { Operation = RepositoryOperation.Restore };
+            File.WriteAllText(file, "unsaved");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.RepositoryAsync(project, request, default));
+            File.WriteAllText(file, "second");
+            await git.RepositoryAsync(project, request, default);
+            Assert.Equal("first", File.ReadAllText(file));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.RepositoryAsync(project, request, default));
+            Git(root, "switch", "main");
+            Assert.Equal("second", File.ReadAllText(file));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     private static void Git(string root, params string[] args)
     {
         var info = new ProcessStartInfo("git")

@@ -280,6 +280,7 @@
                                 <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
                                           IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
                                 <TextBlock Text="Local integrations" Style="{StaticResource Caption}" Margin="0,14,0,4"/>
+                                <CheckBox Content="Keep a Git checkpoint of committed files before each attempt" IsChecked="{Binding SaveCheckpoints}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Extra verification on the host for trusted projects" Style="{StaticResource Caption}" Margin="0,10,0,4"/>

@@ -11,6 +11,20 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Runs a reviewed project operation against an idle checkout.
+    /// </summary>
+    /// <param name="project">
+    /// Current project settings.
+    /// </param>
+    /// <param name="request">
+    /// Requested action and reviewed revisions.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> RepositoryAsync(Project project, RepositoryRequest request, CancellationToken token);
+
+    /// <summary>
     /// Starts a scoped plan with a fresh allowance of reported tokens.
     /// </summary>
     /// <param name="id">

@@ -67,6 +67,7 @@ public sealed partial class BoardEditor : ObservableObject
         AutoMerge = policy.AutoMerge;
         CleanMerged = policy.CleanMerged;
         TokenBudget = policy.TokenBudget;
+        SaveCheckpoints = policy.SaveCheckpoints;
         ExposeBoard = policy.ExposeBoard;
         ListMcp = policy.ListMcp;
         CheckPreset = policy.CheckPreset;
@@ -144,6 +145,7 @@ public sealed partial class BoardEditor : ObservableObject
                 AutoMerge = AutoMerge,
                 CleanMerged = CleanMerged,
                 TokenBudget = TokenBudget,
+                SaveCheckpoints = SaveCheckpoints,
                 ExposeBoard = ExposeBoard,
                 ListMcp = ListMcp,
                 CheckPreset = CheckPreset,
@@ -320,6 +322,7 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial bool AutoMerge { get; set; }
     public bool CleanMerged { get; set; }
     public int TokenBudget { get; set; }
+    public bool SaveCheckpoints { get; set; }
     public bool ExposeBoard { get; set; }
     public bool ListMcp { get; set; }
     public int CheckPreset { get; set; }

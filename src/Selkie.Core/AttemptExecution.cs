@@ -59,8 +59,12 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
             if (dependencies.Count > 0 && item.BaseRevision != null)
                 await git.CheckDependenciesAsync(project, item, dependencies, token);
             project = project with { Path = workspace.Path };
+            if (project.Policy.SaveCheckpoints)
+                log("Checkpoint", await git.CheckpointAsync(project, item, token));
             return (project, workspace.Revision);
         }
+        if (project.Policy.SaveCheckpoints)
+            log("Checkpoint", await git.CheckpointAsync(project, item, token));
         return (project, null);
     }
 

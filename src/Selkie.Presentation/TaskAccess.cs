@@ -20,12 +20,13 @@ public sealed record TaskAccess(WorkItem Item, ExecutionPolicy Policy)
     public bool Active => Item.Stage == Stage.InProgress || Item.AwaitingInput;
     public bool CanChange => !Active && (Granted || Restriction == null);
     public bool ShowHint => Active || Restriction != null;
-    public string Action => Granted ? "Revoke full access…" : "Grant full access…";
+    public string ActionLabel => Granted ? "Revoke full access" : "Grant full access";
+    public string Action => ActionLabel + "…";
     public string Hint => Active ? "Stop the task before changing access." :
         Restriction ?? (Granted ? "Applies to eligible roles on the next run and retries." :
             "This task uses the configured Codex permissions.");
     public string Confirmation => Granted
-        ? $"Revoke Full access for “{Item.Title}”?\n\nThe next run starts a new thread. The transcript stays here."
-        : $"Grant Full access to “{Item.Title}”?\n\nEligible roles can run commands without approval, " +
+        ? $"{ActionLabel} for “{Item.Title}”?\n\nThe next run starts a new thread. The transcript stays here."
+        : $"{ActionLabel} to “{Item.Title}”?\n\nEligible roles can run commands without approval, " +
           "use the network and change files outside this repository. This includes retries and follow-ups.";
 }

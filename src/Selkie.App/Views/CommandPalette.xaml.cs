@@ -143,7 +143,7 @@ public partial class CommandPalette : UserControl
             var document = await Task.Run(() => new SourceDocument(root, file));
             if (owner?.IsLoaded == true) new SourceWindow(owner, root, document).ShowDialog();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Source unavailable"); }
+        catch (Exception ex) { DesktopDialogs.Notify(ex.Message, "Source unavailable", Window.GetWindow(this)); }
     }
 
     private void Navigate(object sender, KeyEventArgs e)

@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.Logging;
+using Selkie.App.Views;
 using Velopack;
 using Velopack.Sources;
 
@@ -60,7 +61,8 @@ internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
 
         void Report(string message)
         {
-            if (interactive && !_stop.IsCancellationRequested) MessageBox.Show(message, "Selkie updates");
+            if (interactive && !_stop.IsCancellationRequested)
+                DesktopDialogs.Notify(message, "Selkie updates", image: MessageBoxImage.Information);
         }
     }
 

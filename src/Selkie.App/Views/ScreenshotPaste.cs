@@ -31,7 +31,7 @@ internal static class ScreenshotPaste
             or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException
             or InvalidDataException)
         {
-            MessageBox.Show(error.Message, "Paste screenshot");
+            DesktopDialogs.Notify(error.Message, "Paste screenshot");
         }
     }
 }

@@ -1,11 +1,12 @@
 using System.Windows;
 using Microsoft.Win32;
+using Selkie.App.Views;
 using Selkie.Presentation;
 
 namespace Selkie.App.Hosting;
 
 /// <summary>
-/// Native dialogs owned by the active desktop window.
+/// Dialogs owned by the active desktop window.
 /// </summary>
 internal sealed class DesktopActions : IDesktopActions
 {
@@ -29,9 +30,9 @@ internal sealed class DesktopActions : IDesktopActions
 
     /// <inheritdoc/>
     public bool ConfirmDeletion(string title) =>
-        MessageBox.Show(Application.Current.MainWindow, $"Delete “{title}” and its history?", "Delete task",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        new DesktopDialogs().Confirm(null, $"Delete “{title}” and its history?", "Delete task",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, "Delete task") == MessageBoxResult.Yes;
 
     /// <inheritdoc/>
-    public void ReportError(string message) => MessageBox.Show(Application.Current.MainWindow, message, "Selkie");
+    public void ReportError(string message) => DesktopDialogs.Notify(message, "Selkie");
 }

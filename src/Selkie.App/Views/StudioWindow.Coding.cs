@@ -43,14 +43,7 @@ public partial class StudioWindow
             _lastCard = current;
             _lastLog = _board.History;
             var text = $"{current?.Title}\n{current?.Description}\n\n{_lastLog}\n{current?.Result}".Trim();
-            if (Stream.Text != text)
-            {
-                var following = Stream.VerticalOffset >= Stream.ExtentHeight - Stream.ViewportHeight;
-                var position = Stream.VerticalOffset;
-                Stream.Text = text;
-                if (following) Stream.ScrollToEnd();
-                else Stream.ScrollToVerticalOffset(position);
-            }
+            LiveOutput.Update(Stream, text);
         }
         SessionStatus.Text = current == null ? "Start a new session" :
             $"{current.Stage} · {(current.Isolated ? current.Branch : "Project checkout")}";

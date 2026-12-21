@@ -29,7 +29,7 @@
                 <Button Content="Load migration…" Click="Migration" Margin="8,0"/>
                 <Button Content="Draft sample rows" Click="Sample"/>
             </WrapPanel>
-            <DataGrid Name="Result" IsReadOnly="True" CanUserAddRows="False" AutoGenerateColumns="True"
+            <DataGrid VirtualizingPanel.ScrollUnit="Pixel" Name="Result" IsReadOnly="True" CanUserAddRows="False" AutoGenerateColumns="True"
                       EnableRowVirtualization="True" EnableColumnVirtualization="True" MaxColumnWidth="460"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="32" MinColumnWidth="124"
                       BorderBrush="{DynamicResource Line}" HorizontalGridLinesBrush="{DynamicResource Line}"

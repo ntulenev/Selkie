@@ -92,7 +92,7 @@ public partial class IdeaWindow : Window
 
     private void Changed(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(IdeaEditor.Messages))
+        if (args.PropertyName == nameof(IdeaEditor.Messages) && Chat.VerticalOffset >= Chat.ScrollableHeight)
             Dispatcher.InvokeAsync(Chat.ScrollToEnd, DispatcherPriority.Background);
         if (args.PropertyName == nameof(IdeaEditor.Tab)) PlanScroll.ScrollToTop();
     }

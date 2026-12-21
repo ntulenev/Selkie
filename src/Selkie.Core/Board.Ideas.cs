@@ -110,7 +110,7 @@ public sealed partial class Board
             var last = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
             foreach (var row in idea.Draft.Proposal)
                 cards.Add(row.Build(project.Id, cards).Place(checked(++last)));
-            ValidateDependencies(cards);
+            TaskDependencies.Validate(cards, _items);
             var draft = idea.Draft with
             {
                 TaskIds = idea.Draft.TaskIds.AddRange(cards.Select(t => t.Id)),

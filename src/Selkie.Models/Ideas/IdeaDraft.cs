@@ -16,6 +16,16 @@ public sealed record IdeaDraft
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Title);
         ArgumentNullException.ThrowIfNull(Input);
+        ArgumentNullException.ThrowIfNull(Architect);
+        if (Messages.IsDefault || Files.IsDefault || Proposal.IsDefault || TaskIds.IsDefault ||
+            Messages.Any(m => m == null || string.IsNullOrWhiteSpace(m.Speaker) || m.Text == null ||
+                m.Files.IsDefault || m.Files.Any(file => file == null)) ||
+            TaskIds.Any(id => id == null) || Files.Any(file => file == null) ||
+            Proposal.Any(row => row == null || row.Title == null || row.Description == null ||
+                row.Criteria == null || row.Prerequisites == null || row.Model == null || row.Effort == null ||
+                row.Instructions == null || !Enum.IsDefined(row.Priority)))
+            throw new ArgumentException("Invalid idea history or proposal.");
+        foreach (var row in Proposal) row.Workflow?.Validate();
         Architect.Validate();
         if (Architect.Access != ProfileAccess.ReadOnly)
             throw new ArgumentException("Ideas require a read-only architect.");

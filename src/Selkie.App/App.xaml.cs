@@ -27,13 +27,13 @@ public partial class App : Application
         try
         {
             _provider = Composition.Build();
-            _journal = _provider.GetRequiredService<DiagnosticJournal>();
+            _journal = _provider.GetRequiredService<IDiagnosticJournal>();
             AppDomain.CurrentDomain.UnhandledException += RecordFatal;
             DispatcherUnhandledException += RecordDispatcher;
             TaskScheduler.UnobservedTaskException += RecordTask;
             _journal.Record("App", "Starting");
             _provider.GetRequiredService<IStartupValidator>().Validate();
-            var archive = _provider.GetRequiredService<WorkspaceArchive>();
+            var archive = _provider.GetRequiredService<IWorkspaceArchive>();
             if (archive.Pending)
             {
                 try { await Task.Run(archive.ApplyPending); }
@@ -54,7 +54,7 @@ public partial class App : Application
             _retention.Tick += async (_, _) => await PruneAsync(library);
             _retention.Start();
             _ = PruneAsync(library);
-            var updates = _provider.GetRequiredService<DesktopUpdates>();
+            var updates = _provider.GetRequiredService<IDesktopUpdates>();
             _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(), library, updates);
             if (library.Data.AutomaticUpdates) _ = updates.CheckAsync(interactive: false);
         }
@@ -72,7 +72,7 @@ public partial class App : Application
         if (days <= 0) return;
         try
         {
-            var store = _provider!.GetRequiredService<Persistence.SqliteStore>();
+            var store = _provider!.GetRequiredService<Selkie.Abstractions.ILogRetention>();
             await Task.Run(() => store.Prune(DateTime.UtcNow.AddDays(-days)));
         }
         catch (Exception error) { _journal?.Record("Retention", "Warning", error); }
@@ -103,7 +103,7 @@ public partial class App : Application
 
     private readonly System.Windows.Threading.DispatcherTimer _retention = new()
         { Interval = TimeSpan.FromDays(1) };
-    private DiagnosticJournal? _journal;
+    private IDiagnosticJournal? _journal;
     private DesktopTray? _tray;
     private Mutex? _instance;
     private ServiceProvider? _provider;

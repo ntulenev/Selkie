@@ -10,7 +10,7 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class DesktopTray : IDisposable, INotificationProvider
 {
-    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, DesktopUpdates updates)
+    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, IDesktopUpdates updates)
     {
         _window = window;
         _library = library;

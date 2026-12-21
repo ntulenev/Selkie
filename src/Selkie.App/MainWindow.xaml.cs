@@ -315,7 +315,7 @@ public partial class MainWindow : Window
 
     internal Abstractions.IGitHistory? HistoryReader { get; init; }
     internal Abstractions.IEnvironmentProbe? Probe { get; init; }
-    internal Hosting.WorkspaceArchive? Archive { get; init; }
+    internal Hosting.IWorkspaceArchive? Archive { get; init; }
 
     private bool _shutdown;
     private readonly IRunSession _services;

@@ -8,7 +8,7 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Downloads stable releases for the next launch without interrupting active sessions.
 /// </summary>
-internal sealed class DesktopUpdates : IDisposable
+internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
 {
     /// <summary>
     /// Connects update diagnostics to the desktop log.
@@ -22,7 +22,8 @@ internal sealed class DesktopUpdates : IDisposable
         _logger = logger;
     }
 
-    internal async Task CheckAsync(bool interactive)
+    /// <inheritdoc/>
+    public async Task CheckAsync(bool interactive)
     {
         if (_busy || _stop.IsCancellationRequested) return;
         _busy = true;

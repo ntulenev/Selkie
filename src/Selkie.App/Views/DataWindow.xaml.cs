@@ -12,7 +12,7 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class DataWindow : Window
 {
-    internal DataWindow(Window owner, BoardViewModel board, WorkspaceArchive archive)
+    internal DataWindow(Window owner, BoardViewModel board, IWorkspaceArchive archive)
     {
         InitializeComponent();
         Owner = owner;
@@ -68,7 +68,7 @@ public partial class DataWindow : Window
     private async void Export(object sender, RoutedEventArgs e)
     {
         if (Destination("diagnostics") is { } path)
-            await RunAsync(() => _archive.Journal.Export(path), $"Saved {path}");
+            await RunAsync(() => _archive.ExportDiagnostics(path), $"Saved {path}");
     }
 
     private async void Restore(object sender, RoutedEventArgs e)
@@ -109,5 +109,5 @@ public partial class DataWindow : Window
     private const string FILTER = "ZIP archive|*.zip";
     private static readonly int[] _intervals = [0, 7, 30, 90, 365];
     private readonly BoardViewModel _board;
-    private readonly WorkspaceArchive _archive;
+    private readonly IWorkspaceArchive _archive;
 }

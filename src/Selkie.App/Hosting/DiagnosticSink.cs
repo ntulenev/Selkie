@@ -11,7 +11,7 @@ namespace Selkie.App.Hosting;
 /// <param name="category">
 /// Source component.
 /// </param>
-internal sealed class DiagnosticSink(DiagnosticJournal journal, string category) : ILogger
+internal sealed class DiagnosticSink(IDiagnosticJournal journal, string category) : ILogger
 {
     /// <inheritdoc/>
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

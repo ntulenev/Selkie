@@ -47,7 +47,7 @@
                 <Button Content="↑" ToolTip="Previous match" DockPanel.Dock="Right" Command="{Binding PreviousCommand}" Margin="6,0,0,0"/>
                 <TextBox x:Name="Search" DockPanel.Dock="Right" Width="204" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Find author, subject, hash, branch or tag in loaded commits (Ctrl+F)" AutomationProperties.Name="Search commits"/>
-                <TextBlock Text="Find in loaded" Style="{StaticResource Hint}" DockPanel.Dock="Right" Margin="10,0"/>
+                <TextBlock Text="Find loaded commits" Style="{StaticResource Hint}" DockPanel.Dock="Right" Margin="10,0"/>
                 <CheckBox DockPanel.Dock="Right" Content="Current branch only" Foreground="{DynamicResource Ink}" IsChecked="{Binding CurrentOnly}"
                           Margin="10,0,14,0" VerticalAlignment="Center">
                     <CheckBox.Style>
@@ -73,7 +73,8 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
                             <Button Content="Load older" DockPanel.Dock="Right" Command="{Binding OlderCommand}" IsEnabled="{Binding More}" Padding="12,5"/>
-                            <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource Hint}"
+                                       TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                         </DockPanel>
                         <Expander DockPanel.Dock="Bottom" Header="Working tree changes" Foreground="{DynamicResource Ink}" Margin="14,8,8,2">
                             <ListBox ItemsSource="{Binding Pending}" MaxHeight="125" FontFamily="Consolas" FontSize="13"
@@ -81,7 +82,8 @@
                         </Expander>
                         <StackPanel DockPanel.Dock="Top" Margin="12,10">
                             <DockPanel>
-                                <ComboBox Width="108" ItemsSource="{Binding SearchFields}" SelectedItem="{Binding SearchField}"
+                                <ComboBox x:Name="FieldPicker" Width="108" ItemsSource="{Binding SearchFields}"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SearchField}"
                                           AutomationProperties.Name="Search field"/>
                                 <Button DockPanel.Dock="Right" Content="Graph" Command="{Binding ShowGraphCommand}"
                                         ToolTip="Clear repository search" Padding="9,4" Margin="6,0,0,0"/>
@@ -104,7 +106,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Height="50" ToolTip="{Binding Commit.Subject}">
-                                        <views:CommitLanes MaxWidth="190" Width="{Binding DataContext.GraphWidth, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <views:CommitLanes MaxWidth="190" Margin="4,0,0,0" Width="{Binding DataContext.GraphWidth, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                         <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,14,0">
                                             <TextBlock Text="{Binding ShortId}" FontFamily="Consolas" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}"/>
                                             <TextBlock Text="{Binding Date}" Style="{StaticResource Hint}" HorizontalAlignment="Right" Margin="0,3,0,0"/>

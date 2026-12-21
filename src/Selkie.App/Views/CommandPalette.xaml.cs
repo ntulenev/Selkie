@@ -67,8 +67,21 @@ public partial class CommandPalette : UserControl
         board.Search.Query = query;
         await board.Search.FindCommand.ExecuteAsync(null);
         if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
-        Show(board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
-            () => board.PickMatchCommand.Execute(match))).ToArray(), board.Search.SearchStatus);
+        var rows = board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
+            () => board.PickMatchCommand.Execute(match))).ToList();
+        if (board.Project is { } active)
+        {
+            try
+            {
+                var ideas = await board.SearchIdeasAsync(query);
+                var files = await Task.Run(() => FindCode(active.Path.Value, query));
+                if (!IsVisible || entries != _entries || Query.Text.Trim() != query || board.Project != active) return;
+                rows.AddRange(ideas.Select(i => new PaletteEntry(i.Draft.Title, "Conversation", () => board.OpenIdea(i))));
+                rows.AddRange(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(active.Path.Value, file))));
+            }
+            catch (Exception ex) { Status.Text = ex.GetBaseException().Message; return; }
+        }
+        Show(rows.ToArray(), $"{rows.Count} results · tasks, logs, conversations and code");
         Query.Focus();
     }
 

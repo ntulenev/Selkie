@@ -324,6 +324,8 @@ public partial class StudioWindow : Window
         Notice.Text = "Check the port variable and command before launching this variant.";
     }
 
+    private void Terminals(object sender, RoutedEventArgs e) => new ShellWindow(this, _root).Show();
+
     private void WorkspaceTools(object sender, RoutedEventArgs e)
     {
         var control = (Button)sender;

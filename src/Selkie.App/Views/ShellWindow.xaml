@@ -1,0 +1,17 @@
+<Window x:Class="Selkie.App.Views.ShellWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PowerShell terminals" Width="870" Height="560"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}">
+    <Border Padding="18"><DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button Content="New tab" Click="Add"/>
+            <Button Content="Stop and close tab" Click="Stop" Margin="10,0"/>
+            <TextBlock Text="Runs directly on Windows. No interactive prompts. Closing stops every tab."
+                       Foreground="{StaticResource RequestText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button Content="Send" DockPanel.Dock="Right" Click="Send" Margin="8,0,0,0" Style="{StaticResource Primary}"/>
+            <TextBox Name="Line" KeyDown="Enter" FontFamily="Consolas" AutomationProperties.Name="PowerShell command"/>
+        </DockPanel>
+        <TabControl Name="Terminals" ItemContainerStyle="{StaticResource SectionTab}"/>
+    </DockPanel></Border>
+</Window>

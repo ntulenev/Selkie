@@ -37,6 +37,7 @@ public partial class MainWindow : Window
             _timer.Tick += async (_, _) => await Sample(model);
             model.DiscussionRequested += OpenDiscussion;
             model.BoardChanged += _services.Observe;
+            Closing += (_, _) => model.SaveLayout();
             Closed += (_, _) => model.BoardChanged -= _services.Observe;
             Closed += (_, _) => model.DiscussionRequested -= OpenDiscussion;
         }
@@ -312,6 +313,8 @@ public partial class MainWindow : Window
                     Add($"Restore {name} layout", () => Layout(name, false));
             }
             Add("Project settings", () => board.EditCommand.Execute("Settings"));
+            Add("Local storage and shortcuts", () => new DailyWindow(this, board).ShowDialog());
+            Add("PowerShell terminals", () => new ShellWindow(this, board.Project!.Path.Value).Show());
             Add("Project tools", () => OpenTools(this, e));
             if (board.HasTask) Add("Read task fullscreen", () => new TaskReader(this, false).ShowDialog(), "F11");
         }
@@ -321,8 +324,10 @@ public partial class MainWindow : Window
         Add("Agents & workflows", () => Projects.OpenAgents(this, e));
         Add("Workflow designer", () => Projects.OpenDesigner(this, e));
         Add("Reset layout", ResetLayout);
-        foreach (var link in board.Sidebar)
-            Add(link.Project.Name, () => board.ChooseCommand.Execute(link.Project), "Project");
+        foreach (var link in board.Sidebar.OrderBy(l =>
+            board.Workspace.RecentProjects.IndexOf(l.Project.Id.Value) is var index && index >= 0 ? index : int.MaxValue))
+            Add(link.Project.Name, () => board.ChooseCommand.Execute(link.Project),
+                board.Workspace.RecentProjects.Contains(link.Project.Id.Value) ? "Recent project" : "Project");
         if (board.Project is { } project)
             foreach (var item in board.Roadmap)
                 Add(item.Title, () => board.PickMatchCommand.Execute(new TaskAlert(project, item)), project.Name);
@@ -334,6 +339,21 @@ public partial class MainWindow : Window
         if (Palette.IsVisible || e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
             return;
         if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
+        if (board.Project is { } active && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt) &&
+            board.Workspace.QuickKeys.TryGetValue(e.Key.ToString(), out var command))
+        {
+            switch (command)
+            {
+                case "Terminals": new ShellWindow(this, active.Path.Value).Show(); break;
+                case "Studio": OpenStudio(this, e); break;
+                case "Memory": OpenMemory(); break;
+                case "New task": board.EditCommand.Execute("New"); break;
+                case "Project chat": Chat(this, e); break;
+                default: return;
+            }
+            e.Handled = true;
+            return;
+        }
         switch (Keyboard.Modifiers, e.Key)
         {
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.C) when board.HasProject:

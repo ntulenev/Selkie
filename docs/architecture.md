@@ -44,7 +44,7 @@ The board holds the writer lock for state changes and publishes a single revisio
 
 - `QueuePolicy` checks prerequisites and reserves worker slots and roadmap paths for one batch. Manual starts share the checkout rules.
 - `IAttemptExecution` prepares the checkout, selects the model and runs the workflow. The board owns cancellation and pending replies. Each workflow keeps its own recovery queue and checkout fingerprint.
-- `IAutomaticDelivery` compares the actual commit to the reviewed diff and rechecks the target. The board keeps its Git reservation until it can publish completion or a pause. Manual merge acceptance and dispatch also share a publication.
+- `IAutomaticDelivery` compares the actual commit to the reviewed diff and rechecks the target. The board keeps its Git reservation until it can publish completion or a pause. Manual merge acceptance and dispatch also share a publication. When optional cleanup stops after successful verification, the task remains accepted and the final event records a cleanup warning.
 - `IAgentResponses` decodes plans and verdicts in the Codex adapter. The application resolves local workflows and checks earlier-row prerequisites. The desktop receives typed suggestions through `IBoard.PlanAsync`. No response field grants access.
 - `BoardInbox`, `TaskCommands` and `ProjectEditorSession` own alerts, selected-task mutations and project editing. The window still binds to the same board command names.
 

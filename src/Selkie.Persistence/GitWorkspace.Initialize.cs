@@ -8,7 +8,7 @@ namespace Selkie.Persistence;
 public sealed partial class GitWorkspace
 {
     /// <inheritdoc/>
-    public async Task InitializeAsync(RepositoryPath path, CancellationToken token)
+    public async Task InitializeAsync(RepositoryPath path, CancellationToken token, ProjectSetup? starter = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         token.ThrowIfCancellationRequested();
@@ -23,9 +23,30 @@ public sealed partial class GitWorkspace
         try
         {
             await InitializeGit(temp, token, "init", "--initial-branch=main", "--template=");
+            if (starter != null)
+            {
+                await ProjectScaffold.WriteAsync(temp, starter, token);
+                await InitializeGit(temp, token, "-c", "core.hooksPath=.git/disabled-hooks", "add", "--", ".");
+            }
             await InitializeGit(temp, token, "-c", "core.hooksPath=.git/disabled-hooks",
                 "-c", "user.name=Selkie", "-c", "user.email=selkie@localhost",
                 "commit", "--allow-empty", "--no-gpg-sign", "-m", "Initialize project");
+            if (starter is { Verify: true })
+            {
+                var check = new Project("Starter", new RepositoryPath(temp))
+                {
+                    VerifyBuild = true, VerifyTests = true,
+                    Policy = new ExecutionPolicy { RequireTests = true, Languages = new() { Main = starter.Profile() } }
+                };
+                var details = "";
+                try { await new StackVerifier().VerifyAsync(check, (_, line) => details = line, token); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    const int maxDetails = 400;
+                    throw new IOException($"Starter checks failed. {ex.Message} " +
+                        details[Math.Max(0, details.Length - maxDetails)..], ex);
+                }
+            }
             token.ThrowIfCancellationRequested();
             Directory.Move(temp, path.Value);
         }

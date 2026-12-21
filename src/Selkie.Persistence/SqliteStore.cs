@@ -286,10 +286,11 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     }
 
     /// <inheritdoc/>
-    public void Register(Project project, Idea? idea)
+    public void Register(Project project, Idea? idea, IReadOnlyList<WorkItem>? cards = null)
     {
         using var db = new BoardContext(_settings);
         db.Add(project);
+        if (cards != null) db.AddRange(cards);
         if (idea != null) db.Add(idea);
         db.SaveChanges();
     }

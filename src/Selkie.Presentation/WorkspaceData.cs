@@ -14,6 +14,8 @@ public sealed class WorkspaceData
     /// </summary>
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Blueprints);
+        foreach (var setup in Blueprints.Values) setup.Validate();
         ArgumentNullException.ThrowIfNull(Machine);
         if (Library == null || Library.Count > LibraryCapacity || Library.Any(p =>
             string.IsNullOrWhiteSpace(p.Key) || p.Key.Length > TitleLimit ||
@@ -60,6 +62,7 @@ public sealed class WorkspaceData
     public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<ProjectId, List<LaunchProfile>> Launches { get; set; } = [];
+    public Dictionary<string, ProjectSetup> Blueprints { get; set; } = [];
     public Dictionary<string, DevelopmentStandards> Standards { get; set; } = [];
     public List<Workflow> VisualWorkflows { get; set; } = GraphTemplates.Create();
     public AgentLibrary Agents { get; set; } = AgentLibrary.Defaults();

@@ -1,0 +1,4 @@
+from main import status
+
+def test_ready():
+    assert status() == "Ready"

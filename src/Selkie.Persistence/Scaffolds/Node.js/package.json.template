@@ -1,0 +1,10 @@
+{
+  "name": "local-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node app.js",
+    "build": "node --check app.js",
+    "test": "node --test --test-reporter=tap"
+  }
+}

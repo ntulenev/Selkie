@@ -1,0 +1,7 @@
+using Xunit;
+
+public sealed class StatusTests
+{
+    [Fact]
+    public void ReportsReadiness() => Assert.Equal("Ready", Status.Read());
+}

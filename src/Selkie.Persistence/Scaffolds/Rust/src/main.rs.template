@@ -1,0 +1,5 @@
+fn status() -> &'static str { "Ready" }
+fn main() { println!("{}", status()); }
+
+#[test]
+fn ready() { assert_eq!(status(), "Ready"); }

@@ -1,0 +1,7 @@
+package main
+
+import "testing"
+
+func TestStatus(t *testing.T) {
+    if status() != "Ready" { t.Fatal("Service unavailable") }
+}

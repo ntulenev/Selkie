@@ -45,7 +45,10 @@ public interface IGitWorkspace
     /// <param name="token">
     /// Cancellation request.
     /// </param>
-    Task InitializeAsync(RepositoryPath path, CancellationToken token);
+    /// <param name="starter">
+    /// Optional scaffold reviewed during project creation.
+    /// </param>
+    Task InitializeAsync(RepositoryPath path, CancellationToken token, ProjectSetup? starter = null);
 
     /// <summary>
     /// Identifies a reproducible worktree for resuming completed workflow stages.

@@ -252,6 +252,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 items.Any(t => t.ProjectId != items[0].ProjectId || t.Stage != Stage.Todo ||
                     !ReferenceEquals(_items.GetValueOrDefault(t.Id), t)))
                 throw new InvalidOperationException("Refresh and select only current TODO cards from one project.");
+            foreach (var item in items) RequireMutableSelection(item.Id);
             var changes = items.Select(t => t.Plan(route).Edit(t.Title, t.Description, priority, t.Model,
                 t.Effort, t.Instructions)).ToArray();
             _store.Save(changes);
@@ -294,6 +295,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             band.Remove(item);
             band.Insert(index, item);
             var changes = band.Select((t, i) => t.Place(positions[i])).Where(t => t != _items[t.Id]).ToArray();
+            foreach (var task in changes) RequireMutableSelection(task.Id);
             _store.Save(changes);
             foreach (var task in changes) _items[task.Id] = task;
             Publish();

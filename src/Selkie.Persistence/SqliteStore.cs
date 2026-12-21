@@ -359,9 +359,13 @@ public sealed class SqliteStore : IBoardStore, ILogRetention
     public IReadOnlySet<WorkItemId> SearchHistory(string text)
     {
         using var db = new BoardContext(_settings);
-        var phrase = text.ToLowerInvariant();
-        return db.Set<Entry>().Where(e => e.Text.ToLower().Contains(phrase))
-            .Select(e => e.WorkItemId).Distinct().ToHashSet();
+        db.Database.OpenConnection();
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        connection.CreateFunction<string, string, bool>("selkie_contains",
+            (value, phrase) => value.Contains(phrase, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        return db.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT WorkItemId AS Value FROM Entry WHERE selkie_contains(Text, {text})
+            """).AsEnumerable().Select(id => new WorkItemId(id)).ToHashSet();
     }
 
     private const int BASELINE_VERSION = 1;

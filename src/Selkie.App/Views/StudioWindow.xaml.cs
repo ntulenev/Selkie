@@ -150,6 +150,7 @@ public partial class StudioWindow : Window
             var profile = Current();
             _services.Validate(_root, profile);
             _services.Arm(_root, profile, false);
+            LaunchProfile.CheckName(_saved, profile.Name);
             _saved.RemoveAll(p => p.Name == profile.Name);
             _saved.Insert(0, profile);
             _board.Workspace.Launches[_project.Id] = _saved;

@@ -34,6 +34,35 @@ public sealed class LocalStudioTests
             root.Delete(true);
         }
     }
+    [Fact]
+    public async Task StopAfterProcessExit()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = new Selkie.Presentation.LaunchProfile { Name = "Tool", Command = "exit 0",
+                StopCommand = "Add-Content -LiteralPath 'stopped.txt' -Value 'ok'" };
+            var services = new RunSession();
+            await services.Change(root.FullName, profile, true);
+            await services.Find(root.FullName, profile.Name)!.Completion.WaitAsync(TimeSpan.FromSeconds(15));
+            await services.Change(root.FullName, profile, false);
+            await services.Change(root.FullName, profile, false);
+            Assert.Single(File.ReadAllLines(Path.Combine(root.FullName, "stopped.txt")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void ProfileNamesAgree()
+    {
+        var first = new Selkie.Presentation.LaunchProfile { Name = "Api", Grouped = true, Command = "exit 0" };
+        var second = first with { Name = "API" };
+        Selkie.Presentation.LaunchProfile.CheckName([first], first.Name);
+        Assert.Throws<ArgumentException>(() => Selkie.Presentation.LaunchProfile.CheckName([first], second.Name));
+        var error = Assert.Throws<ArgumentException>(() => ServiceGroup.Order([first, second]));
+        Assert.Contains("duplicate service profile", error.Message);
+    }
+
     [Theory]
     [InlineData(1.0, 1920, 1080)]
     [InlineData(1.5, 1280, 720)]

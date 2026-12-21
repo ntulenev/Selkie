@@ -105,14 +105,14 @@ internal sealed class LocalRun : IRunHandle
     public async Task Stop()
     {
         var process = _process;
-        if (process == null) return;
+        if (Started == default) return;
         try
         {
-            if (!process.HasExited) process.Kill(true);
+            if (process is { HasExited: false }) process.Kill(true);
         }
         catch (InvalidOperationException) { }
         await Completion;
-        if (Profile.StopCommand.Length == 0) return;
+        if (Profile.StopCommand.Length == 0 || Interlocked.Exchange(ref _cleanupStarted, 1) != 0) return;
         using var stop = Process.Start(Command(Root, Profile, Profile.StopCommand))!;
         stop.StandardInput.Close();
         stop.BeginOutputReadLine();
@@ -142,5 +142,6 @@ internal sealed class LocalRun : IRunHandle
     private readonly StringBuilder _log = new();
     private volatile string _url = "";
     private string? _snapshot;
+    private int _cleanupStarted;
     private Process? _process;
 }

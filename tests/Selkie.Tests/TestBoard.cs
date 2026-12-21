@@ -11,6 +11,7 @@ internal static class TestBoard
     {
         ArgumentNullException.ThrowIfNull(logger);
         var execution = new AttemptExecution(store, agent, verifier, git, repositories, probe);
-        return new Board(store, agent, logger, repositories, git, verifier, execution, probe);
+        return new Board(store, agent, logger, repositories, git, new AutomaticDelivery(git, verifier),
+            execution, probe);
     }
 }

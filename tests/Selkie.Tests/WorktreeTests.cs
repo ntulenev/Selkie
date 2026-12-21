@@ -31,6 +31,7 @@ public sealed class WorktreeTests
             {
                 using (var input = import.StandardInput)
                 {
+                    input.AutoFlush = false;
                     input.NewLine = "\n";
                     input.WriteLine("commit refs/heads/main");
                     input.WriteLine("committer Test <test@example.invalid> 1700000000 +0000");
@@ -39,7 +40,7 @@ public sealed class WorktreeTests
                     input.WriteLine(new string('x', 3000000));
                     var prefix = new string('a', 170);
                     for (var index = 0; index < paths; index++)
-                        input.WriteLine($"M 100644 inline lib/{prefix}{index:D5}.cs\ndata 4\ntest");
+                        input.WriteLine($"M 100644 inline lib/{index / 100:D3}/{prefix}{index:D5}.cs\ndata 4\ntest");
                     input.WriteLine();
                 }
                 await import.WaitForExitAsync();
@@ -51,6 +52,11 @@ public sealed class WorktreeTests
             var commit = Assert.Single((await git.TimelineAsync(path, true, 0, 1, default)).Commits);
             var first = await git.FilesAsync(path, commit, default);
             Assert.Equal(paths + 1, first.Total);
+            Assert.Equal(100, first.Directories["lib/119"]);
+            Assert.Equal(1, first.Directories[""]);
+            var filtered = await git.FilesAsync(path, commit, default, filter: "11999.CS", directory: "lib/119");
+            Assert.EndsWith("11999.cs", Assert.Single(filtered.Files).Path);
+            Assert.Empty((await git.FilesAsync(path, commit, default, filter: "11999", directory: "")).Files);
             Assert.Equal(GitChangePage.SIZE, first.Files.Length);
             var preview = await git.PatchAsync(path, commit, first.Files[0], default);
             Assert.True(preview.Truncated);
@@ -139,6 +145,7 @@ public sealed class WorktreeTests
             Assert.Contains("pending.txt", Assert.Single(status.Pending));
             var rename = Assert.Single((await git.FilesAsync(path, merge, default)).Files);
             Assert.Equal("before.txt", rename.Previous);
+            Assert.Equal(rename, Assert.Single((await git.FilesAsync(path, merge, default, filter: "before")).Files));
             Assert.Equal("[demo] rates.txt", rename.Path);
             var renamePatch = await git.PatchAsync(path, merge, rename, default);
             Assert.False(renamePatch.Truncated);

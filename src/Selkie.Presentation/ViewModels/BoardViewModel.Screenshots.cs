@@ -38,8 +38,9 @@ public sealed partial class BoardViewModel
     private void RemoveFeedbackFile(TaskAttachment file)
     {
         FeedbackFiles.Remove(file);
-        CaptureFeedback(saveNow: true);
+        CaptureFeedback(saveNow: false);
         CollectScreenshots();
+        _ = _autosave.TickAsync();
     }
 
     private void DisplayFeedback(WorkItem? selected)
@@ -81,24 +82,40 @@ public sealed partial class BoardViewModel
     private void DiscardFeedback()
     {
         LoadFeedback(null);
-        CaptureFeedback(saveNow: true);
+        CaptureFeedback(saveNow: false);
         CollectScreenshots();
+        _ = _autosave.TickAsync();
     }
 
-    private void CollectScreenshots() => _ = CollectScreenshotsAsync();
-
-    private async Task CollectScreenshotsAsync()
+    private void CollectScreenshots()
     {
+        if (_library.Data.Screenshots.Count == 0) return;
+        var keep = CurrentFiles();
+        if (_library.Data.Screenshots.Keys.All(id => keep.Contains(_library.Attachments.PathFor(id)))) return;
+        _collectRequested = true;
+        _autosave.Request();
+    }
+
+    private async Task PersistDraftsAsync()
+    {
+        if (!_collectRequested)
+        {
+            await _library.SaveAsync();
+            return;
+        }
+
+        _collectRequested = false;
         try
         {
             var registered = _library.Data.Screenshots;
-            if (registered.Count == 0) return;
             var keep = CurrentFiles();
             var pending = registered.Keys.Where(id => !keep.Contains(_library.Attachments.PathFor(id))).ToArray();
-            if (pending.Length == 0) return;
+            // The previous workspace must remain usable for recovery until its replacement is on disk.
+            await _library.SaveAsync();
+            if (pending.Length == 0 || _collectRequested) return;
             var discussions = await _worker.RunAsync(() => AttachmentReferences.IdeaFiles(
                 _board.Projects().SelectMany(project => _board.Ideas(project.Id))).ToArray());
-            // Selection, draft or feedback can change during the read.
+            if (_collectRequested) return;
             keep = CurrentFiles();
             keep.UnionWith(discussions.Select(file => file.Path));
             var changed = false;
@@ -110,7 +127,11 @@ public sealed partial class BoardViewModel
             }
             if (changed) await _library.SaveAsync();
         }
-        catch (Exception error) { _desktop.ReportError(error.GetBaseException().Message); }
+        catch
+        {
+            _collectRequested = true;
+            throw;
+        }
     }
 
     private HashSet<string> CurrentFiles()
@@ -129,5 +150,6 @@ public sealed partial class BoardViewModel
 
     public ObservableCollection<TaskAttachment> FeedbackFiles { get; } = [];
 
+    private bool _collectRequested;
     private bool _loadingFeedback;
 }

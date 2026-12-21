@@ -163,6 +163,48 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Retry this request", _store.Tasks().Single(t => t.Id == card.Id).FollowUp);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedReviewRemovalKeepsBackupAndRestoreWorkingUntilRetry(bool discard)
+    {
+        var card = new WorkItem(_project.Id, "One").Start().Complete("Ready");
+        _store.Save([card]);
+        await using var reloaded = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new StackVerifier());
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        vm.SelectCommand.Execute(card);
+        await vm.FlushDraftAsync();
+        using var journal = new DiagnosticJournal(_options);
+        var service = new WorkspaceArchive(_options, journal);
+        var older = Path.Combine(_folder.FullName, "earlier.zip");
+        service.Backup(older);
+        vm.Feedback = "Keep this paragraph";
+        vm.PasteScreenshot([1, 2, 3], true);
+        var photo = Assert.Single(vm.FeedbackFiles);
+        await vm.FlushDraftAsync();
+        var config = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using (File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            if (discard) vm.DiscardFeedbackCommand.Execute(null);
+            else vm.RemoveFeedbackFileCommand.Execute(photo);
+            while (!vm.DraftSaveFailed) await Task.Delay(20, timeout.Token);
+        }
+        var disk = WorkspaceLibrary.ReadValidated(config);
+        var saved = Assert.Single(disk.ReviewDrafts[card.Id.Value].Files);
+        Assert.True(File.Exists(saved.Path));
+        service.Backup(Path.Combine(_folder.FullName, "after.zip"));
+        Assert.True(service.Stage(older, _ => true));
+        await vm.FlushDraftAsync();
+        Assert.False(vm.DraftSaveFailed);
+        Assert.False(File.Exists(saved.Path));
+        Assert.Empty(WorkspaceLibrary.ReadValidated(config).Screenshots);
+        service.Backup(Path.Combine(_folder.FullName, "after-flush.zip"));
+    }
+
     [Fact]
     public async Task FeedbackIsIsolatedRestoredAndReleasedOnDiscard()
     {
@@ -190,12 +232,16 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Keep this paragraph", again.Feedback);
         Assert.Equal(file.Path, Assert.Single(again.FeedbackFiles).Path);
         again.DiscardFeedbackCommand.Execute(null);
+        await again.FlushDraftAsync();
         Assert.Empty(_library.Data.ReviewDrafts);
         Assert.False(File.Exists(file.Path));
     }
 
-    [Fact]
-    public async Task DeletingATaskRemovesItsDraftAndUnsharedImage()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task DeletingATaskRechecksScreenshotOwnershipAfterSaving(bool denyWrite, bool reuse)
     {
         var item = new WorkItem(_project.Id, "Sample");
         _board.Save(item);
@@ -205,14 +251,26 @@ public sealed class TaskDraftTests : IAsyncLifetime
         var file = Assert.Single(screen.Editor.Attachments);
         await screen.KeepDraftCommand.ExecuteAsync(null);
         _desktop.AllowDeletion = true;
-        await screen.DeleteCommand.ExecuteAsync(null);
-        await _library!.SaveAsync();
-        var data = WorkspaceLibrary.ReadValidated(Path.ChangeExtension(_options.Value.FilePath, ".workspace.json"));
+        await screen.FlushDraftAsync();
+        var config = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using (denyWrite ? File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        {
+            await screen.DeleteCommand.ExecuteAsync(null);
+            if (denyWrite)
+            {
+                while (!screen.DraftSaveFailed) await Task.Delay(20, timeout.Token);
+                Assert.True(File.Exists(file.Path));
+            }
+        }
         Assert.Empty(_store.Tasks());
+        if (reuse) _board.Save(new WorkItem(_project.Id, "Shared").WithAttachments([file]));
+        await screen.FlushDraftAsync();
+        var data = WorkspaceLibrary.ReadValidated(config);
         Assert.Empty(data.Drafts);
-        Assert.Empty(data.Screenshots);
+        Assert.Equal(reuse, data.Screenshots.Count == 1);
         Assert.DoesNotContain(item.Id.Value, data.LastTasks.Values);
-        Assert.False(File.Exists(file.Path));
+        Assert.Equal(reuse, File.Exists(file.Path));
     }
 
     [Fact]

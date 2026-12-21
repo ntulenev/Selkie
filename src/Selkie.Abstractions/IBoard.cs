@@ -190,7 +190,21 @@ public interface IBoard
     /// <param name="project">
     /// Proposed settings.
     /// </param>
-    void Save(Project project);
+    /// <param name="original">
+    /// Snapshot used to open the editor, when checking for concurrent changes.
+    /// </param>
+    void Save(Project project, Project? original = null);
+
+    /// <summary>
+    /// Changes only the queue state of the current project.
+    /// </summary>
+    /// <param name="id">
+    /// Project whose queue is changing.
+    /// </param>
+    /// <param name="paused">
+    /// Whether to suspend automatic starts.
+    /// </param>
+    void SetQueuePaused(ProjectId id, bool paused);
 
     /// <summary>
     /// Adds a queued task or edits only the user-owned fields of an inactive task.

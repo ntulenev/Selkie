@@ -25,7 +25,7 @@ internal static class CheckoutFiles
         return path;
     }
 
-    internal static IEnumerable<string> Files(string root)
+    internal static IEnumerable<string> Files(string root, CancellationToken token = default)
     {
         var pending = new Queue<string>();
         pending.Enqueue(root);
@@ -38,6 +38,7 @@ internal static class CheckoutFiles
         {
             foreach (var path in Directory.EnumerateFileSystemEntries(directory, "*", options))
             {
+                token.ThrowIfCancellationRequested();
                 if (--remaining < 0) yield break;
                 if (_ignored.Contains(Path.GetFileName(path))) continue;
                 if (Directory.Exists(path)) pending.Enqueue(path);

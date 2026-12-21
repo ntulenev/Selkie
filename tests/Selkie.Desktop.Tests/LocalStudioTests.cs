@@ -10,6 +10,32 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class LocalStudioTests
 {
+    [Theory]
+    [InlineData(1.0, 1920, 1080)]
+    [InlineData(1.5, 1280, 720)]
+    [InlineData(2.0, 960, 540)]
+    public void FitsDisplayAtDifferentScales(double scale, int width, int height)
+    {
+        var size = WindowBounds.LogicalSize(1920, 1080, new System.Windows.DpiScale(scale, scale));
+        Assert.Equal(width, size.Width);
+        Assert.Equal(height, size.Height);
+    }
+
+    [Fact]
+    public void SourceSearchStopsAfterSixtyResultsAndCanBeCancelled()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            for (var index = 0; index < 220; index++)
+                File.WriteAllText(Path.Combine(root.FullName, $"{index}.cs"), "subject");
+            Assert.Equal(60, CommandPalette.FindCode(root.FullName, "subject", default).Length);
+            Assert.Throws<OperationCanceledException>(() =>
+                CommandPalette.FindCode(root.FullName, "missing", new CancellationToken(true)));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void RuntimeEvidenceOnlySharesCategoriesAndFileLocations()
     {

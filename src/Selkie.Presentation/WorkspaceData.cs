@@ -14,6 +14,10 @@ public sealed class WorkspaceData
     /// </summary>
     public void Validate()
     {
+        if (LaunchHistory == null || LaunchHistory.Count > LaunchCapacity ||
+            LaunchHistory.Any(row => row == null || string.IsNullOrWhiteSpace(row.Name) ||
+                string.IsNullOrWhiteSpace(row.Root) || row.Started == default))
+            throw new ArgumentException("Invalid prototype launch history.");
         ArgumentNullException.ThrowIfNull(RecentProjects);
         ArgumentNullException.ThrowIfNull(LastTasks);
         ArgumentNullException.ThrowIfNull(QuickKeys);
@@ -90,12 +94,14 @@ public sealed class WorkspaceData
     public ProjectId? LastProject { get; set; }
     public bool Light { get; set; }
     public bool ShowStats { get; set; } = true;
+    public List<LaunchEntry> LaunchHistory { get; set; } = [];
     public bool FocusStudio { get; set; }
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }
     public const int MaximumBackups = 30;
     public Dictionary<string, string> Library { get; set; } = [];
+    public const int LaunchCapacity = 200;
     private const int LibraryCapacity = 200;
     private const int TitleLimit = 100;
     private const int NoteLimit = 8000;

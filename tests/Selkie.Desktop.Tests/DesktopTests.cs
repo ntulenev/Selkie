@@ -737,6 +737,19 @@ public sealed class DesktopTests
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);
             studio.Close();
             screen.Project = originalProject;
+            screen.Workspace.LaunchHistory.Add(new Selkie.Presentation.LaunchEntry
+            {
+                Root = originalProject.Path.Value, Name = "Northwind API", Started = DateTime.UtcNow
+            });
+            var activityView = new ActivityWindow(window, screen, null) { ShowActivated = false };
+            activityView.Show();
+            Pump(() => activityView.Reload.IsEnabled && activityView.Entries.Items.Count > 0);
+            Render(activityView, "activity");
+            activityView.Kind.SelectedIndex = 3;
+            Assert.Single(activityView.Entries.Items.Cast<object>());
+            activityView.Query.Text = "unmatched-activity";
+            Assert.Empty(activityView.Entries.Items.Cast<object>());
+            activityView.Close();
             var ids = screen.Roadmap.Take(7).Select(t => t.Id).ToArray();
             var monitor = new PlanMonitor(window, screen, ids) { ShowActivated = false };
             monitor.Show();
@@ -1258,7 +1271,8 @@ public sealed class DesktopTests
             Assert.True(File.Exists(Path.Combine(root, "restored.txt")));
             Assert.True(studio.BrowserTab.IsSelected);
             var active = services.Find(root, profile.Name);
-            Assert.True(active?.Running);
+            Assert.NotNull(active);
+            Assert.True(active.Running);
             var bad = profile with { Name = "Bad", Command = "exit 1", Url = $"http://127.0.0.1:{ServiceGroup.Available(0)}/" };
             var failure = studio.LaunchPrototype([profile, bad], []);
             PumpPreview(() => failure.IsCompleted);

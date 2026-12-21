@@ -57,6 +57,7 @@ internal sealed class RunSession : IRunSession
             var run = new LocalRun(root, profile);
             run.Start();
             _runs[key] = run;
+            Started?.Invoke(run);
         }
         finally { _busy.Remove(key); }
     }
@@ -141,6 +142,7 @@ internal sealed class RunSession : IRunSession
         return false;
     }
 
+    public event Action<IRunHandle>? Started;
     public string Notice { get; set; } = "";
     public System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; } =
         new(StringComparer.OrdinalIgnoreCase);

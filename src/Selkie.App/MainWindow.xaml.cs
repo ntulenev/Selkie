@@ -38,6 +38,15 @@ public partial class MainWindow : Window
             _timer.Tick += async (_, _) => await Sample(model);
             model.DiscussionRequested += OpenDiscussion;
             model.BoardChanged += _services.Observe;
+            void RememberLaunch(IRunHandle run)
+            {
+                var history = model.Workspace.LaunchHistory;
+                history.Insert(0, new LaunchEntry { Root = run.Root, Name = run.Profile.Name, Started = run.Started });
+                if (history.Count > WorkspaceData.LaunchCapacity) history.RemoveAt(history.Count - 1);
+                model.SaveLayout();
+            }
+            _services.Started += RememberLaunch;
+            Closed += (_, _) => _services.Started -= RememberLaunch;
             Closing += (_, _) => model.SaveLayout();
             Closed += (_, _) => model.BoardChanged -= _services.Observe;
             Closed += (_, _) => model.DiscussionRequested -= OpenDiscussion;
@@ -203,6 +212,14 @@ public partial class MainWindow : Window
         board.RefreshIfChanged();
     }
 
+    internal void OpenActivity()
+    {
+        if (DataContext is not BoardViewModel { Project: not null } board) return;
+        var activity = new ActivityWindow(this, board, HistoryReader);
+        activity.ShowDialog();
+        activity.OpenSelected?.Invoke();
+    }
+
     internal void OpenHistory()
     {
         if (HistoryReader != null && DataContext is BoardViewModel { Project: { } project })
@@ -304,6 +321,9 @@ public partial class MainWindow : Window
             Add("Run and preview", () => OpenStudio(this, e), "F5");
             Add("Project chat", () => Chat(this, e), "Ctrl+Shift+C");
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");
+            Add("Project activity", OpenActivity, "Ctrl+Shift+T");
+            foreach (var task in board.Roadmap.Where(t => t.Block == Block.Interrupted))
+                Add($"Interrupted · {task.Title}", () => board.OpenAlert(new TaskAlert(board.Project!, task)), "Recovery");
             Add("Git history", OpenHistory, "Ctrl+Shift+G");
             Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
             if (board.HasTask) Add("Float selected task log", FloatLog);
@@ -374,6 +394,9 @@ public partial class MainWindow : Window
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.M) when board.HasProject:
                 OpenMemory();
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.T) when board.HasProject:
+                OpenActivity();
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.G) when board.HasProject:
                 OpenHistory();

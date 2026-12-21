@@ -113,6 +113,7 @@ internal interface IRunSession
     /// </summary>
     Task Shutdown();
 
+    event Action<IRunHandle>? Started;
     string Notice { get; }
     System.Collections.Concurrent.ConcurrentDictionary<string, AcceptanceSuite> Suites { get; }
     int ArmedCount { get; }

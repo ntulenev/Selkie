@@ -24,6 +24,9 @@ public partial class ProjectSidebar : UserControl
     private void Memory(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenMemory();
 
+    private void Activity(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenActivity();
+
     private void History(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenHistory();
 

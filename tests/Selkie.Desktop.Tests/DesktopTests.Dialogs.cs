@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Selkie.App.Views;
 using Selkie.Models.Board;
 using Selkie.Presentation;
@@ -18,6 +20,30 @@ public sealed partial class DesktopTests
 
         // Caption and text colors are set-only attributes. Check both native return codes.
         Assert.True(WindowCaption.Apply(window));
+    }
+
+    private static void CheckColors(Window owner)
+    {
+        var primary = new Button { Style = (Style)owner.FindResource("Primary") };
+        primary.ApplyTemplate();
+        Contrast(primary.Foreground, primary.Background);
+        Contrast(ColorOf("ErrorText"), ColorOf("EditorSurface"));
+        foreach (var background in new[] { "CardSurface", "SelectedCard" })
+        {
+            Contrast(ColorOf("PriorityHigh"), ColorOf(background));
+            Contrast(ColorOf("PriorityUrgent"), ColorOf(background));
+        }
+
+        Brush ColorOf(string key) => (Brush)owner.FindResource(key);
+        static void Contrast(Brush text, Brush surface)
+        {
+            var ink = Brightness(((SolidColorBrush)text).Color);
+            var paper = Brightness(((SolidColorBrush)surface).Color);
+            var ratio = (Math.Max(ink, paper) + 0.05) / (Math.Min(ink, paper) + 0.05);
+            Assert.True(ratio >= 4.5, $"{text} on {surface} measured {ratio:F2}");
+        }
+
+        static double Brightness(Color c) => 0.2126 * c.ScR + 0.7152 * c.ScG + 0.0722 * c.ScB;
     }
 
     private static void CheckPrompts(Window owner, TaskAccess access)
@@ -48,12 +74,14 @@ public sealed partial class DesktopTests
 
         var themes = Application.Current.Resources.MergedDictionaries;
         var dark = themes[0];
+        CheckColors(owner);
         try
         {
             themes[0] = new ResourceDictionary
             {
                 Source = new Uri("/Selkie.App;component/Themes/Light.xaml", UriKind.Relative)
             };
+            CheckColors(owner);
             var confirm = new PromptDriver(prompt =>
             {
                 Assert.Same(themes[0]["EditorSurface"], prompt.Surface.Background);

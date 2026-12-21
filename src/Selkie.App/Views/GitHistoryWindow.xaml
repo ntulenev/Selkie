@@ -210,7 +210,7 @@
                                                         <Setter Property="Background" Value="#422630"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Kind}" Value="@">
-                                                        <Setter Property="Foreground" Value="#90BAFF"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>

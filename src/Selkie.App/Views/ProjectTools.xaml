@@ -41,7 +41,7 @@
                                                             <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Blocks}" Value="True">
-                                                            <Setter Property="Foreground" Value="#FF938E"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource PriorityUrgent}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>

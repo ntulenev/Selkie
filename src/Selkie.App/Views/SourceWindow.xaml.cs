@@ -24,6 +24,7 @@ public partial class SourceWindow : Window
         WindowBounds.Fit(this);
         _search = SearchPanel.Install(Editor);
         Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(Path.GetExtension(file));
+        Editor.TextArea.TextView.LineTransformers.Add(new SourceContrast(Editor));
         Editor.TextArea.Caret.PositionChanged += (_, _) => UpdatePosition();
         Editor.Document.UndoStack.PropertyChanged += (_, _) => UpdateTitle();
         Location.Text = file;

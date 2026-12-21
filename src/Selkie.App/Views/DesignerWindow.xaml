@@ -107,8 +107,8 @@
                         <DrawingBrush TileMode="Tile" Viewport="0,0,20,20" ViewportUnits="Absolute">
                             <DrawingBrush.Drawing>
                                 <DrawingGroup>
-                                    <GeometryDrawing Brush="#101725" Geometry="M0,0 H20 V20 H0 Z"/>
-                                    <GeometryDrawing Brush="#27374F" Geometry="M1,1 H3 V3 H1 Z"/>
+                                    <GeometryDrawing Brush="{DynamicResource CanvasBrush}" Geometry="M0,0 H20 V20 H0 Z"/>
+                                    <GeometryDrawing Brush="{DynamicResource Line}" Geometry="M1,1 H3 V3 H1 Z"/>
                                 </DrawingGroup>
                             </DrawingBrush.Drawing>
                         </DrawingBrush>

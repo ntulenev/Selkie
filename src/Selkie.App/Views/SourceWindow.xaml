@@ -21,8 +21,8 @@
             <TextBlock Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Polite"/>
         </DockPanel>
         <edit:TextEditor Name="Editor" ShowLineNumbers="True" FontFamily="Consolas" FontSize="15"
-                         AutomationProperties.Name="Source editor" Background="#F8FAFD" Foreground="#162438"
-                         LineNumbersForeground="#51677E" Padding="10" VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Source editor" Background="{DynamicResource InputSurface}" Foreground="{DynamicResource InputText}"
+                         LineNumbersForeground="{DynamicResource Muted}" Padding="10" VerticalScrollBarVisibility="Auto"
                          HorizontalScrollBarVisibility="Auto"/>
     </DockPanel>
     </Border>

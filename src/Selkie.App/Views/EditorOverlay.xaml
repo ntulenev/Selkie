@@ -19,7 +19,7 @@
             </Style>
         </Grid.Style>
         <Border DataContext="{Binding Editor}" MaxWidth="1100" Background="{DynamicResource EditorSurface}" Padding="26" CornerRadius="14"
-                BorderBrush="#394962" BorderThickness="1" Margin="24">
+                BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" Margin="24">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="MaxHeight" Value="900"/>
@@ -36,7 +36,7 @@
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" FontSize="24"/>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <TextBlock Text="{Binding Error}" Foreground="#FFAC95" TextWrapping="Wrap" MaxHeight="62"/>
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" MaxHeight="62"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
                         <TextBlock Text="{Binding DraftStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0"/>
                         <Button Content="Keep draft" Margin="0,0,10,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
@@ -88,7 +88,7 @@
                         <StackPanel Margin="0,0,9,0">
                             <StackPanel Visibility="{Binding AddingProject, Converter={StaticResource Visible}}">
                                 <ListBox AutomationProperties.Name="Project source" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" Background="Transparent"
-                                         BorderThickness="0" Foreground="#E6EFFB">
+                                         BorderThickness="0" Foreground="{DynamicResource Ink}">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
@@ -102,7 +102,8 @@
                                                         </Border>
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="Chip" Property="Background" Value="#136774"/>
+                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Accent}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -197,7 +198,7 @@
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                                 <ListBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
-                                         BorderThickness="0" Foreground="#E6EFFB">
+                                         BorderThickness="0" Foreground="{DynamicResource Ink}">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
@@ -211,7 +212,8 @@
                                                         </Border>
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="Chip" Property="Background" Value="#136774"/>
+                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Accent}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -360,7 +362,7 @@
                                 </ItemsControl>
                                 <StackPanel Visibility="{Binding HasMissingPrerequisites, Converter={StaticResource Visible}}"
                                             Margin="0,10,0,4">
-                                    <TextBlock TextWrapping="Wrap" Foreground="#FFAC95"
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}"
                                                Text="Some prerequisite tasks no longer exist. Remove those links to save. You can select replacements below."/>
                                     <Button Content="Remove missing links" Command="{Binding RemoveMissingPrerequisitesCommand}"
                                             HorizontalAlignment="Left" Margin="0,6,0,0"/>

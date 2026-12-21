@@ -146,4 +146,16 @@ The desktop host owns one run session per board window. A service is identified 
 
 WebView2 allows local top-level navigation and blocks new windows, downloads, permissions and host objects. Local sites may still request external resources. Scenarios use fixed operations with JSON-quoted operands and bounded waits. Browser results and annotated PNGs enter the existing draft and attachment path. Launch commands run outside the Codex sandbox.
 
-Delivery reads a reviewed subfolder and rechecks its file list before staging an archive, README and SHA-256 manifest. Moving that staging folder into a fresh version directory publishes the release locally. The manifest checks names, so keep the build output idle during packaging. The filter cannot identify secrets inside files.
+Delivery reads a reviewed subfolder and rechecks its file list before staging an archive, README and SHA-256 manifest. Moving that staging folder into a fresh version directory publishes the release locally. The review records a SHA-256 digest for each file. Packaging checks the bytes written against those digests. A changed build output requires a new scan. The filter cannot identify secrets inside files.
+
+## Scheduling and service shutdown
+
+The board separates a committed edit from attempts to start eligible workers. Single edits, batch changes, timer wakeups and worker completion share automatic dispatch. A launch failure pauses the scheduler and publishes a new revision with an error. Cancelling an active plan signals workers before recording the stop event. A usage write failure also stops the affected plan workers.
+
+The desktop session disarms automatic launches and waits for pending operations before stopping services. Stop All and application shutdown share the pending operation. An exited launcher with an outstanding stop command remains eligible for cleanup. A failed command can be retried.
+
+## Desktop tests and coverage
+
+Native confirmations and pickers belong to individual windows. Tests can answer them for a disposable board without replacing global UI state. The desktop test executable also acts as a local stdio peer for isolated Codex and language server processes. The production composition root supplies the same Codex adapter for discovery and execution. Each request still owns its process.
+
+[The coverage check](../build/Test-Coverage.ps1) builds once and collects Cobertura data from both test projects. ReportGenerator merges overlapping hits before evaluating line and branch counts. The check compares the unrounded counts, rejects missing production assemblies and writes each run to a fresh directory. Source exclusions cover build intermediates, generated code, XAML and tests.

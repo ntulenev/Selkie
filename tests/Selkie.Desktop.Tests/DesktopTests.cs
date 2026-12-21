@@ -192,7 +192,7 @@ public sealed partial class DesktopTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        var minutes = Environment.GetEnvironmentVariable("SELKIE_HISTORY_FIXTURES") == null ? 3 : 12;
+        var minutes = Environment.GetEnvironmentVariable("SELKIE_HISTORY_FIXTURES") == null ? 6 : 12;
         if (Environment.GetEnvironmentVariable("SELKIE_UI_LAB") == "1") minutes = 15;
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(minutes));
     }
@@ -248,6 +248,7 @@ public sealed partial class DesktopTests
         var launches = new RunSession(new LocalRunFactory(new WindowsCredentials()));
         var window = new MainWindow(screen, launches)
         {
+            Dialogs = new TestDialogs(),
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowInTaskbar = false, ShowActivated = false,
             Width = 1320, Height = 824
@@ -319,6 +320,7 @@ public sealed partial class DesktopTests
             Assert.StartsWith("Valid workflow", designer.Status.Text);
             CheckDesigner(designer, prompts, directory.FullName);
             designer.Close();
+            CheckGraphLinks(screen.Design());
             var draft = screen.Design();
             draft.Name = "Independent copy";
             CompleteOnDispatcher(draft.SaveAsync(true));
@@ -422,7 +424,13 @@ public sealed partial class DesktopTests
             setup.Docker.IsChecked = true;
             setup.Client.IsChecked = true;
             Render(setup, "setup");
-            setup.Close();
+            setup.Goal.Text = "Build a customer lookup";
+            setup.TemplateName.Text = "Example";
+            Click(setup, "Save as…");
+            Assert.Equal("Template saved.", setup.Notice.Text);
+            setup.Personal.SelectedIndex = 0;
+            Click(setup, "Use empty repository");
+            Assert.Null(screen.Editor.Starter);
             source.SelectedIndex = 0;
             screen.Editor.Path = checkout;
             screen.Editor.Stack = "";
@@ -624,6 +632,7 @@ public sealed partial class DesktopTests
             Assert.True(screen.CanContinue);
             var chat = new TaskReader(window, false)
             {
+                Dialogs = prompts,
                 WindowState = WindowState.Normal, WindowStartupLocation = WindowStartupLocation.Manual,
                 Top = window.Top, Left = window.Left, Width = window.Width, Height = window.Height,
                 ShowActivated = false
@@ -710,6 +719,7 @@ public sealed partial class DesktopTests
             Assert.True(studio.SendButton.IsVisible);
             studio.StoreRequest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Single(screen.Workspace.Requests[originalProject.Id]);
+            CheckInspector(studio, prompts);
             studio.Pages.SelectedIndex = 0;
             Assert.True(studio.StartButton.IsEnabled);
             studio.FeedbackTab.IsSelected = true;
@@ -728,6 +738,7 @@ public sealed partial class DesktopTests
             studio.Prompt.Text = "Add a health endpoint and a test for the currency feed.";
             Render(studio, "coding");
             Click(studio, "Coding chat");
+            CheckStudioActions(studio, serviceRuns, prompts, directory.FullName);
             var experiments = new ExperimentWindow(studio, screen) { ShowActivated = false };
             experiments.Show();
             experiments.Goal.Text = "Help store managers compare daily sales in their own currency.";
@@ -776,6 +787,7 @@ public sealed partial class DesktopTests
             studio.TemplatesTab.IsSelected = true;
             Render(studio, "templates");
             Assert.Contains("WebApplication", studio.KitSource.Text);
+            CheckKits(studio, directory.FullName);
             studio.DeliveryTab.IsSelected = true;
             var dist = directory.CreateSubdirectory("dist");
             File.WriteAllText(Path.Combine(dist.FullName, "index.html"), "<main>Northwind</main>");
@@ -848,6 +860,8 @@ public sealed partial class DesktopTests
             Assert.Contains(Descendants(progress).OfType<GraphTile>(), tile => tile.Detail.Text == "Running");
             progress.Close();
             board.Stop(graphTask.Id);
+            CheckRepositoryDialogs(window, screen, board, prompts, directory.FullName);
+            CheckShortcuts(window, screen);
             var detached = new Selkie.Presentation.LaunchProfile
             {
                 Name = "Detached", Command = "'done'", StopCommand = "Add-Content stopped.txt yes"
@@ -867,6 +881,7 @@ public sealed partial class DesktopTests
             Pump(() => !window.IsVisible);
             CompleteOnDispatcher(library.DisposeAsync().AsTask());
             CompleteOnDispatcher(board.DisposeAsync().AsTask());
+            foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
             directory.Delete(true);
             app.Shutdown();
         }
@@ -912,6 +927,7 @@ public sealed partial class DesktopTests
         screen.AddNoteCommand.Execute(null);
         CompleteOnDispatcher(screen.SaveLayoutAsync());
         Assert.Equal(22, Assert.Single(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes).Line);
+        CheckReviewConfirmations(reader, screen);
         Render(reader, "diff");
         var sides = Descendants(reader).OfType<ComboBox>().Single(c => c.IsVisible);
         Assert.Contains(Descendants(sides).OfType<TextBlock>(), t => t.Text == "After");

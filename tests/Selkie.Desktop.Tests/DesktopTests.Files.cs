@@ -1,6 +1,10 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using Selkie.App.Views;
+using Selkie.Models.Workflows;
+using Selkie.Presentation.ViewModels;
 using Xunit;
 
 namespace Selkie.Desktop.Tests;
@@ -45,6 +49,8 @@ public sealed partial class DesktopTests
 
     private static void CheckDesigner(DesignerWindow window, TestDialogs prompts, string root)
     {
+        CheckMarkdown();
+        CheckCanvas(window);
         Click(window, "+");
         Click(window, "−");
         Click(window, "Export");
@@ -72,6 +78,100 @@ public sealed partial class DesktopTests
         Pump(() => window.IsEnabled);
         Assert.DoesNotContain("Imported draft", window.Status.Text);
         prompts.Path = null;
+    }
+
+    private static void CheckGraphLinks(GraphDesigner draft)
+    {
+        var start = draft.Nodes.Single(n => n.Kind == NodeKind.Start);
+        var end = draft.Nodes.Single(n => n.Kind == NodeKind.Finish);
+        var implement = draft.Add(NodeKind.Implement, 10, 10);
+        var branch = draft.Add(NodeKind.Parallel, 20, 20);
+        var agent = draft.Add(NodeKind.Agent, 30, 30);
+        var review = draft.Add(NodeKind.Check, 40, 40);
+        Assert.NotNull(implement.Profile);
+        Assert.Equal(ProfileAccess.ReadOnly, review.Profile?.Access);
+        Assert.Throws<ArgumentException>(() => draft.Connect(new(end.Id, agent.Id)));
+        Assert.Throws<ArgumentException>(() => draft.Connect(new(agent.Id, start.Id)));
+        Assert.Throws<ArgumentException>(() => draft.Connect(new(agent.Id, end.Id, true)));
+        Assert.Throws<ArgumentException>(() => draft.Connect(new(agent.Id, agent.Id)));
+        draft.Connect(new(branch.Id, agent.Id));
+        draft.Connect(new(branch.Id, agent.Id));
+        draft.Connect(new(branch.Id, review.Id));
+        Assert.Equal(2, draft.Links.Count(l => l.From == branch.Id));
+        draft.Connect(new(review.Id, agent.Id, true));
+        draft.Connect(new(review.Id, agent.Id));
+        draft.Connect(new(review.Id, end.Id));
+        Assert.Equal(end.Id, draft.Links.Single(l => l.From == review.Id && !l.Failure).To);
+        Assert.Equal(agent.Id, draft.Links.Single(l => l.From == review.Id && l.Failure).To);
+        draft.Remove(agent.Id);
+        Assert.DoesNotContain(draft.Links, link => link.To == agent.Id);
+        Assert.Equal(agent.Id, draft.Add(NodeKind.Test, 10, 10).Id);
+        while (draft.Nodes.Count < WorkflowGraph.MAX_NODES) draft.Add(NodeKind.Build, 10, 10);
+        Assert.Throws<ArgumentException>(() => draft.Add(NodeKind.Build, 10, 10));
+    }
+
+    private static void CheckMarkdown()
+    {
+        var rich = new MarkdownText
+        {
+            SourceText = """
+                # Change
+                > *Note* **important** `var x`
+                > [guide](docs/readme.md) [site](https://example.invalid) [local](#ref)
+
+                1. First
+                2. Second
+
+                - Another
+                - Item
+
+                ```mermaid
+                graph TD
+                Load --> Save --> Review
+                ```
+
+                ```cs
+                public static bool Run() => true;
+                ```
+                """
+        };
+        var blocks = rich.Document.Blocks.Cast<Block>().ToArray();
+        Assert.Equal(2, blocks.OfType<System.Windows.Documents.List>().Count());
+        var diagram = Assert.Single(blocks.OfType<BlockUIContainer>().Select(b => b.Child).OfType<WrapPanel>());
+        Assert.Equal(3, diagram.Children.OfType<Border>().Count());
+        Assert.Equal(2, blocks.OfType<BlockUIContainer>().Count(b => b.Child is Button));
+        var links = blocks.OfType<Paragraph>().SelectMany(p => p.Inlines.Cast<Inline>()).OfType<Hyperlink>();
+        Assert.Equal("docs/readme.md", Assert.Single(links).ToolTip);
+    }
+
+    private static void CheckCanvas(DesignerWindow window)
+    {
+        GraphTile Tile(string name) => window.Surface.Children.OfType<GraphTile>().First(t => t.Kind.Text == name);
+        static Point Origin(GraphTile tile) => new(Canvas.GetLeft(tile), Canvas.GetTop(tile));
+        var start = Origin(Tile("START"));
+        var finish = Origin(Tile("FINISH"));
+        window.BeginGesture(start + new Vector(20, 20));
+        window.UpdateGesture(start + new Vector(80, 90), false);
+        Assert.Equal(start, Origin(Tile("START")));
+        window.UpdateGesture(start + new Vector(40, 35), true);
+        window.EndGesture(start + new Vector(40, 35));
+        Assert.Equal(start + new Vector(20, 15), Origin(Tile("START")));
+        window.BeginGesture(start + new Vector(40, 35));
+        window.UpdateGesture(start + new Vector(20, 20), true);
+        window.EndGesture(start + new Vector(20, 20));
+        var port = start + new Vector(203, 49);
+        window.BeginGesture(port);
+        window.UpdateGesture(finish, true);
+        Assert.Contains("destination", window.Status.Text);
+        window.EndGesture(new Point(-1, -1));
+        window.BeginGesture(new Point(-10, -10));
+        var add = window.Palette.Children.OfType<Button>().Single(b => b.Content.ToString()!.EndsWith("Approval"));
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Assert.Contains("Drag the node", window.Status.Text);
+        Click(window, "Remove node");
+        Click(window, "Validate");
+        Assert.StartsWith("Valid workflow", window.Status.Text);
     }
 
     private static void CheckProfiles(LanguageWindow window, TestDialogs prompts, string root)

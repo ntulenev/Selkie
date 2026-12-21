@@ -4,6 +4,10 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+### Upgrading from 9.3.0 to 9.6.0
+
+This release keeps SQLite schema 7. A failed automatic launch pauses scheduling and leaves the saved task on the board. Check available disk space and access to the board directory before restarting the scheduler. **Stop all** includes services whose launcher has already exited when a stop command is still pending. If a stop command fails, check the service and retry before exiting.
+
 ### Upgrading from 9.0.0 to 9.3.0
 
 Selkie creates a timestamped database backup before upgrading an existing schema 6 board to schema 7. It copies surviving usage events into a separate accounting table. Deleting a task or pruning its logs keeps its charges. Usage removed before migration cannot be reconstructed. To downgrade, exit Selkie and restore the entire pre-upgrade workspace. A 9.0.0 build cannot open schema 7.
@@ -77,6 +81,8 @@ dotnet test Selkie.slnx -c Release -m:1 --no-build
 ./build/Verify-Rules.ps1
 ./build/Package-Windows.ps1
 ```
+
+Before tagging a release, run `./build/Test-Coverage.ps1` on a Windows desktop with Python 3 and WebView2. Check the combined HTML report and both TRX results in the printed directory. The script runs the Release build and the test suite with browser and stress checks enabled. Live Codex calls remain opt-in for separate runs.
 
 The packaging script installs the matching Velopack CLI under ignored build artifacts, performs a self-contained win-x64 publish and runs `--verify-package` with an isolated temporary database. This checks WPF resource loading, dependency registration, startup options and storage initialization without opening a user session. It then verifies the portable archive layout and update package hash.
 

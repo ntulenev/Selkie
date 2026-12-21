@@ -6,6 +6,14 @@ namespace Selkie.Desktop.Tests;
 
 internal sealed class TestDialogs : DesktopDialogs
 {
+    internal override void Open(Window window)
+    {
+        LastView = window.GetType();
+        window.Close();
+    }
+
+    internal Type? LastView { get; private set; }
+
     internal override bool Pick(Window owner, CommonDialog dialog)
     {
         if (Path == null) return false;

@@ -820,6 +820,61 @@ public sealed class WorktreeTests
     }
 
     [Fact]
+    public async Task SurveyDistinguishesLiteralRoutesFromExpressionsAndReportsMixedLanguageFindings()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-routes-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            File.WriteAllText(Path.Combine(root, "Routes.cs"), """
+                app.MapGroup("/api");
+                app.MapPost("/insert", Handler);
+                app.MapPut("/replace", Handler);
+                app.MapPatch("/edit", Handler);
+                app.MapDelete("/remove", Handler);
+                app.MapGet(dynamicPath, Handler);
+                app.MapGet();
+                app.Start();
+                Handler();
+
+                // normal comment
+                // TODO review
+                [Route("api"), HttpGet("read"), HttpPost, HttpPut, HttpPatch, HttpDelete, McpServerTool, Obsolete]
+                class Controller {}
+                """ + new string('\n', 510));
+            File.WriteAllText(Path.Combine(root, "review.ts"), "// TODO review\nexport function review() {}");
+            File.WriteAllText(Path.Combine(root, "main.py"), "def execute(): pass");
+            File.WriteAllText(Path.Combine(root, "Excluded.cs"), new string(' ', 200 * 1024) + "app.MapGet(\"/huge\");");
+            File.WriteAllText(Path.Combine(root, "Invalid.csproj"), "<!DOCTYPE Project><Project/>");
+            File.WriteAllText(Path.Combine(root, "Api.slnx"), "<Solution/>");
+            File.WriteAllText(Path.Combine(root, "Api.sln"), "");
+            File.WriteAllText(Path.Combine(root, "package.json"), "{}");
+            File.WriteAllText(Path.Combine(root, "notes.txt"), "not source");
+            Git(root, "add", ".");
+            var project = new Project("Routes", new RepositoryPath(root));
+            var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(root, "db") }));
+            using var logs = new LoggerFactory();
+            await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
+            board.Save(project);
+            var report = await board.SurveyAsync(project, "", default);
+            foreach (var route in new[] { "MapGroup /api", "MapPost /insert", "MapPut /replace",
+                "MapPatch /edit", "MapDelete /remove", "HttpGet", "HttpPost", "HttpPut", "HttpPatch", "HttpDelete",
+                "McpServerTool", "Large file · Routes.cs", "TODO · review.ts", "TODO · Routes.cs" })
+                Assert.Contains(route, report);
+            Assert.DoesNotContain("MapGet dynamicPath", report);
+            Assert.DoesNotContain("MapGet /huge", report);
+            Assert.DoesNotContain("Obsolete ·", report);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task ProfileScopeUsesPendingTrackedAndUntrackedPaths()
     {
         var root = Directory.CreateTempSubdirectory();

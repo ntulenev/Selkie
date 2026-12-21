@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.6.0
+
+- Add a Windows Release coverage check across all production assemblies with 80% line and 70% branch thresholds.
+- Test the workflow canvas, command shortcuts, local shells, service groups, review confirmations and delivery with temporary projects.
+- Cover repository scans, changed Git page boundaries, invalid settings, language detection and failed Codex turns.
+- Wait for draft saves before reopening or removing a temporary test workspace.
+
 ## 9.5.0
 
 - Open, reload and save source files off the UI thread. Move workflow, language profile and SQL file operations off the dispatcher.

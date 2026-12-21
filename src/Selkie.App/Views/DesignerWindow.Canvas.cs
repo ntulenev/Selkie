@@ -122,7 +122,13 @@ public partial class DesignerWindow
     private void Press(object sender, MouseButtonEventArgs e)
     {
         if (_live) return;
-        var point = e.GetPosition(Surface);
+        BeginGesture(e.GetPosition(Surface));
+        if (_moving != null || _port != null) Surface.CaptureMouse();
+        e.Handled = true;
+    }
+
+    internal void BeginGesture(Point point)
+    {
         Try(() =>
         {
             ApplyNode();
@@ -153,20 +159,20 @@ public partial class DesignerWindow
                 _moving = node.Id;
                 _offset = point - new Point(node.X, node.Y);
             }
-            Surface.CaptureMouse();
         });
-        e.Handled = true;
     }
 
-    private void Move(object sender, MouseEventArgs e)
+    private void Move(object sender, MouseEventArgs e) =>
+        UpdateGesture(e.GetPosition(Surface), e.LeftButton == MouseButtonState.Pressed);
+
+    internal void UpdateGesture(Point point, bool pressed)
     {
-        var point = e.GetPosition(Surface);
         if (_preview != null)
         {
             _preview.X2 = point.X;
             _preview.Y2 = point.Y;
         }
-        if (_moving == null || e.LeftButton != MouseButtonState.Pressed) return;
+        if (_moving == null || !pressed) return;
         var index = _draft.Nodes.FindIndex(n => n.Id == _moving);
         _draft.Nodes[index] = _draft.Nodes[index] with
             { X = Clamp(point.X - _offset.X), Y = Clamp(point.Y - _offset.Y) };
@@ -175,10 +181,15 @@ public partial class DesignerWindow
 
     private void Release(object sender, MouseButtonEventArgs e)
     {
-        _moving = null;
         Surface.ReleaseMouseCapture();
+        EndGesture(e.GetPosition(Surface));
+    }
+
+    internal void EndGesture(Point point)
+    {
+        _moving = null;
         if (_port == null) return;
-        var target = Hit(e.GetPosition(Surface));
+        var target = Hit(point);
         if (target?.Id != _port.From) Try(() => Connect(target));
     }
 

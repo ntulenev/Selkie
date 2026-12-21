@@ -1,3 +1,5 @@
+using Selkie.Models.Board;
+using Selkie.Models.Ideas;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
@@ -30,7 +32,17 @@ public static class DatabaseSnapshot
     /// <param name="path">
     /// Path of the extracted candidate.
     /// </param>
-    public static void Validate(string path)
+    public static (IReadOnlyList<WorkItem> Tasks, IReadOnlyList<Idea> Ideas) Validate(string path)
+    {
+        try { return ReadValidated(path); }
+        catch (Exception error) when (error is ArgumentException or System.Text.Json.JsonException or
+            InvalidOperationException or FormatException or SqliteException)
+        {
+            throw new InvalidDataException("Invalid board data. " + error.Message, error);
+        }
+    }
+
+    private static (IReadOnlyList<WorkItem>, IReadOnlyList<Idea>) ReadValidated(string path)
     {
         using (var input = Open(path, SqliteOpenMode.ReadOnly))
         {
@@ -48,11 +60,25 @@ public static class DatabaseSnapshot
         var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
         var projects = store.Projects();
         foreach (var project in projects) project.ValidateScheduling();
-        foreach (var task in store.Tasks())
+        var owners = projects.Select(project => project.Id).ToHashSet();
+        var tasks = store.Tasks();
+        foreach (var task in tasks)
         {
-            if (!projects.Any(p => p.Id == task.ProjectId)) throw new InvalidDataException("Missing project.");
+            if (!owners.Contains(task.ProjectId)) throw new InvalidDataException("Missing project.");
+            if (!Enum.IsDefined(task.Stage) || !Enum.IsDefined(task.Block) || !Enum.IsDefined(task.Priority) ||
+                task.Attachments.Any(file => file == null) || task.FollowUpFiles.Any(file => file == null))
+                throw new InvalidDataException("Invalid task state.");
             task.Workflow?.Validate();
         }
+        TaskDependencies.Validate(tasks);
+        var ideas = store.AllIdeas();
+        foreach (var idea in ideas)
+        {
+            if (!owners.Contains(idea.ProjectId) || idea.Revision < 1 || idea.Draft == null)
+                throw new InvalidDataException("Invalid idea ownership or revision.");
+            idea.Draft.Validate();
+        }
+        return (tasks, ideas);
     }
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)

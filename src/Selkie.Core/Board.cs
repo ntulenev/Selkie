@@ -138,7 +138,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         {
             using var batch = GroupChanges();
             if (!_projects.ContainsKey(draft.ProjectId)) throw new ArgumentException("Select a project.");
-            ValidateDependencies([draft]);
+            TaskDependencies.Validate([draft], _items);
             if (_items.TryGetValue(draft.Id, out var current))
             {
                 RequireIdle(current);
@@ -221,7 +221,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                     t.FullAccess || t.Stage != Stage.Todo || _items.ContainsKey(t.Id)) ||
                 !_projects.ContainsKey(drafts[0].ProjectId))
                 throw new ArgumentException("A plan requires new tasks for one registered project.");
-            ValidateDependencies(drafts);
+            TaskDependencies.Validate(drafts, _items);
             var position = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
             var items = drafts.Select(t => t.Place(checked(++position))).ToArray();
             _store.Save(items);
@@ -247,29 +247,6 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             foreach (var item in changes) _items[item.Id] = item;
             Publish();
             Dispatch();
-        }
-    }
-
-    private void ValidateDependencies(IReadOnlyList<WorkItem> drafts)
-    {
-        var proposed = drafts.ToDictionary(t => t.Id);
-        var complete = new HashSet<WorkItemId>();
-        var visiting = new HashSet<WorkItemId>();
-        foreach (var item in drafts) Visit(item);
-
-        void Visit(WorkItem item)
-        {
-            if (complete.Contains(item.Id)) return;
-            if (!visiting.Add(item.Id)) throw new ArgumentException("Dependencies form a cycle.");
-            foreach (var id in item.Dependencies)
-            {
-                var other = proposed.GetValueOrDefault(id) ?? _items.GetValueOrDefault(id);
-                if (other == null || other.ProjectId != item.ProjectId)
-                    throw new ArgumentException("Dependencies must belong to this project.");
-                Visit(other);
-            }
-            visiting.Remove(item.Id);
-            complete.Add(item.Id);
         }
     }
 

@@ -230,6 +230,12 @@ public sealed class SqliteStore : IBoardStore
             .ExecuteDelete();
     }
 
+    internal IReadOnlyList<Idea> AllIdeas()
+    {
+        using var db = new BoardContext(_settings);
+        return db.Set<Idea>().AsNoTracking().ToArray();
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<Idea> Ideas(ProjectId project)
     {

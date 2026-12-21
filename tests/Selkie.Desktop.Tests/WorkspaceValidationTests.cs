@@ -2,7 +2,9 @@ using System.IO.Compression;
 using System.IO;
 using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
+using Selkie.Models.Board;
 using Selkie.Models.Projects;
+using Selkie.Presentation;
 using Selkie.Persistence;
 using Selkie.App.Views;
 using Xunit;
@@ -11,6 +13,69 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class WorkspaceValidationTests
 {
+    [Fact]
+    public void NotesRequireAnOwnerAndACompleteLineReferenceButAllowBlankSourceLines()
+    {
+        var note = new ReviewNote(WorkItemId.New(), "App.cs", "aabbcc", "After", 1, "", "Remove the blank line");
+        var data = new WorkspaceData { ReviewNotes = [note, note with { Side = "Before" }] };
+        data.Validate();
+        foreach (var invalid in new[]
+        {
+            note with { TaskId = null! }, note with { Path = "" }, note with { Revision = null! },
+            note with { Side = "unknown" }, note with { Line = 0 }, note with { Source = null! },
+            note with { Comment = " " }
+        })
+        {
+            data.ReviewNotes = [invalid];
+            Assert.Throws<ArgumentException>(data.Validate);
+        }
+    }
+
+    [Fact]
+    public async Task MissingNoteOwnerIsPreservedForRecoveryAndCannotReplaceAScheduledRestore()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var db = Path.Combine(root.FullName, "board.db");
+            var options = Options.Create(new StorageOptions { FilePath = db });
+            var store = new SqliteStore(options);
+            var project = new Project("Original", new RepositoryPath(root.FullName));
+            store.Save(project);
+            var config = Path.ChangeExtension(db, "workspace.json");
+            var damaged = """
+                {"ReviewNotes":[{"Line":12,"Path":"Sample.cs","Revision":"abc","Side":"After",
+                "Source":"x","Comment":"Review"}]}
+                """;
+            File.WriteAllText(config, damaged);
+            await using var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            Assert.Equal(damaged, File.ReadAllText(Assert.IsType<string>(library.RecoveryFile)));
+            Assert.Empty(library.Data.ReviewNotes);
+            library.Data.RetentionDays = 30;
+            await library.SaveAsync();
+            using var journal = new DiagnosticJournal(options);
+            var archive = new WorkspaceArchive(options, journal);
+            var backup = Path.Combine(root.FullName, "sample.zip");
+            archive.Backup(backup);
+            Assert.True(archive.Stage(backup, _ => true));
+            var pending = db + ".restore.zip";
+            var previous = File.ReadAllBytes(pending);
+            using (var zip = ZipFile.Open(backup, ZipArchiveMode.Update))
+            {
+                zip.GetEntry("board.workspace.json")!.Delete();
+                using var writer = new StreamWriter(zip.CreateEntry("board.workspace.json").Open());
+                writer.Write(damaged);
+            }
+            var previewed = false;
+            Assert.Throws<InvalidDataException>(() => archive.Stage(backup, _ => previewed = true));
+            Assert.False(previewed);
+            Assert.Equal(previous, File.ReadAllBytes(pending));
+            Assert.Equal(project.Id, Assert.Single(store.Projects()).Id);
+            Assert.Equal(30, WorkspaceLibrary.ReadValidated(config).RetentionDays);
+        }
+        finally { root.Delete(true); }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

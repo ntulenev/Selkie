@@ -22,6 +22,7 @@ public sealed class MarkdownText : RichTextBox
     /// </summary>
     public MarkdownText()
     {
+        Unloaded += (_, _) => _preview?.Cancel();
         IsReadOnly = true;
         IsDocumentEnabled = true;
         Background = Brushes.Transparent;
@@ -33,6 +34,7 @@ public sealed class MarkdownText : RichTextBox
 
     private void Render(string source)
     {
+        _preview?.Cancel();
         var document = new FlowDocument { PagePadding = new Thickness(0) };
         AddBlocks(document.Blocks, Markdown.Parse(source, _pipeline));
         Document = document;
@@ -169,16 +171,21 @@ public sealed class MarkdownText : RichTextBox
         {
             Cursor = System.Windows.Input.Cursors.Hand, Foreground = (Brush)FindResource("Accent"), ToolTip = path
         };
-        link.Click += (_, _) =>
+        link.Click += async (_, _) =>
         {
             var owner = Window.GetWindow(this);
             if (owner?.DataContext is not BoardViewModel { Selected: { } task, Project: { } project }) return;
+            _preview?.Cancel();
+            using var request = new CancellationTokenSource();
+            _preview = request;
             try
             {
-                var file = LocalReference.Resolve(GitWorkspace.Location(project, task), path);
+                var (file, text) = await Task.Run(() =>
+                    LocalReference.Read(GitWorkspace.Location(project, task), path, request.Token), request.Token);
+                if (request.IsCancellationRequested || !Current()) return;
                 var content = new TextBox
                 {
-                    IsReadOnly = true, Text = File.ReadAllText(file), FontFamily = _mono,
+                    IsReadOnly = true, Text = text, FontFamily = _mono,
                     TextWrapping = TextWrapping.Wrap,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto
                 };
@@ -188,11 +195,21 @@ public sealed class MarkdownText : RichTextBox
                     WindowStartupLocation = WindowStartupLocation.CenterOwner
                 }.ShowDialog();
             }
+            catch (OperationCanceledException) when (request.IsCancellationRequested) { }
             catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException
                 or NotSupportedException)
             {
-                DesktopDialogs.Notify(error.Message, "File preview", owner);
+                if (!request.IsCancellationRequested && Current())
+                    DesktopDialogs.Notify(error.Message, "File preview", owner);
             }
+            finally
+            {
+                if (_preview == request) _preview = null;
+            }
+
+            bool Current() => IsLoaded && owner.IsVisible && Window.GetWindow(this) == owner &&
+                owner.DataContext is BoardViewModel board && board.Selected?.Id == task.Id &&
+                board.Project?.Id == project.Id && link.Parent != null;
         };
         return link;
     }
@@ -222,4 +239,5 @@ public sealed class MarkdownText : RichTextBox
     public static readonly DependencyProperty SourceTextProperty = DependencyProperty.Register(nameof(SourceText),
         typeof(string), typeof(MarkdownText), new PropertyMetadata("", (view, e) =>
             ((MarkdownText)view).Render(e.NewValue as string ?? "")));
+    private CancellationTokenSource? _preview;
 }

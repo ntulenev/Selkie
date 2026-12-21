@@ -8,6 +8,17 @@ namespace Selkie.App.Views;
 /// </summary>
 internal static class LocalReference
 {
+    internal static (string Path, string Content) Read(string checkout, string reference, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var file = Resolve(checkout, reference);
+        using var input = File.OpenRead(file);
+        if (input.Length > MAX_PREVIEW) throw new IOException(INVALID);
+        token.ThrowIfCancellationRequested();
+        using var reader = new StreamReader(input);
+        return (file, reader.ReadToEnd());
+    }
+
     internal static string Resolve(string checkout, string reference)
     {
         var path = Uri.UnescapeDataString(reference.Split('#')[0]);

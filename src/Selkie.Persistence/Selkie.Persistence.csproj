@@ -10,5 +10,8 @@
     <EmbeddedResource Include="../../build/Selkie.Analyzers/*.cs;../../build/Selkie.Analyzers/*.md;../../build/Selkie.Analyzers/*.csproj">
       <LogicalName>Starter/dotnet/build/Selkie.Analyzers/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 </Project>

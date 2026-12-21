@@ -13,6 +13,13 @@
         <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="{DynamicResource Sidebar}" MouseLeftButtonDown="DragTitle">
             <Button Content="✕" DockPanel.Dock="Right" Click="Exit" Margin="12"/>
             <Button Content="□" DockPanel.Dock="Right" Click="Maximize" Margin="0,12"/>
+            <Button Content="Tools ▾" Click="WorkspaceTools" Margin="12,9,0,9">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Development database…" Click="OpenDatabase"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
             <Button Content="Coding chat" Click="ToggleCoding" Margin="12,9,0,9"/>
             <TextBlock Text="Prototype workspace" FontSize="20" FontWeight="SemiBold" Margin="20,0" VerticalAlignment="Center"/>
             <ComboBox x:Name="Checkout" SelectionChanged="SwitchRoot" Width="200" VerticalAlignment="Center"/>

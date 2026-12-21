@@ -189,13 +189,17 @@ public sealed partial class BoardEditor : ObservableObject
 
     internal TaskPreset Snapshot(bool template = false) => new(Title, Description, Instructions, Priority,
         Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray(),
-        template ? null : RequiredIds(), Workflow.Plan);
+        template ? null : RequiredIds(), Workflow.Plan)
+    {
+        RevokeFullAccess = !template && _draftTask?.FullAccess == true && !FullAccess
+    };
 
     internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
     {
         if (preset.Dependencies != null)
             foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id);
         SelectWorkflow(preset.Workflow);
+        if (preset.RevokeFullAccess) FullAccess = false;
         Title = preset.Title;
         Description = preset.Description;
         Instructions = preset.Instructions;

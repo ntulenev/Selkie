@@ -34,4 +34,10 @@ namespace Selkie.Presentation;
 /// Optional snapshot of the selected agent roles and budgets.
 /// </param>
 public sealed record TaskPreset(string Title, string Description, string Instructions, Priority Priority,
-    string Model, string Effort, TaskAttachment[] Files, WorkItemId[]? Dependencies = null, Workflow? Workflow = null);
+    string Model, string Effort, TaskAttachment[] Files, WorkItemId[]? Dependencies = null, Workflow? Workflow = null)
+{
+    /// <summary>
+    /// Records a pending revocation of an existing task grant. A draft can never grant access.
+    /// </summary>
+    public bool RevokeFullAccess { get; init; }
+}

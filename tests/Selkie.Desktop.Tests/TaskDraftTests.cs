@@ -1,0 +1,89 @@
+using System.IO;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Selkie.App.Hosting;
+using Selkie.Core;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+using Selkie.Persistence;
+using Selkie.Presentation.ViewModels;
+using Xunit;
+
+namespace Selkie.Desktop.Tests;
+
+public sealed class TaskDraftTests : IAsyncLifetime
+{
+    public TaskDraftTests()
+    {
+        _options = Options.Create(new StorageOptions { FilePath = Path.Combine(_folder.FullName, "board.db") });
+        _store = new SqliteStore(_options);
+        _project = new Project("Prototype", new RepositoryPath(_folder.FullName));
+        _store.Save(_project);
+        _board = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new DotNetVerifier());
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await _board.DisposeAsync();
+        _logs.Dispose();
+        _folder.Delete(true);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task RecoversRevocationButNeverGrantsAccess(bool granted, bool requested, bool keep)
+    {
+        _board.Save(new WorkItem(_project.Id, "Task").WithFullAccess(granted));
+        var screen = Open("Edit");
+        screen.Editor.FullAccess = requested;
+        if (keep)
+        {
+            screen.Editor.Description = "Updated";
+            screen.KeepDraftCommand.Execute(null);
+        }
+        else
+        {
+            screen.RefreshIfChanged();
+            await WaitForAutosaveAsync(screen);
+        }
+
+        Assert.Equal(granted, Assert.Single(_store.Tasks()).FullAccess);
+        var restored = Open("Edit");
+        Assert.Equal("Draft restored", restored.Editor.DraftStatus);
+        Assert.Equal(granted && requested, restored.Editor.FullAccess);
+        await restored.SaveCommand.ExecuteAsync(null);
+        Assert.False(restored.Editing);
+        Assert.Equal(granted && requested, Assert.Single(_store.Tasks()).FullAccess);
+    }
+
+    private BoardViewModel Open(string mode)
+    {
+        var library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        library.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(_board, _desktop, _desktop, library, _desktop);
+        if (mode == "Edit") screen.SelectCommand.Execute(Assert.Single(_board.Snapshot()));
+        screen.EditCommand.Execute(mode);
+        return screen;
+    }
+
+    private static async Task WaitForAutosaveAsync(BoardViewModel screen)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (screen.Editor.DraftStatus == "Saving…") await Task.Delay(10, timeout.Token);
+        Assert.Equal("Draft saved", screen.Editor.DraftStatus);
+    }
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
+    private readonly LoggerFactory _logs = new();
+    private readonly SampleWorkspace _desktop = new();
+    private readonly IOptions<StorageOptions> _options;
+    private readonly SqliteStore _store;
+    private readonly Project _project;
+    private readonly Board _board;
+}

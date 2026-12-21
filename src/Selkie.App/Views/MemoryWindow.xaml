@@ -222,6 +222,31 @@
                                  Padding="15" AutomationProperties.Name="Project context"/>
                     </DockPanel>
                 </TabItem>
+                <TabItem Header="Personal library">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="235"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,14,0">
+                            <TextBlock Text="Search all notes" DockPanel.Dock="Top"/>
+                            <TextBox DockPanel.Dock="Top" Margin="0,6,0,10"
+                                     Text="{Binding LibraryQuery, UpdateSourceTrigger=PropertyChanged}"/>
+                            <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Chosen}"/>
+                        </DockPanel>
+                        <DockPanel Grid.Column="1">
+                            <TextBlock DockPanel.Dock="Top" Text="Reusable standards, examples and lessons" Style="{StaticResource Heading}"/>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,10"
+                                       Text="Stored locally across projects and included in workspace backups. Save under a new name to keep a copy. Only text you add to project memory enters its context."/>
+                            <TextBox DockPanel.Dock="Top" Text="{Binding EntryName, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Note name" Margin="0,0,0,10"/>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Button Content="Save note" Command="{Binding StoreNoteCommand}"/>
+                                <Button Content="Remove" Click="RemoveNote" Margin="6,0"/>
+                                <Button Content="Add to standards" Command="{Binding UseNoteCommand}" CommandParameter="standards"/>
+                                <Button Content="Add to architecture" Command="{Binding UseNoteCommand}" Margin="6,0"/>
+                            </WrapPanel>
+                            <TextBox Style="{StaticResource Multiline}" Text="{Binding EntryText, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DockPanel>
+                    </Grid>
+                </TabItem>
             </TabControl>
         </DockPanel>
     </Border>

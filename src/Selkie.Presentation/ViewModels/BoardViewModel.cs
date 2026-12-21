@@ -148,7 +148,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     /// <summary>
     /// Creates a local memory draft with the selected task as the initial preview goal.
     /// </summary>
-    public MemoryEditor EditMemory() => new(_board, _worker,
+    public MemoryEditor EditMemory() => new(_board, _worker, _library,
         Project ?? throw new InvalidOperationException("Select a project first."),
         Selected == null ? "" : Selected.Title + " " + Selected.Description);
 

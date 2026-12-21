@@ -12,8 +12,9 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class MemoryEditor : ObservableObject
 {
-    internal MemoryEditor(IBoard board, IBoardWorker worker, Project project, string goal)
+    internal MemoryEditor(IBoard board, IBoardWorker worker, IWorkspaceLibrary library, Project project, string goal)
     {
+        _library = library;
         _board = board;
         _worker = worker;
         _project = project;
@@ -130,6 +131,60 @@ public sealed partial class MemoryEditor : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void StoreNote() => UpdateLibrary(false);
+
+    [RelayCommand]
+    private void RemoveNote() => UpdateLibrary(true);
+
+    private void UpdateLibrary(bool remove)
+    {
+        var old = _library.Data.Library;
+        try
+        {
+            var name = EntryName.Trim();
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            var revised = new Dictionary<string, string>(old);
+            if (remove) revised.Remove(name);
+            else revised[name] = EntryText.Trim();
+            _library.Data.Library = revised;
+            _library.Data.Validate();
+            _library.Save();
+            OnPropertyChanged(nameof(Entries));
+            Status = remove ? "Note removed from the local library." : "Saved locally. Project context unchanged.";
+        }
+        catch (Exception ex) { _library.Data.Library = old; Status = ex.Message; }
+    }
+
+    [RelayCommand]
+    private void UseNote(string target)
+    {
+        if (string.IsNullOrWhiteSpace(EntryText)) return;
+        var note = EntryText.Trim();
+        if (target == "standards") Guidelines = $"{Guidelines}\n\n{note}".Trim();
+        else Architecture = $"{Architecture}\n\n{note}".Trim();
+        Tab = 0;
+        Status = "Review the updated draft. Save project memory to use it in future turns.";
+    }
+
+    partial void OnChosenChanged(string? value)
+    {
+        if (value == null || !_library.Data.Library.TryGetValue(value, out var text)) return;
+        EntryName = value;
+        EntryText = text;
+    }
+
+    partial void OnLibraryQueryChanged(string value) => OnPropertyChanged(nameof(Entries));
+
+    public string[] Entries => _library.Data.Library.Where(pair =>
+        pair.Key.Contains(LibraryQuery, StringComparison.OrdinalIgnoreCase) ||
+        pair.Value.Contains(LibraryQuery, StringComparison.OrdinalIgnoreCase))
+        .Select(p => p.Key).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    [ObservableProperty] public partial string LibraryQuery { get; set; } = "";
+    [ObservableProperty] public partial string EntryName { get; set; } = "";
+    [ObservableProperty] public partial string EntryText { get; set; } = "";
+    [ObservableProperty] public partial string? Chosen { get; set; }
+    private readonly IWorkspaceLibrary _library;
     public string Name => _project.Name;
     public ObservableCollection<DecisionDraft> Decisions { get; }
     public OutcomeDraft[] Outcomes { get; }

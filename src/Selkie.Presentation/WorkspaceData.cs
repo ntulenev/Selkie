@@ -15,6 +15,10 @@ public sealed class WorkspaceData
     public void Validate()
     {
         ArgumentNullException.ThrowIfNull(Machine);
+        if (Library == null || Library.Count > LibraryCapacity || Library.Any(p =>
+            string.IsNullOrWhiteSpace(p.Key) || p.Key.Length > TitleLimit ||
+            string.IsNullOrWhiteSpace(p.Value) || p.Value.Length > NoteLimit))
+            throw new ArgumentException("Store up to 200 notes, each with a short name and up to 8,000 characters.");
         Machine.Validate();
         if (Drafts == null || Templates == null || Archived == null || Archived.Any(id => id == null) || Agents == null ||
             Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
@@ -76,6 +80,10 @@ public sealed class WorkspaceData
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }
     public const int MaximumBackups = 30;
+    public Dictionary<string, string> Library { get; set; } = [];
+    private const int LibraryCapacity = 200;
+    private const int TitleLimit = 100;
+    private const int NoteLimit = 8000;
     public MachineLimits Machine { get; set; } = new();
     public int BackupCount { get; set; }
     public int RetentionDays { get; set; }

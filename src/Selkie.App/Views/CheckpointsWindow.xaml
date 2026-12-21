@@ -1,0 +1,37 @@
+<Window x:Class="Selkie.App.Views.CheckpointsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Git checkpoints" Width="910" Height="670"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <DockPanel Margin="22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Button Content="Close" DockPanel.Dock="Right" IsCancel="True"/>
+            <TextBlock Text="Git checkpoints" FontSize="23" FontWeight="SemiBold"/>
+        </DockPanel>
+        <TextBlock Name="Notice" DockPanel.Dock="Bottom" Margin="0,12,0,0" TextWrapping="Wrap" MaxHeight="76"
+                   Foreground="{StaticResource Accent}"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,12"
+                   Text="Enable checkpoints in Project settings. Only committed files are saved. Restore and experiment open a new branch at From. Revert uses the selected board task and its single merged commit."/>
+        <Grid DockPanel.Dock="Top">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Text="From · checkpoint or full task commit ID" Margin="0,0,0,6"/>
+                <ComboBox Name="StartPoint" DisplayMemberPath="Label" SelectedValuePath="Hash"/>
+                <TextBox Name="SourceHash" Margin="0,6,0,0" Text="{Binding SelectedValue, ElementName=StartPoint, Mode=OneWay}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                <TextBlock Text="To · checkout or another attempt" Margin="0,0,0,6"/>
+                <ComboBox Name="EndPoint" DisplayMemberPath="Label" SelectedValuePath="Hash"/>
+                <TextBox Name="TargetHash" Margin="0,6,0,0" Text="{Binding SelectedValue, ElementName=EndPoint, Mode=OneWay}"/>
+            </StackPanel>
+        </Grid>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,12">
+            <Button Content="Refresh" Click="Execute" Tag="Points"/>
+            <Button Content="Compare" Click="Execute" Tag="Compare" Style="{StaticResource Primary}" Margin="6,0"/>
+            <Button Content="Restore…" Click="Execute" Tag="Restore"/>
+            <Button Content="Experiment…" Click="Execute" Tag="Experiment" Margin="6,0"/>
+            <Button Content="Revert task…" Click="Execute" Tag="RevertTask"/>
+        </WrapPanel>
+        <TextBox Name="Changes" FontFamily="Consolas" IsReadOnly="True" TextWrapping="NoWrap"
+                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+    </DockPanel>
+</Window>

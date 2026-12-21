@@ -9,6 +9,34 @@ namespace Selkie.Abstractions;
 public interface IGitWorkspace
 {
     /// <summary>
+    /// Runs a reviewed project operation against an idle checkout.
+    /// </summary>
+    /// <param name="project">
+    /// Current project settings.
+    /// </param>
+    /// <param name="request">
+    /// Requested action and reviewed revisions.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> RepositoryAsync(Project project, RepositoryRequest request, CancellationToken token);
+
+    /// <summary>
+    /// Records the committed checkout tip at the start of an attempt.
+    /// </summary>
+    /// <param name="project">
+    /// Actual task checkout.
+    /// </param>
+    /// <param name="card">
+    /// Task and attempt identity.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> CheckpointAsync(Project project, WorkItem card, CancellationToken token);
+
+    /// <summary>
     /// Creates a fresh checkout with one local commit without modifying existing directories.
     /// </summary>
     /// <param name="path">

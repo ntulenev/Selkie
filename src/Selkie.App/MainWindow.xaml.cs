@@ -151,6 +151,12 @@ public partial class MainWindow : Window
             new GitHistoryWindow(this, new ProjectHistory(HistoryReader, project)).ShowDialog();
     }
 
+    private void Checkpoints(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is BoardViewModel { Project: not null } board)
+            new CheckpointsWindow(this, board).ShowDialog();
+    }
+
     private void Plans(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Project: not null } board)
@@ -219,6 +225,7 @@ public partial class MainWindow : Window
         {
             Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
             Add("New idea", () => Ideas(this, e), "Ctrl+I");
+            Add("Git checkpoints", () => Checkpoints(this, e));
             Add("Run plan", () => Plans(this, e));
             Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
             Add("Run and preview", () => OpenStudio(this, e), "F5");

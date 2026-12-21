@@ -202,6 +202,7 @@
                                 <MenuItem Header="{Binding ProjectAction}" Command="{Binding ToggleProjectCommand}"
                                           ToolTip="Pausing prevents automatic starts. Manual starts remain available."/>
                                 <MenuItem Header="Run plan…" Click="Plans" InputGestureText="Ctrl+Shift+R"/>
+                                <MenuItem Header="Project chat…" Click="Chat" InputGestureText="Ctrl+Shift+C"/>
                                 <MenuItem Header="Ask project…" Click="Survey" InputGestureText="Ctrl+Shift+A"/>
                                 <MenuItem Header="Git checkpoints" Click="Checkpoints"/>
                                 <MenuItem Header="Project tools" Click="OpenTools"/>

@@ -175,6 +175,14 @@ public partial class MainWindow : Window
         OpenDiscussion(board.EditIdeas());
     }
 
+    private void Chat(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
+        var editor = board.EditIdeas();
+        editor.ProjectChat = true;
+        OpenDiscussion(editor);
+    }
+
     private void OpenDiscussion(IdeaEditor editor)
     {
         if (DataContext is not BoardViewModel board) return;
@@ -236,6 +244,7 @@ public partial class MainWindow : Window
             Add("Run plan", () => Plans(this, e), "Ctrl+Shift+R");
             Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
             Add("Run and preview", () => OpenStudio(this, e), "F5");
+            Add("Project chat", () => Chat(this, e), "Ctrl+Shift+C");
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");
             Add("Git history", OpenHistory, "Ctrl+Shift+G");
             Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
@@ -264,6 +273,9 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
         switch (Keyboard.Modifiers, e.Key)
         {
+            case (ModifierKeys.Control | ModifierKeys.Shift, Key.C) when board.HasProject:
+                Chat(this, e);
+                break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.R) when board.HasProject:
                 Plans(this, e);
                 break;

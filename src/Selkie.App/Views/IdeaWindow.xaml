@@ -124,13 +124,27 @@
                                     </UniformGrid>
                                 </DockPanel>
                                 <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                    <Button Content="Context ▾" Click="ContextMenuClick" Margin="0,0,8,0">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="@task · selected card" Tag="task" Click="Reference"/>
+                                                <MenuItem Header="@commit · current revision" Tag="commit" Click="Reference"/>
+                                                <MenuItem Header="@selection · clipboard text" Tag="selection" Click="Reference"/>
+                                                <MenuItem Header="@file · attach files" Command="{Binding AttachCommand}"/>
+                                                <MenuItem Header="Recent tests and delivery" Tag="report" Click="Reference"/>
+                                                <Separator/>
+                                                <MenuItem Header="Fork conversation…" Command="{Binding ForkCommand}"/>
+                                                <MenuItem Header="Turn last message into a card" Command="{Binding CardFromMessageCommand}"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                     <Button Content="New thread" Command="{Binding ResetThreadCommand}" Margin="0,0,8,0"
                                             ToolTip="Keep this idea and start a fresh read-only session on the next turn"/>
                                     <Button Content="Attach files" Command="{Binding AttachCommand}" Margin="0,0,8,0"/>
                                     <Button Content="Send" Command="{Binding SendCommand}" Margin="0,0,8,0" ToolTip="Ctrl+Enter"/>
                                     <Button Content="Generate implementation plan" Click="Generate" Style="{StaticResource Primary}"/>
                                 </WrapPanel>
-                                <TextBox DockPanel.Dock="Bottom" x:Name="Prompt" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox DockPanel.Dock="Bottom" x:Name="Prompt" AllowDrop="True" PreviewDragOver="HoverFiles" PreviewDrop="DropFiles" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
                                          MinHeight="86" Height="116" TextWrapping="Wrap" AcceptsReturn="True"
                                          VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Message to architect"/>
                                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}"

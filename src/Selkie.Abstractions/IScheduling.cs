@@ -1,0 +1,60 @@
+using Selkie.Models.Ideas;
+using Selkie.Models.Workflows;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+
+namespace Selkie.Abstractions;
+
+/// <summary>
+/// Controls scheduling, machine limits and scoped execution plans.
+/// </summary>
+public interface IScheduling
+{
+    /// <summary>
+    /// Applies machine limits and the latest local pressure signal.
+    /// </summary>
+    /// <param name="limits">
+    /// Validated scheduling preferences.
+    /// </param>
+    /// <param name="pressure">
+    /// Human-readable reason to hold automatic work, or empty.
+    /// </param>
+    void Machine(MachineLimits limits, string pressure);
+
+    /// <summary>
+    /// Summarizes reported tokens across local tasks for the last seven days.
+    /// </summary>
+    string UsageReport();
+
+    string HoldReason { get; }
+
+    /// <summary>
+    /// Starts a scoped plan with a fresh allowance of reported tokens.
+    /// </summary>
+    /// <param name="id">
+    /// Owning project.
+    /// </param>
+    /// <param name="run">
+    /// Approved cards and dispatch policy.
+    /// </param>
+    void RunPlan(ProjectId id, PlanRun run);
+
+    /// <summary>
+    /// Pauses automatic starts and optionally cancels active members.
+    /// </summary>
+    /// <param name="stop">
+    /// Whether to cancel work in progress.
+    /// </param>
+    void PausePlan(bool stop);
+
+    PlanRun? ActivePlan { get; }
+    long PlanTokens { get; }
+
+    /// <summary>
+    /// Controls automatic dispatch without interrupting existing work.
+    /// </summary>
+    /// <param name="enabled">
+    /// Whether queued tasks may start automatically.
+    /// </param>
+    void Schedule(bool enabled);
+}

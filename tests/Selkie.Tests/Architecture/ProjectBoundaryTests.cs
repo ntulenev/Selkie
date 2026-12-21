@@ -44,7 +44,7 @@ public sealed class ProjectBoundaryTests
         Assert.Contains(services, p => p.ParameterType == typeof(IAutomaticDelivery));
         Assert.Contains(services, p => p.ParameterType == typeof(IAgentResponses));
         Assert.Equal(typeof(Task<IReadOnlyList<ProposedTask>>),
-            typeof(IBoard).GetMethod(nameof(IBoard.PlanAsync))!.ReturnType);
+            typeof(IIdeaPlanning).GetMethod(nameof(IBoard.PlanAsync))!.ReturnType);
     }
 
     [Fact]
@@ -61,9 +61,9 @@ public sealed class ProjectBoundaryTests
         Assert.DoesNotContain(typeof(BoardViewModel).Assembly.GetReferencedAssemblies(),
             reference => reference.Name == "Selkie.Core");
         Assert.Equal(typeof(ProjectId),
-            typeof(IBoard).GetMethod(nameof(IBoard.Tasks))!.GetParameters()[0].ParameterType);
+            typeof(IBoardQueries).GetMethod(nameof(IBoard.Tasks))!.GetParameters()[0].ParameterType);
         Assert.Equal(typeof(WorkItemId),
-            typeof(IBoard).GetMethod(nameof(IBoard.Accept))!.GetParameters()[0].ParameterType);
+            typeof(ITaskCommands).GetMethod(nameof(IBoard.Accept))!.GetParameters()[0].ParameterType);
         Assert.Equal(typeof(IEnumerable<WorkItemId>),
             typeof(WorkItem).GetMethod(nameof(WorkItem.WithDependencies))!.GetParameters()[0].ParameterType);
         Assert.Equal(typeof(WorkItemId), typeof(WorkItem).GetProperty(nameof(WorkItem.Dependencies))!

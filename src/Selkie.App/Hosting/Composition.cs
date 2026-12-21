@@ -51,6 +51,13 @@ internal static class Composition
         services.AddSingleton<IAutomaticDelivery, AutomaticDelivery>();
         services.AddSingleton<IAgentResponses, AgentResponses>();
         services.AddSingleton<IBoard, Board>();
+        services.AddSingleton<IBoardQueries>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<IProjectCommands>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<ITaskCommands>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<IScheduling>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<IProjectMemory>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<IIdeaPlanning>(p => p.GetRequiredService<IBoard>());
+        services.AddSingleton<IRepositoryOperations>(p => p.GetRequiredService<IBoard>());
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IAttachmentStore, AttachmentStore>();
         services.AddSingleton<IWorkspaceLibrary, WorkspaceLibrary>();

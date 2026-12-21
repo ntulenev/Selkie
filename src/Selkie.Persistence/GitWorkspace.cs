@@ -316,6 +316,22 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
     private static async Task<(int ExitCode, string Output, string Error)> Run(string executable, string directory,
         CancellationToken token, string[] arguments, bool cleanGitEnvironment = false)
     {
+        using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment);
+        var output = ReadBounded(process.StandardOutput, token);
+        var errors = process.StandardError.ReadToEndAsync(token);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(_timeout);
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            throw;
+        }
+        return (process.ExitCode, await output, await errors);
+    }
+
+    private static Process StartProcess(string executable, string directory, string[] arguments, bool cleanGitEnvironment)
+    {
         var start = new ProcessStartInfo(executable)
         {
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
@@ -330,19 +346,9 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException($"Unable to start {executable}.");
+        var process = Process.Start(start) ?? throw new IOException($"Unable to start {executable}.");
         process.StandardInput.Close();
-        var output = ReadBounded(process.StandardOutput, token);
-        var errors = process.StandardError.ReadToEndAsync(token);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(_timeout);
-        try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-            throw;
-        }
-        return (process.ExitCode, await output, await errors);
+        return process;
     }
 
     private static async Task<string> ReadBounded(StreamReader reader, CancellationToken token)

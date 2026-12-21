@@ -70,8 +70,9 @@ public sealed class WorktreeTests
             var merge = first.Commits.First();
             Assert.Equal(2, merge.Parents.Length);
             Assert.Contains("v1.0.0", merge.References);
-            Assert.Contains("main", first.Checkout);
-            Assert.Contains("pending.txt", Assert.Single(first.Pending));
+            var status = await git.StatusAsync(path, default);
+            Assert.Contains("main", status.Checkout);
+            Assert.Contains("pending.txt", Assert.Single(status.Pending));
             var rename = Assert.Single(await git.FilesAsync(path, merge, default));
             Assert.Equal("before.txt", rename.Previous);
             Assert.Equal("[demo] rates.txt", rename.Path);

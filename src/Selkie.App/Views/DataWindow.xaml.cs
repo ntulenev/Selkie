@@ -37,6 +37,7 @@ public partial class DataWindow : Window
             await Task.Run(work);
             Status.Text = success;
         }
+        catch (InvalidDataException error) { Status.Text = error.Message; }
         catch (Exception error) { Status.Text = error.GetBaseException().Message; }
         finally
         {

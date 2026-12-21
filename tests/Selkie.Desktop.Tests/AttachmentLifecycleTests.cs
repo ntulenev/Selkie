@@ -15,6 +15,54 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class AttachmentLifecycleTests
 {
+    [Fact]
+    public void ChecksCurrentWorkspaceBeforeReplacingAPendingRestoreAndAgainAtStartup()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            using var journal = new DiagnosticJournal(options);
+            var archive = new WorkspaceArchive(options, journal);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            library.Save();
+            var store = new SqliteStore(options);
+            var project = new Project("Live", new RepositoryPath(folder.FullName));
+            store.Save(project);
+            var older = Path.Combine(folder.FullName, "older.zip");
+            archive.Backup(older);
+            var id = Guid.NewGuid();
+            var file = library.Attachments.Create(id, [1, 2, 3]);
+            library.Data.Screenshots.Add(id, file.Digest);
+            library.Save();
+            var task = new WorkItem(project.Id, "Newer").WithAttachments([file]);
+            store.Save([task]);
+            var newer = Path.Combine(folder.FullName, "newer.zip");
+            archive.Backup(newer);
+            File.Delete(file.Path);
+
+            var error = Assert.Throws<InvalidDataException>(() => archive.Stage(older));
+            Assert.Contains("current workspace", error.Message);
+            Assert.Contains(file.Name, error.Message);
+            Assert.False(archive.Pending);
+            Assert.False(File.Exists(file.Path));
+            archive.Stage(newer);
+            Assert.Throws<InvalidDataException>(() => archive.Stage(older));
+            Assert.True(archive.Pending);
+            Assert.Empty(folder.GetFiles("before-restore-*.zip"));
+            archive.ApplyPending();
+            file.Verify(File.ReadAllBytes(file.Path));
+
+            archive.Stage(older);
+            File.Delete(file.Path);
+            Assert.Throws<InvalidDataException>(archive.ApplyPending);
+            Assert.False(archive.Pending);
+            Assert.Equal(task.Id, Assert.Single(store.Tasks()).Id);
+            Assert.Single(folder.GetFiles("*.failed"));
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -61,6 +109,12 @@ public sealed class AttachmentLifecycleTests
             var export = Path.Combine(folder.FullName, "rejected.zip");
             Assert.Throws<InvalidDataException>(() => service.Backup(export));
             Assert.False(File.Exists(export));
+            if (!missing)
+            {
+                Assert.Throws<InvalidDataException>(() => service.Stage(backup));
+                Assert.False(service.Pending);
+                Assert.Equal(new byte[] { 4, 5, 6 }, File.ReadAllBytes(file.Path));
+            }
             if (missing)
             {
                 service.Stage(backup);

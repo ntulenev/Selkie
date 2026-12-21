@@ -41,7 +41,8 @@ internal sealed class LocalEnvironment : IEnvironmentProbe
         results.Add(Writable(root) ? new("Permissions", "Temporary write and removal succeeded.") :
             new("Permissions", "Checkout is read-only. Check folder permissions before requesting edits.", Warning: true));
         results.Add(Storage(root));
-        if (project.VerifyBuild || project.VerifyTests)
+        if ((project.VerifyBuild || project.VerifyTests) &&
+            project.Policy.Languages.Components().Any(p => p.Language == ".NET"))
         {
             var sdk = await Run("dotnet", "--version");
             results.Add(sdk == null ? new(".NET SDK", "Install the required SDK and check global.json.", true) :

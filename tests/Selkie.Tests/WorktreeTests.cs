@@ -333,7 +333,7 @@ public sealed class WorktreeTests
             for (var pass = 0; pass < 2; pass++)
             {
                 await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
-                    new GitWorkspace(), new DotNetVerifier());
+                    new GitWorkspace(), new StackVerifier());
                 if (pass == 0) { board.Save(project); board.Save(task); }
                 else if (scenario == "edited") File.WriteAllText(file, "// changed");
                 board.Start(task.Id, fresh: pass == 1 && scenario == "fresh");
@@ -397,7 +397,7 @@ public sealed class WorktreeTests
             };
             var git = new GitWorkspace();
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
-                git, new DotNetVerifier());
+                git, new StackVerifier());
             board.Save(project);
             var task = new WorkItem(project.Id, "Update demo");
             board.Save(task);
@@ -484,7 +484,7 @@ public sealed class WorktreeTests
                 }
             };
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
-                new GitWorkspace(), new DotNetVerifier());
+                new GitWorkspace(), new StackVerifier());
             board.Save(project);
             Assert.Empty(await board.PreviewContextAsync(project.Id, "Invoice", default));
             board.Save(project with { Policy = new ExecutionPolicy { IncludeMap = true, Memory = "Use UTC" } });
@@ -559,7 +559,7 @@ public sealed class WorktreeTests
                 }
             };
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(),
-                new GitRepositoryProbe(), git, new DotNetVerifier());
+                new GitRepositoryProbe(), git, new StackVerifier());
             board.Save(project);
             board.Save(new WorkItem(project.Id, "One"));
             board.Save(new WorkItem(project.Id, "Two"));
@@ -791,7 +791,7 @@ public sealed class WorktreeTests
             var store = new SqliteStore(Options.Create(settings));
             using var logs = new LoggerFactory();
             await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
-                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+                new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
             board.Save(project);
             var report = await board.SurveyAsync(project, "quotes", default);
             Assert.Contains("Api.csproj → Domain", report);

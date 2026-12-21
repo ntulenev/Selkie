@@ -38,7 +38,7 @@ internal static class Composition
         services.AddSingleton<ILogRetention>(p => p.GetRequiredService<SqliteStore>());
         services.AddSingleton<ICodingAgent, CodexAgent>();
         services.AddSingleton<IModelCatalog, CodexAgent>();
-        services.AddSingleton<DotNetVerifier>();
+        services.AddSingleton<StackVerifier>();
         services.AddSingleton<IVerifier, AcceptanceVerifier>();
         services.AddSingleton<ICheckProvider>(p => p.GetRequiredService<IVerifier>());
         services.AddSingleton<IPullRequestProvider, PullRequests>();

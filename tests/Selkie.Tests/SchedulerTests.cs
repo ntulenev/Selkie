@@ -21,7 +21,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         var settings = new StorageOptions { FilePath = Path.Combine(_folder.FullName, "db") };
         _store = new SqliteStore(Options.Create(settings));
         _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         _board.Save(_project);
         return Task.CompletedTask;
     }
@@ -89,7 +89,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         done.Add(NewTask("Курсы hidden").Start().Complete("Excluded outcome").Accept().Annotate(""));
         _store.Save(done);
         await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         var preview = await reloaded.PreviewContextAsync(_project.Id, "КУРСЫ", default);
         Assert.Equal(6, preview.Split("Decision ").Length - 1);
         Assert.Equal(5, preview.Split("Card ").Length - 1);
@@ -335,7 +335,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         {
             await _board.DisposeAsync();
             _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
-                new GitWorkspace(), new DotNetVerifier());
+                new GitWorkspace(), new StackVerifier());
             Assert.Equal(cards[^2].Id, Items().Last().Dependencies.Single());
             Assert.Throws<InvalidOperationException>(() => _board.Start(cards[^1].Id));
             Assert.Empty(_store.Checkpoints(cards[^1].Id, 1));
@@ -512,7 +512,7 @@ public sealed class SchedulerTests : IAsyncLifetime
     {
         await _board.DisposeAsync();
         _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(), new GitRepositoryProbe(),
-            new GitWorkspace(), new DotNetVerifier(), new BlockedEnvironment());
+            new GitWorkspace(), new StackVerifier(), new BlockedEnvironment());
         _agent.Run = (_, _) => throw new InvalidOperationException("Unexpected turn");
         var item = NewTask("Preflight");
         _board.Save(item);
@@ -682,7 +682,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _store.Save([NewTask("crash").Start().Attach("persisted")]);
         await _board.DisposeAsync();
         _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         var recovered = Assert.Single(Items());
         Assert.Equal(Block.Interrupted, recovered.Block);
         _agent.Run = (_, _) => throw new TurnFailedException("failed");
@@ -714,7 +714,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         // Simulate a process crash after a request was persisted but before a response.
         _store.Save([prompt]);
         _board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         Assert.Equal(Block.Interrupted, Assert.Single(Items()).Block);
         Assert.Throws<InvalidOperationException>(() => _board.Respond(prompt, HumanReply.Decide(true)));
     }
@@ -1142,7 +1142,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _store.Save(_project with { Policy = _project.Policy with { LastPlan = run } });
         _store.Save([card, NewTask("Unrelated")]);
         await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         Assert.False(reloaded.Running);
         _agent.Run = (attempt, _) =>
         {
@@ -1161,7 +1161,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(101, _store.Projects().Single().Policy.LastPlan!.Used);
         Assert.Contains("Today 41", reloaded.UsageReport());
         await using var again = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
-            new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
         again.Machine(new MachineLimits { DailyTokens = 40 }, "");
         Assert.Equal("Daily token limit reached", again.HoldReason);
         Assert.Equal(0, reloaded.Tasks(_project.Id).Single(t => t.Id != card.Id).Attempt);

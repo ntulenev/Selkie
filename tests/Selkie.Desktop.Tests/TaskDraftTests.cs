@@ -20,7 +20,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         _project = new Project("Prototype", new RepositoryPath(_folder.FullName));
         _store.Save(_project);
         _board = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
-            new GitWorkspace(), new DotNetVerifier());
+            new GitWorkspace(), new StackVerifier());
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

@@ -58,11 +58,12 @@ public sealed record LanguagePlan
             selected.Add(owner.Folder);
         }
         if (selected.Count == 0) return all;
+        if (all.Any(c => c.Folder == ".")) selected.Add(".");
         foreach (var component in all)
             if (component.Dependencies().Any(selected.Contains)) selected.Add(component.Folder);
         foreach (var component in all.Reverse())
             if (selected.Contains(component.Folder)) selected.UnionWith(component.Dependencies());
-        return all.Where(c => selected.Contains(c.Folder) || c.Folder == ".").ToArray();
+        return all.Where(c => selected.Contains(c.Folder)).ToArray();
     }
 
     /// <summary>

@@ -806,6 +806,42 @@ public sealed class WorktreeTests
         }
     }
 
+    [Fact]
+    public async Task ProfileScopeUsesPendingTrackedAndUntrackedPaths()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            Git(root.FullName, "init", "-q");
+            var lib = root.CreateSubdirectory("shared lib");
+            var source = Path.Combine(lib.FullName, "app.cs");
+            File.WriteAllText(source, "v1");
+            Git(root.FullName, "add", ".");
+            Git(root.FullName, "-c", "user.name=Demo", "-c", "user.email=demo@example.org", "commit", "-qm", "base");
+            var project = new Project("Demo", new RepositoryPath(root.FullName))
+            {
+                Policy = new ExecutionPolicy
+                {
+                    Languages = new LanguagePlan
+                    {
+                        Main = new() { Folder = "shared lib" }, AffectedOnly = true,
+                        Additional = [new() { Folder = "web", DependsOn = "shared lib" }, new() { Folder = "jobs" }]
+                    }
+                }
+            };
+            File.WriteAllText(source, "v2");
+            Assert.Equal(["shared lib", "web"], await Scope());
+            Git(root.FullName, "add", ".");
+            Assert.Equal(["shared lib", "web"], await Scope());
+            File.WriteAllText(Path.Combine(root.CreateSubdirectory("jobs").FullName, "run.cs"), "v1");
+            Assert.Equal(["shared lib", "web", "jobs"], await Scope());
+
+            async Task<string[]> Scope() =>
+                (await GitWorkspace.AffectedAsync(project, CancellationToken.None)).Select(c => c.Folder).ToArray();
+        }
+        finally { root.Delete(true); }
+    }
+
     private static void Git(string root, params string[] args)
     {
         var info = new ProcessStartInfo("git")

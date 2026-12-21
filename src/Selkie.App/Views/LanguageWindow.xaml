@@ -48,12 +48,12 @@
                             <Setter Property="Margin" Value="0,9,0,4"/>
                         </Style>
                     </StackPanel.Resources>
-                    <TextBlock Text="Toolchain" Margin="0,0,0,5"/>
+                    <TextBlock Text="Toolchain  ·  selecting a preset resets its commands" Margin="0,0,0,5"/>
                     <ComboBox Name="Tool" SelectionChanged="ChangeTool" AutomationProperties.Name="Toolchain"/>
                     <UniformGrid Columns="2">
                         <StackPanel Margin="0,0,6,0"><TextBlock Text="Folder relative to repository"/>
                             <TextBox Name="Folder" AutomationProperties.Name="Component folder"/></StackPanel>
-                        <StackPanel Margin="6,0,0,0"><TextBlock Text="Depends on (earlier folders, comma-separated)"/>
+                        <StackPanel Margin="6,0,0,0"><TextBlock Text="Depends on (folders separated by commas)"/>
                             <TextBox Name="Depends" AutomationProperties.Name="Dependencies"/></StackPanel>
                     </UniformGrid>
                     <TextBlock Text="Restore dependencies"/><TextBox Name="Restore" AutomationProperties.Name="Restore"/>

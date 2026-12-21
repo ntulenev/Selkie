@@ -105,6 +105,18 @@ public partial class IdeaWindow : Window
         Close();
     }
 
+    private async void StagePlan(object sender, RoutedEventArgs e)
+    {
+        if (Owner.DataContext is not BoardViewModel board) return;
+        var count = _editor.Rows.Count;
+        if (MessageBox.Show(this, $"Create {count} tasks and select them for a scoped run? " +
+            "Pause global scheduling before running.", "Stage plan", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            return;
+        if (!await _editor.ApproveAsync(false)) return;
+        board.RefreshIfChanged();
+        new PlanMonitor(this, board, _editor.Linked.TakeLast(count).Select(t => t.Id).ToArray()).ShowDialog();
+    }
+
     private async void Create(object sender, RoutedEventArgs e) => await ConfirmAsync(false);
 
     private async void Start(object sender, RoutedEventArgs e) => await ConfirmAsync(true);

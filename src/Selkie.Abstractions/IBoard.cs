@@ -11,6 +11,28 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Starts a scoped plan with a fresh allowance of reported tokens.
+    /// </summary>
+    /// <param name="id">
+    /// Owning project.
+    /// </param>
+    /// <param name="run">
+    /// Approved cards and dispatch policy.
+    /// </param>
+    void RunPlan(ProjectId id, PlanRun run);
+
+    /// <summary>
+    /// Pauses automatic starts and optionally cancels active members.
+    /// </summary>
+    /// <param name="stop">
+    /// Whether to cancel work in progress.
+    /// </param>
+    void PausePlan(bool stop);
+
+    PlanRun? ActivePlan { get; }
+    long PlanTokens { get; }
+
+    /// <summary>
     /// Saves guidance and summary changes without overwriting newer task or project settings.
     /// </summary>
     /// <param name="change">
@@ -220,7 +242,10 @@ public interface IBoard
     /// <param name="drafts">
     /// New tasks in the proposed queue order.
     /// </param>
-    void EnqueuePlan(IReadOnlyList<WorkItem> drafts);
+    /// <param name="requireIdle">
+    /// Reject staging for scoped approval if global scheduling has resumed.
+    /// </param>
+    void EnqueuePlan(IReadOnlyList<WorkItem> drafts, bool requireIdle = false);
 
     /// <summary>
     /// Generates a read-only plan proposal without modifying the queue.

@@ -571,9 +571,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         if (Project == null || GenerateCommand.IsRunning) return;
         try
         {
-            if (Proposal.Length == 0) throw new ArgumentException("Generate a proposal first.");
-            var tasks = new List<WorkItem>();
-            foreach (var row in Proposal) tasks.Add(row.Build(Project.Id, tasks).WithWorkflow(Project.Policy.DefaultWorkflow));
+            var tasks = BuildProposal();
             await WriteAsync(() => _board.EnqueuePlan(tasks));
             Planning = false;
             Select(tasks[0]);

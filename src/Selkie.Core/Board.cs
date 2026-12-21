@@ -219,12 +219,13 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public void EnqueuePlan(IReadOnlyList<WorkItem> drafts)
+    public void EnqueuePlan(IReadOnlyList<WorkItem> drafts, bool requireIdle = false)
     {
         ArgumentNullException.ThrowIfNull(drafts);
         lock (_gate)
         {
             using var batch = GroupChanges();
+            if (requireIdle && _running) throw new InvalidOperationException("Pause scheduling first.");
             if (drafts.Count == 0 || drafts.Any(t => t.ProjectId != drafts[0].ProjectId || t.Attempt != 0 ||
                     t.FullAccess || t.Stage != Stage.Todo || _items.ContainsKey(t.Id)) ||
                 !_projects.ContainsKey(drafts[0].ProjectId))
@@ -372,6 +373,13 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         lock (_gate)
         {
+            if (enabled && _plan != null)
+            {
+                if (_active.Count != 0 || _running)
+                    throw new InvalidOperationException("Pause the plan and wait for active tasks first.");
+                _plan = null;
+                _selection.Clear();
+            }
             _running = enabled;
             Dispatch();
         }
@@ -549,6 +557,11 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         using var batch = GroupChanges();
         if (!_running || _closing) return;
         if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
+        if (_plan is { } plan)
+        {
+            DispatchPlan(plan);
+            return;
+        }
         foreach (var project in _projects.Values)
         {
             if (_gitBusy.Contains(project.Id)) continue;
@@ -566,14 +579,18 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private void BeginAttempt(WorkItem started, string message, string source, bool resume = false)
     {
         var project = _projects[started.ProjectId];
+        if (_running && _plan != null && !_selection.Contains(started.Id))
+            throw new InvalidOperationException("Pause the running plan to launch unrelated tasks.");
         var dependencies = Dependencies(started);
         Commit(started, message, source);
         var session = new Session { Resume = resume };
+        var scope = _running && _selection.Contains(started.Id) ? _plan : null;
         _active.Add(started.Id, session);
-        session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies));
+        session.Worker = Task.Run(() => ExecuteAsync(project, started, session, dependencies, scope));
     }
 
-    private async Task ExecuteAsync(Project project, WorkItem item, Session session, WorkItem[] dependencies)
+    private async Task ExecuteAsync(Project project, WorkItem item, Session session, WorkItem[] dependencies,
+        PlanRun? scope)
     {
         var id = item.Id;
         var sourceProject = project;
@@ -606,10 +623,11 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                     _store.Save([], Event(_items[id], source, text, context));
                     if (source == "Agent") session.LastMessage = text;
                     session.Touch();
-                    if (context?.Total != null && project.Policy.TokenBudget > 0)
+                    if (context?.Total != null)
                     {
-                        usage.Add(context);
-                        if (usage.Total >= project.Policy.TokenBudget)
+                        var delta = usage.Add(context);
+                        if (scope != null) CountPlanUsage(id, delta);
+                        if (project.Policy.TokenBudget > 0 && usage.Total >= project.Policy.TokenBudget)
                         {
                             session.BudgetReached = true;
                             session.Cancel();
@@ -653,7 +671,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 }
             };
             result = await _execution.ExecuteAsync(attempt, session, token);
-            if (!attempt.ReadOnly && sourceProject.Policy.AutoCommit)
+            if (scope?.Mode != PlanMode.Supervised && !attempt.ReadOnly && sourceProject.Policy.AutoCommit)
             {
                 delivery = await _delivery.DeliverAsync(sourceProject, item.Complete(result), dependencies,
                     ReserveGit, attempt.Log, token);

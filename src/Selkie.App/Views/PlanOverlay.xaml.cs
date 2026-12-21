@@ -12,6 +12,17 @@ public partial class PlanOverlay : UserControl
     /// </summary>
     public PlanOverlay() => InitializeComponent();
 
+    private async void Stage(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is not Presentation.ViewModels.BoardViewModel board) return;
+        try
+        {
+            var ids = await board.StagePlanAsync();
+            new PlanMonitor(System.Windows.Window.GetWindow(this), board, ids).ShowDialog();
+        }
+        catch (Exception ex) { board.PlanStatus = ex.GetBaseException().Message; }
+    }
+
     private async void Import(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is not Presentation.ViewModels.BoardViewModel board) return;

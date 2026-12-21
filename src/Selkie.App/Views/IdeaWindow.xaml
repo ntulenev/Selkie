@@ -206,6 +206,7 @@
                                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" HorizontalAlignment="Right">
                                     <Button Content="Continue discussion" Click="Discuss"/>
                                     <Button Content="Create tasks" Click="Create" IsEnabled="{Binding HasPlan}" Margin="8,0"/>
+                                    <Button Content="Stage and run plan…" Click="StagePlan" IsEnabled="{Binding HasPlan}" Margin="0,0,8,0"/>
                                     <Button Content="Create tasks and start" Click="Start" IsEnabled="{Binding HasPlan}"
                                             Style="{StaticResource Primary}"/>
                                 </WrapPanel>

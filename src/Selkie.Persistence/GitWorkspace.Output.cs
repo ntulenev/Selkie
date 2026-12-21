@@ -10,9 +10,15 @@ public sealed partial class GitWorkspace
     /// <summary>
     /// Confirms that Git ignores the entire output directory in the expected checkout.
     /// </summary>
-    /// <param name="checkout">Registered checkout.</param>
-    /// <param name="relative">Relative path to an output directory.</param>
-    /// <param name="token">Cancels Git queries.</param>
+    /// <param name="checkout">
+    /// Registered checkout.
+    /// </param>
+    /// <param name="relative">
+    /// Relative path to an output directory.
+    /// </param>
+    /// <param name="token">
+    /// Cancels Git queries.
+    /// </param>
     public static async Task<bool> IgnoredOutputAsync(RepositoryPath checkout, string relative, CancellationToken token)
     {
         if (Path.IsPathRooted(relative) || relative.Split('/', '\\').Any(s => s is "" or "." or ".." or ".git") ||

@@ -14,6 +14,8 @@ public sealed class WorkspaceData
     /// </summary>
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Machine);
+        Machine.Validate();
         if (Drafts == null || Templates == null || Archived == null || Archived.Any(id => id == null) || Agents == null ||
             Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
             Screenshots.Any(pair => string.IsNullOrWhiteSpace(pair.Value)) ||
@@ -74,6 +76,7 @@ public sealed class WorkspaceData
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }
     public const int MaximumBackups = 30;
+    public MachineLimits Machine { get; set; } = new();
     public int BackupCount { get; set; }
     public int RetentionDays { get; set; }
     public bool Chime { get; set; }

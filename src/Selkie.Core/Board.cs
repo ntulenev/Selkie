@@ -66,6 +66,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         _projects = store.Projects().ToDictionary(p => p.Id);
         foreach (var project in _projects.Values) project.ValidateScheduling();
         _items = store.Tasks().ToDictionary(t => t.Id);
+        foreach (var entry in store.UsageSince(DateTime.Today.AddDays(-Lookback).ToUniversalTime())) Account(entry);
         _published = Capture(0);
         foreach (var task in _items.Values.ToArray())
             if (task.Stage == Stage.InProgress || task.AwaitingInput)
@@ -526,7 +527,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private bool Busy(WorkItem candidate)
     {
         var project = _projects[candidate.ProjectId];
-        if (_gitBusy.Contains(project.Id)) return true;
+        if (!Capacity() || _gitBusy.Contains(project.Id)) return true;
         var active = _active.Keys.Select(id => _items[id]).Where(t => t.ProjectId == project.Id).ToArray();
         return !QueuePolicy.CanShare(project, candidate, active);
     }
@@ -553,7 +554,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     private void Dispatch()
     {
         using var batch = GroupChanges();
-        if (!_running || _closing) return;
+        if (!_running || _closing || Hold().Length != 0) return;
         if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
         if (_plan is { } plan)
         {
@@ -563,7 +564,11 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         foreach (var project in _projects.Values)
         {
             if (_gitBusy.Contains(project.Id)) continue;
-            foreach (var next in QueuePolicy.Select(project, _items, _active.Keys)) Launch(next);
+            foreach (var next in QueuePolicy.Select(project, _items, _active.Keys))
+            {
+                if (!Capacity()) return;
+                Launch(next);
+            }
         }
     }
 
@@ -619,14 +624,16 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 lock (_gate)
                 {
                     RequireCurrent(id, session);
+                    var delta = context?.Total == null ? 0 : usage.Add(context);
+                    if (context?.Total != null) context = context with { Delta = delta };
                     var entry = Event(_items[id], source, text, context);
                     if (scope == null || context?.Total == null) _store.Save([], entry);
                     if (source == "Agent") session.LastMessage = text;
                     session.Touch();
                     if (context?.Total != null)
                     {
-                        var delta = usage.Add(context);
                         if (scope != null) CountPlanUsage(id, delta, entry);
+                        Account(entry);
                         if (project.Policy.TokenBudget > 0 && usage.Total >= project.Policy.TokenBudget)
                         {
                             session.BudgetReached = true;

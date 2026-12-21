@@ -26,6 +26,19 @@
                        Foreground="{StaticResource Accent}" TextWrapping="Wrap" MaxHeight="68"/>
             <ScrollViewer x:Name="Panel" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
+                    <Expander Header="Machine limits and reported tokens" Margin="0,0,0,14" Expanded="Usage">
+                        <StackPanel Margin="4,12">
+                            <TextBlock Text="Workers across projects · daily tokens · start hour · end hour"/>
+                            <UniformGrid Columns="4" Margin="0,8">
+                                <TextBox Name="Workers"/><TextBox Name="Budget"/>
+                                <TextBox Name="StartHour"/><TextBox Name="EndHour"/>
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource Help}" Text="Zero disables a limit. Equal hours allow all day. Token and time limits hold automatic starts. Active tasks finish."/>
+                            <CheckBox Name="Pressure" Content="Hold automatic starts at 90% CPU or memory, or below 2 GiB free"/>
+                            <Button Content="Apply limits" Click="ApplyMachine" Margin="0,8" HorizontalAlignment="Left"/>
+                            <TextBox Name="Totals" IsReadOnly="True" TextWrapping="Wrap" Height="140" VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </Expander>
                     <Border Style="{StaticResource Section}">
                         <StackPanel>
                             <TextBlock Text="Workspace backup" FontSize="18" FontWeight="SemiBold"/>

@@ -1171,6 +1171,24 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.True(QueuePolicy.CanShare(project, NewTask("Test ApiTests.cs"), [first]));
     }
 
+    [Fact]
+    public async Task RespectsWindowsAcrossMidnightAndReleasesAResourceHold()
+    {
+        var window = new MachineLimits { From = 22, To = 6 };
+        Assert.True(window.Permits(23));
+        Assert.True(window.Permits(0));
+        Assert.False(window.Permits(6));
+        Assert.Throws<ArgumentException>(() => (window with { Workers = -1 }).Validate());
+        var limits = new MachineLimits { Workers = 1, Pressure = true };
+        _board.Machine(limits, "Disk");
+        _board.EnqueuePlan([NewTask("Waiting")]);
+        _board.Schedule(true);
+        Assert.Equal(Stage.Todo, Items().Single().Stage);
+        _agent.Run = (_, _) => Task.FromResult("Done");
+        _board.Machine(limits, "");
+        await WaitFor(t => t.Stage == Stage.Review);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

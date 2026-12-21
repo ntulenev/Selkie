@@ -99,6 +99,7 @@ public sealed partial class Board
         var ready = QueuePolicy.Select(project, _items, _active.Keys, _selection);
         foreach (var item in ready)
         {
+            if (!Capacity()) break;
             Launch(item);
             if (run.Mode != PlanMode.Autonomous) break;
         }

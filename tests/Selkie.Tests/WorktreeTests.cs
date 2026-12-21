@@ -34,6 +34,16 @@ public sealed class WorktreeTests
         Assert.False(rows[4].Incoming);
         Assert.Equal(0, rows[4].Lane);
         Assert.True(rows[1].Matches("change c"));
+        var graph = new CommitGraph();
+        var pages = graph.Append(rows.Take(2).Select(r => r.Commit))
+            .Concat(graph.Append(rows.Skip(2).Select(r => r.Commit)));
+        foreach (var (expected, actual) in rows.Zip(pages))
+        {
+            Assert.Equal(expected.Lane, actual.Lane);
+            Assert.Equal(expected.Through, actual.Through);
+            Assert.Equal(expected.Outgoing, actual.Outgoing);
+            Assert.Equal(expected.Incoming, actual.Incoming);
+        }
     }
 
     [Fact]
@@ -86,7 +96,7 @@ public sealed class WorktreeTests
             await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));
             var history = new ProjectHistory(git, new Project("Demo", path));
             await history.RefreshCommand.ExecuteAsync(null);
-            Assert.Equal(4, history.Rows.Length);
+            Assert.Equal(4, history.Rows.Count);
             history.Query = "rename";
             Assert.Equal("Rename", history.Selected!.Commit.Subject);
             history.Query = "first";

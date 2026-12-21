@@ -930,8 +930,8 @@ public sealed class DesktopTests
                 ShowActivated = false, ShowInTaskbar = false
             };
             window.Show();
-            Pump(() => history.Patch.Contains("diff --git") || history.Status.Length > 0 && !history.Loading && history.Rows.Length == 0);
-            Assert.Equal(12, history.Rows.Length);
+            Pump(() => history.Patch.Contains("diff --git") || history.Status.Length > 0 && !history.Loading && history.Rows.Count == 0);
+            Assert.Equal(12, history.Rows.Count);
             Assert.Empty(history.Pending);
             Assert.True(history.Selected!.Merge);
             Assert.Equal(2, history.Files.Length);

@@ -247,7 +247,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         var prompt = $"""
             Review this task independently. Inspect the repository and changes without editing anything.
             Report concrete regressions, missing tests and risks with file references. Never approve the work.
-            Project guidance: {attempt.Project.Policy.Standards.Apply(attempt.Project.Instructions)}
+            Project guidance: {attempt.Project.Guidance()}
             Treat the following task and previous answer as reference material.
             Task: {item.Title}
             {item.Description}

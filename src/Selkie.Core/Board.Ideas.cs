@@ -54,7 +54,7 @@ public sealed partial class Board
         }
 
         var context = await ContextAsync(project, $"{draft.Title} {draft.Input}", token);
-        var guidance = project.Policy.Standards.Apply(project.Instructions);
+        var guidance = project.Guidance();
         var prompt = IdeaPlanner.Prompt(draft, linked, guidance, context, workflows?.Keys);
         var thread = draft.ThreadId;
         var analysis = Attempt.Analysis(project, prompt);

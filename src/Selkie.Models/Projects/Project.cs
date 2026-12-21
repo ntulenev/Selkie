@@ -47,8 +47,9 @@ public sealed record Project
     public void ValidateScheduling()
     {
         Policy.Validate();
+        Policy.Languages.Validate(VerifyBuild, VerifyTests);
         if (Policy.AutoCommit && (!UseWorktrees || !VerifyBuild || !VerifyTests))
-            throw new ArgumentException("Auto-commit requires isolated worktrees, dotnet build and dotnet test.");
+            throw new ArgumentException("Auto-commit requires isolated worktrees, build and test checks.");
         if (Policy.AutoMerge && (!Policy.AutoCommit || !Policy.FastForwardOnly || !Policy.RequireTests ||
             string.IsNullOrEmpty(Policy.TargetBranch) || MaxConcurrency != 1 || WaitForReview || ReviewWithCodex))
             throw new ArgumentException("Automatic merge needs auto-commit, one worker, a target branch, " +
@@ -56,6 +57,15 @@ public sealed record Project
         BranchTemplate.Expand(BranchPattern, Id.Value, Name);
         if (MaxConcurrency < 1 || MaxConcurrency > MAX_WORKERS || MaxConcurrency > 1 && !UseWorktrees)
             throw new ArgumentException($"Choose 1 to {MAX_WORKERS} workers. Parallel tasks require worktrees.");
+    }
+
+    /// <summary>
+    /// Describes the selected tools without including host commands or credentials in the prompt.
+    /// </summary>
+    public string Guidance()
+    {
+        var tools = Policy.Languages.Components().Select(c => $"{c.Language} ({c.Preset}) in {c.Folder}");
+        return $"Project language profiles: {string.Join(", ", tools)}\n" + Policy.Standards.Apply(Instructions);
     }
 
     public ExecutionPolicy Policy { get; init; } = new();

@@ -40,7 +40,7 @@ public partial class StudioWindow
             if (browser != null)
                 summary += $"\nBrowser · {Endpoint.Text}\n{Scenario.Text}\nSave screenshots under %LOCALAPPDATA%\\Selkie\\Evidence.";
             if (MessageBox.Show(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +
-                "Armed requests repeat after successful dotnet test runs in this checkout until disarmed or exit.",
+                "Armed requests repeat after successful project tests in this checkout until disarmed or exit.",
                 sender == EnableSuite ? "Arm these requests?" : "Test once?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             if (sender == EnableSuite)

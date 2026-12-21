@@ -107,7 +107,7 @@
                                Text="Use a loopback URL. OpenAPI reads the document at that URL. Saved URLs and bodies are plain text in backups. Bearer tokens are used once."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <Button Content="Test saved assertions" Click="TestSuite"/>
-                        <Button Name="EnableSuite" Content="Arm for dotnet test" Click="TestSuite" Margin="8,0"/>
+                        <Button Name="EnableSuite" Content="Arm for project tests" Click="TestSuite" Margin="8,0"/>
                         <CheckBox Name="TestServices" Content="Start services for tests" VerticalAlignment="Center"
                                   Margin="4,0,10,0" ToolTip="Starts the saved environment before assertions and stops it afterward"/>
                         <CheckBox Name="TestBrowser" Content="Include browser scenario" VerticalAlignment="Center"

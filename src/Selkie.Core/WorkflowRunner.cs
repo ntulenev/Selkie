@@ -20,8 +20,16 @@ namespace Selkie.Core;
 /// <param name="session">
 /// Outstanding request and transcript state.
 /// </param>
-internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verifier, Attempt attempt, Session session)
+internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verifier,
+    Attempt attempt, IExecutionSession session)
 {
+    internal async Task EnableCheckpointsAsync(Func<Task<string?>> fingerprint, IReadOnlyList<EventContext> previous)
+    {
+        _fingerprint = fingerprint;
+        if (previous.LastOrDefault()?.Checkout is { } saved && saved == await fingerprint())
+            _completed = new(previous);
+    }
+
     internal async Task<string> ExecuteAsync(CancellationToken token)
     {
         if (attempt.Item.Workflow is not { } flow)
@@ -159,7 +167,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
                 {context}
                 """
         };
-        return parallel || verdict || session.Fingerprint == null
+        return parallel || verdict || _fingerprint == null
             ? RunAsync(stage, token) : RecoverAsync(stage, token);
     }
 
@@ -173,7 +181,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         });
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
         string result;
-        if (session.Completed.TryDequeue(out var previous) && previous.CheckpointKey == key &&
+        if (_completed.TryDequeue(out var previous) && previous.CheckpointKey == key &&
             previous.StageResult is { } saved)
         {
             result = saved;
@@ -181,10 +189,10 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         }
         else
         {
-            session.Completed.Clear();
+            _completed.Clear();
             result = await RunAsync(stage, token);
         }
-        var checkout = await session.Fingerprint!();
+        var checkout = await _fingerprint!();
         if (checkout != null && result.Length <= MAX_CONTEXT)
             attempt.Progress?.Invoke("Checkpoint", stage.Profile!.Name, new EventContext
             {
@@ -277,4 +285,6 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
     private string? _thread = attempt.Item.ThreadId;
     private string _verification = "";
     private int _turns;
+    private Func<Task<string?>>? _fingerprint;
+    private Queue<EventContext> _completed = new();
 }

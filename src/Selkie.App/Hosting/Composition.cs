@@ -45,6 +45,7 @@ internal static class Composition
         services.AddSingleton<IGitWorkspace>(p => p.GetRequiredService<GitWorkspace>());
         services.AddSingleton<IGitHistory>(p => p.GetRequiredService<GitWorkspace>());
         services.AddSingleton<IRepositoryProbe, GitRepositoryProbe>();
+        services.AddSingleton<IAttemptExecution, AttemptExecution>();
         services.AddSingleton<IBoard, Board>();
         services.AddSingleton<IDesktopActions, DesktopActions>();
         services.AddSingleton<IAttachmentStore, AttachmentStore>();

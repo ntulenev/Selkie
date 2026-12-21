@@ -88,7 +88,7 @@ public sealed class AttachmentLifecycleTests
             library.Save();
             using var logs = new LoggerFactory();
             var desktop = new SampleWorkspace();
-            await using var board = new Board(store, desktop, logs.CreateLogger<Board>(), desktop,
+            await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop,
                 new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, library, desktop);
             var editor = screen.EditIdeas();

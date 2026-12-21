@@ -4,9 +4,11 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-Versions 6.0.0 through 8.0.0 keep SQLite schema 6. In 8.0.0, back up the workspace JSON for personal starter templates, quick keys and recent selections. Back up development databases separately. Temporary table snapshots and shell transcripts only live in the open window. Session counters are saved in project policy and usage events. The workspace holds machine limits, personal notes, pane layouts and service settings. Automatic approvals are session-only. Credential Manager entries remain on the host. The optional last plan is stored in project policy and saved HTTP requests are in the workspace JSON. Older versions can discard these fields on save. Keep a backup before downgrading. Git checkpoints are local repository refs outside the backup. Git history uses local Git with support for `git log --since-as-filter` for UTC date searches. Search results and preview pages are temporary. No history index or database migration is needed.
+Version 9 adds the Studio focus preference and up to 200 local launch records to the workspace JSON. Each record contains the checkout path, service profile name and start time. Older versions can discard those fields on save. Save open edits before upgrading. Back up your source separately from the Selkie workspace.
 
-Versions 7 and 8 store language profiles and commands in project policy. Existing projects start with .NET. Older versions can discard profiles when saving. Treat restored profiles as executable code and review them before enabling checks or starting tasks. Keep secrets out of commands.
+Versions 6.0.0 through 9.0.0 keep SQLite schema 6. In 8.0.0, back up the workspace JSON for personal starter templates, quick keys and recent selections. Back up development databases separately. Temporary table snapshots and shell transcripts only live in the open window. Session counters are saved in project policy and usage events. The workspace holds machine limits, personal notes, pane layouts and service settings. Automatic approvals are session-only. Credential Manager entries remain on the host. The optional last plan is stored in project policy and saved HTTP requests are in the workspace JSON. Older versions can discard these fields on save. Keep a backup before downgrading. Git checkpoints are local repository refs outside the backup. Git history uses local Git with support for `git log --since-as-filter` for UTC date searches. Search results and preview pages are temporary. No history index or database migration is needed.
+
+Versions 7 through 9 store language profiles and commands in project policy. Existing projects start with .NET. Older versions can discard profiles when saving. Treat restored profiles as executable code and review them before enabling checks or starting tasks. Keep secrets out of commands.
 
 Drafts from before 4.3.1 have no record of a cleared Full access checkbox. Check the setting before saving those drafts. New drafts can record a pending revocation. Only saving the task changes its permissions.
 
@@ -71,3 +73,18 @@ dotnet test Selkie.slnx -c Release -m:1 --no-build
 The packaging script installs the matching Velopack CLI under ignored build artifacts, performs a self-contained win-x64 publish and runs `--verify-package` with an isolated temporary database. This checks WPF resource loading, dependency registration, startup options and storage initialization without opening a user session. It then verifies the portable archive layout and update package hash.
 
 For distribution, keep the setup executable, portable ZIP, full NuGet package, feed files and checksums from the same directory together. The release channel is `win`. Automatic downloads depend on a public stable release containing the matching feed and package. Developer builds have no installer-managed update channel.
+
+## Repeat the local checks
+
+Run `dotnet test Selkie.slnx -c Release` first. The regular suite includes a 100,000-entry SQLite paging check, recovery after interruption and the desktop workflow. Two account-dependent Codex checks are optional.
+
+For additional release checks, set the relevant environment variable in a temporary PowerShell session before running the tests.
+
+| Variable | What it exercises |
+| --- | --- |
+| `SELKIE_SESSION_STRESS=1` | Run 30 local PowerShell processes in sequence and verify the completed-session count and output limits. |
+| `SELKIE_BROWSER_TEST=1` | Run the disposable local Python HTTP server, launch and restore steps, WebView2 checks and failure replay. |
+| `SELKIE_PROFILE_SMOKE=1` | Build and test the seven generated projects using locally installed toolchains. Restores can download dependencies. |
+| `SELKIE_SCREENSHOTS` | Write PNG captures of sample screens into the named output directory. |
+
+For a separate hands-on session, set `$env:SELKIE_UI_LAB='1'` and run `dotnet test tests/Selkie.Desktop.Tests -c Release --filter FullyQualifiedName~RendersBoardAndExercisesBoundActions`. This replaces that automated walkthrough with an interactive sample board hosted by the test runner. Close the window within 15 minutes. Its temporary database and checkout are removed on exit. Only use sample data. Service commands still run on the host. Clear the variable before returning to automated testing.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 9.0.0
+
+- Follow project activity from tasks and idea conversations to application launches and Git commits.
+- Edit existing checkout files with highlighting, find and line navigation. Saves check for external edits.
+- Launch a local prototype from a single command review and replay the last failed browser scenario with fresh evidence.
+- Switch Studio to Focus mode, navigate visible tabs by number and use coding chat on smaller screens.
+- Review ignored .NET build directories and recycle a selected folder. Identify interrupted tasks in the command palette.
+- Cancel superseded file scans, keep a bounded set of completed service logs and preserve scroll position while reading chat.
+
+[Daily development guide](docs/selkie-9.md) · [Upgrade and recovery](docs/release.md)
+
 ## 8.0.0
 
 - Create a repository from seven tested starters, reuse personal templates and review a paused queue of dependent tasks. Optionally generate Compose settings for PostgreSQL or SQL Server.

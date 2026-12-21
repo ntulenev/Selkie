@@ -30,22 +30,9 @@ public sealed partial class BoardViewModel
             Select(review);
             return;
         }
-        const int titleLimit = 90;
-        var line = text.Trim().Split('\n')[0].Trim();
-        var title = line[..Math.Min(titleLimit, line.Length)];
-        var card = new WorkItem(project.Id, title).Edit(title, text, Priority.Normal)
-            .WithWorkflow(project.Policy.DefaultWorkflow);
-        await WriteAsync(() => _board.Save(card));
+        WorkItem? card = null;
+        await WriteAsync(() => card = _board.StartSession(project.Id, text));
         Select(card);
-        if (Selected?.Stage == Stage.Todo)
-        {
-            await WriteAsync(() =>
-            {
-                if (_board.Tasks(project.Id).Any(t => t.Id == card.Id && t.Stage == Stage.Todo))
-                    _board.Start(card.Id);
-            });
-        }
-        Refresh();
     }
 
     /// <summary>

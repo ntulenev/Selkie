@@ -11,6 +11,17 @@ namespace Selkie.Abstractions;
 public interface ITaskCommands
 {
     /// <summary>
+    /// Starts a new Studio session without leaving a queued task if admission fails.
+    /// </summary>
+    /// <param name="id">
+    /// Project whose current defaults apply.
+    /// </param>
+    /// <param name="text">
+    /// Coding request to run.
+    /// </param>
+    WorkItem StartSession(ProjectId id, string text);
+
+    /// <summary>
     /// Updates queued cards atomically before considering dispatch.
     /// </summary>
     /// <param name="items">

@@ -11,6 +11,20 @@ namespace Selkie.Abstractions;
 public interface IBoard
 {
     /// <summary>
+    /// Surveys tracked source files without evaluating project build logic.
+    /// </summary>
+    /// <param name="project">
+    /// Selected repository.
+    /// </param>
+    /// <param name="goal">
+    /// Proposed change or question for impact ranking.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<string> SurveyAsync(Project project, string goal, CancellationToken token);
+
+    /// <summary>
     /// Runs a reviewed project operation against an idle checkout.
     /// </summary>
     /// <param name="project">

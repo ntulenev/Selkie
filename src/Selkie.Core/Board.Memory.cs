@@ -10,6 +10,14 @@ namespace Selkie.Core;
 public sealed partial class Board
 {
     /// <inheritdoc/>
+    public async Task<string> SurveyAsync(Project project, string goal, CancellationToken token)
+    {
+        if (!_published.Projects.Contains(project)) throw new InvalidOperationException("Reopen the project.");
+        var paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
+        return await Task.Run(() => ProjectSurvey.Describe(project.Path.Value, paths, goal, token), token);
+    }
+
+    /// <inheritdoc/>
     public void SaveMemory(MemoryChange change)
     {
         lock (_gate)

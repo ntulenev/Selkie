@@ -723,6 +723,42 @@ public sealed class WorktreeTests
         }
     }
 
+    [Fact]
+    public async Task SurveyUsesTrackedDeclarationsAndSkipsUntrackedFiles()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-survey-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            File.WriteAllText(Path.Combine(root, "Api.csproj"),
+                """<Project><ItemGroup><ProjectReference Include="../Domain.csproj" /></ItemGroup></Project>""");
+            File.WriteAllText(Path.Combine(root, "Program.cs"), """
+                app.MapGet("/quotes", () => 1);
+                class RatesContext { public DbSet<Rate> Rates { get; set; } }
+                """);
+            Git(root, "add", ".");
+            File.WriteAllText(Path.Combine(root, "Private.cs"), """app.MapGet("/private", () => 2);""");
+            var project = new Project("API", new RepositoryPath(root));
+            var settings = new StorageOptions { FilePath = Path.Combine(root, "db") };
+            var store = new SqliteStore(Options.Create(settings));
+            using var logs = new LoggerFactory();
+            await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
+                new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
+            board.Save(project);
+            var report = await board.SurveyAsync(project, "quotes", default);
+            Assert.Contains("Api.csproj → Domain", report);
+            Assert.Contains("MapGet /quotes", report);
+            Assert.Contains("RatesContext → Rates → Rate", report);
+            Assert.DoesNotContain("/private", report);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     private static void Git(string root, params string[] args)
     {
         var info = new ProcessStartInfo("git")

@@ -52,8 +52,9 @@ internal static class SourceMap
         return text.ToString();
     }
 
-    private static bool Safe(string root, string path)
+    internal static bool Safe(string root, string path)
     {
+        if (path.Split('/').Any(s => s is ".." or "." or "" || s.Contains(':'))) return false;
         if (Path.IsPathRooted(path) || path.Contains('\\')) return false;
         foreach (var segment in path.Split('/'))
         {

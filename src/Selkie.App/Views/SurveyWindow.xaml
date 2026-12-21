@@ -1,0 +1,34 @@
+<Window x:Class="Selkie.App.Views.SurveyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Ask project" Width="910" Height="670"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <DockPanel Margin="22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Button Content="Close" DockPanel.Dock="Right" IsCancel="True"/>
+            <TextBlock Text="Ask project" FontSize="23" FontWeight="SemiBold"/>
+        </DockPanel>
+        <TextBlock Name="Notice" DockPanel.Dock="Bottom" Margin="0,12,0,0" TextWrapping="Wrap" MaxHeight="76"
+                   Foreground="{StaticResource Accent}"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"
+            Text="Scan tracked .NET files locally. Add a question to rank likely affected code. Review the report before sharing it with the read-only architect."/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Name="Scan" Content="Scan project" Click="Inspect" Margin="8,0,0,0"/>
+            <TextBox Name="Goal" ToolTip="Example: What would changing SQLite affect?"/>
+        </DockPanel>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Content="Ask architect…" Click="Ask" Style="{StaticResource Primary}"/>
+            <Button Content="Draft architecture guide…" Click="Ask" Name="Guide" Margin="8,0"/>
+            <Button Content="Review in memory…" Click="Suggest"/>
+            <Button Content="Copy Markdown" Click="CopyReport" Margin="8,0"/>
+        </WrapPanel>
+        <TabControl>
+            <TabItem Header="Repository report">
+                <TextBox Name="Report" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" Padding="12"/>
+            </TabItem>
+            <TabItem Header="Dependencies">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Diagram" Margin="12"/></ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -4,6 +4,10 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+### Upgrading from 9.7.0 to 9.7.1
+
+This update keeps SQLite schema 7 and all saved permissions. Select **Grant full access** or **Revoke full access** to confirm a change. **Cancel** is selected by default. Press Esc to dismiss the prompt or Ctrl+C to copy its text.
+
 ### Upgrading from 9.6.0 to 9.7.0
 
 Selkie keeps SQLite schema 7 and existing task permissions. To review saved grants across projects, open **Home** and look under **Full access grants**. Open a card and use **Summary** to change its access. Stop active tasks before changing their permissions.

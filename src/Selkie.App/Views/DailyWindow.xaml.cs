@@ -14,6 +14,7 @@ public partial class DailyWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
         Action.ItemsSource = new[] { "Terminals", "Studio", "Memory", "New task", "Project chat" }
             .Select(s => new Choice(s, s));

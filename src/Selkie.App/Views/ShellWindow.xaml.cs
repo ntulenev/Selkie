@@ -15,6 +15,7 @@ public partial class ShellWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _root = root;
         Loaded += Add;
         _timer.Tick += (_, _) => Refresh();

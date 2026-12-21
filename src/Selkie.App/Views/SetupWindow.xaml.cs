@@ -14,8 +14,8 @@ public partial class SetupWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Starter.ItemsSource = Choices(ProjectSetup.Templates);
         Design.ItemsSource = Choices(ProjectSetup.Designs);
         Db.ItemsSource = Choices(ProjectSetup.Databases);

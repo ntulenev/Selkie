@@ -25,8 +25,7 @@ public partial class StudioWindow : Window
         _task = board.Selected;
         _saved = board.Workspace.Launches.GetValueOrDefault(_project.Id) ?? [];
         InitializeComponent();
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        WindowBounds.Fit(this);
         MinWidth = Math.Min(Width, MIN_WIDTH);
         MinHeight = Math.Min(Height, MIN_HEIGHT);
         Viewport.ItemsSource = new[] { new { Label = "Desktop" }, new { Label = "Tablet" }, new { Label = "Mobile" } };
@@ -34,6 +33,10 @@ public partial class StudioWindow : Window
         Checkout.Items.Add(new { Label = "Project checkout" });
         if (_task?.Isolated == true) Checkout.Items.Add(new { Label = "Task · " + _task.Title });
         Checkout.SelectedIndex = 0;
+        FocusMode.IsChecked = board.Workspace.FocusStudio;
+        ApplyMode();
+        SizeChanged += (_, _) => FitPanels();
+        Coding.IsVisibleChanged += (_, _) => FitPanels();
         ListKits();
         LoadRequests();
         Scenario.Text = _board.Workspace.Scenarios.GetValueOrDefault(_project.Id, "exists body");
@@ -342,8 +345,62 @@ public partial class StudioWindow : Window
 
     private void Shortcut(object sender, KeyEventArgs e)
     {
+        if (e.Handled || e.IsRepeat || Checkout.IsDropDownOpen) return;
+        var modifiers = Keyboard.Modifiers;
         if (e.Key == Key.Escape && !Header.IsVisible) Full(sender, e);
+        else if (e.Key == Key.Escape && Coding.IsVisible) ToggleCoding(sender, e);
         else if (e.Key == Key.Escape) Close();
+        else if (modifiers == ModifierKeys.Control && e.Key == Key.J) ToggleCoding(sender, e);
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.F)
+        {
+            FocusMode.IsChecked = !FocusMode.IsChecked;
+            ToggleFocus(sender, e);
+        }
+        else if (modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && Pages.IsEnabled)
+        {
+            var tabs = VisiblePages();
+            var index = e.Key - Key.D1;
+            if (index >= tabs.Length) return;
+            Pages.SelectedItem = tabs[index];
+            if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
+        }
+        else return;
+        e.Handled = true;
+    }
+
+    private TabItem[] VisiblePages() =>
+        Pages.Items.OfType<TabItem>().Where(tab => tab.Visibility == Visibility.Visible).ToArray();
+
+    private void ToggleFocus(object sender, RoutedEventArgs e)
+    {
+        ApplyMode();
+        _board.Workspace.FocusStudio = FocusMode.IsChecked;
+        _board.SaveLayout();
+    }
+
+    private void ApplyMode()
+    {
+        foreach (var tab in Pages.Items.OfType<TabItem>())
+        {
+            var essential = tab == LaunchTab || tab == BrowserTab || tab == FeedbackTab || tab == ExplorerTab;
+            tab.Visibility = essential || !FocusMode.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+        }
+        var tabs = VisiblePages();
+        if (Pages.SelectedItem is not TabItem { Visibility: Visibility.Visible }) LaunchTab.IsSelected = true;
+        for (var index = 0; index < tabs.Length; index++) tabs[index].ToolTip = $"Ctrl+{index + 1}";
+        StudioTitle.Text = FocusMode.IsChecked ? "Focus mode" : "Prototype workspace";
+        Notice.Text = FocusMode.IsChecked ? "Tools → Focus mode to restore all tabs. Ctrl+J opens coding chat." :
+            "Ctrl+1–9 switches tabs. Ctrl+J opens coding chat. Only run trusted commands.";
+    }
+
+    private void FitPanels()
+    {
+        const double splitWidth = 1180;
+        const double chatWidth = 388;
+        var single = ActualWidth < splitWidth && Coding.IsVisible;
+        StudioTitle.Visibility = ActualWidth < MIN_WIDTH ? Visibility.Collapsed : Visibility.Visible;
+        Coding.Width = single ? Math.Max(0, ActualWidth - Frame.BorderThickness.Left - Frame.BorderThickness.Right) : chatWidth;
+        Pages.Visibility = single ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal bool FollowUp { get; private set; }

@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         InitializeComponent();
+        WindowBounds.Fit(this);
         VersionLabel.Text = _version;
         DataContext = screen;
         if (screen is BoardViewModel model)

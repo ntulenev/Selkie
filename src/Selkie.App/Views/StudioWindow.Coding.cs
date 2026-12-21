@@ -81,6 +81,7 @@ public partial class StudioWindow
     {
         if (string.IsNullOrWhiteSpace(SourceCode.SelectedText))
         {
+            if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
             ExplorerTab.IsSelected = true;
             Notice.Text = "Select code in Explorer and click Quote selection.";
             return;
@@ -91,6 +92,7 @@ public partial class StudioWindow
     private void CardFromChat(object sender, RoutedEventArgs e)
     {
         Message.Text = (Message.Text + "\n" + Prompt.Text + "\n" + _board.Selected?.Result).Trim();
+        if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
         FeedbackTab.IsSelected = true;
         Message.Focus();
         Notice.Text = "Review the draft and select New task.";

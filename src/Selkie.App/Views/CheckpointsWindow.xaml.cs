@@ -14,6 +14,7 @@ public partial class CheckpointsWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
         _project = board.Project!;
         Loaded += async (_, _) => await LoadAsync();

@@ -14,6 +14,7 @@ public partial class PlanMonitor : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
         var last = board.Project!.Policy.LastPlan;
         Mode.ItemsSource = Enum.GetValues<PlanMode>().Select(value => new { Value = value, Label = value.ToString() });

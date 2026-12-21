@@ -22,18 +22,62 @@ internal sealed class AcceptanceVerifier(DotNetVerifier checks, IRunSession serv
         await checks.VerifyAsync(project, log, token);
         var root = project.Path.Value;
         if (!project.VerifyTests || !services.Suites.TryGetValue(root, out var suite)) return;
-        foreach (var spec in suite)
+        await Replay(root, suite, services, log, () => services.Suites.GetValueOrDefault(root) == suite, token);
+    }
+
+    internal static async Task Replay(string root, AcceptanceSuite suite, IRunSession host,
+        Action<string, string> log, Func<bool> enabled, CancellationToken token)
+    {
+        var running = new Stack<LocalRun>();
+        try
+        {
+            foreach (var profile in suite.Profiles)
+            {
+                CheckPermission();
+                if (profile.Url.Length != 0) ServiceGroup.Available(new Uri(profile.Url).Port);
+                var run = new LocalRun(root, profile);
+                run.Start();
+                running.Push(run);
+                log("Tests", $"Started {profile.Name}");
+                if (profile.Url.Length != 0 && !await host.ReadyAsync(run, token))
+                {
+                    token.ThrowIfCancellationRequested();
+                    log("Tests", $"FAIL · {profile.Name} did not start.");
+                    throw new TurnFailedException("Local service startup failed.");
+                }
+            }
+            foreach (var spec in suite.Checks)
+            {
+                CheckPermission();
+                try
+                {
+                    if (running.Any(run => !run.Running)) throw new InvalidOperationException("Service exited.");
+                    await CheckAsync(spec, token);
+                    CheckPermission();
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested && enabled())
+                {
+                    log("Tests", $"FAIL · {spec.Name} · {ex.GetType().Name}");
+                    throw new TurnFailedException($"Local check failed · {spec.Name}");
+                }
+                log("Tests", $"PASS · {spec.Name}");
+            }
+        }
+        finally
+        {
+            var errors = new List<Exception>();
+            foreach (var run in running)
+            {
+                try { await run.Stop(); }
+                catch (Exception ex) { errors.Add(ex); }
+            }
+            if (errors.Count > 0) throw new AggregateException("Inspect local service cleanup.", errors);
+        }
+
+        void CheckPermission()
         {
             token.ThrowIfCancellationRequested();
-            if (services.Suites.GetValueOrDefault(root) != suite)
-                throw new InvalidOperationException("Acceptance suite disarmed.");
-            try { await CheckAsync(spec, token); }
-            catch (Exception ex) when (!token.IsCancellationRequested)
-            {
-                log("Tests", $"FAIL · {spec.Name} · {ex.GetType().Name}");
-                throw new TurnFailedException($"Local check failed · {spec.Name}");
-            }
-            log("Tests", $"PASS · {spec.Name}");
+            if (!enabled()) throw new InvalidOperationException("Acceptance suite disarmed.");
         }
     }
 

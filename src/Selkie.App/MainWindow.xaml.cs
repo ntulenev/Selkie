@@ -139,8 +139,10 @@ public partial class MainWindow : Window
             VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto };
         log.SetBinding(System.Windows.Controls.TextBox.TextProperty,
             new System.Windows.Data.Binding("History") { Mode = System.Windows.Data.BindingMode.OneWay });
+        const int logWidth = 820;
+        const int logHeight = 540;
         _logWindow = new Window { Owner = this, DataContext = DataContext, Content = log,
-            Background = Background, Width = 820, Height = 540, Title = "Selkie · selected task log · UTC" };
+            Background = Background, Width = logWidth, Height = logHeight, Title = "Selkie · selected task log · UTC" };
         _logWindow.Closed += (_, _) => _logWindow = null;
         _logWindow.Show();
     }

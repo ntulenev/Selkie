@@ -50,7 +50,7 @@ internal static class LocalInspector
         client.DefaultRequestHeaders.Add("Accept", "application/json, text/event-stream");
         var hello = await Call(1, "initialize", new
         {
-            protocolVersion = Protocol, capabilities = new { }, clientInfo = new { name = "Selkie", version = "5.0.0" }
+            protocolVersion = Protocol, capabilities = new { }, clientInfo = new { name = "Selkie", version = ClientVersion }
         });
         client.DefaultRequestHeaders.Add("MCP-Protocol-Version", hello.GetProperty("protocolVersion").GetString());
         using var ready = await client.PostAsJsonAsync(spec.Address,
@@ -94,6 +94,9 @@ internal static class LocalInspector
         throw new InvalidDataException("Missing matching MCP response.");
     }
 
+    private const int VersionParts = 3;
+    private static readonly string ClientVersion =
+        typeof(LocalInspector).Assembly.GetName().Version!.ToString(VersionParts);
     private static readonly JsonSerializerOptions _pretty = new() { WriteIndented = true };
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(20);
     private const int ResponseLimit = 1024 * 1024;

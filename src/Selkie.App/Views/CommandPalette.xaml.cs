@@ -92,11 +92,13 @@ public partial class CommandPalette : UserControl
     {
         try
         {
+            const int viewerWidth = 850;
+            const int viewerHeight = 620;
             var source = new TextBox { Text = StudioWindow.ReadSource(root, file), IsReadOnly = true,
                 FontFamily = new System.Windows.Media.FontFamily("Consolas"),
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            new Window { Owner = Window.GetWindow(this), Content = source, Width = 850, Height = 620,
+            new Window { Owner = Window.GetWindow(this), Content = source, Width = viewerWidth, Height = viewerHeight,
                 Title = file, WindowStartupLocation = WindowStartupLocation.CenterOwner }.Show();
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Source unavailable"); }

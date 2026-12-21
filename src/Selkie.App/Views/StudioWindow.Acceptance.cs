@@ -13,7 +13,7 @@ namespace Selkie.App.Views;
 public partial class StudioWindow
 {
     private void ShowSuite() => SuiteState.Text = _services.Suites.TryGetValue(_root, out var saved)
-        ? $"{saved.Length} armed · checkout only" : "Off";
+        ? $"{saved.Checks.Length} armed · checkout only" : "Off";
 
     private async void TestSuite(object sender, RoutedEventArgs e)
     {
@@ -29,25 +29,31 @@ public partial class StudioWindow
             var suite = (_board.Workspace.Requests.GetValueOrDefault(_project.Id) ?? [])
                 .Where(r => !string.IsNullOrWhiteSpace(r.Expect)).ToArray();
             if (suite.Length == 0) throw new ArgumentException("Save a named request with a response assertion.");
-            var summary = string.Join("\n", suite.Select(s => $"{s.Method} {s.Address} {s.Tool} · {s.Expect}"));
+            var profiles = TestServices.IsChecked == true ? ServiceGroup.Order(_saved).ToArray() : [];
+            foreach (var profile in profiles) _services.Validate(root, profile);
+            var snapshot = new AcceptanceSuite { Checks = suite, Profiles = profiles };
+            var commands = string.Join("\n", profiles.Select(p =>
+                $"{p.Folder} · {p.Command} · stop {p.StopCommand} · secret variable {p.SecretName}"));
+            var summary = commands + "\n" + string.Join("\n", suite.Select(s => $"{s.Method} {s.Address} {s.Tool} · {s.Expect} · {s.Body}"));
             if (MessageBox.Show(this, $"{root}\n{summary}\n\nRequests can modify data. Use disposable services. " +
                 "Armed requests repeat after successful dotnet test runs in this checkout until disarmed or exit.",
                 sender == EnableSuite ? "Arm these requests?" : "Test once?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             if (sender == EnableSuite)
             {
-                _services.Suites[root] = suite;
+                _services.Suites[root] = snapshot;
                 ShowSuite();
                 return;
             }
             var token = _lifetime.Token;
             RequestResult.Clear();
-            foreach (var request in suite)
+            Pages.IsEnabled = Checkout.IsEnabled = false;
+            try
             {
-                token.ThrowIfCancellationRequested();
-                await AcceptanceVerifier.CheckAsync(request, token);
-                RequestResult.AppendText($"PASS · {request.Name}\n");
+                await AcceptanceVerifier.Replay(root, snapshot, _services,
+                    (_, line) => RequestResult.AppendText(line + "\n"), () => !_closed, token);
             }
+            finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
         }
         catch (Exception ex) { RequestResult.AppendText($"FAIL · {ex.GetBaseException().Message}\n"); }
     }

@@ -688,6 +688,46 @@ public sealed class WorktreeTests
     }
 
     [Fact]
+    public async Task IntegrationTestsBothTipsWithoutMovingTheUsersCheckout()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-integration-");
+        try
+        {
+            var root = folder.CreateSubdirectory("repo").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "config", "user.name", "Test");
+            Git(root, "commit", "--allow-empty", "-m", "root");
+            var workspace = new GitWorkspace();
+            var project = new Project("Demo", new RepositoryPath(root));
+            var head = (await workspace.RepositoryAsync(project, new(), default)).Split(' ')[0];
+            var tips = new List<string>();
+            foreach (var name in new[] { "one", "two" })
+            {
+                Git(root, "switch", "-c", name, "main");
+                File.WriteAllText(Path.Combine(root, name), name);
+                Git(root, "add", name);
+                Git(root, "commit", "-m", name);
+                tips.Add((await workspace.RepositoryAsync(project, new(), default)).Split(' ')[0]);
+            }
+            Git(root, "switch", "main");
+            var combined = await workspace.RepositoryAsync(project, new RepositoryRequest
+            {
+                Operation = RepositoryOperation.Integrate, Head = head, Branch = "main", From = tips[0], To = tips[1]
+            }, default);
+            Assert.True(File.Exists(Path.Combine(combined, "one")));
+            Assert.True(File.Exists(Path.Combine(combined, "two")));
+            Assert.False(File.Exists(Path.Combine(root, "one")));
+            Assert.StartsWith(head + " main", await workspace.RepositoryAsync(project, new(), default));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task CheckpointRestoresOnSeparateBranchOnlyFromReviewedCleanTip()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-checkpoints-");

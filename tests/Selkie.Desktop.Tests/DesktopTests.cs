@@ -86,6 +86,14 @@ public sealed class DesktopTests
             var task = new WorkItem(project.Id, "Restore").WithWorkflow(library.Data.VisualWorkflows.First());
             store.Save([task]);
             var backup = Path.Combine(folder.FullName, "snapshot.zip");
+            service.Rotate(1);
+            var daily = folder.GetDirectories("Daily").Single();
+            var today = Assert.Single(daily.GetFiles("*.zip"));
+            File.Copy(today.FullName, Path.Combine(daily.FullName, "board.db-20000101.zip"));
+            File.WriteAllText(Path.Combine(daily.FullName, "manual.zip"), "keep");
+            service.Rotate(1);
+            Assert.Single(daily.GetFiles("board.db-*.zip"));
+            Assert.True(File.Exists(Path.Combine(daily.FullName, "manual.zip")));
             service.Backup(backup);
             store.Delete(task);
             library.Data.RetentionDays = 0;

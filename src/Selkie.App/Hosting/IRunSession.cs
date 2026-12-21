@@ -109,6 +109,11 @@ internal interface IRunSession
     void Observe(IReadOnlyList<Project> projects, WorkItem[] items);
 
     /// <summary>
+    /// Disarms automatic launches and waits for every outstanding service cleanup.
+    /// </summary>
+    Task StopAll();
+
+    /// <summary>
     /// Revokes automatic approvals and drains all running services.
     /// </summary>
     Task Shutdown();

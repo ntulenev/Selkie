@@ -301,15 +301,7 @@ public partial class MainWindow : Window
         if (MessageBox.Show(this, $"Disable {_services.ArmedCount} automatic runs and stop these services?\n{list}",
             "Stop all services", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             return;
-        _services.DisarmAll();
-        try
-        {
-            foreach (var run in running)
-            {
-                _services.Arm(run.Root, run.Profile, false);
-                await _services.Change(run.Root, run.Profile, false);
-            }
-        }
+        try { await _services.StopAll(); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message); }
     }
 

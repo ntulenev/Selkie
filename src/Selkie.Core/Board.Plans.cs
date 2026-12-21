@@ -46,6 +46,7 @@ public sealed partial class Board
             _selection = selection;
             Interlocked.Exchange(ref _planTokens, approved.Used);
             _plan = approved;
+            DispatchError = "";
             _running = true;
             Dispatch();
         }
@@ -58,9 +59,7 @@ public sealed partial class Board
         {
             if (_plan == null) return;
             _running = false;
-            if (stop)
-                foreach (var key in _planWorkers.ToArray())
-                    if (_active.TryGetValue(key, out var worker)) worker.Cancel();
+            if (stop) CancelPlanWorkers(budgetReached: false);
             Interlocked.Increment(ref _revision);
             UpdateRun(_plan.Note(stop ? "Stop requested" : "Paused"));
         }
@@ -116,15 +115,22 @@ public sealed partial class Board
         catch
         {
             _running = false;
+            CancelPlanWorkers(budgetReached: exceeded);
             throw;
         }
         if (!exceeded) return;
-        foreach (var pair in _active.Where(x => _planWorkers.Contains(x.Key)).ToArray())
-        {
-            pair.Value.BudgetReached = true;
-            pair.Value.Cancel();
-        }
         _running = false;
+        CancelPlanWorkers(budgetReached: true);
+    }
+
+    private void CancelPlanWorkers(bool budgetReached)
+    {
+        foreach (var key in _planWorkers.ToArray())
+        {
+            if (!_active.TryGetValue(key, out var worker)) continue;
+            if (budgetReached) worker.BudgetReached = true;
+            worker.Cancel();
+        }
     }
 
     private void UpdateRun(PlanRun run, Entry? entry = null)

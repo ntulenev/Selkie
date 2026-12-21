@@ -11,6 +11,39 @@ namespace Selkie.Desktop.Tests;
 public sealed class LocalStudioTests
 {
     [Fact]
+    public async Task StopAllDrainsDetachedLaunchersOnceAndRetriesFailedCleanup()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var session = new RunSession(new LocalRunFactory(new WindowsCredentials()));
+            var first = new Selkie.Presentation.LaunchProfile
+            {
+                Name = "First", Command = "exit 0",
+                StopCommand = "if (!(Test-Path ready)) {exit 1}; Add-Content stopped first"
+            };
+            var second = first with { Name = "Second", StopCommand = "Add-Content stopped second" };
+            foreach (var profile in new[] { first, second })
+            {
+                session.Arm(root.FullName, profile, true);
+                await session.Change(root.FullName, profile, true);
+                await session.Find(root.FullName, profile.Name)!.Completion;
+            }
+            var stop = session.StopAll();
+            Assert.Same(stop, session.StopAll());
+            await Assert.ThrowsAsync<IOException>(() => stop);
+            Assert.True(session.NeedsStop);
+            Assert.Equal(0, session.ArmedCount);
+            File.WriteAllText(Path.Combine(root.FullName, "ready"), "");
+            await session.StopAll();
+            Assert.False(session.NeedsStop);
+            await session.Shutdown();
+            Assert.Equal(new[] { "second", "first" }, File.ReadAllLines(Path.Combine(root.FullName, "stopped")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public async Task ServiceWhileNextTaskIsRunning()
     {
         var root = Directory.CreateTempSubdirectory();

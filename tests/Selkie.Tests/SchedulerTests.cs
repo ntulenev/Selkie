@@ -35,6 +35,21 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void RejectsInvalidInputsAcrossTasksAndSavedIdeas()
+    {
+        var file = TaskAttachment.Create(Path.Combine(_folder.FullName, "note.txt"), "hello"u8.ToArray());
+        var task = NewTask("Inputs");
+        Assert.Throws<ArgumentNullException>(() => task.WithAttachments([null!]));
+        Assert.Throws<ArgumentException>(() => task.WithAttachments([file, file]));
+        var review = task.Start().Attach("thread").Complete("done");
+        Assert.Throws<ArgumentException>(() => review.RequestChanges("Update", [file]));
+        var idea = Idea.Start(_project.Id, new AgentProfile { Name = "Planner", Instructions = "Plan" });
+        var message = new IdeaMessage { Speaker = "You", Text = "Read", Files = [file, file] };
+        var draft = idea.Draft with { Messages = [message] };
+        Assert.Throws<ArgumentException>(draft.Validate);
+    }
+
+    [Fact]
     public void ReservesRoadmapsAndWorkerSlotsWithinOneBatch()
     {
         var project = _project with { UseWorktrees = true, MaxConcurrency = 2 };

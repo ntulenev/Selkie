@@ -58,7 +58,7 @@ public static class QueuePolicy
             active.Add(task);
             if (active.Count == project.MaxConcurrency) break;
         }
-        return batch;
+        return batch.ToArray();
     }
 
     /// <summary>

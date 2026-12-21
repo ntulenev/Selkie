@@ -66,8 +66,10 @@ public static class DatabaseSnapshot
         {
             if (!owners.Contains(task.ProjectId)) throw new InvalidDataException("Missing project.");
             if (!Enum.IsDefined(task.Stage) || !Enum.IsDefined(task.Block) || !Enum.IsDefined(task.Priority) ||
-                task.Attachments.Any(file => file == null) || task.FollowUpFiles.Any(file => file == null))
+                task.Attachments.IsDefault || task.FollowUpFiles.IsDefault || task.Dependencies.IsDefault)
                 throw new InvalidDataException("Invalid task state.");
+            TaskAttachment.ValidateSet(task.Attachments);
+            TaskAttachment.ValidateSet(task.FollowUpFiles, imagesOnly: true);
             task.Workflow?.Validate();
         }
         TaskDependencies.Validate(tasks);

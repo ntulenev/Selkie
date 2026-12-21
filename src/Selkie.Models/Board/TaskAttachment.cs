@@ -63,6 +63,28 @@ public sealed record TaskAttachment
         _ = new UTF8Encoding(false, true).GetCharCount(bytes);
     }
 
+    /// <summary>
+    /// Checks the same attachment limits for edited tasks, saved drafts and restored history.
+    /// </summary>
+    /// <param name="files">
+    /// One input or message attachment list.
+    /// </param>
+    /// <param name="imagesOnly">
+    /// Require image references for review feedback.
+    /// </param>
+    public static void ValidateSet(IReadOnlyCollection<TaskAttachment> files, bool imagesOnly = false)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (files.Count > MAX_COUNT) throw new ArgumentException($"Attach up to {MAX_COUNT} files.");
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            ArgumentNullException.ThrowIfNull(file);
+            if (imagesOnly && file.ImageType == null) throw new ArgumentException("Attach images only.");
+            if (!paths.Add(file.Path)) throw new ArgumentException("This file is already attached.");
+        }
+    }
+
     public string Path { get; }
     public string Digest { get; }
     [JsonIgnore] public string Name => System.IO.Path.GetFileName(Path);

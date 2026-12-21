@@ -19,8 +19,8 @@ public sealed record IdeaDraft
         ArgumentNullException.ThrowIfNull(Architect);
         if (Messages.IsDefault || Files.IsDefault || Proposal.IsDefault || TaskIds.IsDefault ||
             Messages.Any(m => m == null || string.IsNullOrWhiteSpace(m.Speaker) || m.Text == null ||
-                m.Files.IsDefault || m.Files.Any(file => file == null)) ||
-            TaskIds.Any(id => id == null) || Files.Any(file => file == null) ||
+                m.Files.IsDefault) ||
+            TaskIds.Any(id => id == null) ||
             Proposal.Any(row => row == null || row.Title == null || row.Description == null ||
                 row.Criteria == null || row.Prerequisites == null || row.Model == null || row.Effort == null ||
                 row.Instructions == null || !Enum.IsDefined(row.Priority)))
@@ -31,9 +31,8 @@ public sealed record IdeaDraft
             throw new ArgumentException("Ideas require a read-only architect.");
         if (Proposal.Length > MAX_TASKS)
             throw new ArgumentException($"Limit each proposal to {MAX_TASKS} tasks.");
-        if (Files.Length > TaskAttachment.MAX_COUNT ||
-            Files.DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Count() != Files.Length)
-            throw new ArgumentException("Choose up to five distinct attachments.");
+        TaskAttachment.ValidateSet(Files);
+        foreach (var message in Messages) TaskAttachment.ValidateSet(message.Files);
     }
 
     public required AgentProfile Architect { get; init; }

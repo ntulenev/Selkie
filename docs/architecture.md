@@ -4,7 +4,9 @@ The desktop composes a single board per application instance. All views share th
 
 ## Scoped plans and project operations
 
-A scoped run uses the board's dispatch gate. The approved membership filters candidates before the queue reserves capacity. Dependencies, active workers and review holds still use the full board. Only a scoped worker can contribute to its plan budget or be stopped through the monitor. LastPlan in the project policy is a saved selection. Loading it cannot start the scheduler or grant permissions. Tokens and worker ownership belong to the live run.
+A scoped run uses the board's dispatch gate. The approved membership filters candidates before the queue reserves capacity. Dependencies, active workers and review holds still use the full board. Only a scoped worker can contribute to its plan budget or be stopped through the monitor. LastPlan holds membership, mode, start time, the reported token total and a bounded timeline. SQLite commits usage events and the run counter together. Startup leaves dispatch paused. Explicit resume checks the recorded session against the latest snapshot. Worker ownership stays in memory. Reported usage deltas feed daily and seven-day totals. Only capacity applies to both manual starts and dispatch. Time, resource and daily usage holds apply to automatic starts.
+
+Local acceptance checks wrap the .NET verifier in the Windows host. An in-memory snapshot binds the selected service profiles and HTTP/MCP requests to a checkout path. A test pass can launch the services in dependency order, log assertion verdicts and stop processes in reverse order. No workspace file can arm commands on load.
 
 BoardSnapshot caches immutable ordered task lists per project until a committed transition replaces the snapshot. Project surveys use tracked paths, syntax analysis and bounded reads. Project operations reserve the same Git slot used by task delivery. Checkpoint refs retain committed objects locally. Release actions compare the reviewed branch and commit, and remote actions also validate the tag object and destination.
 

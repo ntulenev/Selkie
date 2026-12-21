@@ -13,6 +13,7 @@
         <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="{DynamicResource Sidebar}" MouseLeftButtonDown="DragTitle">
             <Button Content="✕" DockPanel.Dock="Right" Click="Exit" Margin="12"/>
             <Button Content="□" DockPanel.Dock="Right" Click="Maximize" Margin="0,12"/>
+            <Button Content="Coding chat" Click="ToggleCoding" Margin="12,9,0,9"/>
             <TextBlock Text="Prototype workspace" FontSize="20" FontWeight="SemiBold" Margin="20,0" VerticalAlignment="Center"/>
             <ComboBox x:Name="Checkout" SelectionChanged="SwitchRoot" Width="200" VerticalAlignment="Center"/>
             <TextBlock x:Name="RootLabel" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
@@ -24,6 +25,46 @@
             <TextBlock x:Name="Notice" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Margin="18,0" TextWrapping="Wrap" MaxHeight="48"
                        Foreground="{DynamicResource Accent}" Text="Commands run on this computer. Only run trusted projects."/>
         </DockPanel>
+        <Border x:Name="Coding" Visibility="Collapsed" DockPanel.Dock="Right" Width="388"
+                Background="{DynamicResource Sidebar}" Padding="15">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Click="ToggleCoding" Content="✕"/>
+                    <TextBlock Text="Coding sessions" FontSize="18" FontWeight="SemiBold"/>
+                </DockPanel>
+                <ComboBox DockPanel.Dock="Top" Name="Sessions" SelectionChanged="PickSession" Margin="0,10"/>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBlock Name="SessionStatus" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,8"/>
+                    <TextBox Name="Prompt" Height="106" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" ToolTip="Enter a coding request"/>
+                    <WrapPanel Margin="0,8,0,6">
+                        <Button Content="New session" Click="Code" Style="{StaticResource Primary}"/>
+                        <Button Content="Continue" Name="ResumeCode" Click="Code" Margin="6,0"/>
+                        <Button Content="Stop" Click="StopCode"/>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <Button Content="Quote selection" Click="Quote"/>
+                        <Button Content="Draft card" Click="CardFromChat" Margin="6,0"/>
+                    </WrapPanel>
+                </StackPanel>
+                <TabControl Name="SessionTabs" ItemContainerStyle="{StaticResource SectionTab}">
+                    <TabItem Header="Live log">
+                        <TextBox Name="Stream" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                    </TabItem>
+                    <TabItem Header="Changes">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,5">
+                                <Button Content="Inspect" Click="ReviewFile"/>
+                                <Button Content="Commit file" Click="ReviewFile" Tag="CommitSelected" Margin="6,0"/>
+                                <Button Content="Revert file" Click="ReviewFile" Tag="RestoreSelected"/>
+                            </WrapPanel>
+                            <ComboBox Name="Patches" DockPanel.Dock="Top" SelectionChanged="PickPatch" Margin="0,5"/>
+                            <TextBox Name="Patch" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Border>
         <TabControl x:Name="Pages" Margin="18,10,18,14" Padding="0,14,0,0" BorderThickness="0"
                     ItemContainerStyle="{StaticResource SectionTab}" Foreground="{DynamicResource Ink}" Background="Transparent">
             <TabItem Header="Run">

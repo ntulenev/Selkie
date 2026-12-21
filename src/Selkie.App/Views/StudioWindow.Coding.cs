@@ -1,0 +1,126 @@
+using System.Windows;
+using System.Windows.Controls;
+using Selkie.Abstractions;
+using Selkie.Models.Board;
+using Selkie.Presentation.ViewModels;
+
+namespace Selkie.App.Views;
+
+/// <summary>
+/// Keeps the selected task conversation visible beside the application, source and logs.
+/// </summary>
+public partial class StudioWindow
+{
+    private void ToggleCoding(object sender, RoutedEventArgs e)
+    {
+        Coding.Visibility = Coding.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (Coding.Visibility == Visibility.Visible) { RefreshCoding(); Prompt.Focus(); }
+    }
+
+    private void RefreshCoding()
+    {
+        if (Coding.Visibility != Visibility.Visible || _closed) return;
+        _board.RefreshIfChanged();
+        var current = _board.Selected;
+        var list = _board.Roadmap.ToArray();
+        if (!_threads.SequenceEqual(list) || _thread != current?.Id)
+        {
+            _sync = true;
+            _threads = list;
+            Sessions.ItemsSource = list.Select(i => new Choice(i.Id.ToString(), $"{i.Stage}  ·  {i.Title}"));
+            Sessions.SelectedIndex = Array.FindIndex(list, i => i.Id == current?.Id);
+            _sync = false;
+            if (_thread != current?.Id)
+            {
+                _review = null;
+                Patches.ItemsSource = null;
+                Patch.Clear();
+                _thread = current?.Id;
+            }
+        }
+        var text = $"{current?.Title}\n{current?.Description}\n\n{_board.History}\n{current?.Result}".Trim();
+        if (Stream.Text != text) { Stream.Text = text; Stream.ScrollToEnd(); }
+        SessionStatus.Text = current == null ? "Start a new session" :
+            $"{current.Stage} · {(current.Isolated ? current.Branch : "Project checkout")}";
+        ResumeCode.IsEnabled = _board.CanContinue && !_sending;
+    }
+
+    private void PickSession(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_sync && Sessions.SelectedIndex >= 0)
+            _board.OpenSession(_threads[Sessions.SelectedIndex].Id);
+    }
+
+    private async void Code(object sender, RoutedEventArgs e)
+    {
+        if (_sending || string.IsNullOrWhiteSpace(Prompt.Text)) return;
+        try
+        {
+            _sending = true;
+            var text = Prompt.Text;
+            await _board.CodeAsync(text, sender == ResumeCode);
+            if (Prompt.Text == text) Prompt.Clear();
+            SessionTabs.SelectedIndex = 0;
+            Notice.Text = "Session saved on the board. Open the task there for any approval requests.";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+        finally { _sending = false; RefreshCoding(); }
+    }
+
+    private void StopCode(object sender, RoutedEventArgs e) => _board.StopCommand.Execute(null);
+
+    private void Quote(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(SourceCode.SelectedText))
+        {
+            ExplorerTab.IsSelected = true;
+            Notice.Text = "Select code in Explorer and click Quote selection.";
+            return;
+        }
+        Prompt.AppendText($"\n\n{FileName.Text}\n{SourceCode.SelectedText}");
+    }
+
+    private void CardFromChat(object sender, RoutedEventArgs e)
+    {
+        Message.Text = (Message.Text + "\n" + Prompt.Text + "\n" + _board.Selected?.Result).Trim();
+        FeedbackTab.IsSelected = true;
+        Message.Focus();
+        Notice.Text = "Review the draft and select New task.";
+    }
+
+    private void PickPatch(object sender, SelectionChangedEventArgs e) =>
+        Patch.Text = Patches.SelectedIndex >= 0 ? _review!.Files[Patches.SelectedIndex].Patch : "";
+
+    private async void ReviewFile(object sender, RoutedEventArgs e)
+    {
+        if (_board.Selected is not { } item) return;
+        try
+        {
+            var action = ((Button)sender).Tag is string tag ? Enum.Parse<GitAction>(tag) : GitAction.Inspect;
+            GitReview? snapshot = null;
+            if (action != GitAction.Inspect)
+            {
+                if (_thread != item.Id || _review == null || Patches.SelectedIndex < 0)
+                    throw new InvalidOperationException("Inspect and select a pending file first.");
+                var file = _review.Files[Patches.SelectedIndex];
+                var operation = action == GitAction.RestoreSelected ? "Discard unstaged changes to" : "Commit";
+                if (MessageBox.Show(this, $"{operation} {file.Path} on {item.Branch}?", "Review file",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                snapshot = _review with { SelectedPaths = [file.Path] };
+            }
+            var result = await _board.StudioGitAsync(item, action, snapshot, _lifetime.Token);
+            if (item.Id != _board.Selected?.Id) return;
+            _review = result;
+            Patches.ItemsSource = result.Files.Select(f => new Choice(f.Path, $"{f.Status}  {f.Path}"));
+            Patches.SelectedIndex = 0;
+            Notice.Text = $"{result.Files.Count} files · {result.Directory}";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    private WorkItem[] _threads = [];
+    private WorkItemId? _thread;
+    private bool _sync;
+    private bool _sending;
+    private GitReview? _review;
+}

@@ -128,7 +128,15 @@
                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                          AutomationProperties.Name="Your idea"/>
                             </StackPanel>
-                            <TextBlock Text="Technology stack" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
+                            <TextBlock Text="Main language" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
+                            <DockPanel>
+                                <Button Content="Configure…" Click="EditLanguages" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                        ToolTip="Detect tools and edit commands or components"/>
+                                <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedValuePath="Value"
+                                          SelectedValue="{Binding MainLanguage}" AutomationProperties.Name="Main language"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding ToolSummary}" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+                            <TextBlock Text="Frameworks and conventions (optional)" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
                             <TextBox Text="{Binding Stack, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Technology stack"
                                      ToolTip="For example, .NET 10, ASP.NET Core, SQLite and xUnit"/>
                             <TextBlock Text="Project instructions" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
@@ -244,8 +252,8 @@
                                 <TextBlock Text="Builds and tests run directly on your PC outside the Codex sandbox. Enable only for trusted projects."
                                            TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
                                 <WrapPanel>
-                                    <CheckBox Content="dotnet build" IsChecked="{Binding VerifyBuild}" Foreground="{StaticResource Ink}" Margin="0,0,14,8"/>
-                                    <CheckBox Content="dotnet test" IsChecked="{Binding VerifyTests}" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
+                                    <CheckBox Content="Build" IsChecked="{Binding VerifyBuild}" Foreground="{StaticResource Ink}" Margin="0,0,14,8"/>
+                                    <CheckBox Content="Test" IsChecked="{Binding VerifyTests}" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
                                 </WrapPanel>
                                 <CheckBox Content="Block verification when no executed tests are reported" IsChecked="{Binding RequireTests}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"

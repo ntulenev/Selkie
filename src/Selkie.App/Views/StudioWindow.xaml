@@ -265,7 +265,7 @@
                         <TextBlock DockPanel.Dock="Top" Text="Package a local release" FontWeight="SemiBold" FontSize="18"/>
                         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,12" Foreground="{DynamicResource Muted}"
                                    Text="Build first. Choose a dedicated output folder such as dist or publish. Check the file list and contents for secrets."/>
-                        <Button Content="Prepare .NET publish profile…" Click="PublishProfile" DockPanel.Dock="Top" Margin="0,0,0,10"/>
+                        <Button Content="Prepare package profile…" Click="PublishProfile" DockPanel.Dock="Top" Margin="0,0,0,10"/>
                         <TextBlock DockPanel.Dock="Top" Text="Relative output folder" Margin="0,0,0,4"/>
                         <TextBox DockPanel.Dock="Top" x:Name="Distribution" Text="dist"/>
                         <Button DockPanel.Dock="Top" Content="Scan files" Click="ScanDistribution" Margin="0,12"/>

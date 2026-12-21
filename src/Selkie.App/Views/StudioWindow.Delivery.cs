@@ -16,6 +16,17 @@ public partial class StudioWindow
     {
         try
         {
+            var main = _project.Policy.Languages.Main;
+            if (main.Language != ".NET" || main.Package != new Selkie.Models.Projects.LanguageProfile().Package)
+            {
+                if (string.IsNullOrWhiteSpace(main.Package)) throw new ArgumentException("Configure a package command first.");
+                var package = LanguageRuns().First(p => p.Folder == main.Folder && p.Name.StartsWith("Package "));
+                _detected.Insert(0, package);
+                Populate(package.Name);
+                Pages.SelectedIndex = 0;
+                Notice.Text = "Review the package command before Run. Select its output under Delivery.";
+                return;
+            }
             var picker = new Microsoft.Win32.OpenFileDialog { Filter = ".NET project|*.csproj", InitialDirectory = _root };
             if (picker.ShowDialog(this) != true) return;
             var path = Path.GetRelativePath(_root, picker.FileName);

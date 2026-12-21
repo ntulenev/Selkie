@@ -8,6 +8,13 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class EditorOverlay : UserControl
 {
+    private void EditLanguages(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is not BoardViewModel { Editor: { } editor }) return;
+        var dialog = new LanguageWindow(System.Windows.Window.GetWindow(this), editor);
+        if (dialog.ShowDialog() == true) editor.Languages = dialog.Result;
+    }
+
     private void OpenData(object sender, System.Windows.RoutedEventArgs e)
     {
         if (System.Windows.Window.GetWindow(this) is MainWindow { Archive: { } archive } owner &&

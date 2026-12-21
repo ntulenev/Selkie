@@ -74,5 +74,5 @@ public interface IGitHistory
     /// <param name="token">
     /// Cancellation request.
     /// </param>
-    Task<string> PatchAsync(RepositoryPath path, GitCommit commit, GitChange file, CancellationToken token);
+    Task<GitPatch> PatchAsync(RepositoryPath path, GitCommit commit, GitChange file, CancellationToken token);
 }

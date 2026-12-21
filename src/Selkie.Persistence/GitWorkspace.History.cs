@@ -72,10 +72,36 @@ public sealed partial class GitWorkspace
     }
 
     /// <inheritdoc/>
-    public Task<string> PatchAsync(RepositoryPath path, GitCommit commit, GitChange file, CancellationToken token)
+    public async Task<GitPatch> PatchAsync(RepositoryPath path, GitCommit commit, GitChange file,
+        CancellationToken token)
     {
         string[] paths = file.Previous == null ? [file.Path] : [file.Previous, file.Path];
-        return ReadGit(path, token, [.. Comparison(commit), "--patch", "--", .. paths]);
+        var text = new System.Text.StringBuilder();
+        var lines = 0;
+        var width = 0;
+        var truncated = false;
+        await StreamGitAsync(path, [.. Comparison(commit), "--patch", "--", .. paths], block =>
+        {
+            foreach (var character in block.Span)
+            {
+                if (text.Length >= PREVIEW_CHARACTERS || lines >= PREVIEW_LINES ||
+                    (width >= PREVIEW_COLUMNS && character != '\n'))
+                {
+                    if (text.Length > 0 && char.IsHighSurrogate(text[^1])) text.Length--;
+                    truncated = true;
+                    return false;
+                }
+                text.Append(character);
+                if (character == '\n')
+                {
+                    lines++;
+                    width = 0;
+                }
+                else width++;
+            }
+            return true;
+        }, token);
+        return new GitPatch { Text = text.ToString(), Truncated = truncated };
     }
 
     private static string[] Comparison(GitCommit commit)
@@ -95,5 +121,8 @@ public sealed partial class GitWorkspace
     }
 
     private const int SHA1_LENGTH = 40;
+    private const int PREVIEW_CHARACTERS = 128 * 1024;
+    private const int PREVIEW_LINES = 2000;
+    private const int PREVIEW_COLUMNS = 4096;
     private const int SHA256_LENGTH = 64;
 }

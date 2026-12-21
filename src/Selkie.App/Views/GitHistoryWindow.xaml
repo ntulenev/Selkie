@@ -169,7 +169,11 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <GridSplitter Grid.Row="2" Height="4" VerticalAlignment="Center" HorizontalAlignment="Stretch" Background="{DynamicResource Line}"/>
-                        <ListBox Grid.Row="3" x:Name="Changes" ItemsSource="{Binding Lines}" Background="{DynamicResource ConsoleSurface}"
+                        <DockPanel Grid.Row="3">
+                            <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"
+                                       FontSize="13" Margin="4,2,4,6" Visibility="{Binding Truncated, Converter={StaticResource Visible}}"
+                                       Text="Preview truncated. Copy the commit ID and use git show in a terminal for the full diff."/>
+                        <ListBox x:Name="Changes" ItemsSource="{Binding Lines}" Background="{DynamicResource ConsoleSurface}"
                                  BorderThickness="0" Padding="5,8" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Patch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -196,6 +200,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        </DockPanel>
                     </Grid>
                 </Border>
             </Grid>

@@ -26,7 +26,18 @@ public partial class CommandPalette : UserControl
         Query.Focus();
     }
 
-    private void Filter(object sender, TextChangedEventArgs e) => ShowLocal();
+    private void Filter(object sender, TextChangedEventArgs e)
+    {
+        CancelSearch();
+        ShowLocal();
+    }
+
+    private void CancelSearch()
+    {
+        ++_request;
+        _search?.Cancel();
+        _search = null;
+    }
 
     private void ShowLocal()
     {
@@ -52,7 +63,11 @@ public partial class CommandPalette : UserControl
         var entries = _entries;
         var active = board.Project;
         var sourceOnly = active != null && query.StartsWith('#') && query.Length > 1;
-        var request = ++_request;
+        CancelSearch();
+        var request = _request;
+        using var search = new CancellationTokenSource();
+        _search = search;
+        var token = search.Token;
         Status.Text = "Searching…";
         Results.ItemsSource = null;
         bool Current() => request == _request && IsVisible && entries == _entries &&
@@ -64,6 +79,7 @@ public partial class CommandPalette : UserControl
             {
                 board.Search.Query = query;
                 await board.Search.FindCommand.ExecuteAsync(null);
+                token.ThrowIfCancellationRequested();
                 rows.AddRange(board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
                     () => board.PickMatchCommand.Execute(match))));
                 if (active != null)
@@ -77,7 +93,7 @@ public partial class CommandPalette : UserControl
             {
                 var root = active.Path.Value;
                 var term = sourceOnly ? query[1..].Trim() : query;
-                var files = await Task.Run(() => FindCode(root, term));
+                var files = await Task.Run(() => FindCode(root, term, token), token);
                 rows.AddRange(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(root, file))));
             }
             await Dispatcher.InvokeAsync(() =>
@@ -88,6 +104,7 @@ public partial class CommandPalette : UserControl
                 Query.Focus();
             });
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             await Dispatcher.InvokeAsync(() =>
@@ -95,9 +112,10 @@ public partial class CommandPalette : UserControl
                 if (Current()) Status.Text = ex.GetBaseException().Message;
             });
         }
+        finally { Interlocked.CompareExchange(ref _search, null, search); }
     }
 
-    private static string[] FindCode(string root, string query)
+    internal static string[] FindCode(string root, string query, CancellationToken token)
     {
         if (!System.IO.Directory.Exists(root)) return [];
         const int fileLimit = 1200;
@@ -105,9 +123,10 @@ public partial class CommandPalette : UserControl
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".cs", ".xaml", ".csproj", ".razor", ".ts", ".js", ".css", ".md", ".rs", ".py", ".go",
                 ".java", ".kt", ".tsx", ".jsx", ".mjs", ".cjs" };
-        return Hosting.CheckoutFiles.Files(root).Where(f => sources.Contains(System.IO.Path.GetExtension(f)))
+        return Hosting.CheckoutFiles.Files(root, token).Where(f => sources.Contains(System.IO.Path.GetExtension(f)))
             .Take(fileLimit).Where(file =>
             {
+                token.ThrowIfCancellationRequested();
                 try { return StudioWindow.ReadSource(root, file).Contains(query, StringComparison.OrdinalIgnoreCase); }
                 catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or
                     UnauthorizedAccessException or InvalidOperationException or System.IO.InvalidDataException)
@@ -171,6 +190,7 @@ public partial class CommandPalette : UserControl
 
     private void Dismiss(object sender, RoutedEventArgs e)
     {
+        CancelSearch();
         Visibility = Visibility.Collapsed;
         Results.ItemsSource = null;
         _entries = [];
@@ -178,6 +198,7 @@ public partial class CommandPalette : UserControl
         _returnFocus = null;
     }
 
+    private CancellationTokenSource? _search;
     private int _request;
     private IReadOnlyList<PaletteEntry> _entries = [];
     private IInputElement? _returnFocus;

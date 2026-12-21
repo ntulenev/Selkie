@@ -47,6 +47,7 @@ internal sealed class RunSession : IRunSession
     /// <inheritdoc/>
     public async Task Change(string root, LaunchProfile profile, bool launch, DateTime? approval = null)
     {
+        TrimCompleted();
         var key = (root, profile.Name);
         if (!_busy.Add(key)) throw new InvalidOperationException("Service is changing state.");
         try
@@ -58,6 +59,14 @@ internal sealed class RunSession : IRunSession
             _runs[key] = run;
         }
         finally { _busy.Remove(key); }
+    }
+
+    private void TrimCompleted()
+    {
+        if (_runs.Count <= RetainedRuns) return;
+        var oldest = _runs.Where(pair => !pair.Value.Running && !_busy.Contains(pair.Key))
+            .OrderByDescending(pair => pair.Value.Started).Skip(RetainedRuns).Select(pair => pair.Key).ToArray();
+        foreach (var key in oldest) _runs.Remove(key);
     }
 
     /// <inheritdoc/>
@@ -139,7 +148,16 @@ internal sealed class RunSession : IRunSession
     public bool Busy => _busy.Count > 0;
     public bool Closing { get; private set; }
     public int Running => _runs.Values.Count(r => r.Running);
-    public IEnumerable<IRunHandle> Services => _runs.Values;
+    public IEnumerable<IRunHandle> Services
+    {
+        get
+        {
+            TrimCompleted();
+            return _runs.Values.ToArray();
+        }
+    }
+
+    private const int RetainedRuns = 24;
 
     private const int READY_TRIES = 60;
     private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);

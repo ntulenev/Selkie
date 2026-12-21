@@ -38,8 +38,20 @@ public partial class StudioWindow
                 _thread = current?.Id;
             }
         }
-        var text = $"{current?.Title}\n{current?.Description}\n\n{_board.History}\n{current?.Result}".Trim();
-        if (Stream.Text != text) { Stream.Text = text; Stream.ScrollToEnd(); }
+        if (_lastCard != current || !ReferenceEquals(_lastLog, _board.History))
+        {
+            _lastCard = current;
+            _lastLog = _board.History;
+            var text = $"{current?.Title}\n{current?.Description}\n\n{_lastLog}\n{current?.Result}".Trim();
+            if (Stream.Text != text)
+            {
+                var following = Stream.VerticalOffset >= Stream.ExtentHeight - Stream.ViewportHeight;
+                var position = Stream.VerticalOffset;
+                Stream.Text = text;
+                if (following) Stream.ScrollToEnd();
+                else Stream.ScrollToVerticalOffset(position);
+            }
+        }
         SessionStatus.Text = current == null ? "Start a new session" :
             $"{current.Stage} · {(current.Isolated ? current.Branch : "Project checkout")}";
         ResumeCode.IsEnabled = _board.CanContinue && !_sending;
@@ -129,6 +141,8 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
+    private WorkItem? _lastCard;
+    private string? _lastLog;
     private WorkItem[] _threads = [];
     private WorkItemId? _thread;
     private bool _sync;

@@ -54,7 +54,11 @@ internal sealed class LocalRun : IRunHandle
             _start.Environment[Profile.SecretName] = new WindowsCredentials().Read(key)
                 ?? throw new InvalidOperationException("Set the credential for this profile in this checkout first.");
         }
-        _process = Process.Start(_start) ?? throw new IOException("Could not start command.");
+        try { _process = Process.Start(_start) ?? throw new IOException("Could not start command."); }
+        finally
+        {
+            if (!string.IsNullOrEmpty(Profile.SecretName)) _start.Environment.Remove(Profile.SecretName);
+        }
         _process.StandardInput.Close();
         Started = DateTime.UtcNow;
         Status = "Running";

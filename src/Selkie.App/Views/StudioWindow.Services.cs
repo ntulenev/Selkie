@@ -65,9 +65,7 @@ public partial class StudioWindow
     {
         try
         {
-            var compose = new[] { "compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml" }
-                .Any(name => System.IO.File.Exists(System.IO.Path.Combine(_root, name)));
-            var profiles = EnvironmentPlan.Prepare(_project.Policy.Languages, compose);
+            var profiles = EnvironmentPlan.Prepare(_project.Policy.Languages, HasCompose());
             foreach (var p in profiles) _services.Validate(_root, p);
             var fresh = profiles.Where(p => !_saved.Any(s =>
                 s.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))).ToList();
@@ -85,12 +83,35 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
+    private List<LaunchProfile> RestoreCommands() =>
+        _project.Policy.Languages.Components().Where(c => !string.IsNullOrWhiteSpace(c.Restore))
+            .Select(c => new LaunchProfile { Name = $"Restore {c.Folder}", Command = c.Restore, Folder = c.Folder })
+            .ToList();
+
+    private async Task RestoreAsync(string root, List<LaunchProfile> commands)
+    {
+        foreach (var command in commands)
+        {
+            _lifetime.Token.ThrowIfCancellationRequested();
+            Notice.Text = command.Name;
+            var run = new LocalRun(root, command);
+            run.Start();
+            try { await run.Completion.WaitAsync(RestoreLimit, _lifetime.Token); }
+            finally { await run.Stop(); }
+            if (run.Status != "Exit 0")
+            {
+                _restoreResult = run.Output;
+                throw new InvalidOperationException($"{command.Name} · {run.Status}");
+            }
+        }
+        _restoreResult = "Dependencies restored.";
+        Notice.Text = _restoreResult;
+    }
+
     private async void RestoreEnvironment(object sender, RoutedEventArgs e)
     {
         var root = _root;
-        var commands = _project.Policy.Languages.Components().Where(c => !string.IsNullOrWhiteSpace(c.Restore))
-            .Select(c => new LaunchProfile { Name = $"Restore {c.Folder}", Command = c.Restore, Folder = c.Folder })
-            .ToList();
+        var commands = RestoreCommands();
         if (commands.Count == 0) { Notice.Text = "Configure restore commands first."; return; }
         var details = string.Join("\n", commands.Select(c => $"{c.Folder} · {c.Command}"));
         if (MessageBox.Show(this, $"Download dependencies and run these commands on Windows in {root}?\n\n{details}",
@@ -99,22 +120,7 @@ public partial class StudioWindow
         Pages.IsEnabled = Checkout.IsEnabled = false;
         try
         {
-            foreach (var command in commands)
-            {
-                _lifetime.Token.ThrowIfCancellationRequested();
-                Notice.Text = command.Name;
-                var run = new LocalRun(root, command);
-                run.Start();
-                try { await run.Completion.WaitAsync(RestoreLimit, _lifetime.Token); }
-                finally { await run.Stop(); }
-                if (run.Status != "Exit 0")
-                {
-                    _restoreResult = run.Output;
-                    throw new InvalidOperationException($"{command.Name} · {run.Status}");
-                }
-            }
-            _restoreResult = "Dependencies restored.";
-            Notice.Text = _restoreResult;
+            await RestoreAsync(root, commands);
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
         finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
@@ -152,17 +158,7 @@ public partial class StudioWindow
                 stop ? "Stop environment?" : "Run services on Windows?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Pages.IsEnabled = Checkout.IsEnabled = false;
-            var ports = new HashSet<int>();
-            foreach (var profile in ordered.Where(_ => !stop))
-            {
-                _services.Validate(root, profile);
-                if (profile.Url.Length == 0) continue;
-                var port = new Uri(profile.Url).Port;
-                if (!ports.Add(port)) throw new ArgumentException($"Duplicate port {port}.");
-                if (_services.Find(root, profile.Name)?.Running != true &&
-                    IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(ep => ep.Port == port))
-                    throw new ArgumentException($"Port {port} is already listening.");
-            }
+            if (!stop) ValidatePorts(root, ordered);
             if (restart)
             {
                 foreach (var profile in ordered.AsEnumerable().Reverse())
@@ -172,7 +168,6 @@ public partial class StudioWindow
             {
                 token.ThrowIfCancellationRequested();
                 var key = (root, profile.Name);
-                var run = _services.Find(root, profile.Name);
                 if (stop)
                 {
                     _services.Arm(root, profile, false);
@@ -180,25 +175,48 @@ public partial class StudioWindow
                     _health.Remove(key);
                     continue;
                 }
-                if (run?.Running == true && run.Profile != profile)
-                    throw new InvalidOperationException($"Stop the previous {profile.Name} configuration first.");
-                if (run?.Running != true || retry && _health.GetValueOrDefault(key) == "Failed")
-                {
-                    await _services.Change(root, profile, true);
-                    run = _services.Find(root, profile.Name) ?? throw new InvalidOperationException(profile.Name);
-                }
-                _health[key] = "Starting";
-                if (profile.Url.Length != 0 && !await _services.ReadyAsync(run, token) || !run.Running)
-                {
-                    _health[key] = "Failed";
-                    throw new InvalidOperationException($"{profile.Name} failed to start. Inspect the log.");
-                }
-                _health[key] = profile.Url.Length > 0 ? "TCP ready at startup" : "Started without a probe";
+                await StartService(root, profile, retry, token);
             }
             Notice.Text = stop ? "Environment stopped." : "Environment startup complete.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
         finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
+    }
+
+    private void ValidatePorts(string root, IEnumerable<LaunchProfile> ordered)
+    {
+        var ports = new HashSet<int>();
+        foreach (var profile in ordered)
+        {
+            _services.Validate(root, profile);
+            if (profile.Url.Length == 0) continue;
+            var port = new Uri(profile.Url).Port;
+            if (!ports.Add(port)) throw new ArgumentException($"Duplicate port {port}.");
+            if (_services.Find(root, profile.Name)?.Running != true &&
+                IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(ep => ep.Port == port))
+                throw new ArgumentException($"Port {port} is already listening.");
+        }
+    }
+
+    private async Task StartService(string root, LaunchProfile profile, bool retry, CancellationToken token)
+    {
+        var key = (root, profile.Name);
+        var run = _services.Find(root, profile.Name);
+        Notice.Text = $"Starting {profile.Name}…";
+        if (run?.Running == true && run.Profile != profile)
+            throw new InvalidOperationException($"Stop the previous {profile.Name} configuration first.");
+        if (run?.Running != true || retry && _health.GetValueOrDefault(key) == "Failed")
+        {
+            await _services.Change(root, profile, true);
+            run = _services.Find(root, profile.Name) ?? throw new InvalidOperationException(profile.Name);
+        }
+        _health[key] = "Starting";
+        if (profile.Url.Length != 0 && !await _services.ReadyAsync(run, token) || !run.Running)
+        {
+            _health[key] = "Failed";
+            throw new InvalidOperationException($"{profile.Name} failed to start. Inspect the log.");
+        }
+        _health[key] = profile.Url.Length > 0 ? "TCP ready at startup" : "Started without a probe";
     }
 
     private static readonly TimeSpan RestoreLimit = TimeSpan.FromMinutes(15);

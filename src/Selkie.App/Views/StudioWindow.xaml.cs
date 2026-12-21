@@ -350,6 +350,8 @@ public partial class StudioWindow : Window
         if (e.Key == Key.Escape && !Header.IsVisible) Full(sender, e);
         else if (e.Key == Key.Escape && Coding.IsVisible) ToggleCoding(sender, e);
         else if (e.Key == Key.Escape) Close();
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.F5)
+            StartPrototype(sender, e);
         else if (modifiers == ModifierKeys.Control && e.Key == Key.J) ToggleCoding(sender, e);
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.F)
         {

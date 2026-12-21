@@ -16,6 +16,7 @@
             <Button Content="Tools ▾" Click="WorkspaceTools" Margin="12,9,0,9">
                 <Button.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Header="Launch prototype…" Click="StartPrototype" InputGestureText="Ctrl+Shift+F5"/>
                         <MenuItem Name="FocusMode" Header="Focus mode" InputGestureText="Ctrl+Shift+F"
                                   IsCheckable="True" Click="ToggleFocus"
                                   ToolTip="Show only Run, Preview, Feedback and Explorer"/>
@@ -352,6 +353,7 @@
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Save profiles under Run → Environment and stop command. Add dependencies by name. A configured URL must be reachable before dependent services start."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button Content="Launch prototype…" Click="StartPrototype" Margin="0,0,8,4"/>
                         <Button Content="Diagnose" Click="DiagnoseGroup" Margin="0,0,8,4"/>
                         <Button Content="Prepare profiles…" Click="PrepareEnvironment" Margin="0,0,8,4"/>
                         <Button Content="Restore dependencies…" Click="RestoreEnvironment" Margin="0,0,8,4"/>

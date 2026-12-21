@@ -4,6 +4,10 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
+### Updating within 10.0.x
+
+These patches keep SQLite schema 7 and the 10.0.0 workspace format. Starting with 10.0.1, Selkie rejects backups with incomplete review notes before showing a preview. An existing scheduled restore stays in place if a new backup fails validation. If startup reports damaged settings, keep the preserved file and use a known good backup.
+
 ### Upgrading from 9.7.1 to 10.0.0
 
 Selkie 10 keeps SQLite schema 7 and existing permissions. It adds a review draft section to the workspace settings. A draft can contain unsent text and local screenshots. Keep backups private. If you need to return to 9.7.1, restore a complete pre-upgrade backup first. Older versions can reject the new settings format.

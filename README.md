@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v10.0.0 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v10.0.1 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -64,7 +64,7 @@ Review the listed paths and size, then repeat the command with `-Apply` to delet
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.0.1`.
 
 [Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 10 keeps SQLite schema 7 and adds local review drafts. See the [upgrade and rollback notes](docs/release.md#upgrading-from-971-to-1000) before opening this workspace in an older version. Older schema 6 boards upgrade automatically. It saves a database copy before migration. Daily usage now survives task deletion. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
@@ -179,6 +179,8 @@ Select a task and click the diagonal arrows beside its title or above the execut
 ### Continue a conversation
 
 Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab streams replies and groups command output into expandable rows. Select **Copy code** on a fenced snippet. Local Markdown links open a read-only text preview for regular files up to 1 MiB inside the task checkout. External links stay inactive.
+
+If a review draft cannot be saved, keep Selkie open and check the warning for the cause. Selkie retries automatically and clears the warning once the latest edit is saved. Removing a screenshot keeps the saved copy available for recovery until the change reaches disk.
 
 [![Reviewing a follow-up in the same conversation](assets/conversation.png)](assets/conversation.png)
 

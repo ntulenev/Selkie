@@ -30,6 +30,15 @@ public sealed class PresentationTests
                 new GitRepositoryProbe(), new GitWorkspace(), new DotNetVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             var editor = screen.EditMemory();
+            editor.EntryName = "Reusable pattern";
+            editor.EntryText = "Check EF concurrency.";
+            editor.StoreNoteCommand.Execute(null);
+            var other = screen.EditMemory();
+            other.Chosen = Assert.Single(other.Entries);
+            Assert.DoesNotContain("Check EF", other.Architecture);
+            other.UseNoteCommand.Execute("architecture");
+            Assert.Contains("Check EF", other.Architecture);
+            Assert.DoesNotContain("Check EF", editor.Architecture);
             Assert.False(editor.Changed);
             editor.Architecture = "Read-only MCP adapter";
             editor.Stack = ".NET 10";

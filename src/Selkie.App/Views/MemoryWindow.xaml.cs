@@ -36,6 +36,13 @@ public partial class MemoryWindow : Window
         e.Handled = true;
     }
 
+    private void RemoveNote(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, $"Remove {_editor.EntryName} from the shared local library?", "Remove note",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            _editor.RemoveNoteCommand.Execute(null);
+    }
+
     private void Add(object sender, RoutedEventArgs e)
     {
         _editor.AddDecisionCommand.Execute(null);

@@ -1,0 +1,37 @@
+<Window x:Class="Selkie.App.Views.DatabaseWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Development database" Width="1040" Height="706"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Foreground="{StaticResource Ink}" FontSize="14">
+    <Border Padding="24">
+        <DockPanel Name="Body">
+            <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+            <TextBlock Name="Status" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{StaticResource Accent}"
+                       Text="Use a disposable development database. The connection and table snapshot stay in this window." Margin="0,10,0,0"/>
+            <TextBlock DockPanel.Dock="Top" Text="Development database" FontWeight="SemiBold" FontSize="22" Margin="0,0,0,12"/>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <ComboBox Name="Engine" Width="160" Margin="0,0,8,0"/>
+                <Button DockPanel.Dock="Right" Content="Connect" Click="Connect" Margin="8,0,0,0"/>
+                <Button DockPanel.Dock="Right" Content="SQLite file…" Click="Browse" Margin="8,0,0,0"/>
+                <PasswordBox Name="Connection" Padding="8" ToolTip="Paste a development connection string or an existing SQLite path"/>
+            </DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <ComboBox Name="Tables" Width="200" Margin="0,0,8,0"/>
+                <Button Content="Browse rows" Click="BrowseTable"/>
+                <Button Content="Relationships" Click="Relations" Margin="8,0"/>
+                <Button Content="Snapshot table" Click="Snapshot"/>
+                <Button Content="Restore…" Click="Restore" Margin="8,0"/>
+            </WrapPanel>
+            <TextBox Name="Sql" DockPanel.Dock="Top" Height="128" FontFamily="Consolas" AcceptsReturn="True"
+                     AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="SELECT 1"/>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,10,0,12">
+                <Button Content="Run SQL…" Click="RunQuery" Style="{StaticResource Primary}"/>
+                <Button Content="Load migration…" Click="Migration" Margin="8,0"/>
+                <Button Content="Draft sample rows" Click="Sample"/>
+            </WrapPanel>
+            <DataGrid Name="Result" IsReadOnly="True" CanUserAddRows="False" AutoGenerateColumns="True"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True" MaxColumnWidth="460"
+                      Background="{StaticResource EditorSurface}" Foreground="#182234" RowBackground="#EBF0F6"
+                      AlternatingRowBackground="#D9E4EE"/>
+        </DockPanel>
+    </Border>
+</Window>

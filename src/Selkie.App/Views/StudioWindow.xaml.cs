@@ -298,6 +298,15 @@ public partial class StudioWindow : Window
         if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
+    private void WorkspaceTools(object sender, RoutedEventArgs e)
+    {
+        var control = (Button)sender;
+        control.ContextMenu.PlacementTarget = control;
+        control.ContextMenu.IsOpen = true;
+    }
+
+    private void OpenDatabase(object sender, RoutedEventArgs e) => new DatabaseWindow(this).ShowDialog();
+
     private void Exit(object sender, RoutedEventArgs e) => Close();
 
     private void Maximize(object sender, RoutedEventArgs e) =>

@@ -181,8 +181,11 @@ public sealed partial class ProjectHistory : ObservableObject
             $"{_search.Field} · {_search.Text} · {Rows.Count} results loaded";
     }
 
-    partial void OnPatchChanged(string value) =>
+    partial void OnPatchChanged(string value)
+    {
+        if (value.Length == 0) Truncated = false;
         Lines = value.Replace("\r\n", "\n").Split('\n').Select(text => new PatchLine(text)).ToArray();
+    }
 
     partial void OnFileChanged(GitChange? value)
     {
@@ -198,8 +201,10 @@ public sealed partial class ProjectHistory : ObservableObject
         Patch = "Reading patch…";
         try
         {
-            var text = await Task.Run(() => _git.PatchAsync(_project.Path, commit, file, request.Token));
-            if (!request.IsCancellationRequested) Patch = text;
+            var preview = await Task.Run(() => _git.PatchAsync(_project.Path, commit, file, request.Token));
+            if (request.IsCancellationRequested) return;
+            Patch = preview.Text;
+            Truncated = preview.Truncated;
         }
         catch (Exception error) { if (!request.IsCancellationRequested) Patch = error.Message; }
         finally { if (ReferenceEquals(_patch, request)) _patch = null; }
@@ -243,6 +248,7 @@ public sealed partial class ProjectHistory : ObservableObject
     [ObservableProperty] public partial GitChange[] Files { get; set; } = [];
     [ObservableProperty] public partial GitChange? File { get; set; }
     [ObservableProperty] public partial string Patch { get; set; } = "";
+    [ObservableProperty] public partial bool Truncated { get; set; }
 
     [ObservableProperty] public partial PatchLine[] Lines { get; set; } = [];
 

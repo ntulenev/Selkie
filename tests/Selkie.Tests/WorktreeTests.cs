@@ -15,6 +15,60 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Fact]
+    public async Task StreamsLargeChangesAndTruncatesOnlyTheSelectedPatch()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-wide-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            var info = new ProcessStartInfo("git", "fast-import --quiet")
+            {
+                WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true
+            };
+            const int paths = 12000;
+            using (var import = Process.Start(info)!)
+            {
+                using (var input = import.StandardInput)
+                {
+                    input.NewLine = "\n";
+                    input.WriteLine("commit refs/heads/main");
+                    input.WriteLine("committer Test <test@example.invalid> 1700000000 +0000");
+                    input.WriteLine("data 4\nWide");
+                    input.WriteLine("M 100644 inline huge.txt\ndata 3000000");
+                    input.WriteLine(new string('x', 3000000));
+                    var prefix = new string('a', 170);
+                    for (var index = 0; index < paths; index++)
+                        input.WriteLine($"M 100644 inline lib/{prefix}{index:D5}.cs\ndata 4\ntest");
+                    input.WriteLine();
+                }
+                await import.WaitForExitAsync();
+                Assert.Equal(0, import.ExitCode);
+            }
+
+            var git = new GitWorkspace();
+            var path = new RepositoryPath(root);
+            var commit = Assert.Single((await git.TimelineAsync(path, true, 0, 1, default)).Commits);
+            var first = await git.FilesAsync(path, commit, default);
+            Assert.Equal(paths + 1, first.Total);
+            Assert.Equal(GitChangePage.SIZE, first.Files.Length);
+            var preview = await git.PatchAsync(path, commit, first.Files[0], default);
+            Assert.True(preview.Truncated);
+            Assert.Contains("diff --git", preview.Text);
+            Assert.True(preview.Text.Length < 10000);
+            var last = Assert.Single((await git.FilesAsync(path, commit, default, paths)).Files);
+            Assert.EndsWith("11999.cs", last.Path);
+            Assert.False((await git.PatchAsync(path, commit, last, default)).Truncated);
+            Assert.True((await git.StatusAsync(path, default)).More);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void GraphPreservesBothSidesOfAMergeAndReusesTheLaneAfterJoining()
     {
         static GitCommit Commit(string id, params string[] parents) => new()
@@ -86,7 +140,9 @@ public sealed class WorktreeTests
             var rename = Assert.Single((await git.FilesAsync(path, merge, default)).Files);
             Assert.Equal("before.txt", rename.Previous);
             Assert.Equal("[demo] rates.txt", rename.Path);
-            Assert.Contains("rename to", await git.PatchAsync(path, merge, rename, default));
+            var renamePatch = await git.PatchAsync(path, merge, rename, default);
+            Assert.False(renamePatch.Truncated);
+            Assert.Contains("rename to", renamePatch.Text);
             var second = await git.TimelineAsync(path, false, 2, 2, default);
             Assert.False(second.More);
             var initial = second.Commits.Last();
@@ -102,7 +158,7 @@ public sealed class WorktreeTests
             await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Date, "bad"));
             await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Hash, "--all"));
             var added = Assert.Single((await git.FilesAsync(path, initial, default)).Files);
-            Assert.Contains("+initial value", await git.PatchAsync(path, initial, added, default));
+            Assert.Contains("+initial value", (await git.PatchAsync(path, initial, added, default)).Text);
             await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));
             var history = new ProjectHistory(git, new Project("Demo", path));
             await history.RefreshCommand.ExecuteAsync(null);

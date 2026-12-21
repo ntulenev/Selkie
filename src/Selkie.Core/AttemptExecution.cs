@@ -40,7 +40,11 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
     public async Task<string> VerifyReleaseAsync(Project project, CancellationToken token)
     {
         var report = new System.Text.StringBuilder();
-        var checks = project with { VerifyBuild = true, VerifyTests = true };
+        var checks = project with
+        {
+            VerifyBuild = true, VerifyTests = true,
+            Policy = project.Policy with { Languages = project.Policy.Languages.Full() }
+        };
         await verifier.VerifyAsync(checks, (source, text) =>
         {
             if (source == "Tests") report.AppendLine(text);

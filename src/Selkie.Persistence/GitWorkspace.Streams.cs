@@ -25,6 +25,22 @@ public sealed partial class GitWorkspace
         return new GitStatus { Checkout = checkout ?? "", Pending = [.. pending], More = more };
     }
 
+    internal static async Task<IEnumerable<LanguageProfile>> AffectedAsync(Project project, CancellationToken token)
+    {
+        var plan = project.Policy.Languages;
+        if (!plan.AffectedOnly || plan.Additional.IsEmpty || project.Policy.AutoCommit) return plan.Components();
+        const int prefix = 3;
+        var paths = new List<string>();
+        var unknown = false;
+        await ReadFieldsAsync(project.Path, ["status", "--porcelain=v1", "--no-renames", "-uall", "-z"], field =>
+        {
+            unknown = field.Length <= prefix || paths.Count >= STATUS_LIMIT;
+            if (!unknown) paths.Add(field[prefix..]);
+            return !unknown;
+        }, token);
+        return unknown ? plan.Components() : plan.Affected(paths);
+    }
+
     private static async Task ReadFieldsAsync(RepositoryPath path, string[] arguments, Func<string, bool> consume,
         CancellationToken token, char separator = '\0')
     {

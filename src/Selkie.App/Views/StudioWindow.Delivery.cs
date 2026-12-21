@@ -2,6 +2,8 @@ using System.IO;
 using System.Diagnostics;
 using System.Windows;
 using Selkie.Models.Board;
+using Selkie.App.Hosting;
+using Selkie.Presentation;
 
 namespace Selkie.App.Views;
 
@@ -10,6 +12,32 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow
 {
+    private void PublishProfile(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog { Filter = ".NET project|*.csproj", InitialDirectory = _root };
+            if (picker.ShowDialog(this) != true) return;
+            var path = Path.GetRelativePath(_root, picker.FileName);
+            CheckoutFiles.Resolve(_root, path);
+            if (!Version.TryParse(ReleaseVersion.Text.Trim(), out var version) || version.Build < 0 ||
+                version.Revision >= 0) throw new ArgumentException("Choose a stable X.Y.Z version.");
+            var folder = $"artifacts/publish/{Path.GetFileNameWithoutExtension(path)}/{version}";
+            var profile = new LaunchProfile
+            {
+                Name = $"Publish {path} · {version}", Folder = ".",
+                Command = $"dotnet publish './{path.Replace("'", "''")}' -c Release -p:Version={version} " +
+                    $"-o './{folder.Replace("'", "''")}'"
+            };
+            _detected.Insert(0, profile);
+            Populate(profile.Name);
+            Distribution.Text = folder;
+            Pages.SelectedIndex = 0;
+            Notice.Text = "Review the publish command before Run. Return to Delivery to scan the output.";
+        }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
     private async void ScanDistribution(object sender, RoutedEventArgs e)
     {
         var root = _root;

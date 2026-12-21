@@ -37,6 +37,18 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
     IModelCatalog? catalog = null) : IAttemptExecution
 {
     /// <inheritdoc/>
+    public async Task<string> VerifyReleaseAsync(Project project, CancellationToken token)
+    {
+        var report = new System.Text.StringBuilder();
+        var checks = project with { VerifyBuild = true, VerifyTests = true };
+        await verifier.VerifyAsync(checks, (source, text) =>
+        {
+            if (source == "Tests") report.AppendLine(text);
+        }, token);
+        return $"Build and test commands passed. {report}";
+    }
+
+    /// <inheritdoc/>
     public async Task<(Project Project, string? Revision)> PrepareAsync(Project project, WorkItem item,
         IReadOnlyList<WorkItem> dependencies, Action<string, string> log, CancellationToken token)
     {

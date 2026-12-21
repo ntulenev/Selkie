@@ -82,9 +82,9 @@
                         <TextBox x:Name="Report" MaxHeight="370" IsReadOnly="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" Margin="0,10"/>
                     </Expander>
-                    <Expander Header="Local release" Margin="0,10,0,0">
+                    <Expander Header="Release management" Margin="0,10,0,0">
                         <StackPanel>
-                            <TextBlock Text="Pause this project and finish reviews. Preview a stable tag on the current clean branch. No push or file version changes."
+                            <TextBlock Text="Pause this project and finish reviews. Preview a stable tag on the current clean branch. Review the changelog and increment. Remote operations require separate confirmations."
                                        TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8"/>
                             <DockPanel>
                                 <Button x:Name="Create" DockPanel.Dock="Right" Content="Create local tag" Click="ConfirmTag"
@@ -94,6 +94,17 @@
                             </DockPanel>
                             <TextBox x:Name="ReleaseText" IsReadOnly="True" TextWrapping="Wrap" Margin="0,10,0,0"
                                      VerticalScrollBarVisibility="Auto" MaxHeight="220"/>
+                            <DockPanel Margin="0,10,0,0">
+                                <Button DockPanel.Dock="Right" Content="Use existing tag at HEAD" Click="LoadTag" Margin="8,0,0,0"/>
+                                <TextBox Name="ExistingTag" ToolTip="Stable tag, such as v1.2.0"/>
+                            </DockPanel>
+                            <WrapPanel Name="Actions" Margin="0,10,0,0">
+                                <Button Content="Verify…" Tag="VerifyRelease" Click="ReleaseAction"/>
+                                <Button Content="Create branch…" Tag="ReleaseBranch" Click="ReleaseAction" Margin="6,0"/>
+                                <Button Content="Push branch + tag…" Tag="PushRelease" Click="ReleaseAction"/>
+                                <Button Content="GitHub draft…" Tag="DraftRelease" Click="ReleaseAction" Margin="6,0"/>
+                            </WrapPanel>
+                            <TextBlock Name="ReleaseStatus" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Expander>
                     <Expander Header="Project context preview" Margin="0,10,0,0" Expanded="Preview">

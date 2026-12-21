@@ -25,6 +25,20 @@ public sealed record ReleasePlan(ProjectId ProjectId, string Branch, string Revi
     string Tag, string Notes)
 {
     /// <summary>
+    /// Suggests a stable increment from conventional first-parent commit subjects.
+    /// </summary>
+    public ReleaseBump Suggest()
+    {
+        var subjects = Notes.Split('\n').Select(line => line[(line.IndexOf(' ') + 1)..]).ToArray();
+        if (subjects.Any(s => s.Contains("BREAKING CHANGE", StringComparison.OrdinalIgnoreCase) ||
+            s.Split(':')[0].EndsWith('!'))) return ReleaseBump.Major;
+        return subjects.Any(s => s.StartsWith("feat:", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("feat(", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("Merge feature/", StringComparison.OrdinalIgnoreCase))
+            ? ReleaseBump.Minor : ReleaseBump.Patch;
+    }
+
+    /// <summary>
     /// Selects the highest canonical stable vX.Y.Z tag and increments it.
     /// </summary>
     /// <param name="tags">

@@ -15,6 +15,7 @@ public partial class SurveyWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
         Loaded += Inspect;
         Closed += (_, _) => _stop.Cancel();

@@ -37,6 +37,7 @@ public partial class StudioWindow
     {
         var root = _root;
         var version = ++_scan;
+        FileCount.Text = "Scanning project files…";
         try
         {
             var files = await Task.Run(() => CheckoutFiles.Files(root)
@@ -45,7 +46,7 @@ public partial class StudioWindow
             _files = files;
             BuildTree();
         }
-        catch (Exception ex) { Notice.Text = ex.Message; }
+        catch (Exception ex) { if (version == _scan && !_closed) FileCount.Text = ex.Message; }
     }
 
     private void FilterFiles(object sender, TextChangedEventArgs e) => BuildTree();

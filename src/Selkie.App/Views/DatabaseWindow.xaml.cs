@@ -14,8 +14,7 @@ public partial class DatabaseWindow : Window
     {
         InitializeComponent();
         Owner = owner;
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        WindowBounds.Fit(this);
         Engine.ItemsSource = new[] { "SQLite", "PostgreSQL", "SQL Server" }.Select(s => new Choice(s, s));
         Engine.SelectedIndex = 0;
         Closing += (_, e) => e.Cancel = !Body.IsEnabled;

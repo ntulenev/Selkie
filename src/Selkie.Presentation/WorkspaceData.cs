@@ -90,6 +90,7 @@ public sealed class WorkspaceData
     public ProjectId? LastProject { get; set; }
     public bool Light { get; set; }
     public bool ShowStats { get; set; } = true;
+    public bool FocusStudio { get; set; }
     public bool LargeText { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutomaticUpdates { get; set; }

@@ -8,43 +8,47 @@
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
-    <Border BorderBrush="{DynamicResource Line}" BorderThickness="1">
+    <Border Name="Frame" BorderBrush="{DynamicResource Line}" BorderThickness="1">
     <DockPanel>
         <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="{DynamicResource Sidebar}" MouseLeftButtonDown="DragTitle">
-            <Button Content="✕" DockPanel.Dock="Right" Click="Exit" Margin="12"/>
-            <Button Content="□" DockPanel.Dock="Right" Click="Maximize" Margin="0,12"/>
+            <Button AutomationProperties.Name="Close Studio" Content="✕" DockPanel.Dock="Right" Click="Exit" Margin="12"/>
+            <Button AutomationProperties.Name="Maximize or restore Studio" Content="□" DockPanel.Dock="Right" Click="Maximize" Margin="0,12"/>
             <Button Content="Tools ▾" Click="WorkspaceTools" Margin="12,9,0,9">
                 <Button.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Name="FocusMode" Header="Focus mode" InputGestureText="Ctrl+Shift+F"
+                                  IsCheckable="True" Click="ToggleFocus"
+                                  ToolTip="Show only Run, Preview, Feedback and Explorer"/>
+                        <Separator/>
                         <MenuItem Header="PowerShell terminals…" Click="Terminals"/>
                         <MenuItem Header="Experiments…" Click="Experiments"/>
                         <MenuItem Header="Development database…" Click="OpenDatabase"/>
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
-            <Button Content="Coding chat" Click="ToggleCoding" Margin="12,9,0,9"/>
-            <TextBlock Text="Prototype workspace" FontSize="20" FontWeight="SemiBold" Margin="20,0" VerticalAlignment="Center"/>
-            <ComboBox x:Name="Checkout" SelectionChanged="SwitchRoot" Width="200" VerticalAlignment="Center"/>
+            <Button Content="Coding chat" ToolTip="Toggle coding sessions (Ctrl+J)" Click="ToggleCoding" Margin="12,9,0,9"/>
+            <TextBlock Name="StudioTitle" Text="Prototype workspace" FontSize="20" FontWeight="SemiBold" Margin="20,0" VerticalAlignment="Center"/>
+            <ComboBox AutomationProperties.Name="Active checkout" x:Name="Checkout" SelectionChanged="SwitchRoot" Width="200" VerticalAlignment="Center"/>
             <TextBlock x:Name="RootLabel" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                        Margin="16,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <DockPanel x:Name="Footer" DockPanel.Dock="Bottom" Background="{DynamicResource Sidebar}" LastChildFill="True">
             <Button DockPanel.Dock="Right" Content="Request changes" Click="Draft" x:Name="ContinueTask" Margin="6,10,16,10"/>
             <Button DockPanel.Dock="Right" Content="New task" Click="Draft" Margin="0,10"/>
-            <TextBlock x:Name="Notice" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Margin="18,0" TextWrapping="Wrap" MaxHeight="48"
+            <TextBlock AutomationProperties.LiveSetting="Polite" x:Name="Notice" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Margin="18,0" TextWrapping="Wrap" MaxHeight="48"
                        Foreground="{DynamicResource Accent}" Text="Commands run on this computer. Only run trusted projects."/>
         </DockPanel>
         <Border x:Name="Coding" Visibility="Collapsed" DockPanel.Dock="Right" Width="388"
                 Background="{DynamicResource Sidebar}" Padding="15">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top">
-                    <Button DockPanel.Dock="Right" Click="ToggleCoding" Content="✕"/>
+                    <Button DockPanel.Dock="Right" Click="ToggleCoding" Content="✕" AutomationProperties.Name="Close coding sessions"/>
                     <TextBlock Text="Coding sessions" FontSize="18" FontWeight="SemiBold"/>
                 </DockPanel>
                 <ComboBox DockPanel.Dock="Top" Name="Sessions" SelectionChanged="PickSession" Margin="0,10"/>
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock Name="SessionStatus" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,8"/>
-                    <TextBox Name="Prompt" Height="106" AcceptsReturn="True" TextWrapping="Wrap"
+                    <TextBox AutomationProperties.Name="Coding request" Name="Prompt" Height="106" AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto" ToolTip="Enter a coding request"/>
                     <WrapPanel Margin="0,8,0,6">
                         <Button Content="New session" Click="Code" Style="{StaticResource Primary}"/>
@@ -77,7 +81,7 @@
         </Border>
         <TabControl x:Name="Pages" Margin="18,10,18,14" Padding="0,14,0,0" BorderThickness="0"
                     ItemContainerStyle="{StaticResource SectionTab}" Foreground="{DynamicResource Ink}" Background="Transparent">
-            <TabItem Header="Run">
+            <TabItem Header="Run" Name="LaunchTab">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="365"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
@@ -121,14 +125,14 @@
                         </StackPanel>
                     </ScrollViewer>
                     <DockPanel Grid.Column="1" Margin="14,0,0,0">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                             <Button Content="▷  Run" Click="Run" Style="{StaticResource Primary}" x:Name="StartButton"/>
                             <Button Content="Restart" Click="Run" Margin="6,0"/>
                             <Button Content="Run + check" Click="RunChecked" x:Name="Combined" Margin="0,0,6,0"
                                     ToolTip="Restart with an explicit URL, then run the reviewed scenario"/>
                             <Button Content="Stop" Click="Stop"/>
                             <TextBlock x:Name="State" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}"/>
-                        </DockPanel>
+                        </WrapPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                             <Button Content="Explain error" Click="Diagnose"/>
                             <Button Content="Create fix task" Click="Diagnose" Margin="6,0"/>
@@ -199,7 +203,7 @@
                         <ComboBox DockPanel.Dock="Right" x:Name="Viewport" SelectedIndex="0" SelectionChanged="ResizeBrowser" Width="116" Margin="5,0">
                         </ComboBox>
                         <Button DockPanel.Dock="Right" Content="Go" Click="Go"/>
-                        <TextBox x:Name="Address" Margin="6,0" KeyDown="NavigateKey"/>
+                        <TextBox AutomationProperties.Name="Preview address" x:Name="Address" Margin="6,0" KeyDown="NavigateKey"/>
                     </DockPanel>
                     <Grid x:Name="Surface" Background="{DynamicResource Sidebar}"/>
                 </DockPanel>
@@ -228,7 +232,7 @@
                     <DockPanel Margin="0,0,14,0">
                         <TextBlock DockPanel.Dock="Bottom" x:Name="FileCount" Foreground="{DynamicResource Muted}" Margin="0,6"/>
                         <Button Content="Refresh files" DockPanel.Dock="Bottom" Click="RefreshFiles" Margin="0,10,0,0"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="FilterPath" TextChanged="FilterFiles" ToolTip="Filter by relative path" Margin="0,0,0,10"/>
+                        <TextBox DockPanel.Dock="Top" AutomationProperties.Name="Filter project files" x:Name="FilterPath" TextChanged="FilterFiles" ToolTip="Filter by relative path" Margin="0,0,0,10"/>
                         <TreeView x:Name="Files" Background="{DynamicResource Sidebar}" Foreground="{DynamicResource Ink}"
                                   Padding="8" BorderThickness="0" SelectedItemChanged="ReadFile"/>
                     </DockPanel>

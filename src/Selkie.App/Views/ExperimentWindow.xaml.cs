@@ -15,8 +15,8 @@ public partial class ExperimentWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowBounds.Fit(this);
         _board = board;
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         RefreshList();
         Closing += (_, e) => e.Cancel = !IsEnabled;
     }

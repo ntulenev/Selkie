@@ -88,7 +88,11 @@ internal static class ProjectContext
 
     internal static bool IsSource(string path) => path.Length <= MAX_PATH && !path.Any(char.IsControl) &&
         !path.Split('/').Any(s => s.StartsWith('.') || _excluded.Contains(s)) &&
-        (_roots.Contains(Path.GetExtension(path)) || _source.Contains(Path.GetExtension(path)));
+        (_roots.Contains(Path.GetExtension(path)) || _source.Contains(Path.GetExtension(path)) || Manifest(path));
+
+    internal static bool Manifest(string path) => Path.GetFileName(path) is
+        "pom.xml" or "build.gradle" or "build.gradle.kts" or "Cargo.toml" or "pyproject.toml" or
+        "go.mod" or "package.json" or "requirements.txt";
 
     private const int DECISIONS = 6;
     private const int OUTCOMES = 5;
@@ -105,9 +109,9 @@ internal static class ProjectContext
     private const int MAX_PATH = 280;
     private static readonly Regex _words = new("[A-Z]?[a-z]{2,}|[A-Z]{2,}");
     private static readonly HashSet<string> _excluded = new(StringComparer.OrdinalIgnoreCase)
-        { "obj", "bin", "node_modules", "vendor", "artifacts", "secrets" };
+        { "obj", "bin", "node_modules", "vendor", "target", "dist", "build", "artifacts", "secrets" };
     private static readonly HashSet<string> _roots = new(StringComparer.OrdinalIgnoreCase)
         { ".sln", ".slnx", ".csproj", ".fsproj", ".vbproj" };
     private static readonly HashSet<string> _source = new(StringComparer.OrdinalIgnoreCase)
-        { ".cs", ".fs", ".vb", ".razor", ".ts", ".js", ".tsx", ".jsx", ".py", ".go", ".rs", ".xaml", ".java" };
+        { ".cs", ".fs", ".vb", ".razor", ".ts", ".js", ".tsx", ".jsx", ".py", ".go", ".rs", ".xaml", ".java", ".kt", ".mjs", ".cjs" };
 }

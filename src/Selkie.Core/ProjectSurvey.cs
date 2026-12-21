@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Selkie.Core;
 
 /// <summary>
-/// Inventories a bounded sample of tracked .NET sources without evaluating MSBuild or loading assemblies.
+/// Inventories a bounded sample of tracked sources without evaluating MSBuild or loading assemblies.
 /// </summary>
 internal static class ProjectSurvey
 {
@@ -21,8 +21,9 @@ internal static class ProjectSurvey
         var inspected = 0;
         var skipped = 0;
         var candidates = paths.Where(ProjectContext.IsSource)
-            .Where(p => Path.GetExtension(p).ToLowerInvariant() is ".csproj" or ".cs" or ".sln" or ".slnx")
-            .OrderByDescending(p => !p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            .Where(p => SourceMap.Indexable(p) || ProjectContext.Manifest(p) ||
+                Path.GetExtension(p).ToLowerInvariant() is ".csproj" or ".sln" or ".slnx")
+            .OrderByDescending(p => !SourceMap.Indexable(p))
             .ThenByDescending(p => ProjectContext.Words(p).Count(terms.Contains)).ToArray();
         foreach (var path in candidates.Take(MaxFiles))
         {
@@ -45,7 +46,12 @@ internal static class ProjectSurvey
                     projects.Add($"{path} → {string.Join(", ", dependencies.DefaultIfEmpty("no project references"))}");
                     continue;
                 }
-                if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) { projects.Add(path); continue; }
+                if (!SourceMap.Indexable(path)) { projects.Add(path); continue; }
+                if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (text.Contains("TODO", StringComparison.OrdinalIgnoreCase)) findings.Add($"TODO · {path}");
+                    continue;
+                }
                 var tree = CSharpSyntaxTree.ParseText(text, cancellationToken: token);
                 var syntax = tree.GetCompilationUnitRoot(token);
                 if (tree.GetText(token).Lines.Count > LongFile) findings.Add($"Large file · {path}");
@@ -83,7 +89,7 @@ internal static class ProjectSurvey
         Section("API routes and MCP tools", routes);
         Section("EF Core context → set → entity", entities);
         Section("Maintainability review candidates", findings);
-        if (!string.IsNullOrWhiteSpace(goal))
+        if (!string.IsNullOrWhiteSpace(goal) || candidates.Any(p => SourceMap.Indexable(p) && !p.EndsWith(".cs")))
             result.AppendLine(SourceMap.Describe(root, paths, goal, token));
         return result.ToString();
 

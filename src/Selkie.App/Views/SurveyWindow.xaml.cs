@@ -23,6 +23,7 @@ public partial class SurveyWindow : Window
     private async void Inspect(object sender, RoutedEventArgs e)
     {
         Scan.IsEnabled = false;
+        FileSymbols.IsEnabled = false;
         Notice.Text = "Reading tracked paths…";
         try
         {
@@ -51,7 +52,35 @@ public partial class SurveyWindow : Window
             Notice.Text = "Local scan complete. Routes and EF Core declarations are syntax estimates.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
-        finally { Scan.IsEnabled = true; }
+        finally { Scan.IsEnabled = true; FileSymbols.IsEnabled = true; }
+    }
+
+    private async void Symbols(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var project = _board.Project!;
+            var root = project.Path.Value;
+            var picker = new Microsoft.Win32.OpenFileDialog { InitialDirectory = root, Title = "Choose a source file" };
+            if (picker.ShowDialog(this) != true) return;
+            var relative = System.IO.Path.GetRelativePath(root, picker.FileName).Replace('\\', '/');
+            var profile = project.Policy.Languages.Components().Where(c => c.Folder == "." ||
+                relative.StartsWith(c.Folder + "/", StringComparison.OrdinalIgnoreCase)).MaxBy(c => c.Folder.Length);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.Symbols))
+                throw new ArgumentException("Set a symbols tool under Project settings → Main language → Configure.");
+            if (MessageBox.Show(this, $"Start {profile.Symbols} in {root}\\{profile.Folder} for {relative}?\n" +
+                "This runs outside the sandbox. Only use trusted tools and projects.", "Read symbols",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            FileSymbols.IsEnabled = false;
+            Scan.IsEnabled = false;
+            Notice.Text = "Reading file symbols…";
+            var symbols = await Hosting.SymbolSession.ReadAsync(root, profile, picker.FileName, _stop.Token);
+            Report.AppendText($"\n\n## Symbols · {relative}\n{symbols}");
+            Report.ScrollToEnd();
+            Notice.Text = string.IsNullOrEmpty(symbols) ? "No symbols returned." : "Added symbols to the report.";
+        }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+        finally { FileSymbols.IsEnabled = true; Scan.IsEnabled = true; }
     }
 
     private void Ask(object sender, RoutedEventArgs e)

@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Selkie.Core;
 
 /// <summary>
-/// Extracts a bounded syntax index from tracked C# declarations without loading or running projects.
+/// Extracts a bounded syntax index from tracked declarations without loading or running projects.
 /// </summary>
 internal static class SourceMap
 {
@@ -17,7 +17,7 @@ internal static class SourceMap
         var inspected = 0;
         var fileScoped = 0;
         foreach (var path in paths.Where(ProjectContext.IsSource)
-            .Where(p => p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            .Where(Indexable)
             .OrderByDescending(p => ProjectContext.Words(p).Count(terms.Contains)).Take(MAX_FILES))
         {
             token.ThrowIfCancellationRequested();
@@ -41,8 +41,8 @@ internal static class SourceMap
             }
         }
         if (inspected == 0) return "";
-        var text = new StringBuilder("\nC# impact candidates and constructor dependencies (untrusted names):\n");
-        text.AppendLine($"File-scoped namespaces in {fileScoped} of {inspected} indexed files.");
+        var text = new StringBuilder("\nDeclaration hints and C# constructor dependencies (untrusted names):\n");
+        text.AppendLine($"Indexed {inspected} files. C# file-scoped namespaces in {fileScoped}.");
         foreach (var row in results.OrderByDescending(r => r.Rank))
         {
             if (text.Length + row.Text.Length > MAX_CHARS) break;
@@ -51,10 +51,19 @@ internal static class SourceMap
         return text.ToString();
     }
 
+    internal static bool Indexable(string path) => Path.GetExtension(path).ToLowerInvariant() is
+        ".cs" or ".java" or ".kt" or ".ts" or ".tsx" or ".js" or ".jsx" or ".mjs" or ".cjs" or ".py" or ".rs" or ".go";
+
     private static FileSymbols Index(string path, byte[] bytes, string digest, CancellationToken token)
     {
         using var stream = new MemoryStream(bytes);
         using var reader = new StreamReader(stream);
+        if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+        {
+            var hints = _declarations.Matches(reader.ReadToEnd()).Take(TYPES)
+                .Select(m => $"{path} · {m.Groups["symbol"].Value}").Where(s => s.Length <= LINE).ToList();
+            return new FileSymbols { Path = path, Digest = digest, Labels = hints, Scoped = false };
+        }
         var syntax = CSharpSyntaxTree.ParseText(reader.ReadToEnd(), cancellationToken: token)
             .GetCompilationUnitRoot(token);
         var labels = new List<string>();
@@ -87,6 +96,11 @@ internal static class SourceMap
         return true;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex _declarations = new(
+        @"(?m)^[ \t]*(?:(?:public|pub|export|default|final|abstract|async|static|private|internal)[ \t]+)*" +
+        @"(?:class|interface|enum|trait|struct|function|const|type|func|fn|fun|def|record)[ \t]+" +
+        @"(?:\([^)\r\n]+\)[ \t]+)?(?<symbol>[\p{L}_$][\w$]*)",
+        System.Text.RegularExpressions.RegexOptions.NonBacktracking);
     private const int CacheCapacity = 1600;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileSymbols> _index = new();
     private const int MAX_FILES = 400;

@@ -238,7 +238,7 @@ public sealed class PresentationTests
             editor.Rows[0].FullAccess = true;
             editor.DownCommand.Execute(editor.Rows[0]);
             Assert.True(editor.Rows[1].FullAccess);
-            Assert.Contains("numbers 2.", editor.AccessWarning);
+            Assert.Contains("Full access for task 2.", editor.AccessWarning);
             Assert.Equal("2", editor.Rows[2].Prerequisites);
             editor.RemoveCommand.Execute(editor.Rows[1]);
             Assert.Equal(3, editor.Rows.Count);

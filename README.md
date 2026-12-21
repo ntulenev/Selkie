@@ -338,9 +338,9 @@ Use **Send** to discuss tradeoffs. Paste a screenshot with **Ctrl+V** or attach 
 
 Choose **Generate implementation plan** whenever you're ready. Edit titles, descriptions, acceptance criteria and instructions. Set the priority, model, effort and workflow for each task. Add, remove or move rows and use earlier task numbers for prerequisites. **Continue discussion** keeps the draft intact. Generating a replacement plan asks for confirmation.
 
-The architect stays read-only. In **Implementation plan**, check **Full access** under a trusted task or select **Grant to all eligible** and uncheck exceptions. The confirmation lists the selected task numbers. Grants apply to those tasks and their retries. Changing a workflow clears its grant. Reopening or regenerating a draft starts with no grants.
+The architect stays read-only. In **Implementation plan**, check **Full access** beside a trusted task title or select **Grant to all eligible** and uncheck exceptions. The confirmation lists the selected task numbers. Grants apply to those tasks and their retries. Changing a workflow clears its grant. Reopening or regenerating a draft starts with no grants.
 
-![Editable proposal with task settings and approval actions](assets/idea-plan.png)
+![Idea plan with Full access selected for one of three tasks](assets/idea-plan.png)
 
 No cards are created until you confirm one of these actions.
 
@@ -470,7 +470,11 @@ If needed, run `codex login` first. Selkie looks for `codex` on PATH. If your in
 
 For a new task, check **Full access for this task** and save. For an existing card, open **Summary** and choose **Grant full access** or **Revoke full access**. Confirm the change. For an active session, choose **Stop**, wait for it to finish, change access and choose **Retry**. Revoking on a reviewed or completed card keeps the result. The next follow-up starts a fresh thread.
 
-Board badges show the saved task setting. **Full access off** leaves permissions to your configured defaults. **Grant restricted** means a saved grant is limited by the current project or workflow. Open **Overview → Full access grants** to find and open granted tasks across projects, including restricted grants.
+Board badges show the saved task setting. **Full access off** leaves permissions to your configured defaults. **Grant restricted** means a saved grant is limited by the current project or workflow. Select **Home** to open **Overview**. The **Full access grants** list opens granted tasks across projects, including restricted grants.
+
+| Change access on the selected card | Find granted tasks across projects |
+| --- | --- |
+| [![Board showing the Revoke full access action in Summary](assets/access.png)](assets/access.png) | [![Overview with one saved grant](assets/access-overview.png)](assets/access-overview.png) |
 
 **Use Full access only for a trusted task and checkout.** It requests unrestricted filesystem and network access with no routine command approval prompts. This includes files outside the selected repository. The grant applies to the selected task and its retries, subject to project and role restrictions. Other tasks keep their own settings. Turning it off drops the saved privileged thread from the next attempt. The transcript stays on the board.
 

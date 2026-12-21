@@ -301,7 +301,9 @@ public sealed partial class IdeaEditor : ObservableObject
         get
         {
             var numbers = Rows.Where(row => row.FullAccess).Select(row => row.Number).ToArray();
-            return numbers.Length == 0 ? "" : $"\n\nFull access for task numbers {string.Join(", ", numbers)}. " +
+            if (numbers.Length == 0) return "";
+            var tasks = numbers.Length == 1 ? "task" : "tasks";
+            return $"\n\nFull access for {tasks} {string.Join(", ", numbers)}. " +
                 "Eligible roles can run commands without approval, use the network and change files outside " +
                 "this repository. This includes retries.";
         }

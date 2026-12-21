@@ -1087,6 +1087,48 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains("trusted project", (await WaitFor(t => t.Block == Block.Failure)).Reason);
     }
 
+    [Fact]
+    public async Task ScopedPlanLeavesUnrelatedTasksQueuedAndRestoresSelection()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var first = NewTask("First");
+        var next = NewTask("Next").WithDependencies([first.Id]);
+        var other = NewTask("Outside");
+        _board.EnqueuePlan([other, first, next]);
+        Assert.Throws<InvalidOperationException>(() =>
+            _board.RunPlan(_project.Id, new PlanRun { Cards = [next.Id] }));
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
+        Assert.Equal(first.Id, (await WaitFor(t => t.Stage == Stage.Review)).Id);
+        Assert.Throws<InvalidOperationException>(() => _board.Start(other.Id));
+        _board.Accept(first.Id);
+        Assert.Equal(next.Id, (await WaitFor(t => t.Stage == Stage.Review)).Id);
+        _board.Accept(next.Id);
+        Assert.False(_board.Running);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == other.Id).Stage);
+        Assert.Equal([first.Id, next.Id], _store.Projects().Single().Policy.LastPlan!.Cards.ToArray());
+    }
+
+    [Fact]
+    public async Task ScopedPlanStopsAtCumulativeReportedBudget()
+    {
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "first", Total = new TokenCounts { Total = 51 }
+            });
+            return Task.FromResult("Finished");
+        };
+        var first = NewTask("First");
+        var second = NewTask("Second");
+        _board.EnqueuePlan([first, second]);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, second.Id], Tokens = 100 });
+        _board.Accept((await WaitFor(t => t.Stage == Stage.Review)).Id);
+        Assert.Contains("budget", (await WaitFor(t => t.Stage == Stage.Blocked)).Reason);
+        Assert.Equal(102, _board.PlanTokens);
+        Assert.False(_board.Running);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

@@ -40,8 +40,11 @@ public static class QueuePolicy
     /// <param name="workers">
     /// Identifiers of active task sessions.
     /// </param>
+    /// <param name="selection">
+    /// Optional approved batch. Other tasks still count toward capacity and review holds.
+    /// </param>
     public static IReadOnlyList<WorkItem> Select(Project project, IReadOnlyDictionary<WorkItemId, WorkItem> items,
-        IEnumerable<WorkItemId> workers)
+        IEnumerable<WorkItemId> workers, IReadOnlySet<WorkItemId>? selection = null)
     {
         if (project.QueuePaused) return [];
         var active = workers.Select(id => items[id]).Where(t => t.ProjectId == project.Id).ToList();
@@ -49,7 +52,7 @@ public static class QueuePolicy
         var tasks = items.Values.Where(item => item.ProjectId == project.Id).ToArray();
         if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) return [];
         var batch = new List<WorkItem>();
-        foreach (var task in tasks.Where(t => t.Stage == Stage.Todo)
+        foreach (var task in tasks.Where(t => t.Stage == Stage.Todo && (selection == null || selection.Contains(t.Id)))
             .OrderByDescending(t => t.Priority).ThenBy(t => t.Position))
         {
             if (!Ready(task, items) || !CanShare(project, task, active)) continue;

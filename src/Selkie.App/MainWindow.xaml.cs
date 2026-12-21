@@ -151,6 +151,12 @@ public partial class MainWindow : Window
             new GitHistoryWindow(this, new ProjectHistory(HistoryReader, project)).ShowDialog();
     }
 
+    private void Plans(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is BoardViewModel { Project: not null } board)
+            new PlanMonitor(this, board).ShowDialog();
+    }
+
     private void Ideas(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
@@ -213,6 +219,7 @@ public partial class MainWindow : Window
         {
             Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
             Add("New idea", () => Ideas(this, e), "Ctrl+I");
+            Add("Run plan", () => Plans(this, e));
             Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
             Add("Run and preview", () => OpenStudio(this, e), "F5");
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");

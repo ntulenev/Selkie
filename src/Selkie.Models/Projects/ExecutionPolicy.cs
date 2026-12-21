@@ -15,6 +15,7 @@ public sealed record ExecutionPolicy
         ArgumentNullException.ThrowIfNull(Standards);
         ArgumentNullException.ThrowIfNull(Knowledge);
         Knowledge.Validate();
+        LastPlan?.Validate();
         Standards.Validate();
         DefaultWorkflow?.Validate();
         if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
@@ -30,6 +31,7 @@ public sealed record ExecutionPolicy
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
+    public Board.PlanRun? LastPlan { get; init; }
     public ProjectMemory Knowledge { get; init; } = new();
     public DevelopmentStandards Standards { get; init; } = new();
     public Workflow? DefaultWorkflow { get; init; }

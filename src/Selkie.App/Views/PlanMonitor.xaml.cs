@@ -1,0 +1,106 @@
+using System.Windows;
+using System.Windows.Threading;
+using Selkie.Models.Board;
+using Selkie.Presentation.ViewModels;
+
+namespace Selkie.App.Views;
+
+/// <summary>
+/// Reviews plan membership and monitors the committed board while the scheduler runs.
+/// </summary>
+public partial class PlanMonitor : Window
+{
+    internal PlanMonitor(Window owner, BoardViewModel board, IReadOnlyList<WorkItemId>? approved = null)
+    {
+        InitializeComponent();
+        Owner = owner;
+        _board = board;
+        var last = board.Project!.Policy.LastPlan;
+        Mode.ItemsSource = Enum.GetValues<PlanMode>();
+        Mode.SelectionChanged += (_, _) => Hint.Text = Mode.SelectedItem switch
+        {
+            PlanMode.Supervised => "One card at a time. Review every result manually. Automatic delivery is off.",
+            PlanMode.Assisted => "One card at a time. Continue after acceptance or policy-approved automatic merge.",
+            _ => "Run eligible cards in parallel within project limits. Project checks and permissions still apply."
+        };
+        Mode.SelectedItem = last?.Mode ?? PlanMode.Supervised;
+        Limit.Text = (last?.Tokens ?? 0).ToString();
+        Reload(approved ?? last?.Cards.ToArray() ?? []);
+        Cards.SelectionChanged += (_, _) => UpdateStatus();
+        _timer.Tick += (_, _) => Reload(Selection());
+        Closed += (_, _) => _timer.Stop();
+        _timer.Start();
+    }
+
+    private WorkItemId[] Selection() => Cards.SelectedItems.Cast<WorkItem>().Select(t => t.Id).ToArray();
+
+    private void Reload(IReadOnlyList<WorkItemId> selected)
+    {
+        var next = _board.Roadmap;
+        if (!_items.SequenceEqual(next))
+        {
+            _items = next;
+            Cards.ItemsSource = next;
+            foreach (var task in next.Where(t => selected.Contains(t.Id))) Cards.SelectedItems.Add(task);
+        }
+        UpdateStatus();
+    }
+
+    private void UpdateStatus()
+    {
+        var selected = Cards.SelectedItems.Cast<WorkItem>().ToArray();
+        Bar.Maximum = Math.Max(1, selected.Length);
+        Bar.Value = selected.Count(t => t.Stage == Stage.Done);
+        var plan = _board.MonitoredPlan;
+        var active = plan != null && _board.Running;
+        Cards.IsEnabled = Mode.IsEnabled = Limit.IsEnabled = !active;
+        var stats = plan == null ? "" :
+            $"   ·   {_board.ReportedTokens:N0} tokens   ·   {(DateTimeOffset.UtcNow - plan.Started):g} since start";
+        ProgressText.Text = $"{_board.Project!.Name}   /   {Bar.Value} of {selected.Length} done{stats}";
+    }
+
+    private async void Run(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!long.TryParse(Limit.Text, out var budget)) throw new ArgumentException("Enter a token limit or 0.");
+            var run = new PlanRun { Cards = [.. Selection()], Mode = (PlanMode)Mode.SelectedItem, Tokens = budget };
+            run.Validate();
+            await _board.StartBatchAsync(run);
+            Notice.Text = "Only selected cards can start automatically. Zero disables the plan limit.";
+            Reload(run.Cards);
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    private async void Pause(object sender, RoutedEventArgs e) => await Halt(false);
+
+    private async void Stop(object sender, RoutedEventArgs e) => await Halt(true);
+
+    private async Task Halt(bool stop)
+    {
+        try
+        {
+            if (_board.MonitoredPlan == null) return;
+            await _board.HaltBatchAsync(stop);
+            Notice.Text = stop ? "Cancellation requested. Retry interrupted cards on the board." :
+                "Paused. Active tasks finish. Run selected starts a fresh budget.";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    private async void Report(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var report = await _board.PlanReportAsync(Cards.SelectedItems.Cast<WorkItem>().ToArray());
+            Clipboard.SetText(report);
+            Notice.Text = "Report copied. Review local results before sharing.";
+        }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private IReadOnlyList<WorkItem> _items = [];
+    private readonly BoardViewModel _board;
+}

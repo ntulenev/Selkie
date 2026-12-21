@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Ask project" Width="910" Height="670"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
         Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
-    <DockPanel Margin="22">
+    <Border Padding="22">
+    <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <Button Content="Close" DockPanel.Dock="Right" IsCancel="True"/>
             <TextBlock Text="Ask project" FontSize="23" FontWeight="SemiBold"/>
@@ -31,4 +32,5 @@
             </TabItem>
         </TabControl>
     </DockPanel>
+    </Border>
 </Window>

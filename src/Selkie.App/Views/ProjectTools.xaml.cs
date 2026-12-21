@@ -24,8 +24,8 @@ public partial class ProjectTools : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Closed += (_, _) => _lifetime.Cancel();
-        Increment.ItemsSource = Enum.GetValues<ReleaseBump>();
-        Increment.SelectedItem = ReleaseBump.Patch;
+        Increment.ItemsSource = Enum.GetValues<ReleaseBump>().Select(value => new { Value = value, Label = value.ToString() });
+        Increment.SelectedValue = ReleaseBump.Patch;
         Increment.SelectionChanged += (_, _) => ResetPreview();
         Loaded += Inspect;
     }
@@ -95,7 +95,7 @@ public partial class ProjectTools : Window
         ReleaseText.Text = "Checking the project branch…";
         try
         {
-            var bump = (ReleaseBump)Increment.SelectedItem;
+            var bump = (ReleaseBump)Increment.SelectedValue;
             var plan = await _board.ReleaseAsync(_project, bump, confirmation, _lifetime.Token);
             _candidate = plan;
             ExistingTag.Text = plan.Tag;
@@ -122,8 +122,8 @@ public partial class ProjectTools : Window
         Progress.Text = string.Join("    ·    ", items.GroupBy(t => t.Roadmap.Split('/')[0].Trim())
             .Select(g => $"{(g.Key == "" ? "Unplanned" : g.Key)}   {g.Count(t => t.Stage == Stage.Done)}/{g.Count()} done"));
         Backlog.ItemsSource = items;
-        Band.ItemsSource = Enum.GetValues<Priority>();
-        Band.SelectedItem = Priority.Normal;
+        Band.ItemsSource = Enum.GetValues<Priority>().Select(value => new { Value = value, Label = value.ToString() });
+        Band.SelectedValue = Priority.Normal;
     }
 
     private void Trace(object sender, SelectionChangedEventArgs e)
@@ -131,7 +131,7 @@ public partial class ProjectTools : Window
         Links.Children.Clear();
         if (Backlog.SelectedItems.Count != 1 || Backlog.SelectedItem is not WorkItem item) return;
         Route.Text = item.Roadmap;
-        Band.SelectedItem = item.Priority;
+        Band.SelectedValue = item.Priority;
         foreach (var other in Backlog.Items.OfType<WorkItem>())
         {
             var direction = item.Dependencies.Contains(other.Id) ? "Needs ← " :
@@ -152,7 +152,7 @@ public partial class ProjectTools : Window
         try
         {
             var items = Backlog.SelectedItems.Cast<WorkItem>().ToArray();
-            await _board.PlanTasksAsync(items, Route.Text, (Priority)Band.SelectedItem);
+            await _board.PlanTasksAsync(items, Route.Text, (Priority)Band.SelectedValue);
             LoadRoadmap(sender, e);
             Status.Text = $"Updated {items.Length} cards.";
         }

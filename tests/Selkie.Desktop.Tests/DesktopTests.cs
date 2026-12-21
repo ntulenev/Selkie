@@ -302,6 +302,11 @@ public sealed class DesktopTests
             screen.EditCommand.Execute("Add");
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
+            var agentSettings = Assert.Single(Descendants(window).OfType<Expander>(),
+                group => group.IsVisible && Equals(group.Header, "Agents, limits and integrations"));
+            Assert.False(agentSettings.IsExpanded);
+            agentSettings.IsExpanded = true;
+            window.UpdateLayout();
             var pickers = Descendants(window).OfType<ComboBox>().Where(c => c.IsVisible).ToList();
             Assert.Equal(7, pickers.Count);
             Assert.Contains(pickers, c => System.Windows.Automation.AutomationProperties.GetName(c) ==
@@ -314,6 +319,7 @@ public sealed class DesktopTests
             pickers[0].IsDropDownOpen = false;
             pickers[0].SelectedIndex = 1;
             pickers[1].SelectedIndex = 2;
+            agentSettings.IsExpanded = false;
             screen.Editor.Instructions = "Keep changes focused. Run the affected tests before review.";
             screen.Editor.UseWorktrees = true;
             screen.Editor.BranchPattern = "feature/{task-id}-{title}";
@@ -582,7 +588,7 @@ public sealed class DesktopTests
             studio.Endpoint.Text = "http://localhost:5060/";
             Render(studio, "run");
             studio.InspectorTab.IsSelected = true;
-            studio.RequestMethod.SelectedItem = "MCP call";
+            studio.RequestMethod.SelectedValue = "MCP call";
             studio.RequestUrl.Text = "http://localhost:5077/mcp";
             studio.RequestName.Text = "Currency · USD to GBP";
             studio.ToolName.Text = "get_rate";
@@ -590,6 +596,7 @@ public sealed class DesktopTests
             studio.RequestResult.Text = "Example response\n\n{\n  \"rate\": 0.781465,\n  \"source\": \"ECB\",\n" +
                 "  \"publicationDate\": \"2026-12-18\"\n}";
             Render(studio, "inspector");
+            Assert.Contains(Descendants(studio.RequestMethod).OfType<TextBlock>(), b => b.Text == "MCP call");
             Assert.True(studio.SendButton.IsVisible);
             studio.StoreRequest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Single(screen.Workspace.Requests[originalProject.Id]);
@@ -627,6 +634,7 @@ public sealed class DesktopTests
             var monitor = new PlanMonitor(window, screen, ids) { ShowActivated = false };
             monitor.Show();
             Render(monitor, "run-plan");
+            Assert.Contains(Descendants(monitor.Mode).OfType<TextBlock>(), b => b.Text == "Supervised");
             Assert.Equal(ids.Length, monitor.Cards.SelectedItems.Count);
             monitor.Close();
             try { CheckMemory(window, screen); }

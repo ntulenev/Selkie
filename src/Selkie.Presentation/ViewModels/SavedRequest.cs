@@ -18,6 +18,8 @@ public sealed record SavedRequest
             throw new ArgumentException("Choose a local HTTP(S) URL, a supported method and up to 128 KiB of text.");
     }
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => Name;
     public string Name { get; init; } = "";
     public string Method { get; init; } = "GET";
     public string Address { get; init; } = "";

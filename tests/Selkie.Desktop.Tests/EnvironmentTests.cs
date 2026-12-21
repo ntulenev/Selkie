@@ -6,6 +6,37 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class EnvironmentTests
 {
+    [Theory]
+    [InlineData("fail")]
+    [InlineData("cancel")]
+    [InlineData("pass")]
+    public async Task ReportsEveryCleanupFailureAndPreservesTheOriginalOutcome(string result)
+    {
+        var stops = new List<string>();
+        var evidence = new List<string>();
+        var host = new RunSession(new CleanupFailure(stops));
+        using var cancel = new CancellationTokenSource();
+        var suite = new AcceptanceSuite
+        {
+            Profiles = [new LaunchProfile { Name = "database" }, new LaunchProfile { Name = "server" }],
+            Checks = [],
+            Browser = token =>
+            {
+                if (result == "fail") throw new FormatException("Original cause");
+                if (result == "cancel") cancel.Cancel();
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult((true, "Done"));
+            }
+        };
+        var error = await Record.ExceptionAsync(() => AcceptanceVerifier.Replay("checkout", suite, host,
+            (_, text) => evidence.Add(text), () => true, cancel.Token));
+        if (result == "fail") Assert.Equal("Original cause", Assert.IsType<FormatException>(error).Message);
+        if (result == "cancel") Assert.Equal(cancel.Token, Assert.IsType<OperationCanceledException>(error).CancellationToken);
+        if (result == "pass") Assert.Equal(2, Assert.IsType<AggregateException>(error).InnerExceptions.Count);
+        Assert.Equal(["server", "database"], stops);
+        foreach (var name in stops) Assert.Contains(evidence, line => line.Contains("Could not stop " + name));
+    }
+
     [Fact]
     public async Task ReplaysAnApprovedEnvironmentAndStopsItsForegroundProcess()
     {

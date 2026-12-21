@@ -1349,9 +1349,14 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.False(window.Permits(6));
         Assert.Throws<ArgumentException>(() => (window with { Workers = -1 }).Validate());
         var limits = new MachineLimits { Workers = 1, Pressure = true };
-        _board.Machine(limits, "Disk");
+        _board.Machine(limits, "CPU pressure");
+        _board.Machine(limits with { Pressure = false }, null);
+        Assert.Empty(_board.HoldReason);
+        _board.Machine(limits, null);
+        Assert.Equal("CPU pressure", _board.HoldReason);
         _board.EnqueuePlan([NewTask("Waiting")]);
         _board.Schedule(true);
+        _board.Machine(limits with { Workers = 2 }, null);
         Assert.Equal(Stage.Todo, Items().Single().Stage);
         _agent.Run = (_, _) => Task.FromResult("Done");
         _board.Machine(limits, "");

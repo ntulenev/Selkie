@@ -825,9 +825,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     /// Rechecks the local scheduling window off the dispatcher.
     /// </summary>
     /// <param name="pressure">
-    /// Current resource hold reason.
+    /// Latest resource hold reason, or null when only the limits have changed.
     /// </param>
-    public Task<string> SampleAsync(string pressure)
+    public Task<string> SampleAsync(string? pressure)
     {
         var limits = Workspace.Machine;
         return _worker.RunAsync(() =>

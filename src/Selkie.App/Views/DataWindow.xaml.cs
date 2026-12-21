@@ -130,7 +130,7 @@ public partial class DataWindow : Window
             limits.Validate();
             _board.Workspace.Machine = limits;
             await _board.SaveRetentionAsync(_board.Workspace.RetentionDays);
-            Status.Text = "Limits saved. " + await _board.SampleAsync(new MachineProbe().Sample());
+            Status.Text = "Limits saved. " + await _board.SampleAsync(null);
         }
         catch (Exception ex) { _board.Workspace.Machine = old; Status.Text = ex.Message; }
     }

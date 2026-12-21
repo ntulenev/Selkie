@@ -8,13 +8,13 @@ namespace Selkie.Core;
 public sealed partial class Board
 {
     /// <inheritdoc/>
-    public void Machine(MachineLimits limits, string pressure)
+    public void Machine(MachineLimits limits, string? pressure)
     {
         limits.Validate();
         lock (_gate)
         {
             _machine = limits;
-            _pressure = limits.Pressure ? pressure : "";
+            if (pressure != null) _pressure = pressure;
             Dispatch();
         }
     }
@@ -38,7 +38,7 @@ public sealed partial class Board
         if (!Capacity()) return "Worker limit reached";
         if (!_machine.Permits(DateTime.Now.Hour)) return "Outside scheduled hours";
         if (_machine.DailyTokens > 0 && _usage.Today() >= _machine.DailyTokens) return "Daily token limit reached";
-        return _pressure;
+        return _machine.Pressure ? _pressure : "";
     }
 
     public string HoldReason { get { lock (_gate) return Hold(); } }

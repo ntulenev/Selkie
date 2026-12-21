@@ -29,8 +29,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// <param name="git">
     /// Isolated task workspace provider.
     /// </param>
-    /// <param name="verifier">
-    /// Host-side checks selected per project.
+    /// <param name="delivery">
+    /// Automatic commit and merge verification.
     /// </param>
     /// <param name="execution">
     /// Attempt preparation and workflow execution.
@@ -39,7 +39,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     /// Optional host preflight for interactive desktop sessions.
     /// </param>
     public Board(IBoardStore store, ICodingAgent agent, ILogger<Board> logger, IRepositoryProbe repositories,
-        IGitWorkspace git, IVerifier verifier, IAttemptExecution execution,
+        IGitWorkspace git, IAutomaticDelivery delivery, IAttemptExecution execution,
         IEnvironmentProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -51,8 +51,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         _execution = execution;
         _probe = probe;
         _git = git;
-        ArgumentNullException.ThrowIfNull(verifier);
-        _verifier = verifier;
+        ArgumentNullException.ThrowIfNull(delivery);
+        _delivery = delivery;
         _repositories = repositories;
         _store = store;
         _agent = agent;
@@ -573,8 +573,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         var sourceProject = project;
         var token = session.Token;
         var usage = new UsageCounter();
-        var delivered = false;
-        var merged = false;
+        var delivery = DeliveryOutcome.Review;
+        var reserved = false;
         string? result = null;
         Exception? failure = null;
         try
@@ -647,62 +647,26 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 }
             };
             result = await _execution.ExecuteAsync(attempt, session, token);
-            if (sourceProject.Policy.AutoCommit && item.Isolated && item.Attempt == 1 && !attempt.ReadOnly)
+            if (!attempt.ReadOnly && sourceProject.Policy.AutoCommit)
             {
-                var ready = item.Complete(result);
-                var snapshot = await _git.GitAsync(sourceProject, ready, GitAction.Inspect, null, token);
-                if (snapshot.Commit != item.BaseRevision || snapshot.Files.Count == 0 ||
-                    snapshot.Files.Any(file => !file.CanAutoCommit &&
-                        !(sourceProject.Policy.AllowNewSource && file.NewSource)))
-                    Record("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
-                else
-                {
-                    var updated = await _git.GitAsync(sourceProject, ready, GitAction.Commit, snapshot, token);
-                    Record("Delivery", $"Created local commit {updated.Commit}.");
-                    if (sourceProject.Policy.AutoMerge && !sourceProject.ReviewWithCodex && !item.FullAccess &&
-                        updated.TargetCommit == item.BaseRevision &&
-                        updated.Files.Count == snapshot.Files.Count && updated.Files.Count <= AUTO_FILES &&
-                        updated.Diff.Length <= AUTO_SIZE && updated.Files.All(f => !f.Pending && f.UnderSource &&
-                            snapshot.Files.Any(s => s.Path == f.Path && s.Patch == f.Patch)))
-                    {
-                        lock (_gate)
-                        {
-                            RequireCurrent(id, session);
-                            if (sourceProject != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
-                                throw new InvalidOperationException("Delivery settings changed or Git is busy.");
-                        }
-                        try
-                        {
-                            if (dependencies.Length > 0)
-                                await _git.CheckDependenciesAsync(sourceProject, null, dependencies, token);
-                            var after = await _git.GitAsync(sourceProject, ready, GitAction.Merge, updated, token);
-                            if (!after.CanCleanup || after.TargetCommit != updated.Commit || after.HasConflicts)
-                                throw new InvalidOperationException("Inspect the project branch before continuing.");
-                            merged = true;
-                            Record("Delivery", $"Merged {updated.Commit}. To undo after inspecting Git, run " +
-                                $"git revert {updated.Commit} on {after.Target}.");
-                            await _verifier.VerifyAsync(sourceProject, (s, text) => Record(s, text), token);
-                            var checkedState = await _git.GitAsync(sourceProject, ready, GitAction.Inspect, null, token);
-                            if (!checkedState.Matches(after))
-                                throw new InvalidOperationException("The merged revision changed during verification.");
-                            delivered = true;
-                            if (sourceProject.Policy.CleanMerged)
-                            {
-                                try { await _git.GitAsync(sourceProject, ready, GitAction.Cleanup, after, token); }
-                                catch (Exception ex) when (ex is IOException or InvalidOperationException)
-                                {
-                                    Record("Delivery", $"Retained worktree. {ex.Message}");
-                                }
-                            }
-                        }
-                        finally { lock (_gate) _gitBusy.Remove(sourceProject.Id); }
-                    }
-                }
+                delivery = await _delivery.DeliverAsync(sourceProject, item.Complete(result), dependencies,
+                    ReserveGit, attempt.Log, token);
             }
         }
         catch (Exception error)
         {
             failure = error;
+        }
+
+        void ReserveGit()
+        {
+            lock (_gate)
+            {
+                RequireCurrent(id, session);
+                if (sourceProject != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
+                    throw new InvalidOperationException("Delivery settings changed or Git is busy.");
+                reserved = true;
+            }
         }
 
         // Publish the terminal state and release the slot together, so an immediate retry is valid.
@@ -713,15 +677,16 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 failure ??= new InvalidOperationException("The agent ended without resolving its request.");
             _active.Remove(id);
             session.Dispose();
-            if (merged && !delivered)
+            if (reserved) _gitBusy.Remove(sourceProject.Id);
+            if (delivery.VerificationError is { } verificationError)
             {
                 var paused = _projects[sourceProject.Id] with { QueuePaused = true };
                 _store.Save(paused);
                 _projects[paused.Id] = paused;
                 Commit(_items[id].Complete(result!), "Post-merge verification stopped. Project paused. " +
-                    "Inspect the delivery log and merged revision before resuming. " + failure?.Message, "Delivery");
+                    "Inspect the delivery log and merged revision before resuming. " + verificationError, "Delivery");
             }
-            else if (delivered) Commit(_items[id].Complete(result!).Accept(), "Merged and verified.", "Delivery");
+            else if (delivery.Accepted) Commit(_items[id].Complete(result!).Accept(), "Merged and verified.", "Delivery");
             else if (token.IsCancellationRequested) Fail(_items[id], Block.Interrupted,
                 session.BudgetReached ? "Reported token budget reached." : "Execution stopped.");
             else if (failure != null)
@@ -793,15 +758,13 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     public long Revision => Interlocked.Read(ref _revision);
     public bool Running => _running;
 
-    private const int AUTO_FILES = 5;
-    private const int AUTO_SIZE = 32000;
     private const int EXHAUSTED = 100;
     private static readonly TimeSpan _day = TimeSpan.FromDays(1);
     private Timer? _reset;
     private readonly HashSet<ProjectId> _gitBusy = [];
     private readonly IAttemptExecution _execution;
     private readonly IEnvironmentProbe? _probe;
-    private readonly IVerifier _verifier;
+    private readonly IAutomaticDelivery _delivery;
     private readonly IGitWorkspace _git;
     private readonly IRepositoryProbe _repositories;
     private readonly Lock _gate = new();

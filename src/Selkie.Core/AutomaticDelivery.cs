@@ -1,0 +1,71 @@
+using Selkie.Abstractions;
+using Selkie.Models.Board;
+using Selkie.Models.Projects;
+
+namespace Selkie.Core;
+
+/// <summary>
+/// Compares reviewed changes with the resulting commit and verifies the merged target checkout.
+/// </summary>
+/// <param name="git">
+/// Project and worktree commands.
+/// </param>
+/// <param name="verifier">
+/// Target checkout checks.
+/// </param>
+public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : IAutomaticDelivery
+{
+    /// <inheritdoc/>
+    public async Task<DeliveryOutcome> DeliverAsync(Project project, WorkItem review,
+        IReadOnlyList<WorkItem> dependencies, Action reserve, Action<string, string> log, CancellationToken token)
+    {
+        if (!project.Policy.AutoCommit || !review.Isolated || review.Attempt != 1 || review.Stage != Stage.Review)
+            return DeliveryOutcome.Review;
+        var snapshot = await git.GitAsync(project, review, GitAction.Inspect, null, token);
+        if (snapshot.Commit != review.BaseRevision || snapshot.Files.Count == 0 ||
+            snapshot.Files.Any(file => !file.CanAutoCommit && !(project.Policy.AllowNewSource && file.NewSource)))
+        {
+            log("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
+            return DeliveryOutcome.Review;
+        }
+        var commit = await git.GitAsync(project, review, GitAction.Commit, snapshot, token);
+        log("Delivery", $"Created local commit {commit.Commit}.");
+        if (!Eligible(project, review, snapshot, commit)) return DeliveryOutcome.Review;
+
+        reserve();
+        if (dependencies.Count > 0) await git.CheckDependenciesAsync(project, null, dependencies, token);
+        var merged = await git.GitAsync(project, review, GitAction.Merge, commit, token);
+        if (!merged.CanCleanup || merged.TargetCommit != commit.Commit || merged.HasConflicts)
+            throw new InvalidOperationException("Inspect the project branch before continuing.");
+        try
+        {
+            log("Delivery", $"Merged {commit.Commit}. To undo after inspecting Git, run " +
+                $"git revert {commit.Commit} on {merged.Target}.");
+            await verifier.VerifyAsync(project, log, token);
+            var current = await git.GitAsync(project, review, GitAction.Inspect, null, token);
+            if (!current.Matches(merged))
+                return DeliveryOutcome.Interrupted("The merged revision changed during verification.");
+        }
+        catch (Exception error) { return DeliveryOutcome.Interrupted(error.Message); }
+
+        if (project.Policy.CleanMerged)
+        {
+            try { await git.GitAsync(project, review, GitAction.Cleanup, merged, token); }
+            catch (Exception error) when (error is IOException or InvalidOperationException)
+            {
+                log("Delivery", $"Retained worktree. {error.Message}");
+            }
+        }
+        return DeliveryOutcome.Verified;
+    }
+
+    private static bool Eligible(Project project, WorkItem item, GitReview snapshot, GitReview commit) =>
+        project.Policy.AutoMerge && !project.ReviewWithCodex && !item.FullAccess &&
+        commit.TargetCommit == item.BaseRevision && commit.Files.Count == snapshot.Files.Count &&
+        commit.Files.Count <= AUTO_FILES && commit.Diff.Length <= AUTO_SIZE &&
+        commit.Files.All(file => !file.Pending && file.UnderSource &&
+            snapshot.Files.Any(original => original.Path == file.Path && original.Patch == file.Patch));
+
+    private const int AUTO_FILES = 5;
+    private const int AUTO_SIZE = 32000;
+}

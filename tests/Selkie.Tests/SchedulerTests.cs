@@ -35,6 +35,21 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void ReservesRoadmapsAndWorkerSlotsWithinOneBatch()
+    {
+        var project = _project with { UseWorktrees = true, MaxConcurrency = 2 };
+        var first = NewTask("First").Plan("API").Place(1);
+        var duplicate = NewTask("Duplicate").Plan("api").Place(2);
+        var next = NewTask("Next").Plan("UI").Place(3);
+        var last = NewTask("Last").Place(4);
+        var items = new[] { last, next, duplicate, first }.ToDictionary(t => t.Id);
+        Assert.Equal([first, next], QueuePolicy.Select(project, items, []));
+        Assert.Empty(QueuePolicy.Select(project with { QueuePaused = true }, items, []));
+        items[first.Id] = first.Start();
+        Assert.Empty(QueuePolicy.Select(project, items, [first.Id]));
+    }
+
+    [Fact]
     public void RejectsStaleSettingsAndPreservesCurrentPolicy()
     {
         var original = _board.Projects().Single();

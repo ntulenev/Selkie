@@ -83,7 +83,14 @@ public sealed class WorkspaceLibrary : IWorkspaceLibrary, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public async Task SaveAsync()
+    public Task SaveAsync()
+    {
+        // Return the writer's completion directly. Disposal drains the writer before the thread pool
+        // necessarily runs continuations for all callers sharing the same snapshot.
+        return _preferences == null ? QueueAsync(Data.Snapshot()) : SaveAfterDefaultsAsync();
+    }
+
+    private async Task SaveAfterDefaultsAsync()
     {
         // A layout or draft save must never publish unconfirmed settings or overwrite a successful edit.
         while (_preferences is { } pending) await pending;

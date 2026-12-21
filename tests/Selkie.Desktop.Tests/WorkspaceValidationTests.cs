@@ -117,8 +117,11 @@ public sealed class WorkspaceValidationTests
         finally { folder.Delete(true); }
     }
 
-    [Fact]
-    public async Task SavesFrozenCollectionsAndDrainsTheNewestOfRapidWorkspaceChanges()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    [InlineData(1000)]
+    public async Task SavesFrozenCollectionsAndDrainsTheNewestOfRapidWorkspaceChanges(int count)
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -128,7 +131,7 @@ public sealed class WorkspaceValidationTests
             var project = ProjectId.New();
             library.Data.Launches[project] = [new() { Command = "dotnet run" }];
             var saves = new List<Task>();
-            for (var index = 0; index < 100; index++)
+            for (var index = 0; index < count; index++)
             {
                 library.Data.Scenarios[project] = $"text Step {index}";
                 saves.Add(library.SaveAsync());
@@ -139,7 +142,7 @@ public sealed class WorkspaceValidationTests
             Assert.All(saves, save => Assert.True(save.IsCompletedSuccessfully));
             await using var reopened = new WorkspaceLibrary(options, new AttachmentStore(options));
             Assert.Equal("dotnet run", Assert.Single(reopened.Data.Launches[project]).Command);
-            Assert.Equal("text Step 99", reopened.Data.Scenarios[project]);
+            Assert.Equal($"text Step {count - 1}", reopened.Data.Scenarios[project]);
             Assert.Empty(folder.GetFiles("*.tmp"));
         }
         finally { folder.Delete(true); }

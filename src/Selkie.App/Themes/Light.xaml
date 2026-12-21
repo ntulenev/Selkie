@@ -21,4 +21,8 @@
     <SolidColorBrush x:Key="RequestText" Color="#863C09"/>
     <SolidColorBrush x:Key="InputBorder" Color="#98AFBF"/>
     <SolidColorBrush x:Key="CardBorder" Color="#C4D7E1"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ErrorText" Color="#98241D"/>
+    <SolidColorBrush x:Key="PriorityHigh" Color="#774000"/>
+    <SolidColorBrush x:Key="PriorityUrgent" Color="#A72024"/>
 </ResourceDictionary>

@@ -29,7 +29,7 @@
                     <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Selected}" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             <Setter Property="Background" Value="{DynamicResource SelectedCard}"/>
                         </DataTrigger>
                     </Style.Triggers>
@@ -45,10 +45,10 @@
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Task.Priority}" Value="Urgent">
-                                        <Setter Property="Foreground" Value="#FF938E"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource PriorityUrgent}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Task.Priority}" Value="High">
-                                        <Setter Property="Foreground" Value="#EEC182"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource PriorityHigh}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

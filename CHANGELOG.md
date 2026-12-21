@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.0.0
+
+- Resume approved plans with their original reported budget and inspect a bounded timeline. Rotate local workspace backups on a daily schedule.
+- Start dependent services from saved profiles, inspect logs, check ports and inject a per-checkout credential. Run HTTP and MCP assertions after .NET tests with optional service startup and cleanup.
+- Cache C# declaration summaries by content, flag stale memory paths, report browser exceptions and compare screenshot pixels.
+- Serialize likely overlapping edits and validate two committed tips in an independent Git integration checkout.
+- Resume project chat, attach files, fork excerpts, draft cards and explicitly reuse notes across projects.
+- Set global workers, local scheduling hours and a reported token threshold. Inspect daily usage, resource holds and weekly totals.
+- Navigate with Home, Plan, Develop, Run and Review. Search code locally, save pane layouts and float task output.
+
+[Local workflow and upgrade notes](docs/selkie-6.md)
+
 ## 5.0.0
 
 - Run an approved set of cards in supervised, assisted or autonomous mode. Monitor reported tokens, pause or stop, resume a saved selection and copy a report.

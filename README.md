@@ -6,9 +6,15 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v5.0.0 · Windows x64** · [What’s new in 5.0](docs/selkie-5.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v6.0.0 · Windows x64** · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
+
+## One machine, from idea to working prototype
+
+Use **Ctrl+Shift+C** to reopen project chat. Describe your prototype and turn a reply into a draft card or an editable plan. **Plan** shows the approved tasks, shared files and session history. **Resume last run** keeps the original token allowance and asks before retrying interrupted work.
+
+Under **Run**, save a service group and test it with HTTP or MCP assertions. You can arm those checks for the current desktop session. Under **Data & diagnostics**, set local hours, worker limits, daily token thresholds and optional backups. [Try the currency server walkthrough](docs/selkie-6.md).
 
 ## From a plan to a release
 
@@ -24,9 +30,9 @@ Follow the [Selkie 5 walkthrough](docs/selkie-5.md) to inspect a local API, comp
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/5.0.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/6.0.0`.
 
-[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 5.0 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
+[Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 6.0 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
 Choose **Check for updates** from the tray menu, or opt into background downloads in **App settings**. Packaged copies check the public GitHub release feed for newer stable versions. A downloaded update applies on the next launch. Local development builds do not update themselves. See [release and recovery instructions](docs/release.md).
 
@@ -74,7 +80,7 @@ Expand **Reusable standards and skills** to save a named combination of stack, s
 
 ### Monitor all projects
 
-Choose **Overview** above Projects to see active work, queue counts and project progress. **Needs attention** collects outstanding questions, approval requests, failures and reviews. Answer or decide on a single request here. Choose **Open task** for the full conversation and controls. Opening a task clears its unread badge. The request stays on Overview until resolved.
+Choose **Home** above Projects to see active work, queue counts and project progress. **Needs attention** collects outstanding questions, approval requests, failures and reviews. Answer or decide on a single request here. Choose **Open task** for the full conversation and controls. Opening a task clears its unread badge. The request stays on Overview until resolved.
 
 [![Overview showing two repositories, an active task and three requests](assets/overview.png)](assets/overview.png)
 
@@ -468,7 +474,7 @@ dotnet test Selkie.slnx -c Release --no-build
 
 The default tests use temporary databases and simulated agents or protocol messages. The rule probe creates and removes temporary C# sources to verify documentation errors in ordinary projects and the exemption in test projects.
 
-To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Install Python 3 on PATH as python and the WebView2 Runtime for the optional live browser test. The test starts a temporary loopback site, exercises a successful scenario and an intentional failure, then stops the process. Review the thirty-four sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
+To regenerate the gallery on Windows, run the desktop test with an output directory. It uses a temporary SQLite database and a scripted agent. Install Python 3 on PATH as python and the WebView2 Runtime for the optional live browser test. The test starts a temporary loopback site, exercises a successful scenario and an intentional failure, then stops the process. Review the sample PNG files in the new directory before copying them into assets. The currency guide uses separate checkpoints from a real Codex run.
 
 ```powershell
 $env:SELKIE_BROWSER_TEST = '1'

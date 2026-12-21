@@ -257,9 +257,17 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
-            Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.Icon).PixelWidth);
+            Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.HeaderLogo.Source).PixelWidth);
+            Assert.Contains("selkie.png", window.HeaderLogo.Source.ToString());
+            Assert.Contains("selkie-shell.ico", window.Icon.ToString());
             using var trayIcon = DesktopTray.LoadIcon();
             Assert.True(trayIcon.Width >= 16);
+            using (var glyph = trayIcon.ToBitmap())
+            {
+                var tile = glyph.GetPixel(glyph.Width / 8, glyph.Height / 2);
+                var ink = glyph.GetPixel(glyph.Width / 2, glyph.Height / 2);
+                Assert.True(tile.G > 180 && tile.B > 180 && ink.G < 75 && ink.B < 90);
+            }
             var appIcon = Application.GetResourceStream(
                 new Uri("/Selkie.App;component/Assets/selkie.ico", UriKind.Relative));
             using (var stream = appIcon.Stream)

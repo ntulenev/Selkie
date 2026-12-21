@@ -88,7 +88,7 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
 
     internal static Icon LoadIcon()
     {
-        var path = new Uri("/Selkie.App;component/Assets/selkie.ico", UriKind.Relative);
+        var path = new Uri("/Selkie.App;component/Assets/selkie-shell.ico", UriKind.Relative);
         using var stream = Application.GetResourceStream(path).Stream;
         using var source = new Icon(stream, Forms.SystemInformation.SmallIconSize);
         return (Icon)source.Clone();

@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Selkie.Desktop.Tests" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Resource Include="../../assets/selkie-shell.ico" Link="Assets/selkie-shell.ico" />
     <Resource Include="../../assets/selkie.ico" Link="Assets/selkie.ico" />
     <Resource Include="../../assets/selkie.png" Link="Assets/selkie.png" />
     <ProjectReference Include="../Selkie.Core/Selkie.Core.csproj" />

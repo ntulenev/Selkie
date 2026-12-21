@@ -9,6 +9,17 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    private static void CheckWindowCaption(Window window)
+    {
+        const int windowsMajor = 10;
+        const int windows11Build = 22000;
+        if (!OperatingSystem.IsWindowsVersionAtLeast(windowsMajor, 0, windows11Build) || SystemParameters.HighContrast)
+            return;
+
+        // Caption and text colors are set-only attributes. Check both native return codes.
+        Assert.True(WindowCaption.Apply(window));
+    }
+
     private static void CheckPrompts(Window owner, TaskAccess access)
     {
         var item = new WorkItem(access.Item.ProjectId, "Реализовать механику случайного выбора места для чесания");
@@ -18,6 +29,7 @@ public sealed partial class DesktopTests
         {
             Assert.Same(owner, prompt.Owner);
             Assert.Equal(WindowStyle.None, prompt.WindowStyle);
+            Assert.False(WindowCaption.Apply(prompt));
             Assert.Equal("Task access", prompt.Title);
             Assert.Contains(item.Title, prompt.Message.Text);
             Assert.Contains("without approval", prompt.Details.Text);

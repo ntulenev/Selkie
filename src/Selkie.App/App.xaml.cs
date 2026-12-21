@@ -12,6 +12,10 @@ namespace Selkie.App;
 /// </summary>
 public partial class App : Application
 {
+    static App() =>
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => WindowCaption.Apply((Window)sender)));
+
     /// <inheritdoc/>
     protected override async void OnStartup(StartupEventArgs e)
     {

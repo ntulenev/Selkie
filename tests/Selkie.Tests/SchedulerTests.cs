@@ -575,6 +575,23 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void IdeaGrantsMustMatchTheReviewedBatchAndCurrentProjectPolicy()
+    {
+        var idea = Idea.Start(_project.Id, new AgentProfile { Name = "Architect", Instructions = "Plan" });
+        var row = new IdeaTask { Title = "Demo", Description = "Build", Criteria = "Test" };
+        var plan = _board.SaveIdea(idea with { Draft = idea.Draft with { Proposal = [row, row] } });
+        Assert.Throws<ArgumentException>(() => _board.ApproveIdea(plan, false, new HashSet<int> { 3 }));
+        _board.Save(_project with { Policy = _project.Policy with { RequireSandbox = true } });
+        Assert.Throws<InvalidOperationException>(() => _board.ApproveIdea(plan, true, new HashSet<int> { 2 }));
+        Assert.Empty(Items());
+        Assert.False(_board.Running);
+        Assert.Equal(2, Assert.Single(_board.Ideas(_project.Id)).Draft.Proposal.Length);
+        _board.Save(_project);
+        var accepted = _board.ApproveIdea(plan, false, new HashSet<int> { 2 });
+        Assert.Equal(accepted.Draft.TaskIds[1], Assert.Single(Items(), item => item.FullAccess).Id);
+    }
+
+    [Fact]
     public void ProjectRestrictionCapsExistingFullAccess()
     {
         var item = NewTask("Limited").WithFullAccess(true);

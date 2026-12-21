@@ -50,8 +50,8 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
     public bool RequireVerdict { get; init; }
     public bool ReadOnly => AnalysisOnly || Project.Policy.Access == ProfileAccess.ReadOnly ||
         Profile?.Access == ProfileAccess.ReadOnly;
-    public bool FullAccess => !ReadOnly && !Project.Policy.RequireSandbox &&
-        Project.Policy.Access == ProfileAccess.Task && Item.FullAccess &&
+    public bool FullAccess => !ReadOnly && Item.FullAccess &&
+        Project.Policy.FullAccessRestriction(null) == null &&
         (Profile == null || Profile.Access == ProfileAccess.Task);
     public bool Workspace => !ReadOnly && !FullAccess &&
         (Profile != null || Project.Policy.Access == ProfileAccess.Workspace || Project.Policy.RequireSandbox ||

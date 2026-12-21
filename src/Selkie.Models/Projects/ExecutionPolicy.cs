@@ -35,6 +35,25 @@ public sealed record ExecutionPolicy
             throw new ArgumentException($"Allow at most {MAX_CORRECTIONS} automatic fixes.");
     }
 
+    /// <summary>
+    /// Explains which project or role limit prevents an explicit task grant.
+    /// </summary>
+    /// <param name="workflow">
+    /// Workflow selected for the task, or null for a standard task.
+    /// </param>
+    public string? FullAccessRestriction(Workflow? workflow)
+    {
+        if (Access != ProfileAccess.Task)
+            return "Project settings limit Codex access. Full access requires “Use task settings”.";
+        if (RequireSandbox)
+            return "This project requires a working sandbox. Full access is unavailable.";
+        if (workflow == null) return null;
+        var eligible = workflow.Graph is { } graph
+            ? graph.Nodes.Any(node => node.Profile?.Access == ProfileAccess.Task)
+            : workflow.Developer.Access == ProfileAccess.Task || workflow.Documentation?.Access == ProfileAccess.Task;
+        return eligible ? null : "This workflow has no role that allows task access. Choose a different workflow.";
+    }
+
     public System.Collections.Immutable.ImmutableArray<string> PreviousRuns { get; init; } = [];
     public Board.PlanRun? LastPlan { get; init; }
     public ProjectMemory Knowledge { get; init; } = new();

@@ -97,7 +97,7 @@ public sealed partial class Board
     }
 
     /// <inheritdoc/>
-    public Idea ApproveIdea(Idea idea, bool start)
+    public Idea ApproveIdea(Idea idea, bool start, IReadOnlySet<int>? fullAccessRows = null)
     {
         lock (_gate)
         {
@@ -110,8 +110,21 @@ public sealed partial class Board
             if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");
             var cards = new List<WorkItem>();
             var last = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
+            var grants = fullAccessRows?.ToImmutableHashSet() ?? [];
+            if (grants.Any(number => number < 1 || number > idea.Draft.Proposal.Length))
+                throw new ArgumentException("Review the task numbers before granting access.");
             foreach (var row in idea.Draft.Proposal)
-                cards.Add(row.Build(project.Id, cards).Place(checked(++last)));
+            {
+                var number = cards.Count + 1;
+                var card = row.Build(project.Id, cards);
+                if (grants.Contains(number))
+                {
+                    if (project.Policy.FullAccessRestriction(row.Workflow) is { } reason)
+                        throw new InvalidOperationException($"Task {number} · {reason}");
+                    card = card.WithFullAccess(true);
+                }
+                cards.Add(card.Place(checked(++last)));
+            }
             TaskDependencies.Validate(cards, _items);
             var draft = idea.Draft with
             {

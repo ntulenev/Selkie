@@ -154,6 +154,7 @@ public sealed partial class IdeaEditor : ObservableObject
         Picker = new ModelPicker(_project, draft.Architect.Model, draft.Architect.Effort);
         Picker.Populate(_models);
         Rows.Clear();
+        RefreshAccess();
         foreach (var row in draft.Proposal) AddRow(row, suggested);
         HasPlan = Rows.Count > 0;
         Tab = DISCUSSION;
@@ -225,7 +226,8 @@ public sealed partial class IdeaEditor : ObservableObject
     {
         if (Rows.Count == 0) throw new InvalidOperationException("Generate or add tasks first.");
         await PersistAsync();
-        var result = await _worker.RunAsync(() => _board.ApproveIdea(_idea, start));
+        var grants = Rows.Where(row => row.FullAccess).Select(row => row.Number).ToHashSet();
+        var result = await _worker.RunAsync(() => _board.ApproveIdea(_idea, start, grants));
         Remember(result);
         Load(result);
         Tab = TASKS;
@@ -263,8 +265,47 @@ public sealed partial class IdeaEditor : ObservableObject
         Tab = PLAN;
     }
 
-    private void AddRow(IdeaTask task, bool suggested) =>
-        Rows.Add(new IdeaPlanRow(task, _project, _models, _choices, suggested) { Number = Rows.Count + 1 });
+    private void AddRow(IdeaTask task, bool suggested)
+    {
+        var row = new IdeaPlanRow(task, _project, _models, _choices, suggested) { Number = Rows.Count + 1 };
+        row.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName is nameof(IdeaPlanRow.FullAccess) or nameof(IdeaPlanRow.CanGrant))
+                RefreshAccess();
+        };
+        Rows.Add(row);
+        RefreshAccess();
+    }
+
+    private void RefreshAccess()
+    {
+        OnPropertyChanged(nameof(CanGrant));
+        OnPropertyChanged(nameof(GrantAction));
+        OnPropertyChanged(nameof(GrantSummary));
+    }
+
+    [RelayCommand]
+    private void ToggleGrants()
+    {
+        var grant = !Rows.Any(row => row.FullAccess);
+        foreach (var row in Rows) row.FullAccess = grant;
+    }
+
+    public bool CanGrant => Rows.Any(row => row.CanGrant);
+    public string GrantAction => Rows.Any(row => row.FullAccess) ? "Clear grants" : "Grant to all eligible";
+    public string GrantSummary => $"Full access   {Rows.Count(row => row.FullAccess)} of {Rows.Count}";
+    public string DiscussionAccess => _project.Policy.FullAccessRestriction(null) ??
+        "The architect is read-only. Choose Full access for individual tasks in the Implementation plan.";
+    public string AccessWarning
+    {
+        get
+        {
+            var numbers = Rows.Where(row => row.FullAccess).Select(row => row.Number).ToArray();
+            return numbers.Length == 0 ? "" : $"\n\nFull access for task numbers {string.Join(", ", numbers)}. " +
+                "Eligible roles can run commands without approval, use the network and change files outside " +
+                "this repository. This includes retries.";
+        }
+    }
 
     [RelayCommand]
     private void Up(IdeaPlanRow row) => Move(row, Rows.IndexOf(row) - 1);
@@ -306,6 +347,7 @@ public sealed partial class IdeaEditor : ObservableObject
                 Rows[i].Prerequisites = revised[i];
             }
             HasPlan = Rows.Count > 0;
+            RefreshAccess();
             Status = "";
         }
         catch (ArgumentException error) { Status = error.Message; }

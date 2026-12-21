@@ -13,6 +13,7 @@ public sealed partial class IdeaPlanRow : ObservableObject
     internal IdeaPlanRow(IdeaTask task, Project project, IReadOnlyList<AgentModel> models,
         WorkflowChoice[] choices, bool suggested)
     {
+        _policy = project.Policy;
         Title = task.Title;
         Description = task.Description;
         Criteria = task.Criteria;
@@ -23,7 +24,7 @@ public sealed partial class IdeaPlanRow : ObservableObject
         var effort = model?.Efforts.Contains(task.Effort) == true ? task.Effort : "";
         Picker = new ModelPicker(project, suggested ? model?.Id ?? "" : task.Model, suggested ? effort : task.Effort);
         Picker.Populate(models);
-        Choice = choices.FirstOrDefault(c => c.Plan == task.Workflow) ??
+        _choice = choices.FirstOrDefault(c => c.Plan == task.Workflow) ??
             new WorkflowChoice($"{task.Workflow?.Name} (saved)", task.Workflow);
         Workflows = choices.Contains(Choice) ? choices : [.. choices, Choice];
     }
@@ -51,7 +52,31 @@ public sealed partial class IdeaPlanRow : ObservableObject
             if (Enum.TryParse<Priority>(value, out var selected)) Priority = selected;
         }
     }
-    public WorkflowChoice Choice { get; set; }
+    public WorkflowChoice Choice
+    {
+        get => _choice;
+        set
+        {
+            if (value == null || !SetProperty(ref _choice, value)) return;
+            FullAccess = false;
+            OnPropertyChanged(nameof(AccessRestriction));
+            OnPropertyChanged(nameof(CanGrant));
+        }
+    }
+
+    // Only the approval action carries this choice. It never enters a prompt or a saved proposal.
+    public bool FullAccess
+    {
+        get => _fullAccess;
+        set => SetProperty(ref _fullAccess, value && CanGrant);
+    }
+
+    public string? AccessRestriction => _policy.FullAccessRestriction(Choice.Plan);
+    public bool CanGrant => AccessRestriction == null;
     public WorkflowChoice[] Workflows { get; }
     public ModelPicker Picker { get; }
+
+    private readonly ExecutionPolicy _policy;
+    private WorkflowChoice _choice;
+    private bool _fullAccess;
 }

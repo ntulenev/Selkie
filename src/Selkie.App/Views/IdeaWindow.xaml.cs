@@ -161,7 +161,8 @@ public partial class IdeaWindow : Window
         if (Owner.DataContext is not BoardViewModel board) return;
         var count = _editor.Rows.Count;
         if (Dialogs.Confirm(this, $"Create {count} tasks and select them for a scoped run? " +
-            "Pause global scheduling before running.", "Stage plan", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            "Pause global scheduling before running." + _editor.AccessWarning, "Stage plan",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         if (!await _editor.ApproveAsync(false)) return;
         board.RefreshIfChanged();
@@ -177,7 +178,8 @@ public partial class IdeaWindow : Window
         var scope = start
             ? "This resumes the project and starts the global scheduler. Other eligible tasks can start too."
             : "If scheduling is active, this pauses automatic starts for this project. Active tasks continue.";
-        if (Dialogs.Confirm(this, $"Create {_editor.Rows.Count} tasks in {_editor.ProjectName}?\n\n{scope}",
+        var prompt = $"Create {_editor.Rows.Count} tasks in {_editor.ProjectName}?\n\n{scope}{_editor.AccessWarning}";
+        if (Dialogs.Confirm(this, prompt,
             "Approve implementation plan", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             == MessageBoxResult.Yes)
             await _editor.ApproveAsync(start);

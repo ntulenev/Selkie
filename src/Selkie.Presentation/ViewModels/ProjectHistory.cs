@@ -63,9 +63,30 @@ public sealed partial class ProjectHistory : ObservableObject
     [RelayCommand]
     private Task Older() => LoadAsync(true);
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SearchRepository()
+    {
+        if (string.IsNullOrWhiteSpace(SearchTerm)) return ShowGraph();
+        _search = new CommitSearch(SearchField, SearchTerm.Trim());
+        Query = "";
+        return LoadAsync(false);
+    }
+
+    [RelayCommand]
+    private Task ShowGraph()
+    {
+        _search = null;
+        SearchTerm = "";
+        Query = "";
+        return LoadAsync(false);
+    }
+
+    partial void OnSearchFieldChanged(CommitField value) => OnPropertyChanged(nameof(SearchHint));
+
     private async Task LoadAsync(bool append)
     {
-        if (Loading || _closed || (append && !More)) return;
+        if (_closed || (append && (Loading || !More))) return;
+        _reading?.Cancel();
         Loading = true;
         Status = "Reading history…";
         using var request = new CancellationTokenSource();
@@ -74,16 +95,21 @@ public sealed partial class ProjectHistory : ObservableObject
         {
             var skip = append ? Rows.Count - 1 : 0;
             var count = append ? PAGE + 1 : PAGE;
+            var search = _search;
+            var current = CurrentOnly;
             var page = await Task.Run(() =>
-                _git.TimelineAsync(_project.Path, CurrentOnly, skip, count, request.Token));
-            if (_closed) return;
+                _git.TimelineAsync(_project.Path, current, skip, count, request.Token, search));
+            if (request.IsCancellationRequested) return;
             if (append && page.Commits.FirstOrDefault()?.Id != Rows[^1].Commit.Id)
                 throw new InvalidOperationException("History changed. Refresh before loading older commits.");
             var graph = append ? _graph : new CommitGraph();
-            var result = await Task.Run(() => graph.Append(page.Commits.Skip(append ? 1 : 0)));
-            if (_closed) return;
+            var commits = page.Commits.Skip(append ? 1 : 0);
+            var result = await Task.Run(() => search == null ? graph.Append(commits) :
+                commits.Select(c => new CommitRow { Commit = c, Lane = 0, Incoming = false,
+                    Through = [], Outgoing = [] }).ToArray());
+            if (request.IsCancellationRequested) return;
             _graph = graph;
-            GraphWidth = graph.Width * SPACING + PADDING;
+            GraphWidth = search == null ? graph.Width * SPACING + PADDING : 0;
             More = page.More;
             if (append)
             {
@@ -97,9 +123,10 @@ public sealed partial class ProjectHistory : ObservableObject
             }
             UpdateCount();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
         {
+            if (request.IsCancellationRequested) return;
             if (!append)
             {
                 Selected = null;
@@ -108,12 +135,19 @@ public sealed partial class ProjectHistory : ObservableObject
             }
             Status = error.Message;
         }
-        finally { Loading = false; _reading = null; }
+        finally
+        {
+            if (ReferenceEquals(_reading, request))
+            {
+                _reading = null;
+                Loading = false;
+            }
+        }
     }
 
     partial void OnCurrentOnlyChanged(bool value)
     {
-        if (!Loading) _ = LoadAsync(false);
+        _ = LoadAsync(false);
     }
 
     partial void OnQueryChanged(string value)
@@ -142,8 +176,9 @@ public sealed partial class ProjectHistory : ObservableObject
     private void UpdateCount()
     {
         var term = Query.Trim();
-        Status = term.Length == 0 ? $"{Rows.Count} commits loaded" :
-            $"{Rows.Count(r => r.Matches(term))} matches in {Rows.Count} loaded commits";
+        Status = term.Length > 0 ? $"{Rows.Count(r => r.Matches(term))} matches in {Rows.Count} loaded commits" :
+            _search == null ? $"{Rows.Count} commits loaded" :
+            $"{_search.Field} · {_search.Text} · {Rows.Count} results loaded";
     }
 
     partial void OnSelectedChanged(CommitRow? value)
@@ -210,6 +245,16 @@ public sealed partial class ProjectHistory : ObservableObject
     }
 
     public string Name => _project.Name;
+    public CommitField[] SearchFields { get; } = Enum.GetValues<CommitField>();
+    public string SearchHint => SearchField switch
+    {
+        CommitField.Date => "Commit date in UTC · YYYY-MM-DD",
+        CommitField.Hash => "First four or more hexadecimal characters",
+        CommitField.Author => "Author name or email",
+        _ => "Literal text in the commit message"
+    };
+    [ObservableProperty] public partial string SearchTerm { get; set; } = "";
+    [ObservableProperty] public partial CommitField SearchField { get; set; }
     [ObservableProperty] public partial string WorkingTree { get; set; } = "";
     [ObservableProperty] public partial bool Loading { get; set; }
     [ObservableProperty] public partial bool More { get; set; }
@@ -232,6 +277,7 @@ public sealed partial class ProjectHistory : ObservableObject
     private const int PADDING = 22;
     private const int PAGE = 200;
     private CommitGraph _graph = new();
+    private CommitSearch? _search;
     private readonly IGitHistory _git;
     private readonly Project _project;
     private CancellationTokenSource? _reading;

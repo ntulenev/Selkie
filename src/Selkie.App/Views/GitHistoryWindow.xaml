@@ -47,7 +47,7 @@
                 <Button Content="↑" ToolTip="Previous match" DockPanel.Dock="Right" Command="{Binding PreviousCommand}" Margin="6,0,0,0"/>
                 <TextBox x:Name="Search" DockPanel.Dock="Right" Width="204" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Find author, subject, hash, branch or tag in loaded commits (Ctrl+F)" AutomationProperties.Name="Search commits"/>
-                <TextBlock Text="Find" Style="{StaticResource Hint}" DockPanel.Dock="Right" Margin="10,0"/>
+                <TextBlock Text="Find in loaded" Style="{StaticResource Hint}" DockPanel.Dock="Right" Margin="10,0"/>
                 <CheckBox DockPanel.Dock="Right" Content="Current branch only" Foreground="{DynamicResource Ink}" IsChecked="{Binding CurrentOnly}"
                           Margin="10,0,14,0" VerticalAlignment="Center">
                     <CheckBox.Style>
@@ -61,7 +61,7 @@
                 <TextBlock Text="HEAD" Style="{StaticResource Hint}" Margin="0,0,10,0"/>
                 <TextBlock Text="{Binding Checkout}" ToolTip="{Binding Checkout}" TextTrimming="CharacterEllipsis" MaxWidth="260"
                            FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding WorkingTree}" Margin="14,0" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding WorkingTree}" ToolTip="{Binding WorkingTree}" Margin="14,0" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <Grid Margin="14,0,14,14">
                 <Grid.ColumnDefinitions>
@@ -79,10 +79,24 @@
                             <ListBox ItemsSource="{Binding Pending}" MaxHeight="125" FontFamily="Consolas" FontSize="13"
                                      Background="{DynamicResource ConsoleSurface}" Margin="0,8,0,0" Padding="6"/>
                         </Expander>
-                        <DockPanel DockPanel.Dock="Top" Margin="16,12,16,10">
-                            <TextBlock Text="COMMIT HISTORY" Style="{StaticResource Hint}"/>
-                            <TextBlock Text="Select a row to inspect changes" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
-                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="12,10">
+                            <DockPanel>
+                                <ComboBox Width="108" ItemsSource="{Binding SearchFields}" SelectedItem="{Binding SearchField}"
+                                          AutomationProperties.Name="Search field"/>
+                                <Button DockPanel.Dock="Right" Content="Graph" Command="{Binding ShowGraphCommand}"
+                                        ToolTip="Clear repository search" Padding="9,4" Margin="6,0,0,0"/>
+                                <Button DockPanel.Dock="Right" Content="Search" Command="{Binding SearchRepositoryCommand}"
+                                        ToolTip="Search all reachable commits" Padding="9,4" Margin="6,0,0,0"/>
+                                <TextBox x:Name="RepositorySearch" Margin="6,0,0,0" ToolTip="{Binding SearchHint}"
+                                         AutomationProperties.Name="Search repository" MaxLength="512"
+                                         Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding SearchRepositoryCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+                            <TextBlock Text="{Binding SearchHint}" Style="{StaticResource Hint}" Margin="2,5,0,0"/>
+                        </StackPanel>
                         <ListBox x:Name="History" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
                                  SelectionChanged="Reveal" VirtualizingPanel.VirtualizationMode="Recycling"
                                  ItemContainerStyle="{StaticResource Entry}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

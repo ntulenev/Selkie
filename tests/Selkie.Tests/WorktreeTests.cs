@@ -91,6 +91,16 @@ public sealed class WorktreeTests
             Assert.False(second.More);
             var initial = second.Commits.Last();
             Assert.Empty(initial.Parents);
+            async Task<GitTimeline> FindAsync(CommitField field, string text, int limit = 10) =>
+                await git.TimelineAsync(path, true, 0, limit, default, new CommitSearch(field, text));
+            Assert.Equal(initial.Id, Assert.Single((await FindAsync(CommitField.Hash, initial.Id[..10])).Commits).Id);
+            Assert.Equal(initial.Id, Assert.Single((await FindAsync(CommitField.Message, "FIRST")).Commits).Id);
+            Assert.Empty((await FindAsync(CommitField.Message, "F.*t")).Commits);
+            Assert.True((await FindAsync(CommitField.Author, "example.invalid", 2)).More);
+            Assert.Contains((await FindAsync(CommitField.Date, DateTime.UtcNow.ToString("yyyy-MM-dd"))).Commits,
+                c => c.Id == merge.Id);
+            await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Date, "bad"));
+            await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(CommitField.Hash, "--all"));
             var added = Assert.Single(await git.FilesAsync(path, initial, default));
             Assert.Contains("+initial value", await git.PatchAsync(path, initial, added, default));
             await Assert.ThrowsAsync<ArgumentException>(() => git.PatchAsync(path, initial with { Id = "--all" }, added, default));

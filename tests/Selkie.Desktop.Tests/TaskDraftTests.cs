@@ -62,6 +62,39 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal(granted && requested, Assert.Single(_store.Tasks()).FullAccess);
     }
 
+    [Fact]
+    public async Task RequiresExplicitRemovalOfMissingLinksAcrossDraftSaves()
+    {
+        var removed = new WorkItem(_project.Id, "One");
+        var retained = new WorkItem(_project.Id, "Two");
+        _board.Save(removed);
+        _board.Save(retained);
+        var screen = Open("New");
+        screen.Editor.Title = "Dependent";
+        foreach (var candidate in screen.Editor.Candidates) candidate.Required = true;
+        screen.KeepDraftCommand.Execute(null);
+        _board.Delete(removed.Id);
+
+        var restored = Open("New");
+        Assert.True(restored.Editor.HasMissingPrerequisites);
+        restored.Editor.Description = "Updated";
+        restored.RefreshIfChanged();
+        await WaitForAutosaveAsync(restored);
+        var reopened = Open("New");
+        await reopened.SaveCommand.ExecuteAsync(null);
+        Assert.True(reopened.Editing);
+        Assert.Contains("missing links", reopened.Editor.Error);
+        Assert.Single(_store.Tasks());
+        reopened.Editor.RemoveMissingPrerequisitesCommand.Execute(null);
+        Assert.False(reopened.Editor.HasMissingPrerequisites);
+        Assert.Empty(reopened.Editor.Error);
+        await reopened.SaveCommand.ExecuteAsync(null);
+        Assert.False(reopened.Editing);
+        var saved = _store.Tasks().Single(item => item.Title == "Dependent");
+        Assert.Equal(retained.Id, Assert.Single(saved.Dependencies));
+        Assert.Equal("Updated", saved.Description);
+    }
+
     private BoardViewModel Open(string mode)
     {
         var library = new WorkspaceLibrary(_options, new AttachmentStore(_options));

@@ -12,6 +12,20 @@ public static class LanguageCatalog
         new(),
         new()
         {
+            Language = "Java", Preset = "Maven",
+            Restore = "mvn.cmd dependency:go-offline", Build = "mvn.cmd compile",
+            Test = "mvn.cmd test", Run = "mvn.cmd spring-boot:run",
+            Package = "mvn.cmd package"
+        },
+        new()
+        {
+            Language = "Java", Preset = "Gradle",
+            Restore = "gradle.bat dependencies", Build = "gradle.bat classes",
+            Test = "gradle.bat test --rerun-tasks", Run = "gradle.bat bootRun",
+            Package = "gradle.bat assemble"
+        },
+        new()
+        {
             Language = "Custom", Preset = "PowerShell", Restore = "", Build = "", Test = "", Run = "", Package = ""
         }
     ];

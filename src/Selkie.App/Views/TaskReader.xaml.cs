@@ -35,7 +35,8 @@ public partial class TaskReader : Window
         if (DataContext is not BoardViewModel board || board.Feedback.Length == 0 && board.FeedbackFiles.Count == 0)
             return;
         if (Dialogs.Confirm(this, "Discard the unsent message and its screenshots?", "Review feedback",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, "Discard draft") == MessageBoxResult.Yes)
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, "Discard draft")
+            == MessageBoxResult.Yes)
             board.DiscardFeedbackCommand.Execute(null);
     }
 

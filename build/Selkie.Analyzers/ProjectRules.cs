@@ -169,8 +169,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         };
         var pathBasedStream = context.Operation is IObjectCreationOperation { Constructor: { } constructor }
             && constructor.ContainingType.ToDisplayString() is "System.IO.StreamReader" or "System.IO.StreamWriter"
-            && constructor.Parameters.Length > 0 && constructor.Parameters[0].Type.SpecialType == SpecialType.System_String;
-        if (pathBasedStream || owner?.ToDisplayString() is "System.IO.File" or "System.IO.Directory" or "System.IO.FileStream"
+            && constructor.Parameters.Length > 0
+            && constructor.Parameters[0].Type.SpecialType == SpecialType.System_String;
+        if (pathBasedStream || owner?.ToDisplayString() is "System.IO.File" or "System.IO.Directory"
+            or "System.IO.FileStream"
             or "System.IO.FileInfo" or "System.IO.DirectoryInfo" or "System.IO.FileSystemInfo"
             or "System.Net.Http.HttpClient" or "System.Net.Sockets.TcpClient" or "System.Diagnostics.Process")
             context.ReportDiagnostic(Diagnostic.Create(_presentation, context.Operation.Syntax.GetLocation(),

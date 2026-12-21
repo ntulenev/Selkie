@@ -28,7 +28,36 @@ public sealed partial class ProjectHistory : ObservableObject
     }
 
     [RelayCommand]
-    private Task Refresh() => LoadAsync(false);
+    private Task Refresh()
+    {
+        if (_closed) return Task.CompletedTask;
+        _ = ReadStatusAsync();
+        return LoadAsync(false);
+    }
+
+    private async Task ReadStatusAsync()
+    {
+        _statusRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _statusRequest = request;
+        Checkout = "";
+        Pending = [];
+        WorkingTree = "Reading working tree…";
+        try
+        {
+            var status = await Task.Run(() => _git.StatusAsync(_project.Path, request.Token));
+            if (request.IsCancellationRequested) return;
+            Checkout = status.Checkout;
+            Pending = status.Pending;
+            WorkingTree = status.More ? $"Showing first {Pending.Length} changes" :
+                Pending.Length == 0 ? "Clean working tree" : $"{Pending.Length} pending";
+        }
+        catch (Exception error)
+        {
+            if (!request.IsCancellationRequested) WorkingTree = $"Status unavailable · {error.Message}";
+        }
+        finally { if (ReferenceEquals(_statusRequest, request)) _statusRequest = null; }
+    }
 
     [RelayCommand]
     private Task Older() => LoadAsync(true);
@@ -54,9 +83,6 @@ public sealed partial class ProjectHistory : ObservableObject
             var result = CommitGraph.Layout(commits);
             var lanes = result.SelectMany(r => r.Outgoing.Append(r.Lane)).DefaultIfEmpty().Max() + 1;
             GraphWidth = lanes * SPACING + PADDING;
-            Checkout = page.Checkout;
-            Pending = page.Pending;
-            OnPropertyChanged(nameof(WorkingTree));
             More = page.More;
             Rows = result;
             Selected = Rows.FirstOrDefault(r => r.Commit.Id == selected) ?? Rows.FirstOrDefault();
@@ -67,9 +93,6 @@ public sealed partial class ProjectHistory : ObservableObject
         {
             if (!append)
             {
-                Checkout = "";
-                Pending = [];
-                OnPropertyChanged(nameof(WorkingTree));
                 Selected = null;
                 Rows = [];
                 More = false;
@@ -172,12 +195,13 @@ public sealed partial class ProjectHistory : ObservableObject
     {
         _closed = true;
         _reading?.Cancel();
+        _statusRequest?.Cancel();
         _listing?.Cancel();
         _patch?.Cancel();
     }
 
     public string Name => _project.Name;
-    public string WorkingTree => Checkout.Length == 0 ? "" : Pending.Length == 0 ? "Clean working tree" : $"{Pending.Length} pending";
+    [ObservableProperty] public partial string WorkingTree { get; set; } = "";
     [ObservableProperty] public partial bool Loading { get; set; }
     [ObservableProperty] public partial bool More { get; set; }
     [ObservableProperty] public partial bool CurrentOnly { get; set; }
@@ -201,6 +225,7 @@ public sealed partial class ProjectHistory : ObservableObject
     private readonly IGitHistory _git;
     private readonly Project _project;
     private CancellationTokenSource? _reading;
+    private CancellationTokenSource? _statusRequest;
     private CancellationTokenSource? _listing;
     private CancellationTokenSource? _patch;
     private bool _closed;

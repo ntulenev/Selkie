@@ -18,10 +18,7 @@ public sealed partial class GitWorkspace
         var root = await ReadGit(path, token, "rev-parse", "--show-toplevel");
         if (new RepositoryPath(root.TrimEnd()) != path)
             throw new InvalidOperationException("The selected directory is no longer a repository root.");
-        var status = await ReadGit(path, token, "status", "--porcelain=v1", "--no-renames", "--branch", "-z");
-        var entries = status.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        var head = await ReadGit(path, token, "rev-parse", "--revs-only", "HEAD");
-        var log = current && string.IsNullOrWhiteSpace(head) ? "" :
+        var log = current && string.IsNullOrWhiteSpace(await ReadGit(path, token, "rev-parse", "--revs-only", "HEAD")) ? "" :
             await ReadGit(path, token, "log", "--topo-order", "--no-color", "--no-show-signature",
                 "--encoding=UTF-8", "--decorate=short", "-z", "--format=%H%x00%P%x00%an%x00%aI%x00%D%x00%s",
                 $"--skip={skip}", $"--max-count={checked(limit + 1)}", current ? "HEAD" : "--all", "--");
@@ -45,8 +42,7 @@ public sealed partial class GitWorkspace
         }
         return new GitTimeline
         {
-            Checkout = entries.FirstOrDefault()?.TrimStart('#', ' ') ?? "",
-            Pending = entries.Skip(1).ToArray(), More = rows.Count > limit, Commits = rows.Take(limit).ToArray()
+            More = rows.Count > limit, Commits = rows.Take(limit).ToArray()
         };
     }
 
@@ -84,9 +80,7 @@ public sealed partial class GitWorkspace
 
     private static async Task<string> ReadGit(RepositoryPath path, CancellationToken token, params string[] args)
     {
-        var result = await Run("git", path.Value, token,
-            ["--no-pager", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", .. args],
-            cleanGitEnvironment: true);
+        var result = await Run("git", path.Value, token, HistoryArguments(args), cleanGitEnvironment: true);
         if (result.ExitCode != 0) throw new IOException(result.Error.Trim());
         return result.Output;
     }

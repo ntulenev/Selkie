@@ -8,6 +8,17 @@ namespace Selkie.Abstractions;
 public interface IGitHistory
 {
     /// <summary>
+    /// Reads the current branch and a bounded preview of pending changes.
+    /// </summary>
+    /// <param name="path">
+    /// Registered checkout root.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    Task<GitStatus> StatusAsync(RepositoryPath path, CancellationToken token);
+
+    /// <summary>
     /// Loads reachable commits with one extra row to detect older history.
     /// </summary>
     /// <param name="path">

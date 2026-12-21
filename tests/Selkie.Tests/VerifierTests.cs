@@ -13,19 +13,19 @@ public sealed class VerifierTests
         try
         {
             var output = new List<string>();
-            Assert.False(DotNetVerifier.Report(root, (_, text) => output.Add(text)));
+            Assert.False(StackVerifier.Report(root, (_, text) => output.Add(text)));
             var file = Path.Combine(root.FullName, "suite.trx");
             File.WriteAllText(file, """
                 <TestRun xmlns="urn:tests"><Results><UnitTestResult outcome="Passed"/>
                 <UnitTestResult outcome="NotExecuted"/></Results></TestRun>
                 """);
-            Assert.True(DotNetVerifier.Report(root, (_, text) => output.Add(text)));
+            Assert.True(StackVerifier.Report(root, (_, text) => output.Add(text)));
             Assert.Contains("Passed 1 · Failed 0 · Skipped 1", output);
             File.WriteAllText(file, """
                 <UnitTestResult outcome="Failed" testName="Example"><Message>Mismatch</Message></UnitTestResult>
                 """);
             Assert.Throws<Selkie.Abstractions.TurnFailedException>(() =>
-                DotNetVerifier.Report(root, (_, text) => output.Add(text)));
+                StackVerifier.Report(root, (_, text) => output.Add(text)));
             Assert.Contains("Example · Mismatch", output);
         }
         finally { root.Delete(true); }
@@ -50,7 +50,7 @@ public sealed class VerifierTests
                 { VerifyBuild = true, VerifyTests = true };
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
             var output = new List<string>();
-            await new DotNetVerifier().VerifyAsync(project, (_, text) => output.Add(text), timeout.Token);
+            await new StackVerifier().VerifyAsync(project, (_, text) => output.Add(text), timeout.Token);
             Assert.Contains("dotnet build passed", output);
             Assert.Contains("dotnet test passed", output);
         }

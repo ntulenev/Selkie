@@ -14,7 +14,7 @@ namespace Selkie.App.Hosting;
 /// <param name="services">
 /// Session-only snapshots of trusted requests.
 /// </param>
-internal sealed class AcceptanceVerifier(DotNetVerifier checks, IRunSession services) : IVerifier
+internal sealed class AcceptanceVerifier(StackVerifier checks, IRunSession services) : IVerifier
 {
     /// <inheritdoc/>
     public async Task VerifyAsync(Project project, Action<string, string> log, CancellationToken token)

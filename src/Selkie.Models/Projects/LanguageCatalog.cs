@@ -9,6 +9,10 @@ public static class LanguageCatalog
 {
     public static ImmutableArray<LanguageProfile> Presets { get; } =
     [
+        new(),
         new()
+        {
+            Language = "Custom", Preset = "PowerShell", Restore = "", Build = "", Test = "", Run = "", Package = ""
+        }
     ];
 }

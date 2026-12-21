@@ -208,7 +208,7 @@ public sealed class DesktopTests
             FilePath = Path.Combine(directory.FullName, "sample.db")
         }));
         var board = TestBoard.Create(store, sample, logs.CreateLogger<Board>(), sample,
-            new GitWorkspace(), new DotNetVerifier());
+            new GitWorkspace(), new StackVerifier());
         var settings = Options.Create(new StorageOptions { FilePath = Path.Combine(directory.FullName, "sample.db") });
         File.WriteAllText(Path.ChangeExtension(settings.Value.FilePath, ".workspace.json"), "{bad");
         var library = new WorkspaceLibrary(settings, new AttachmentStore(settings));

@@ -5,21 +5,32 @@ using Selkie.Models.Projects;
 namespace Selkie.Persistence;
 
 /// <summary>
-/// Runs fixed .NET SDK commands under the current Windows user with bounded output and time.
+/// Runs selected component checks under the current Windows user with bounded output and time.
 /// </summary>
-public sealed class DotNetVerifier : IVerifier
+public sealed class StackVerifier : IVerifier
 {
     /// <inheritdoc/>
     public async Task VerifyAsync(Project project, Action<string, string> log, CancellationToken token)
     {
-        if (project.VerifyBuild) await Run("build");
-        if (project.VerifyTests) await Run("test");
-        if (project.Policy.CheckPreset > 0) await Run(EXTRA);
-
-        async Task Run(string verb)
+        var plan = project.Policy.Languages;
+        plan.Validate(project.VerifyBuild, project.VerifyTests);
+        if (project.VerifyBuild || project.VerifyTests)
         {
-            var results = verb == "test" ? Directory.CreateTempSubdirectory("selkie-results-") : null;
-            try { await Execute(verb, results); }
+            foreach (var component in plan.Components())
+            {
+                log("Verification", $"{component.Folder} · {component.Language} · {component.Preset}");
+                if (plan.RestoreFirst) await Run(component, component.Restore);
+                if (project.VerifyBuild) await Run(component, component.Build);
+                if (project.VerifyTests) await Run(component, component.Test, true);
+            }
+        }
+        if (project.Policy.CheckPreset > 0) await Run(new LanguageProfile(), EXTRA);
+
+        async Task Run(LanguageProfile component, string script, bool test = false)
+        {
+            var native = component.Language == ".NET" && script == (test ? _sdk.Test : _sdk.Build);
+            var results = native && test ? Directory.CreateTempSubdirectory("selkie-results-") : null;
+            try { await Execute(component, script, native, test, results); }
             finally
             {
                 if (results != null)
@@ -30,15 +41,18 @@ public sealed class DotNetVerifier : IVerifier
             }
         }
 
-        async Task Execute(string verb, DirectoryInfo? results)
+        async Task Execute(LanguageProfile component, string script, bool native, bool test, DirectoryInfo? results)
         {
             token.ThrowIfCancellationRequested();
-            var command = verb == EXTRA ? _checks[project.Policy.CheckPreset] : ["dotnet", verb, "--nologo"];
-            var label = verb == EXTRA ? string.Join(" ", command) : $"dotnet {verb}";
+            var folder = Resolve(project.Path.Value, component.Folder);
+            var command = script == EXTRA ? _checks[project.Policy.CheckPreset] :
+                native ? script.Split(' ') : Shell(script);
+            var label = script == EXTRA ? string.Join(" ", command) :
+                native ? $"dotnet {command[1]}" : script;
             log("Verification", label);
             var start = new ProcessStartInfo(command.First())
             {
-                WorkingDirectory = project.Path.Value, UseShellExecute = false, CreateNoWindow = true,
+                WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
             // Reusable MSBuild workers can inherit the pipes and delay EOF long after dotnet exits.
@@ -51,7 +65,7 @@ public sealed class DotNetVerifier : IVerifier
                 start.ArgumentList.Add("--results-directory");
                 start.ArgumentList.Add(results.FullName);
             }
-            using var process = Process.Start(start) ?? throw new IOException("Unable to run the .NET SDK.");
+            using var process = Process.Start(start) ?? throw new IOException("Could not start the verification process.");
             process.StandardInput.Close();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(_limit);
@@ -60,7 +74,14 @@ public sealed class DotNetVerifier : IVerifier
                 var output = TailAsync(process.StandardOutput, timeout.Token);
                 var errors = TailAsync(process.StandardError, timeout.Token);
                 await process.WaitForExitAsync(timeout.Token);
-                log("Verification", $"{await output}{Environment.NewLine}{await errors}".Trim());
+                var text = $"{await output}{Environment.NewLine}{await errors}".Trim();
+                log("Verification", text);
+                if (test && results == null && process.ExitCode == 0)
+                {
+                    var ran = TestEvidence.Report(component, text, log);
+                    if (!ran && project.Policy.RequireTests)
+                        throw new TurnFailedException("No executed tests in a recognized test summary.");
+                }
                 if (results != null)
                 {
                     var ran = Report(results, log);
@@ -80,6 +101,26 @@ public sealed class DotNetVerifier : IVerifier
             }
         }
     }
+
+    private static string Resolve(string root, string folder)
+    {
+        if (folder == ".") return root;
+        foreach (var leaf in folder.Split('/'))
+        {
+            root = RepositoryPath.NewChild(root, leaf).Value;
+            if (!Directory.Exists(root) || File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
+                throw new TurnFailedException($"Missing or linked component folder {folder}.");
+        }
+        return root;
+    }
+
+    private static string[] Shell(string command) =>
+    [
+        Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+        "-NoProfile", "-NonInteractive", "-Command",
+        "$ErrorActionPreference='Stop'; " + command +
+        "\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (!$?) { exit 1 }"
+    ];
 
     internal static bool Report(DirectoryInfo folder, Action<string, string> log)
     {
@@ -129,7 +170,8 @@ public sealed class DotNetVerifier : IVerifier
         return text.ToString();
     }
 
-    private const string EXTRA = "additional";
+    private static readonly LanguageProfile _sdk = new();
+    private const string EXTRA = "\0extra";
     private static readonly string[][] _checks =
     [
         [], ["dotnet", "format", "--verify-no-changes"], ["go", "test", "./..."],

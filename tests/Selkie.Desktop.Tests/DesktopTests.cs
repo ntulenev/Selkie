@@ -940,6 +940,10 @@ public sealed class DesktopTests
             Assert.Equal(2, history.Files.Length);
             Assert.Contains("GetQuote", history.Patch);
             Render(window, "git-history");
+            Assert.Contains(Descendants(window.FieldPicker).OfType<TextBlock>(), text => text.Text == "Message");
+            window.FieldPicker.SelectedIndex = 1;
+            Assert.Equal(CommitField.Author, history.SearchField);
+            Assert.Contains("email", history.SearchHint);
             Assert.Contains(Descendants(window).OfType<CommitLanes>(), g => g.ActualWidth > 0);
             window.Search.Text = "seed";
             Pump(() => history.Selected?.Commit.Subject == "Seed the order catalog");

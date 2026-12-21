@@ -223,7 +223,8 @@ public sealed partial class ProjectHistory : ObservableObject
     }
 
     public string Name => _project.Name;
-    public CommitField[] SearchFields { get; } = Enum.GetValues<CommitField>();
+    public CommitFieldOption[] SearchFields { get; } =
+        Enum.GetValues<CommitField>().Select(field => new CommitFieldOption(field)).ToArray();
     public string SearchHint => SearchField switch
     {
         CommitField.Date => "Commit date in UTC · YYYY-MM-DD",

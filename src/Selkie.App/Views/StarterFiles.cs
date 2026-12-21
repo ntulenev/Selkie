@@ -55,6 +55,17 @@ internal static class StarterFiles
         },
         new()
         {
+            Label = "Python utility", FileName = "main.py", Stack = "Python",
+            Command = "python main.py",
+            Architecture = "Keep the entry point small and extract domain logic into testable functions.",
+            Conventions = "Follow the existing project style and add tests for behavior.",
+            Content = """
+                if __name__ == "__main__":
+                    print("Ready")
+                """
+        },
+        new()
+        {
             Label = "Static web app", FileName = "index.html", Stack = "HTML · CSS · JavaScript",
             Command = "python -m http.server 8000 --bind 127.0.0.1",
             Architecture = "Use semantic HTML and small ES modules.",

@@ -50,7 +50,15 @@ Follow the [Selkie 5 walkthrough](docs/selkie-5.md) to inspect a local API, comp
 
 ## Clean local builds of Selkie
 
-From the repository root in PowerShell 7, run `./build/Clean.ps1` to preview the `bin` and `obj` directories for the projects listed in `Selkie.slnx`. Run `./build/Clean.ps1 -Apply` to remove them. Close processes using the build outputs first. The [cleanup script](build/Clean.ps1) leaves `artifacts` and your workspace data alone. The next `dotnet build` restores dependencies. Run `dotnet restore` first if you use `--no-restore`.
+From the repository root in PowerShell 7, preview the [cleanup](build/Clean.ps1) before deleting anything. Stop builds, tests, packaging and processes using those outputs first.
+
+| Preview | Selected directories |
+| --- | --- |
+| `./build/Clean.ps1` | `bin` and `obj` for projects in `Selkie.slnx` |
+| `./build/Clean.ps1 -Mode Artifacts` | Standard outputs plus temporary publish directories, packaging copies, test environments and generated screenshot galleries |
+| `./build/Clean.ps1 -Mode Deep` | All of the above plus local tool caches and older release packages |
+
+Review the listed paths and size, then repeat the command with `-Apply` to delete them permanently. Deep cleanup keeps the current and latest release folders, introduction videos and guide data. Archive any older installers you need before using Deep. Packages and toolchains may need downloading again. The next `dotnet build` restores dependencies. Run `dotnet restore` first if you use `--no-restore`.
 
 ## Install and update
 

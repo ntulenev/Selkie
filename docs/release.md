@@ -74,6 +74,8 @@ The packaging script installs the matching Velopack CLI under ignored build arti
 
 For distribution, keep the setup executable, portable ZIP, full NuGet package, feed files and checksums from the same directory together. The release channel is `win`. Automatic downloads depend on a public stable release containing the matching feed and package. Developer builds have no installer-managed update channel.
 
+After verification and checksum generation, packaging removes only its own temporary directory under `artifacts/publish`. Failed runs leave it available for investigation. Use `./build/Clean.ps1 -Mode Artifacts` to preview leftover build and test outputs. Use `-Mode Deep` to include older release packages and downloaded tools. Review the preview before adding `-Apply`. Run `./build/Test-Clean.ps1` to check cleanup behavior in a disposable checkout.
+
 ## Repeat the local checks
 
 Run `dotnet test Selkie.slnx -c Release` first. The regular suite includes a 100,000-entry SQLite paging check, recovery after interruption and the desktop workflow. Two account-dependent Codex checks are optional.

@@ -12,6 +12,7 @@ internal static class TestEvidence
     {
         var pattern = profile.Language switch
         {
+            "Node.js" => @"^(?:[#ℹ] pass |Tests:\s+(?:\d+ \w+, )*|[ \t]*Tests\s+)(\d+)(?: passed|\s*$)",
             _ => @"^SELKIE_TESTS_PASSED=(\d+)\r?$"
         };
         var count = Regex.Matches(output, pattern, RegexOptions.Multiline, _timeout)

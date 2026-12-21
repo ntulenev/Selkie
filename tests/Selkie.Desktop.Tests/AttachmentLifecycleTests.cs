@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
 using Selkie.Core;
+using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
 using Selkie.Presentation.ViewModels;
@@ -14,6 +15,62 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class AttachmentLifecycleTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChecksManagedImageBytesAtExportStagingAndStartup(bool missing)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            using var journal = new DiagnosticJournal(options);
+            var service = new WorkspaceArchive(options, journal);
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            var store = new SqliteStore(options);
+            var project = new Project("Backup", new RepositoryPath(folder.FullName));
+            store.Save(project);
+            var id = Guid.NewGuid();
+            var file = library.Attachments.Create(id, [1, 2, 3]);
+            library.Data.Screenshots.Add(id, file.Digest);
+            library.Save();
+            var external = TaskAttachment.Create(Path.Combine(folder.FullName, "external.txt"), "hello"u8.ToArray());
+            store.Save([new WorkItem(project.Id, "One").WithAttachments([file, external])]);
+            var backup = Path.Combine(folder.FullName, "backup.zip");
+            service.Backup(backup);
+            var bad = Path.Combine(folder.FullName, "bad.zip");
+            File.Copy(backup, bad);
+            using (var zip = ZipFile.Open(bad, ZipArchiveMode.Update))
+            {
+                Assert.Null(zip.GetEntry(external.Name));
+                zip.GetEntry(file.Name)!.Delete();
+                if (!missing)
+                {
+                    using var entry = zip.CreateEntry(file.Name).Open();
+                    entry.Write([4, 5, 6]);
+                }
+            }
+            Assert.Throws<InvalidDataException>(() => service.Stage(bad));
+            Assert.False(service.Pending);
+            service.Stage(backup);
+            File.Copy(bad, options.Value.FilePath + ".restore.zip", true);
+            Assert.Throws<InvalidDataException>(service.ApplyPending);
+            file.Verify(File.ReadAllBytes(file.Path));
+            if (missing) File.Delete(file.Path);
+            else File.WriteAllBytes(file.Path, [4, 5, 6]);
+            var export = Path.Combine(folder.FullName, "rejected.zip");
+            Assert.Throws<InvalidDataException>(() => service.Backup(export));
+            Assert.False(File.Exists(export));
+            if (missing)
+            {
+                service.Stage(backup);
+                service.ApplyPending();
+                file.Verify(File.ReadAllBytes(file.Path));
+            }
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public async Task ExportsOnlyReferencedScreenshots()
     {

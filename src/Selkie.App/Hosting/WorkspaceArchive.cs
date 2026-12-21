@@ -1,6 +1,8 @@
 using System.IO;
 using System.IO.Compression;
 using Microsoft.Extensions.Options;
+using Selkie.Models.Board;
+using Selkie.Presentation;
 using Selkie.Persistence;
 
 namespace Selkie.App.Hosting;
@@ -29,7 +31,9 @@ internal sealed class WorkspaceArchive
         Journal = journal;
     }
 
-    internal void Backup(string path)
+    internal void Backup(string path) => Backup(path, null);
+
+    private void Backup(string path, string? incoming)
     {
         if (File.Exists(path)) throw new IOException("Choose a new backup filename.");
         var temp = Directory.CreateTempSubdirectory("selkie-export-");
@@ -39,24 +43,18 @@ internal sealed class WorkspaceArchive
             DatabaseSnapshot.Copy(_board, database);
             var settings = Path.Combine(temp.FullName, SETTINGS);
             File.Copy(_settings, settings);
+            var images = ReadManifest(temp.FullName);
             var zipped = Path.Combine(temp.FullName, "backup.zip");
             using (var zip = ZipFile.Open(zipped, ZipArchiveMode.Create))
             {
                 zip.CreateEntryFromFile(database, DATABASE);
                 zip.CreateEntryFromFile(settings, SETTINGS);
-                if (Directory.Exists(_screens))
+                foreach (var image in images)
                 {
-                    RequireRegular(_screens);
-                    var library = WorkspaceLibrary.ReadValidated(settings);
-                    var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = database }));
-                    var ideas = store.Projects().SelectMany(project => store.Ideas(project.Id));
-                    var keep = Presentation.AttachmentReferences.Paths(library, store.Tasks(), ideas);
-                    foreach (var file in Directory.EnumerateFiles(_screens, "Screenshot-*.png"))
-                    {
-                        if (!keep.Contains(file)) continue;
-                        RequireRegular(file);
-                        zip.CreateEntryFromFile(file, Path.GetFileName(file));
-                    }
+                    var folder = incoming != null && !File.Exists(image.Path) ? incoming : _screens;
+                    var bytes = ReadImage(folder, image);
+                    using var entry = zip.CreateEntry(image.Name).Open();
+                    entry.Write(bytes);
                 }
             }
             using (var created = ZipFile.OpenRead(zipped))
@@ -89,13 +87,14 @@ internal sealed class WorkspaceArchive
         var previous = Path.Combine(_root, $"before-restore-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip");
         try
         {
-            Extract(_pending, temp.FullName);
-            Backup(previous);
+            var images = Extract(_pending, temp.FullName);
+            Backup(previous, temp.FullName);
             Directory.CreateDirectory(_screens);
             RequireRegular(_screens);
-            foreach (var file in Directory.EnumerateFiles(temp.FullName, "Screenshot-*.png"))
+            foreach (var image in images)
             {
-                var target = Path.Combine(_screens, Path.GetFileName(file));
+                var file = Path.Combine(temp.FullName, image.Name);
+                var target = Path.Combine(_screens, image.Name);
                 if (File.Exists(target))
                 {
                     RequireRegular(target);
@@ -125,7 +124,7 @@ internal sealed class WorkspaceArchive
         finally { temp.Delete(true); }
     }
 
-    private static void Extract(string source, string directory)
+    private IReadOnlyCollection<TaskAttachment> Extract(string source, string directory)
     {
         using var zip = ZipFile.OpenRead(source);
         var remaining = MAX_BYTES;
@@ -133,10 +132,7 @@ internal sealed class WorkspaceArchive
         foreach (var entry in zip.Entries)
         {
             var file = entry.FullName;
-            if (file is not (DATABASE or SETTINGS) &&
-                !(file.StartsWith(PREFIX, StringComparison.Ordinal) && file.EndsWith(SUFFIX, StringComparison.Ordinal)
-                    && Guid.TryParseExact(file[PREFIX.Length..^SUFFIX.Length], "N", out _) &&
-                    file.Length == PREFIX.Length + GUID_LENGTH + SUFFIX.Length))
+            if (file is not (DATABASE or SETTINGS) && !ManagedName(file))
                 throw new InvalidDataException("Unexpected file in Selkie backup.");
             if (!names.Add(file) || entry.Length > remaining || file.StartsWith(PREFIX, StringComparison.Ordinal) &&
                 entry.Length > Models.Board.TaskAttachment.MAX_BYTES)
@@ -146,13 +142,48 @@ internal sealed class WorkspaceArchive
         }
         if (!names.Contains(DATABASE) || !names.Contains(SETTINGS))
             throw new InvalidDataException("Backup must include the database and workspace settings.");
-        var path = Path.Combine(directory, DATABASE);
-        DatabaseSnapshot.Validate(path);
-        try { WorkspaceLibrary.ReadValidated(Path.Combine(directory, SETTINGS)); }
+        var images = ReadManifest(directory);
+        foreach (var image in images) ReadImage(directory, image);
+        return images;
+    }
+
+    private IReadOnlyCollection<TaskAttachment> ReadManifest(string directory)
+    {
+        var (tasks, ideas) = DatabaseSnapshot.Validate(Path.Combine(directory, DATABASE));
+        WorkspaceData workspace;
+        try { workspace = WorkspaceLibrary.ReadValidated(Path.Combine(directory, SETTINGS)); }
         catch (Exception error) when (error is System.Text.Json.JsonException or ArgumentException)
         {
             throw new InvalidDataException("Invalid workspace.", error);
         }
+        var images = new Dictionary<string, TaskAttachment>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in AttachmentReferences.All(workspace, tasks, ideas))
+        {
+            if (!string.Equals(Path.GetDirectoryName(file.Path), _screens, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!ManagedName(file.Name) || !images.TryAdd(file.Name, file) && images[file.Name].Digest != file.Digest)
+                throw new InvalidDataException($"Invalid or conflicting screenshot reference: {file.Name}");
+        }
+        return images.Values;
+    }
+
+    private static bool ManagedName(string file) =>
+        file.Length == PREFIX.Length + GUID_LENGTH + SUFFIX.Length &&
+        file.StartsWith(PREFIX, StringComparison.Ordinal) && file.EndsWith(SUFFIX, StringComparison.Ordinal) &&
+        Guid.TryParseExact(file[PREFIX.Length..^SUFFIX.Length], "N", out _);
+
+    private static byte[] ReadImage(string directory, TaskAttachment image)
+    {
+        var path = Path.Combine(directory, image.Name);
+        if (!File.Exists(path)) throw new InvalidDataException($"Missing screenshot: {image.Name}");
+        RequireRegular(directory);
+        RequireRegular(path);
+        using var stream = File.OpenRead(path);
+        if (stream.Length > TaskAttachment.MAX_BYTES) throw new InvalidDataException("Screenshot is too large.");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        image.Verify(bytes);
+        return bytes;
     }
 
     private static void RequireRegular(string path)

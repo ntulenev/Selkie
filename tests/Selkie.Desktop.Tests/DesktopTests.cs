@@ -432,6 +432,7 @@ public sealed partial class DesktopTests
             setup.Docker.IsChecked = true;
             setup.Client.IsChecked = true;
             Render(setup, "setup");
+            CheckWindowCaption(setup);
             setup.Goal.Text = "Build a customer lookup";
             setup.TemplateName.Text = "Example";
             Click(setup, "Save as…");

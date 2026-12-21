@@ -39,11 +39,13 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    internal async Task RunChecks()
+    internal async Task RunChecks(string? replay = null)
     {
         var browser = _web?.CoreWebView2 ?? throw new InvalidOperationException("Load a local preview first.");
         var origin = new Uri(browser.Source).GetLeftPart(UriPartial.Authority);
-        var steps = BrowserChecks.Parse(Scenario.Text);
+        var location = browser.Source;
+        var scenario = replay ?? Scenario.Text;
+        var steps = BrowserChecks.Parse(scenario);
         using var lifetime = new CancellationTokenSource();
         _check = lifetime;
         var token = lifetime.Token;
@@ -63,7 +65,20 @@ public partial class StudioWindow
                 Results.AppendText($"FAIL   {_exceptions} unhandled browser exceptions since navigation\n");
                 passed = false;
             }
-            Notice.Text = passed ? "Checks passed · Screenshot ready" : "Check failed · Screenshot ready";
+            if (!passed)
+            {
+                _failedUrl = location;
+                _failedScenario = scenario;
+                ReplayButton.IsEnabled = true;
+                var runs = _services.Services.Where(r => r.Root == _root);
+                foreach (var run in runs)
+                {
+                    var hint = Hosting.RuntimeEvidence.Describe(run.Output);
+                    if (hint.Length > 0) Results.AppendText($"Service · {run.Profile.Name} · {hint}\n");
+                }
+            }
+            Notice.Text = replay == null ? (passed ? "Checks passed · Screenshot ready" : "Check failed · Replay available")
+                : passed ? "Replay passed · Failure no longer reproduced" : "Replay failed · Compare the new evidence";
         }
         catch (OperationCanceledException) { Results.AppendText("Cancelled\n"); }
         catch (Exception ex) { Results.AppendText("Error · " + ex.Message); }
@@ -72,6 +87,34 @@ public partial class StudioWindow
             _check = null;
             CheckButton.IsEnabled = Checkout.IsEnabled = true;
             if (!_closed) QaTab.IsSelected = true;
+        }
+    }
+
+    private async void ConfirmReplay(object sender, RoutedEventArgs e)
+    {
+        if (_failedScenario == null || _failedUrl == null || _check != null) return;
+        if (MessageBox.Show(this, $"Reload {_failedUrl} and repeat these actions? They may modify local data.\n\n" +
+            _failedScenario, "Replay last failure", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try { await ReplayFailure(); }
+        catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+    }
+
+    internal async Task ReplayFailure()
+    {
+        if (_failedUrl == null || _failedScenario == null || _combined || _check != null) return;
+        _combined = true;
+        Pages.IsEnabled = Checkout.IsEnabled = false;
+        try
+        {
+            Address.Text = _failedUrl;
+            await Navigate(true);
+            if (!_closed) await RunChecks(_failedScenario);
+        }
+        finally
+        {
+            _combined = false;
+            Pages.IsEnabled = Checkout.IsEnabled = true;
         }
     }
 
@@ -120,6 +163,8 @@ public partial class StudioWindow
     private const int RETRIES = 20;
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan _stepTimeout = TimeSpan.FromSeconds(6);
+    private string? _failedScenario;
+    private string? _failedUrl;
     private CancellationTokenSource? _check;
     private byte[]? _evidence;
 }

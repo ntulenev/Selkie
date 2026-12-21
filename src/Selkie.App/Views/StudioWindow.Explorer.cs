@@ -15,6 +15,8 @@ public partial class StudioWindow
     partial void ChangedRoot()
     {
         _check?.Cancel();
+        _failedUrl = _failedScenario = null;
+        ReplayButton.IsEnabled = false;
         Results.Clear();
         _evidence = null;
         Manifest.Clear();

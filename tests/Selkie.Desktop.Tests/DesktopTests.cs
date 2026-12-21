@@ -1282,6 +1282,13 @@ public sealed class DesktopTests
             PumpPreview(() => fail.IsCompleted);
             fail.GetAwaiter().GetResult();
             Assert.Contains("FAIL   text Missing value", studio.Results.Text);
+            Assert.True(studio.ReplayButton.IsEnabled);
+            studio.Scenario.Text = "exists main";
+            var replay = studio.ReplayFailure();
+            PumpPreview(() => replay.IsCompleted);
+            replay.GetAwaiter().GetResult();
+            Assert.Contains("FAIL   text Missing value", studio.Results.Text);
+            Assert.Equal("exists main", studio.Scenario.Text);
             Assert.DoesNotContain("click button", studio.Results.Text);
             Assert.True(studio.EvidenceReady);
         }

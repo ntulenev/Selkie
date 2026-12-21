@@ -30,8 +30,8 @@ public sealed partial class BoardViewModel
         var file = _library.Attachments.Create(id, png);
         _library.Data.Screenshots.Add(id, file.Digest);
         files.Add(file);
-        if (feedback) _library.Save();
-        else _drafts.Save(true);
+        if (feedback) _library.RequestSave();
+        else _ = _drafts.SaveAsync(true);
     }
 
     [RelayCommand]

@@ -67,6 +67,34 @@ public sealed class WorkspaceData
         }
     }
 
+    /// <summary>
+    /// Copies mutable collections on their owning thread before background serialization.
+    /// Collection elements are immutable snapshots.
+    /// </summary>
+    public WorkspaceData Snapshot()
+    {
+        var copy = (WorkspaceData)MemberwiseClone();
+        copy.Requests = Requests.ToDictionary(pair => pair.Key, pair => pair.Value.ToList());
+        copy.Scenarios = new(Scenarios);
+        copy.Starters = new(Starters);
+        copy.Launches = Launches.ToDictionary(pair => pair.Key, pair => pair.Value.ToList());
+        copy.RecentProjects = new(RecentProjects);
+        copy.LastTasks = new(LastTasks);
+        copy.QuickKeys = new(QuickKeys);
+        copy.Blueprints = new(Blueprints);
+        copy.Standards = new(Standards);
+        copy.VisualWorkflows = new(VisualWorkflows);
+        copy.Drafts = new(Drafts);
+        copy.Templates = new(Templates);
+        copy.Archived = new(Archived);
+        copy.Screenshots = new(Screenshots);
+        copy.ReviewNotes = new(ReviewNotes);
+        copy.LaunchHistory = new(LaunchHistory);
+        copy.Library = new(Library);
+        copy.Layouts = new(Layouts);
+        return copy;
+    }
+
     public Dictionary<ProjectId, List<SavedRequest>> Requests { get; set; } = [];
     public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];

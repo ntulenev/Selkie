@@ -23,7 +23,7 @@ public sealed class EnvironmentTests
             };
             var evidence = new List<string>();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            await AcceptanceVerifier.Replay(root.FullName, suite, new RunSession(), (_, text) => evidence.Add(text),
+            await AcceptanceVerifier.Replay(root.FullName, suite, new RunSession(new LocalRunFactory(new WindowsCredentials())), (_, text) => evidence.Add(text),
                 () => true, timeout.Token);
             Assert.Contains("PASS · Ready", evidence);
             using var client = new System.Net.Sockets.TcpClient();

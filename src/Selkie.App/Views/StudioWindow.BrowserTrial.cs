@@ -46,7 +46,7 @@ public partial class StudioWindow
             var errors = 0;
             var receiver = browser.GetDevToolsProtocolEventReceiver("Runtime.exceptionThrown");
             receiver.DevToolsProtocolEventReceived += (_, _) => errors++;
-            await browser.CallDevToolsProtocolMethodAsync("Runtime.enable", "{}").WaitAsync(_stepTimeout, token);
+            await browser.CallDevToolsProtocolMethodAsync("Runtime.enable", "{}").WaitAsync(BrowserChecksViewModel.StepTimeout, token);
             var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             browser.NavigationStarting += (_, args) => args.Cancel = !DeveloperWindow.Local(args.Uri) ||
                 new Uri(args.Uri).GetLeftPart(UriPartial.Authority) != origin;
@@ -57,12 +57,12 @@ public partial class StudioWindow
                 throw new InvalidOperationException("Could not load the approved local origin.");
             var stepNumber = 0;
             var passed = await Evaluate(browser, origin, steps, (_, _) => stepNumber++, token);
-            await Task.Delay(_retryDelay, token);
+            await Task.Delay(BrowserChecksViewModel.RetryDelay, token);
             var path = Path.Combine(directory, $"check-{Guid.NewGuid():N}.png");
             Directory.CreateDirectory(directory);
             await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
             await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file)
-                .WaitAsync(_stepTimeout, token);
+                .WaitAsync(BrowserChecksViewModel.StepTimeout, token);
             return (passed && errors == 0, $"Step {stepNumber}/{steps.Length} · {errors} browser errors · {path}");
         }
         finally { host.Close(); }

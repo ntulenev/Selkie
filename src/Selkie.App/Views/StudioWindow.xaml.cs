@@ -22,6 +22,7 @@ public partial class StudioWindow : Window
         _board = board;
         _services = services;
         _project = board.Project!;
+        _environment = new ServicesViewModel(services, _project, text => Notice.Text = text);
         _task = board.Selected;
         _saved = board.Workspace.Launches.GetValueOrDefault(_project.Id) ?? [];
         InitializeComponent();
@@ -143,7 +144,7 @@ public partial class StudioWindow : Window
         RefreshRun();
     }
 
-    private void SaveProfile(object sender, RoutedEventArgs e)
+    private async void SaveProfile(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -154,7 +155,7 @@ public partial class StudioWindow : Window
             _saved.RemoveAll(p => p.Name == profile.Name);
             _saved.Insert(0, profile);
             _board.Workspace.Launches[_project.Id] = _saved;
-            _board.SaveLayout();
+            await _board.SaveLayoutAsync();
             Populate(profile.Name);
             Notice.Text = "Profile saved locally. Environment values are stored in plain text.";
         }
@@ -420,6 +421,7 @@ public partial class StudioWindow : Window
     private static readonly TimeSpan _delay = TimeSpan.FromMilliseconds(500);
     private readonly DispatcherTimer _timer = new() { Interval = _delay };
     private readonly BoardViewModel _board;
+    private readonly ServicesViewModel _environment;
     private readonly IRunSession _services;
     private readonly Project _project;
     private LaunchProfile? _variant;

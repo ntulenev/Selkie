@@ -99,7 +99,7 @@ public sealed partial class IdeaEditor : ObservableObject
         await SaveSnapshotAsync();
         if (_pendingImages.Count == 0) return;
         foreach (var (id, digest) in _pendingImages) _library.Data.Screenshots[id] = digest;
-        _library.Save();
+        await _library.SaveAsync();
         _pendingImages.Clear();
     }
 

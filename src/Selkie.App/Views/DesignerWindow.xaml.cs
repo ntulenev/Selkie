@@ -130,6 +130,14 @@ public partial class DesignerWindow : Window
         Paint();
     }
 
+    private async Task EditAsync(Func<Task> edit)
+    {
+        IsEnabled = false;
+        try { await edit(); }
+        catch (Exception error) { Status.Text = error.GetBaseException().Message; }
+        finally { IsEnabled = true; }
+    }
+
     private void Try(Action action)
     {
         try { action(); }
@@ -161,11 +169,11 @@ public partial class DesignerWindow : Window
         Status.Text = "New copy. Choose a unique name and save.";
     });
 
-    private void Delete(object sender, RoutedEventArgs e) => Try(() =>
+    private async void Delete(object sender, RoutedEventArgs e) => await EditAsync(async () =>
     {
         if (_draft.Original == null || MessageBox.Show(this, $"Remove {_draft.Original.Name} from the library?",
             Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        _draft.Delete();
+        await _draft.DeleteAsync();
         Display();
         Status.Text = "Template removed. Queued tasks keep their snapshot.";
     });
@@ -177,10 +185,10 @@ public partial class DesignerWindow : Window
         Status.Text = "Valid workflow. Build and Test require the corresponding project settings.";
     });
 
-    private void Save(object sender, RoutedEventArgs e) => Try(() =>
+    private async void Save(object sender, RoutedEventArgs e) => await EditAsync(async () =>
     {
         Apply();
-        _draft.Save(false);
+        await _draft.SaveAsync(false);
         Display();
         Status.Text = "Saved. Select this graph in New task → Workflow or agent.";
     });

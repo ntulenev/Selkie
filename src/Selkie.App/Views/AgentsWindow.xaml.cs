@@ -34,8 +34,10 @@ public partial class AgentsWindow : Window
         if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
-    private void Save(object sender, RoutedEventArgs e)
+    private async void Save(object sender, RoutedEventArgs e)
     {
-        if (((AgentsEditor)DataContext).Save()) Close();
+        IsEnabled = false;
+        try { if (await ((AgentsEditor)DataContext).SaveAsync()) Close(); }
+        finally { IsEnabled = true; }
     }
 }

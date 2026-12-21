@@ -107,13 +107,13 @@ public sealed partial class AgentsEditor : ObservableObject
     /// <summary>
     /// Commits validated settings atomically, retaining the previous library if writing fails.
     /// </summary>
-    public bool Save()
+    public async Task<bool> SaveAsync()
     {
         var previous = _library.Data.Agents;
         try
         {
             _library.Data.Agents = Snapshot();
-            _library.Save();
+            await _library.SaveAsync();
             return true;
         }
         catch (Exception error)

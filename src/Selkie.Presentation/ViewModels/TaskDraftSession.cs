@@ -45,60 +45,45 @@ internal sealed class TaskDraftSession
     internal void Discard()
     {
         _lastDraft = null;
-        if (Editor.EditingTask && _library.Data.Drafts.Remove(_draftKey)) _library.Save();
+        if (Editor.EditingTask && _library.Data.Drafts.Remove(_draftKey)) _library.RequestSave();
         _collect();
     }
 
-    internal bool Save(bool force = false)
+    internal async Task<bool> SaveAsync(bool force = false)
     {
+        var editor = Editor;
+        TaskPreset? next = null;
         try
         {
-            var next = Editor.Snapshot();
-            if (!force && _lastDraft != null && next.Files.SequenceEqual(_lastDraft.Files)
-                && next.Dependencies!.SequenceEqual(_lastDraft.Dependencies!)
-                && next with { Files = _lastDraft.Files, Dependencies = _lastDraft.Dependencies } == _lastDraft)
-                return true;
+            next = editor.Snapshot();
+            if (!force && _lastDraft != null && SameDraft(next, _lastDraft)) return true;
             _library.Data.Drafts[_draftKey] = next;
-            if (force)
+            _lastDraft = next;
+            editor.DraftStatus = "Saving…";
+            await _library.SaveAsync();
+            if (!ReferenceEquals(next, _lastDraft) || editor != Editor) return false;
+            if (!SameDraft(editor.Snapshot(), next))
             {
-                _library.Save();
-                _lastDraft = next;
-                _collect();
-                Editor.DraftStatus = "Draft saved";
+                editor.DraftStatus = "Unsaved changes";
+                return false;
             }
-            else
-            {
-                _lastDraft = next;
-                _ = AutosaveAsync(Editor, next);
-            }
+            _collect();
+            editor.DraftStatus = "Draft saved";
             return true;
         }
         catch (Exception error)
         {
-            Editor.DraftStatus = "";
-            Editor.Error = error.GetBaseException().Message;
+            if (editor != Editor || next != null && !ReferenceEquals(next, _lastDraft)) return false;
+            _lastDraft = null;
+            editor.DraftStatus = "";
+            editor.Error = error.GetBaseException().Message;
             return false;
         }
     }
 
-    private async Task AutosaveAsync(BoardEditor editor, TaskPreset snapshot)
-    {
-        try
-        {
-            editor.DraftStatus = "Saving…";
-            await _library.SaveAsync();
-            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
-            _collect();
-            editor.DraftStatus = "Draft saved";
-        }
-        catch (Exception error)
-        {
-            if (!ReferenceEquals(snapshot, _lastDraft) || !ReferenceEquals(Editor, editor)) return;
-            _lastDraft = null;
-            editor.DraftStatus = "";
-            editor.Error = error.GetBaseException().Message;
-        }
-    }
+    private static bool SameDraft(TaskPreset current, TaskPreset saved) =>
+        current.Files.SequenceEqual(saved.Files) && current.Dependencies!.SequenceEqual(saved.Dependencies!)
+        && current with { Files = saved.Files, Dependencies = saved.Dependencies } == saved;
 
     internal void SaveTemplate()
     {
@@ -109,7 +94,7 @@ internal sealed class TaskDraftSession
             return;
         }
         Editor.Error = "";
-        _library.Save();
+        _library.RequestSave();
         Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
         Editor.TemplateName = "";
     }
@@ -120,7 +105,7 @@ internal sealed class TaskDraftSession
     internal void RemoveTemplate(string name)
     {
         _library.Data.Templates.Remove(name);
-        _library.Save();
+        _library.RequestSave();
         Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
     }
 

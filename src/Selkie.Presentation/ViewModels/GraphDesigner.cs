@@ -108,7 +108,7 @@ public sealed class GraphDesigner
     /// <param name="copy">
     /// Always insert a new template when true.
     /// </param>
-    public void Save(bool copy)
+    public async Task SaveAsync(bool copy)
     {
         var value = Snapshot();
         var list = Templates.ToList();
@@ -116,26 +116,26 @@ public sealed class GraphDesigner
         if (list.Any(w => string.Equals(w.Name, value.Name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("Choose a unique template name.");
         list.Add(value);
-        Persist(list);
+        await Persist(list);
         Load(value);
     }
 
     /// <summary>
     /// Removes the selected library entry while leaving previously queued snapshots intact.
     /// </summary>
-    public void Delete()
+    public async Task DeleteAsync()
     {
         var list = Templates.ToList();
         if (Original == null || !list.Remove(Original)) return;
-        Persist(list);
+        await Persist(list);
         Load(list.FirstOrDefault() ?? GraphTemplates.Create().Last());
     }
 
-    private void Persist(List<Workflow> list)
+    private async Task Persist(List<Workflow> list)
     {
         var old = _library.Data.VisualWorkflows;
         _library.Data.VisualWorkflows = list;
-        try { _library.Save(); }
+        try { await _library.SaveAsync(); }
         catch
         {
             _library.Data.VisualWorkflows = old;

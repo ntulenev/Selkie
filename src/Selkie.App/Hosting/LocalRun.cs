@@ -11,8 +11,9 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class LocalRun : IRunHandle
 {
-    internal LocalRun(string root, LaunchProfile profile)
+    internal LocalRun(string root, LaunchProfile profile, Selkie.Abstractions.ICredentialStore credentials)
     {
+        _credentials = credentials;
         Root = root;
         Profile = profile;
         _start = Command(root, profile, profile.Command);
@@ -51,7 +52,7 @@ internal sealed class LocalRun : IRunHandle
         if (!string.IsNullOrEmpty(Profile.SecretName))
         {
             var key = ServiceGroup.Key(Root, Profile);
-            _start.Environment[Profile.SecretName] = new WindowsCredentials().Read(key)
+            _start.Environment[Profile.SecretName] = _credentials.Read(key)
                 ?? throw new InvalidOperationException("Set the credential for this profile in this checkout first.");
         }
         try { _process = Process.Start(_start) ?? throw new IOException("Could not start command."); }
@@ -138,6 +139,7 @@ internal sealed class LocalRun : IRunHandle
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(20);
     private static readonly Regex _local = new(@"https?://(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}\b",
         RegexOptions.IgnoreCase);
+    private readonly Selkie.Abstractions.ICredentialStore _credentials;
     private readonly ProcessStartInfo _start;
     private readonly StringBuilder _log = new();
     private volatile string _url = "";

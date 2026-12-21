@@ -51,6 +51,6 @@ internal sealed class ProjectEditorSession(IProjectCommands board, IBoardWorker 
     {
         if (library.Data.LastProject == project?.Id) return;
         library.Data.LastProject = project?.Id;
-        library.Save();
+        library.RequestSave();
     }
 }

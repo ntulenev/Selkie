@@ -18,7 +18,7 @@ internal sealed class TestDesktop : IModelCatalog, IDesktopActions, IWorkspaceLi
             { FilePath = Path.Combine(Folder, "board.db") }));
     public WorkspaceData Data { get; } = new();
     public Task SaveAsync() => Task.CompletedTask;
-    public void Save() { }
+    public void RequestSave() { }
     public string? PickRepository() => Folder;
     public IReadOnlyList<string> PickFiles() => [];
     public bool ConfirmDeletion(string title) => Confirm;

@@ -14,7 +14,7 @@ public sealed class LocalStudioTests
     public async Task ServiceWhileNextTaskIsRunning()
     {
         var root = Directory.CreateTempSubdirectory();
-        var services = new RunSession();
+        var services = new RunSession(new LocalRunFactory(new WindowsCredentials()));
         try
         {
             var profile = new Selkie.Presentation.LaunchProfile { Name = "App", Command = "Start-Sleep -Seconds 15" };
@@ -42,7 +42,7 @@ public sealed class LocalStudioTests
         {
             var profile = new Selkie.Presentation.LaunchProfile { Name = "Tool", Command = "exit 0",
                 StopCommand = "Add-Content -LiteralPath 'stopped.txt' -Value 'ok'" };
-            var services = new RunSession();
+            var services = new RunSession(new LocalRunFactory(new WindowsCredentials()));
             await services.Change(root.FullName, profile, true);
             await services.Find(root.FullName, profile.Name)!.Completion.WaitAsync(TimeSpan.FromSeconds(15));
             await services.Change(root.FullName, profile, false);
@@ -144,7 +144,7 @@ public sealed class LocalStudioTests
     public async Task LongSessionRetainsOnlyBoundedTailsOfCompletedRuns()
     {
         if (Environment.GetEnvironmentVariable("SELKIE_SESSION_STRESS") != "1") return;
-        var services = new RunSession();
+        var services = new RunSession(new LocalRunFactory(new WindowsCredentials()));
         try
         {
             for (var index = 0; index < 30; index++)

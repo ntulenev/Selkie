@@ -20,7 +20,7 @@ public partial class StudioWindow
             if (generate && profiles.Any(p => _saved.Any(s =>
                 s.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidOperationException("Enable Include in environment for your saved profiles first.");
-            var restore = RestoreCommands();
+            var restore = _environment.RestoreCommands();
             var steps = restore.Concat(profiles).Select(p => $"{p.Name} · {p.Folder}\n{p.Command}" +
                 (p.Url.Length == 0 ? "" : $"\n{p.Url}") +
                 (p.StopCommand.Length == 0 ? "" : $"\nStop: {p.StopCommand}") +
@@ -35,7 +35,10 @@ public partial class StudioWindow
                 foreach (var profile in profiles) _services.Validate(_root, profile);
                 _saved.AddRange(profiles);
                 _board.Workspace.Launches[_project.Id] = _saved;
-                _board.SaveLayout();
+                Pages.IsEnabled = Checkout.IsEnabled = false;
+                try { await _board.SaveLayoutAsync(); }
+                finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
+                if (_closed) return;
             }
             await LaunchPrototype(profiles, restore);
         }
@@ -49,45 +52,20 @@ public partial class StudioWindow
     {
         var root = _root;
         var token = _lifetime.Token;
-        var started = new Stack<LaunchProfile>();
         _combined = true;
         Pages.IsEnabled = Checkout.IsEnabled = false;
         try
         {
-            ValidatePorts(root, profiles);
-            foreach (var command in restore) _services.Validate(root, command);
-            if (restore.Count != 0) await RestoreAsync(root, restore);
-            foreach (var profile in profiles)
+            await _environment.LaunchAsync(root, profiles, restore, async preview =>
             {
-                token.ThrowIfCancellationRequested();
-                var previous = _services.Find(root, profile.Name);
-                try { await StartService(root, profile, false, token); }
-                finally
-                {
-                    if (_services.Find(root, profile.Name) is { } run && run != previous)
-                        started.Push(profile);
-                }
-            }
-            token.ThrowIfCancellationRequested();
-            var preview = profiles.LastOrDefault(p => p.Preview && p.Url.Length > 0) ??
-                profiles.LastOrDefault(p => p.Url.Length > 0);
-            Populate((preview ?? profiles.Last()).Name);
-            if (preview == null) { Notice.Text = "Services started without a preview URL."; return; }
-            _previewed = _services.Find(root, preview.Name);
-            Address.Text = preview.Url;
-            if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
-            await Navigate(true);
-            Notice.Text = "Prototype ready. Use Checks to test the page.";
-        }
-        catch (Exception error)
-        {
-            var issues = new List<string> { error.GetBaseException().Message };
-            foreach (var service in started)
-            {
-                try { await _services.Change(root, service, false); }
-                catch (Exception ex) { issues.Add($"Check {service.Name} manually. {ex.GetBaseException().Message}"); }
-            }
-            throw new InvalidOperationException(string.Join("\n", issues));
+                Populate((preview ?? profiles.Last()).Name);
+                if (preview == null) { Notice.Text = "Services started without a preview URL."; return; }
+                _previewed = _services.Find(root, preview.Name);
+                Address.Text = preview.Url;
+                if (!Pages.IsVisible) Coding.Visibility = Visibility.Collapsed;
+                await Navigate(true);
+                Notice.Text = "Prototype ready. Use Checks to test the page.";
+            }, token);
         }
         finally
         {

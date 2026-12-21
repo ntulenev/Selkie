@@ -12,7 +12,35 @@ namespace Selkie.Desktop.Tests;
 public sealed class WorkspaceValidationTests
 {
     [Fact]
-    public void ReadsAndWritesLegacyWorkspaceGuidValuesAndDictionaryKeys()
+    public async Task SavesFrozenCollectionsAndDrainsTheNewestOfRapidWorkspaceChanges()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+            var project = ProjectId.New();
+            library.Data.Launches[project] = [new() { Command = "dotnet run" }];
+            var saves = new List<Task>();
+            for (var index = 0; index < 100; index++)
+            {
+                library.Data.Scenarios[project] = $"text Step {index}";
+                saves.Add(library.SaveAsync());
+            }
+            library.Data.Launches[project].Clear();
+            library.Data.Scenarios.Clear();
+            await library.DisposeAsync();
+            Assert.All(saves, save => Assert.True(save.IsCompletedSuccessfully));
+            await using var reopened = new WorkspaceLibrary(options, new AttachmentStore(options));
+            Assert.Equal("dotnet run", Assert.Single(reopened.Data.Launches[project]).Command);
+            Assert.Equal("text Step 99", reopened.Data.Scenarios[project]);
+            Assert.Empty(folder.GetFiles("*.tmp"));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task ReadsAndWritesLegacyWorkspaceGuidValuesAndDictionaryKeys()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -34,7 +62,7 @@ public sealed class WorkspaceValidationTests
             Assert.Equal(project, library.Data.LastProject);
             Assert.Contains(task, library.Data.Archived);
             Assert.Equal("dotnet run", Assert.Single(library.Data.Launches[project]).Command);
-            library.Save();
+            await library.SaveAsync();
             using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(settings));
             Assert.Equal(project.Value, json.RootElement.GetProperty("LastProject").GetGuid());
             Assert.Equal(task.Value, json.RootElement.GetProperty("Archived")[0].GetGuid());
@@ -45,7 +73,7 @@ public sealed class WorkspaceValidationTests
     }
 
     [Fact]
-    public void RestoreRejectsNullLaunchesBeforeScheduling()
+    public async Task RestoreRejectsNullLaunchesBeforeScheduling()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -54,8 +82,8 @@ public sealed class WorkspaceValidationTests
             using var journal = new DiagnosticJournal(options);
             var service = new WorkspaceArchive(options, journal);
             var library = new WorkspaceLibrary(options, new AttachmentStore(options));
-            library.Data.Launches = null!;
-            library.Save();
+            File.WriteAllText(Path.ChangeExtension(options.Value.FilePath, "workspace.json"),
+                """{"Launches":null}""");
             var store = new SqliteStore(options);
             var project = new Project("Backup", new RepositoryPath(folder.FullName));
             store.Save(project);
@@ -68,7 +96,7 @@ public sealed class WorkspaceValidationTests
                     "board.workspace.json");
             }
             library.Data.Launches = [];
-            library.Save();
+            await library.SaveAsync();
             Assert.Throws<InvalidDataException>(() => service.Stage(backup));
             Assert.False(service.Pending);
             Assert.Empty(new WorkspaceLibrary(options, new AttachmentStore(options)).Data.Launches);

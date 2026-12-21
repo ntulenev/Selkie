@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using System.Windows;
 using Selkie.Presentation;
 using System.Windows.Controls;
@@ -16,7 +15,7 @@ public partial class StudioWindow
         try
         {
             var profile = Current();
-            var vault = new WindowsCredentials();
+            var vault = _services.Factory.Credentials;
             var key = ServiceGroup.Key(_root, profile);
             if (((Button)sender).Tag != null) vault.Forget(key);
             else vault.Store(key, SecretValue.Password);
@@ -61,7 +60,7 @@ public partial class StudioWindow
         Notice.Text = "Review the incident summary before sending. Raw output stays local.";
     }
 
-    private void PrepareEnvironment(object sender, RoutedEventArgs e)
+    private async void PrepareEnvironment(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -76,42 +75,17 @@ public partial class StudioWindow
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _saved.AddRange(fresh);
             _board.Workspace.Launches[_project.Id] = _saved;
-            _board.SaveLayout();
+            await _board.SaveLayoutAsync();
             Populate(fresh[0].Name);
             Notice.Text = "Profiles saved. Confirm each port setting and supply required credentials under Run.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
-    private List<LaunchProfile> RestoreCommands() =>
-        _project.Policy.Languages.Components().Where(c => !string.IsNullOrWhiteSpace(c.Restore))
-            .Select(c => new LaunchProfile { Name = $"Restore {c.Folder}", Command = c.Restore, Folder = c.Folder })
-            .ToList();
-
-    private async Task RestoreAsync(string root, List<LaunchProfile> commands)
-    {
-        foreach (var command in commands)
-        {
-            _lifetime.Token.ThrowIfCancellationRequested();
-            Notice.Text = command.Name;
-            var run = new LocalRun(root, command);
-            run.Start();
-            try { await run.Completion.WaitAsync(RestoreLimit, _lifetime.Token); }
-            finally { await run.Stop(); }
-            if (run.Status != "Exit 0")
-            {
-                _restoreResult = run.Output;
-                throw new InvalidOperationException($"{command.Name} · {run.Status}");
-            }
-        }
-        _restoreResult = "Dependencies restored.";
-        Notice.Text = _restoreResult;
-    }
-
     private async void RestoreEnvironment(object sender, RoutedEventArgs e)
     {
         var root = _root;
-        var commands = RestoreCommands();
+        var commands = _environment.RestoreCommands();
         if (commands.Count == 0) { Notice.Text = "Configure restore commands first."; return; }
         var details = string.Join("\n", commands.Select(c => $"{c.Folder} · {c.Command}"));
         if (MessageBox.Show(this, $"Download dependencies and run these commands on Windows in {root}?\n\n{details}",
@@ -120,7 +94,7 @@ public partial class StudioWindow
         Pages.IsEnabled = Checkout.IsEnabled = false;
         try
         {
-            await RestoreAsync(root, commands);
+            await _environment.RestoreAsync(root, commands, _lifetime.Token);
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
         finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
@@ -135,9 +109,9 @@ public partial class StudioWindow
             var run = _services.Find(_root, p.Name);
             var output = run?.Output ?? "";
             return $"{p.Name}   ·   {run?.Status ?? "Idle"}   {run?.Url ?? p.Url}   " +
-                $"{_health.GetValueOrDefault((_root, p.Name))}\n{output[Math.Max(0, output.Length - tail)..]}";
+                $"{_environment.Health(_root, p.Name)}\n{output[Math.Max(0, output.Length - tail)..]}";
         });
-        var text = string.Join("\n\n", rows.Prepend(_restoreResult)).Trim();
+        var text = string.Join("\n\n", rows.Prepend(_environment.RestoreResult)).Trim();
         if (GroupLog.Text != text) GroupLog.Text = text;
     }
 
@@ -158,7 +132,7 @@ public partial class StudioWindow
                 stop ? "Stop environment?" : "Run services on Windows?", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Pages.IsEnabled = Checkout.IsEnabled = false;
-            if (!stop) ValidatePorts(root, ordered);
+            if (!stop) _environment.ValidatePorts(root, ordered);
             if (restart)
             {
                 foreach (var profile in ordered.AsEnumerable().Reverse())
@@ -172,10 +146,10 @@ public partial class StudioWindow
                 {
                     _services.Arm(root, profile, false);
                     await _services.Change(root, profile, false);
-                    _health.Remove(key);
+                    _environment.Clear(key);
                     continue;
                 }
-                await StartService(root, profile, retry, token);
+                await _environment.StartService(root, profile, retry, token);
             }
             Notice.Text = stop ? "Environment stopped." : "Environment startup complete.";
         }
@@ -183,43 +157,4 @@ public partial class StudioWindow
         finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
     }
 
-    private void ValidatePorts(string root, IEnumerable<LaunchProfile> ordered)
-    {
-        var ports = new HashSet<int>();
-        foreach (var profile in ordered)
-        {
-            _services.Validate(root, profile);
-            if (profile.Url.Length == 0) continue;
-            var port = new Uri(profile.Url).Port;
-            if (!ports.Add(port)) throw new ArgumentException($"Duplicate port {port}.");
-            if (_services.Find(root, profile.Name)?.Running != true &&
-                IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(ep => ep.Port == port))
-                throw new ArgumentException($"Port {port} is already listening.");
-        }
-    }
-
-    private async Task StartService(string root, LaunchProfile profile, bool retry, CancellationToken token)
-    {
-        var key = (root, profile.Name);
-        var run = _services.Find(root, profile.Name);
-        Notice.Text = $"Starting {profile.Name}…";
-        if (run?.Running == true && run.Profile != profile)
-            throw new InvalidOperationException($"Stop the previous {profile.Name} configuration first.");
-        if (run?.Running != true || retry && _health.GetValueOrDefault(key) == "Failed")
-        {
-            await _services.Change(root, profile, true);
-            run = _services.Find(root, profile.Name) ?? throw new InvalidOperationException(profile.Name);
-        }
-        _health[key] = "Starting";
-        if (profile.Url.Length != 0 && !await _services.ReadyAsync(run, token) || !run.Running)
-        {
-            _health[key] = "Failed";
-            throw new InvalidOperationException($"{profile.Name} failed to start. Inspect the log.");
-        }
-        _health[key] = profile.Url.Length > 0 ? "TCP ready at startup" : "Started without a probe";
-    }
-
-    private static readonly TimeSpan RestoreLimit = TimeSpan.FromMinutes(15);
-    private string _restoreResult = "";
-    private readonly Dictionary<(string Root, string Name), string> _health = [];
 }

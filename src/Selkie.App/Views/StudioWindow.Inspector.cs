@@ -38,7 +38,7 @@ public partial class StudioWindow
         Bearer.Clear();
     }
 
-    private void SaveRequest(object sender, RoutedEventArgs e)
+    private async void SaveRequest(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -49,7 +49,7 @@ public partial class StudioWindow
             var updated = list.Where(r => r.Name != spec.Name).ToList();
             if (sender == StoreRequest) updated.Add(spec);
             _board.Workspace.Requests[_project.Id] = updated;
-            _board.SaveLayout();
+            await _board.SaveLayoutAsync();
             Collection.ItemsSource = updated;
             if (sender == StoreRequest) Collection.SelectedItem = spec;
             Notice.Text = "Collection updated locally.";

@@ -28,6 +28,9 @@ public sealed class WorkspaceData
         if (Standards == null || Standards.Values.Any(s => s == null))
             throw new ArgumentException("Invalid development standards.");
         foreach (var standard in Standards.Values) standard.Validate();
+        if (Requests == null || Requests.Values.Any(list => list == null || list.Any(r => r == null)))
+            throw new ArgumentException("Invalid saved requests.");
+        foreach (var request in Requests.Values.SelectMany(list => list)) request.Validate();
         Agents.Validate();
         if (VisualWorkflows == null || VisualWorkflows.Any(w => w?.Graph == null))
             throw new ArgumentException("Invalid graph library.");
@@ -44,6 +47,7 @@ public sealed class WorkspaceData
         }
     }
 
+    public Dictionary<ProjectId, List<SavedRequest>> Requests { get; set; } = [];
     public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<ProjectId, List<LaunchProfile>> Launches { get; set; } = [];

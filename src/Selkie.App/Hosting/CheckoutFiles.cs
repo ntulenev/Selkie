@@ -97,5 +97,5 @@ internal static class CheckoutFiles
 
     private const int ENTRY_LIMIT = 10000;
     private static readonly HashSet<string> _ignored = new(StringComparer.OrdinalIgnoreCase)
-        { ".git", ".vs", ".idea", "node_modules", "obj", "bin", "artifacts", ".venv", ".selkie-worktrees" };
+        { ".git", ".vs", ".idea", "node_modules", "target", "dist", "build", ".gradle", "__pycache__", "obj", "bin", "artifacts", ".venv", ".selkie-worktrees" };
 }

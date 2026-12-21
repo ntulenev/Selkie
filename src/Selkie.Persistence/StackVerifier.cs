@@ -16,7 +16,7 @@ public sealed class StackVerifier : IVerifier
         plan.Validate(project.VerifyBuild, project.VerifyTests);
         if (project.VerifyBuild || project.VerifyTests)
         {
-            foreach (var component in plan.Components())
+            foreach (var component in await GitWorkspace.AffectedAsync(project, token))
             {
                 log("Verification", $"{component.Folder} · {component.Language} · {component.Preset}");
                 if (plan.RestoreFirst) await Run(component, component.Restore);

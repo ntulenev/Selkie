@@ -15,7 +15,7 @@ public sealed record LanguageProfile
             throw new ArgumentException("Choose a language and toolchain.");
         if (Folder != "." && (Folder.Contains('\\') || Folder.Contains(',') ||
             Folder.Split('/').Any(s => string.IsNullOrWhiteSpace(s) || s != s.Trim() ||
-                s.EndsWith('.') || s.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0)))
+                s.Equals(".git", StringComparison.OrdinalIgnoreCase) || s.EndsWith('.') || s.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0)))
             throw new ArgumentException("Use a relative component folder like services/api or . for the root.");
     }
 

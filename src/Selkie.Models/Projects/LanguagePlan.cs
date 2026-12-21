@@ -39,6 +39,37 @@ public sealed record LanguagePlan
     /// </summary>
     public IEnumerable<LanguageProfile> Components() => Additional.Prepend(Main);
 
+    /// <summary>
+    /// Selects changed components with dependents and their prerequisites. Unknown scope runs everything.
+    /// </summary>
+    /// <param name="paths">
+    /// Complete set of checkout-relative pending paths.
+    /// </param>
+    public IReadOnlyList<LanguageProfile> Affected(IEnumerable<string> paths)
+    {
+        var all = Components().ToArray();
+        if (!AffectedOnly) return all;
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths)
+        {
+            var owner = all.Where(c => path.StartsWith(c.Folder + "/", StringComparison.OrdinalIgnoreCase))
+                .MaxBy(c => c.Folder.Length);
+            if (owner == null) return all;
+            selected.Add(owner.Folder);
+        }
+        if (selected.Count == 0) return all;
+        foreach (var component in all)
+            if (component.Dependencies().Any(selected.Contains)) selected.Add(component.Folder);
+        foreach (var component in all.Reverse())
+            if (selected.Contains(component.Folder)) selected.UnionWith(component.Dependencies());
+        return all.Where(c => selected.Contains(c.Folder) || c.Folder == ".").ToArray();
+    }
+
+    /// <summary>
+    /// Creates a full check for release or integration regardless of pending changes.
+    /// </summary>
+    public LanguagePlan Full() => this with { AffectedOnly = false };
+
     public LanguageProfile Main { get; init; } = new();
     public ImmutableArray<LanguageProfile> Additional { get; init; } = [];
     public bool RestoreFirst { get; init; }

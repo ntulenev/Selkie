@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.2
+
+- Keep board cards and scroll position when plan token usage changes. Refresh access labels when project restrictions change.
+- Keep the same event visible and selected when the live task log advances, including repeated text and wrapped lines. Clear a selection when its event leaves the page.
+- Preserve rapid wheel steps with Windows animations disabled, including reversals, nested panes and horizontal scrolling.
+
 ## 10.0.1
 
 - Reject incomplete review notes before a restore can be scheduled. Preserve damaged local settings for recovery.

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
@@ -155,11 +156,14 @@ public sealed partial class BoardEditor : ObservableObject
         };
     }
 
-    internal WorkItem TaskDraft(ProjectId project) =>
-        (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
+    internal WorkItem TaskDraft(ProjectId project)
+    {
+        if (HasMissingPrerequisites) throw new InvalidOperationException(MISSING_PREREQUISITES);
+        return (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions)
             .WithFullAccess(FullAccess && Workflow.CanGrant).WithWorkflow(Workflow.Plan)
             .WithAttachments(Attachments).WithDependencies(RequiredIds());
+    }
 
     private void SelectWorkflow(Workflow? plan)
     {
@@ -183,7 +187,18 @@ public sealed partial class BoardEditor : ObservableObject
         }
     }
 
-    private WorkItemId[] RequiredIds() => Candidates.Where(p => p.Required).Select(p => p.Item.Id).ToArray();
+    private WorkItemId[] RequiredIds() =>
+        Candidates.Where(p => p.Required).Select(p => p.Item.Id).Concat(_missingPrerequisites).ToArray();
+
+    public bool HasMissingPrerequisites => _missingPrerequisites.Length > 0;
+
+    [RelayCommand]
+    private void RemoveMissingPrerequisites()
+    {
+        _missingPrerequisites = [];
+        OnPropertyChanged(nameof(HasMissingPrerequisites));
+        if (Error == MISSING_PREREQUISITES) Error = "";
+    }
 
     public Prerequisite[] Candidates { get; internal set; } = [];
 
@@ -197,7 +212,11 @@ public sealed partial class BoardEditor : ObservableObject
     internal void Restore(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
     {
         if (preset.Dependencies != null)
+        {
+            _missingPrerequisites = preset.Dependencies.Except(Candidates.Select(p => p.Item.Id)).ToArray();
+            OnPropertyChanged(nameof(HasMissingPrerequisites));
             foreach (var option in Candidates) option.Required = preset.Dependencies.Contains(option.Item.Id);
+        }
         SelectWorkflow(preset.Workflow);
         if (preset.RevokeFullAccess) FullAccess = false;
         Title = preset.Title;
@@ -320,7 +339,10 @@ public sealed partial class BoardEditor : ObservableObject
     public Priority[] Priorities { get; } = Enum.GetValues<Priority>();
 
     private const string EXISTING = "Open existing";
+    private const string MISSING_PREREQUISITES =
+        "Review and remove missing links under Prerequisite tasks before saving.";
     private const string IDEA = "From idea";
+    private WorkItemId[] _missingPrerequisites = [];
     private WorkflowChoice _workflow;
     private readonly Project? _draftProject;
     private readonly WorkItem? _draftTask;

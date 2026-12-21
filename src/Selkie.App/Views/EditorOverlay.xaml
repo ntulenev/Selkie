@@ -336,6 +336,13 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <StackPanel Visibility="{Binding HasMissingPrerequisites, Converter={StaticResource Visible}}"
+                                            Margin="0,10,0,4">
+                                    <TextBlock TextWrapping="Wrap" Foreground="#FFAC95"
+                                               Text="Some prerequisite tasks no longer exist. Remove those links to save. You can select replacements below."/>
+                                    <Button Content="Remove missing links" Command="{Binding RemoveMissingPrerequisitesCommand}"
+                                            HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                                </StackPanel>
                                 <Expander Header="Prerequisite tasks" Foreground="{StaticResource Ink}" Margin="0,6">
                                     <ItemsControl ItemsSource="{Binding Candidates}">
                                         <ItemsControl.ItemTemplate>

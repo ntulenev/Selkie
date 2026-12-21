@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v4.3.1 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v4.4.0 · Windows x64** · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -14,7 +14,7 @@ Selkie is a local-first Windows Kanban board for coding tasks. Start with an ide
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.3.1`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/4.4.0`.
 
 [Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 4.3 keeps SQLite schema 6 and reads existing workspace files. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
@@ -239,13 +239,16 @@ Open a project and select **Git history** or press **Ctrl+Shift+G**. The graph f
 
 ![Northwind commit graph with merged branches, changed files and a pricing patch](assets/git-history.png)
 
-- Select **Current branch only** to show the history reachable from HEAD. Use **Load older** for the next 200 commits.
-- Press **Ctrl+F** to find a subject, author, branch, tag or commit hash in the loaded rows. Use the arrows to jump between matches without hiding the graph.
-- Select a commit to inspect its changed files. Select a path to load the unified diff. Merge changes use the first parent as their baseline. Root commits compare against an empty tree.
-- Expand **Working tree changes** for the checkout's pending paths and Git status codes. Press **F5** after commits or branch changes. Closing the window cancels pending reads.
-- For large repositories, use `git log --all --oneline --grep="search term"` to search beyond the loaded pages. Selkie reads the entire file list for one commit and loads patches individually. A Git command returning over 2,000,000 characters can prevent the file list, patch or working tree status from opening. Use **Copy ID** and `git show --stat <id>` to inspect a large commit in a terminal.
+- Select **Current branch only** to limit the graph and searches to commits reachable from HEAD. **Load older** appends 200 more rows and preserves the selected commit and patch.
+- To search beyond the loaded pages, choose **Message**, **Author**, **Hash** or **Date** above the graph. Enter literal text, an author name or email, at least four leading hexadecimal characters, or a UTC commit date such as `2026-03-08`. Press **Enter** or **Search**. Use **Load older** for more results. **Graph** clears the search and returns to the latest history. Rows show the authored time in your local time zone, which can differ from the UTC commit date.
+- **Ctrl+F** jumps to a matching subject, author, branch, tag or hash among the loaded rows. Use the arrows to move between matches.
+- Select a commit to inspect 250 changed paths at a time. Use the folder menu to see counts by directory. Enter part of a path and press **Filter** or **Enter** to search the entire commit, including previous names. **×** resets both filters. Use the arrows or **Last** to jump between file pages.
+- Select a path to preview its unified diff. Merges compare against the first parent. A **Preview truncated** banner marks the first limit reached at 2,000 lines, 131,072 characters or a 4,096-character line. Use **Copy ID** and `git show <id> -- <path>` in a terminal to inspect the full patch.
+- **Working tree changes** loads separately and previews the first 500 pending entries. A slow or unavailable status scan leaves history usable. Press **F5** after commits or branch changes. Closing the window cancels active reads.
 
 The screenshot uses a temporary Git repository with sample commits. Git history is read-only. Use the task review for staging and delivery operations.
+
+See [Git history scale tests](docs/git-history-scale.md) for the large repository fixtures, reproduction steps and limits.
 
 ### Review Git changes
 

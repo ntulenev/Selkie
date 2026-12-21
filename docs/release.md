@@ -4,7 +4,9 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-Version 4.3.1 keeps SQLite schema 6. Existing workspace files load without conversion. Older drafts have no record of a cleared Full access checkbox. Check the setting before saving those drafts. New drafts can record a pending revocation. Only saving the task changes its permissions.
+Version 4.4.0 keeps SQLite schema 6 and the 4.3.1 workspace format. Git history uses local Git with support for `git log --since-as-filter` for UTC date searches. Search results and preview pages are temporary. No history index or database migration is needed.
+
+Drafts from before 4.3.1 have no record of a cleared Full access checkbox. Check the setting before saving those drafts. New drafts can record a pending revocation. Only saving the task changes its permissions.
 
 Since 4.3.0, a plan with invalid JSON, duplicate fields or a missing task title must be regenerated. Reviewers must return a boolean decision and a nonempty summary.
 

@@ -13,6 +13,22 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    private static void CheckWheelUp(FrameworkElement host)
+    {
+        if (SystemParameters.WheelScrollLines == 0) return;
+        var scroll = Assert.Single(Descendants(host).OfType<ScrollViewer>());
+        var position = scroll.VerticalOffset;
+        Assert.True(position > 0);
+        var input = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120)
+        {
+            RoutedEvent = Mouse.PreviewMouseWheelEvent
+        };
+        scroll.RaiseEvent(input);
+        Assert.True(input.Handled);
+        Pump(() => !SmoothScroll.IsMoving && scroll.VerticalOffset < position,
+            () => $"{host.Name} remained at {scroll.VerticalOffset} after a wheel step.");
+    }
+
     private static void CheckScrolling(Window win)
     {
         var content = new TextBox
@@ -89,8 +105,10 @@ public sealed partial class DesktopTests
             var measurements = new List<string>();
             foreach (var size in new[] { 8, 500, 5000 })
             {
-                var lane = new Lane("Queued", "Green", Enumerable.Range(1, size).Select(i =>
-                    new Card(new WorkItem(project.Id, "Sample " + i), false, project.Policy)).ToArray());
+                var tasks = Enumerable.Range(1, size).Select(i =>
+                    new WorkItem(project.Id, "Sample " + i)).ToArray();
+                var lanes = new BoardLanes();
+                var lane = lanes.Update(project, tasks, null)[(int)Stage.Todo];
                 var timer = Stopwatch.StartNew();
                 presenter.Content = lane;
                 win.UpdateLayout();
@@ -100,6 +118,17 @@ public sealed partial class DesktopTests
                 Assert.InRange(visible.Length, 1, 32);
                 Assert.Contains(lane.Cards[0], visible);
                 measurements.Add($"{size} cards, {visible.Length} controls, initial layout {timer.ElapsedMilliseconds}ms");
+                timer.Restart();
+                for (var index = 0; index < 20; index++)
+                {
+                    var selected = tasks[index % 2];
+                    var updated = lanes.Update(project, tasks.ToArray(), selected.Id);
+                    Assert.Same(lane, updated[(int)Stage.Todo]);
+                    Assert.True(lane.Cards[index % 2].Selected);
+                    win.UpdateLayout();
+                }
+                timer.Stop();
+                measurements.Add($"20 visible selection changes in {timer.ElapsedMilliseconds}ms");
                 Assert.True(SmoothScroll.Move(scroll, -120, false, true, 3));
                 Pump(() => !SmoothScroll.IsMoving && scroll.VerticalOffset > 0);
                 scroll.ScrollToEnd();

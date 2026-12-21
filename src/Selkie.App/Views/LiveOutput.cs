@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Selkie.App.Views;
@@ -5,8 +6,27 @@ namespace Selkie.App.Views;
 /// <summary>
 /// Keeps a reader at the live tail only while they are already following it.
 /// </summary>
-internal static class LiveOutput
+public static class LiveOutput
 {
+    /// <summary>
+    /// Reads the bound transcript independently of the current selection and scroll offsets.
+    /// </summary>
+    /// <param name="box">
+    /// Read-only text control showing the transcript.
+    /// </param>
+    public static string GetTranscript(TextBox box) => (string)box.GetValue(TranscriptProperty);
+
+    /// <summary>
+    /// Publishes an updated log page to a read-only viewer.
+    /// </summary>
+    /// <param name="box">
+    /// Inspector or fullscreen log control.
+    /// </param>
+    /// <param name="value">
+    /// Current page of output.
+    /// </param>
+    public static void SetTranscript(TextBox box, string value) => box.SetValue(TranscriptProperty, value);
+
     internal static void Update(TextBox box, string next)
     {
         var current = box.Text;
@@ -31,5 +51,8 @@ internal static class LiveOutput
         }
     }
 
+    public static readonly DependencyProperty TranscriptProperty = DependencyProperty.RegisterAttached(
+        "Transcript", typeof(string), typeof(LiveOutput),
+        new PropertyMetadata("", (view, e) => Update((TextBox)view, e.NewValue as string ?? "")));
     private const double END_TOLERANCE = 1;
 }

@@ -30,7 +30,7 @@
                     </Grid>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="4,8,2,0">
-                    <Button x:Name="FindAll" DockPanel.Dock="Right" Content="Search all tasks and logs   Ctrl+Enter"
+                    <Button x:Name="FindAll" DockPanel.Dock="Right" Content="Tasks and logs · prefix # for source code   Ctrl+Enter"
                             Style="{StaticResource Quiet}" Click="SearchAll" Foreground="{DynamicResource Accent}"/>
                     <TextBlock x:Name="Status" VerticalAlignment="Center" Style="{StaticResource Caption}"/>
                 </DockPanel>

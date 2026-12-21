@@ -110,6 +110,41 @@ public partial class MainWindow : Window
         board.SaveLayout();
     }
 
+    private void Layout(string name, bool save)
+    {
+        if (DataContext is not BoardViewModel board) return;
+        var data = board.Workspace;
+        if (save)
+        {
+            data.Layouts[name] = new PaneLayout { Sidebar = data.SidebarWidth, Height = data.InspectorHeight,
+                Split = data.DetailsShare, Hidden = data.SidebarHidden, Pinned = data.LogPinned };
+        }
+        else if (data.Layouts.TryGetValue(name, out var layout))
+        {
+            data.SidebarWidth = layout.Sidebar;
+            data.InspectorHeight = layout.Height;
+            data.DetailsShare = layout.Split;
+            data.SidebarHidden = layout.Hidden;
+            data.LogPinned = layout.Pinned;
+            ApplyLayout();
+        }
+        board.SaveLayout();
+    }
+
+    private void FloatLog()
+    {
+        if (_logWindow != null) { _logWindow.Activate(); return; }
+        var log = new System.Windows.Controls.TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto };
+        log.SetBinding(System.Windows.Controls.TextBox.TextProperty,
+            new System.Windows.Data.Binding("History") { Mode = System.Windows.Data.BindingMode.OneWay });
+        _logWindow = new Window { Owner = this, DataContext = DataContext, Content = log,
+            Background = Background, Width = 820, Height = 540, Title = "Selkie · selected task log · UTC" };
+        _logWindow.Closed += (_, _) => _logWindow = null;
+        _logWindow.Show();
+    }
+
     internal void ResetLayout()
     {
         if (DataContext is not BoardViewModel board) return;
@@ -182,7 +217,7 @@ public partial class MainWindow : Window
             new CheckpointsWindow(this, board).ShowDialog();
     }
 
-    private void Plans(object sender, RoutedEventArgs e)
+    internal void Plans(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Project: not null } board)
             new PlanMonitor(this, board).ShowDialog();
@@ -210,7 +245,7 @@ public partial class MainWindow : Window
         board.ReturnFromIdeas(window.LinkedTask);
     }
 
-    private void OpenStudio(object sender, RoutedEventArgs e)
+    internal void OpenStudio(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
         var studio = new StudioWindow(this, board, _services);
@@ -267,6 +302,13 @@ public partial class MainWindow : Window
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");
             Add("Git history", OpenHistory, "Ctrl+Shift+G");
             Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
+            if (board.HasTask) Add("Float selected task log", FloatLog);
+            foreach (var name in new[] { "Develop", "Review", "Focus" })
+            {
+                Add($"Save {name} layout", () => Layout(name, true));
+                if (board.Workspace.Layouts.ContainsKey(name))
+                    Add($"Restore {name} layout", () => Layout(name, false));
+            }
             Add("Project settings", () => board.EditCommand.Execute("Settings"));
             Add("Project tools", () => OpenTools(this, e));
             if (board.HasTask) Add("Read task fullscreen", () => new TaskReader(this, false).ShowDialog(), "F11");
@@ -381,6 +423,7 @@ public partial class MainWindow : Window
     private readonly string _version = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(VersionComponents)}";
     private readonly MachineProbe _probe = new();
     private DateTime _sampleAt;
+    private Window? _logWindow;
     private bool _sampling;
     private readonly IRunSession _services;
     private const double COMPACT_HEADER = 1360;

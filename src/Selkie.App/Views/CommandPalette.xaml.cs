@@ -51,12 +51,55 @@ public partial class CommandPalette : UserControl
         if (query.Length == 0) return;
         var entries = _entries;
         Status.Text = "Searching…";
+        if (query.StartsWith('#') && query.Length > 1 && board.Project is { } project)
+        {
+            var root = project.Path.Value;
+            try
+            {
+                var files = await Task.Run(() => FindCode(root, query[1..].Trim()));
+                if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
+                Show(files.Select(file => new PaletteEntry(file, "Source", () => OpenCode(root, file))).ToArray(),
+                    "Current project · first 60 matching files");
+            }
+            catch (Exception ex) { Status.Text = ex.GetBaseException().Message; }
+            return;
+        }
         board.Search.Query = query;
         await board.Search.FindCommand.ExecuteAsync(null);
         if (!IsVisible || entries != _entries || Query.Text.Trim() != query) return;
         Show(board.Search.Matches.Select(match => new PaletteEntry(match.Item.Title, match.Project.Name,
             () => board.PickMatchCommand.Execute(match))).ToArray(), board.Search.SearchStatus);
         Query.Focus();
+    }
+
+    private static string[] FindCode(string root, string query)
+    {
+        const int fileLimit = 1200;
+        const int resultLimit = 60;
+        var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".cs", ".xaml", ".csproj", ".razor", ".ts", ".js", ".css", ".md", ".rs", ".py", ".go" };
+        return Hosting.CheckoutFiles.Files(root).Where(f => sources.Contains(System.IO.Path.GetExtension(f)))
+            .Take(fileLimit).Where(file =>
+            {
+                try { return StudioWindow.ReadSource(root, file).Contains(query, StringComparison.OrdinalIgnoreCase); }
+                catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or
+                    UnauthorizedAccessException or InvalidOperationException or System.IO.InvalidDataException)
+                { return false; }
+            }).Take(resultLimit).ToArray();
+    }
+
+    private void OpenCode(string root, string file)
+    {
+        try
+        {
+            var source = new TextBox { Text = StudioWindow.ReadSource(root, file), IsReadOnly = true,
+                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            new Window { Owner = Window.GetWindow(this), Content = source, Width = 850, Height = 620,
+                Title = file, WindowStartupLocation = WindowStartupLocation.CenterOwner }.Show();
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Source unavailable"); }
     }
 
     private void Navigate(object sender, KeyEventArgs e)

@@ -12,6 +12,12 @@ public partial class ProjectSidebar : UserControl
     /// </summary>
     public ProjectSidebar() => InitializeComponent();
 
+    private void Planning(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.Plans(sender, e);
+
+    private void RunProject(object sender, System.Windows.RoutedEventArgs e) =>
+        (System.Windows.Window.GetWindow(this) as MainWindow)?.OpenStudio(sender, e);
+
     private void Workspace(object sender, System.Windows.RoutedEventArgs e) =>
         (System.Windows.Window.GetWindow(this) as MainWindow)?.Workspace(sender, e);
 

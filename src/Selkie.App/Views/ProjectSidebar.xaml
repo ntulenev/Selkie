@@ -22,7 +22,7 @@
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding Overview}" Value="True"/>
-                        <Condition Binding="{Binding Content, RelativeSource={RelativeSource Self}}" Value="Overview"/>
+                        <Condition Binding="{Binding Content, RelativeSource={RelativeSource Self}}" Value="Home"/>
                     </MultiDataTrigger.Conditions>
                     <Setter Property="Background" Value="{DynamicResource SelectedProject}"/>
                     <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
@@ -43,7 +43,7 @@
             </Button.ContextMenu>
         </views:ActionButton>
         <StackPanel DockPanel.Dock="Top" Margin="12,16,12,0">
-            <Button Content="Overview" Tag="&#xE80A;" Command="{Binding ShowOverviewCommand}"
+            <Button Content="Home" Tag="&#xE80A;" Command="{Binding ShowOverviewCommand}"
                     ToolTip="Overview (Ctrl+1)" Style="{StaticResource Navigation}" Visibility="{Binding Connected, Converter={StaticResource Visible}}"/>
         </StackPanel>
         <DockPanel DockPanel.Dock="Top" Margin="20,20,14,14">
@@ -83,12 +83,17 @@
                 </ItemsControl>
                 <StackPanel Margin="12,14,12,0" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
                     <Border Height="1" Background="{DynamicResource Line}" Margin="6,0,6,12"/>
-                    <Button Content="Board" Tag="&#xE8A1;" Command="{Binding SelectCommand}"
+                    <Button Content="Plan" Tag="&#xE9D5;" Click="Planning"
+                            ToolTip="Run plan (Ctrl+Shift+R)" Style="{StaticResource Navigation}"/>
+                    <Button Content="Develop" Tag="&#xE8A1;" Command="{Binding SelectCommand}"
                             ToolTip="Show the full board" Style="{StaticResource Navigation}" Background="{DynamicResource SelectedProject}" Foreground="{DynamicResource Accent}"/>
+                    <Button Content="Run" Tag="&#xE768;" Click="RunProject"
+                            ToolTip="Services, preview and checks (F5)" Style="{StaticResource Navigation}"/>
+                    <Button Content="Review" Tag="&#xE81C;" Click="History"
+                            ToolTip="Git history (Ctrl+Shift+G)" Style="{StaticResource Navigation}"/>
+                    <Border Height="1" Background="{DynamicResource Line}" Margin="6,8"/>
                     <Button Content="Memory" Tag="&#xE82D;" Click="Memory"
                             ToolTip="Project memory (Ctrl+Shift+M)" Style="{StaticResource Navigation}"/>
-                    <Button Content="Git history" Tag="&#xE81C;" Click="History"
-                            ToolTip="Git history (Ctrl+Shift+G)" Style="{StaticResource Navigation}"/>
                     <Button Content="Workspace" Tag="&#xE756;" Click="Workspace"
                             ToolTip="Developer workspace (Ctrl+Shift+P)" Style="{StaticResource Navigation}"/>
                     <CheckBox Content="Show archived" Foreground="{DynamicResource Muted}" FontSize="13"

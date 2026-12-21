@@ -19,6 +19,9 @@ public sealed class WorkspaceData
             string.IsNullOrWhiteSpace(p.Key) || p.Key.Length > TitleLimit ||
             string.IsNullOrWhiteSpace(p.Value) || p.Value.Length > NoteLimit))
             throw new ArgumentException("Store up to 200 notes, each with a short name and up to 8,000 characters.");
+        if (Layouts == null || Layouts.Values.Any(p => p == null || !double.IsFinite(p.Sidebar) ||
+            !double.IsFinite(p.Height) || !double.IsFinite(p.Split) || p.Split is <= 0 or >= 1))
+            throw new ArgumentException("Invalid workspace layout.");
         Machine.Validate();
         if (Drafts == null || Templates == null || Archived == null || Archived.Any(id => id == null) || Agents == null ||
             Screenshots == null || ReviewNotes == null || ReviewNotes.Any(n => n == null) ||
@@ -84,6 +87,7 @@ public sealed class WorkspaceData
     private const int LibraryCapacity = 200;
     private const int TitleLimit = 100;
     private const int NoteLimit = 8000;
+    public Dictionary<string, PaneLayout> Layouts { get; set; } = [];
     public MachineLimits Machine { get; set; } = new();
     public int BackupCount { get; set; }
     public int RetentionDays { get; set; }

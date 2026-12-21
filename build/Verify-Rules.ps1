@@ -106,6 +106,46 @@ internal static class DirectRead
     internal static string Read(string path) => Disk.ReadAllText(path);
 }
 '@
+$diskReader = @'
+/// <summary>
+/// Attempts to read a file through a path constructor.
+/// </summary>
+internal static class ReaderProbe
+{
+    internal static string Read(string path)
+    {
+        using var reader = new System.IO.StreamReader(path);
+        return reader.ReadToEnd();
+    }
+}
+'@
+$diskWriter = @'
+/// <summary>
+/// Attempts to write a file through the path and append overload.
+/// </summary>
+internal static class WriterProbe
+{
+    internal static System.IO.StreamWriter Open(string path) => new(append: true, path: path);
+}
+'@
+$memoryStreams = @'
+/// <summary>
+/// Formats data in memory with no direct file access.
+/// </summary>
+internal static class StreamProbe
+{
+    internal static string Read()
+    {
+        using var buffer = new System.IO.MemoryStream();
+        using var writer = new System.IO.StreamWriter(buffer, leaveOpen: true);
+        writer.Write("data");
+        writer.Flush();
+        buffer.Position = 0;
+        using var reader = new System.IO.StreamReader(buffer);
+        return reader.ReadToEnd();
+    }
+}
+'@
 $blocking = @'
 namespace Selkie.Presentation.ViewModels;
 
@@ -123,6 +163,9 @@ foreach ($probe in @(
     @{ Project = 'Core'; Source = $fakeRegistration; Rule = 'SEL004' }
     @{ Project = 'Presentation'; Source = $blocking; Rule = 'SEL008' }
     @{ Project = 'Presentation'; Source = $directIo; Rule = 'SEL007' }
+    @{ Project = 'Presentation'; Source = $diskReader; Rule = 'SEL007' }
+    @{ Project = 'Presentation'; Source = $diskWriter; Rule = 'SEL007' }
+    @{ Project = 'Presentation'; Source = $memoryStreams; Rule = $null }
 )) {
     $project = "Selkie.$($probe.Project)"
     $directory = Join-Path $root "src/$project"
@@ -136,7 +179,7 @@ foreach ($probe in @(
             if ($LASTEXITCODE -eq 0 -or !($result -match "error $($probe.Rule)")) {
                 throw "Expected $($probe.Rule). $result"
             }
-        } elseif ($LASTEXITCODE) { throw "Valid logger delegation failed. $result" }
+        } elseif ($LASTEXITCODE) { throw "A permitted $project probe failed. $result" }
     } finally { Remove-Item -LiteralPath $path }
 }
 Write-Output 'Logger delegation, configuration and presentation probes passed'

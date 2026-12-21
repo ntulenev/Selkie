@@ -1,0 +1,48 @@
+<Window x:Class="Selkie.App.Views.SetupWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Project setup" Width="670" Height="730"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Foreground="{StaticResource Ink}" FontSize="14">
+    <Border Padding="24">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Set up your project" FontSize="23" FontWeight="SemiBold"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                <Button DockPanel.Dock="Right" Content="Apply" Click="Apply" Style="{StaticResource Primary}"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="0,0,8,0"/>
+                <Button DockPanel.Dock="Left" Content="Use empty repository" Click="Clear"/>
+                <TextBlock Name="Notice" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="10,0"/>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,14,12,0">
+                    <TextBlock Text="Personal templates" Style="{StaticResource Caption}"/>
+                    <DockPanel Margin="0,5,0,12">
+                        <Button Content="Save as…" DockPanel.Dock="Right" Click="Store"/>
+                        <ComboBox Name="Personal" Width="190" SelectionChanged="LoadTemplate" Margin="0,0,8,0"/>
+                        <TextBox Name="TemplateName" ToolTip="Template name" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <TextBlock Text="Starter with build and test commands" Style="{StaticResource Caption}"/>
+                    <ComboBox Name="Starter" Margin="0,5,0,10"/>
+                    <TextBlock Text="What should the first version do?" Style="{StaticResource Caption}"/>
+                    <TextBox Name="Goal" Height="92" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,10"
+                             VerticalScrollBarVisibility="Auto"/>
+                    <TextBlock Text="Implementation plan" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock Text="These requirements go into AGENTS.md and optional follow-up tasks. The starter includes a sample app, tests and README."
+                               TextWrapping="Wrap" Margin="0,6,0,10" Foreground="{StaticResource Muted}"/>
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,8,12"><TextBlock Text="Architecture"/>
+                            <ComboBox Name="Design" Margin="0,5,0,0"/></StackPanel>
+                        <StackPanel Margin="0,0,8,12"><TextBlock Text="Database"/>
+                            <ComboBox Name="Db" Margin="0,5,0,0"/></StackPanel>
+                        <StackPanel Margin="0,0,8,12"><TextBlock Text="Authentication"/>
+                            <ComboBox Name="Auth" Margin="0,5,0,0"/></StackPanel>
+                    </UniformGrid>
+                    <CheckBox Foreground="{StaticResource Ink}" Name="Client" Content="Include React and TypeScript in the plan" Margin="0,5"/>
+                    <CheckBox Foreground="{StaticResource Ink}" Name="Docker" Content="Generate Docker Compose for PostgreSQL or SQL Server" Margin="0,5"/>
+                    <CheckBox Foreground="{StaticResource Ink}" Name="Plan" Content="Create dependent cards with the queue paused" Margin="0,5"/>
+                    <CheckBox Foreground="{StaticResource Ink}" Name="Verify" Content="Build and test the starter on this PC before creating the project" Margin="0,5"/>
+                    <TextBlock Text="Checks run on Windows and may download packages. Keep secrets out of the brief."
+                               Foreground="{StaticResource RequestText}" TextWrapping="Wrap" Margin="0,8"/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>

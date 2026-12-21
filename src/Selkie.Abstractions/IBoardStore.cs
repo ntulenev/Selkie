@@ -37,7 +37,10 @@ public interface IBoardStore
     /// <param name="idea">
     /// Optional unsent idea.
     /// </param>
-    void Register(Project project, Idea? idea);
+    /// <param name="cards">
+    /// Optional initial tasks saved with the project.
+    /// </param>
+    void Register(Project project, Idea? idea, IReadOnlyList<WorkItem>? cards = null);
 
     /// <summary>
     /// Loads project discussions, most recently updated first.

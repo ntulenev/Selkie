@@ -1,0 +1,6 @@
+const http = require("node:http");
+const status = () => "Ready";
+module.exports = status;
+if (require.main === module) {
+  http.createServer((_, res) => res.end(status())).listen(Number(process.env.PORT || 3000), "127.0.0.1");
+}

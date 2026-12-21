@@ -19,6 +19,7 @@ public sealed record ExecutionPolicy
         if (PreviousRuns.IsDefault || PreviousRuns.Length > RunLimit) throw new ArgumentException("Invalid run log.");
         ArgumentNullException.ThrowIfNull(Languages);
         Languages.Validate();
+        Starter?.Validate();
         Standards.Validate();
         DefaultWorkflow?.Validate();
         if (TargetBranch == null || TargetBranch.Length > MAX_BRANCH || TargetBranch.Any(char.IsWhiteSpace))
@@ -37,6 +38,7 @@ public sealed record ExecutionPolicy
     public System.Collections.Immutable.ImmutableArray<string> PreviousRuns { get; init; } = [];
     public Board.PlanRun? LastPlan { get; init; }
     public ProjectMemory Knowledge { get; init; } = new();
+    public ProjectSetup? Starter { get; init; }
     public LanguagePlan Languages { get; init; } = new();
     public DevelopmentStandards Standards { get; init; } = new();
     public Workflow? DefaultWorkflow { get; init; }

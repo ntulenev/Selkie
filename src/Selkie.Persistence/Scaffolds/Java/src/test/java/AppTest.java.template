@@ -1,0 +1,3 @@
+public class AppTest {
+    @org.junit.Test public void ready() { org.junit.Assert.assertEquals("Ready", App.status()); }
+}

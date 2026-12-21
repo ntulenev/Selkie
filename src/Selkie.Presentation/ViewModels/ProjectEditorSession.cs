@@ -42,7 +42,7 @@ internal sealed class ProjectEditorSession(IBoard board, IBoardWorker worker, IW
         try
         {
             await Task.Run(() => board.CreateProjectAsync(project, draft, CancellationToken.None));
-            return (project, draft == null ? null : discussion(project, draft.Id));
+            return (board.Projects().Single(p => p.Id == project.Id), draft == null ? null : discussion(project, draft.Id));
         }
         finally { editor.DraftStatus = ""; }
     }

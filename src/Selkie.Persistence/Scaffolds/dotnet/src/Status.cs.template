@@ -1,0 +1,10 @@
+/// <summary>
+/// Provides the current application status.
+/// </summary>
+public static class Status
+{
+    /// <summary>
+    /// Returns the readiness message.
+    /// </summary>
+    public static string Read() => "Ready";
+}

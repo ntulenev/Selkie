@@ -133,6 +133,7 @@ public sealed partial class BoardEditor : ObservableObject
         {
             Policy = (_draftProject?.Policy ?? new ExecutionPolicy()) with
             {
+                Starter = Creating ? Starter : _draftProject?.Policy.Starter,
                 Languages = Languages, Standards = Standards(), DefaultWorkflow = Workflow.Plan,
                 AutoCommit = AutoCommit, FastForwardOnly = FastForwardOnly, TargetBranch = TargetBranch.Trim(),
                 Memory = Memory.Trim(), IncludeMap = IncludeMap,
@@ -258,6 +259,10 @@ public sealed partial class BoardEditor : ObservableObject
     [ObservableProperty] public partial string PresetName { get; set; } = "";
     [ObservableProperty] public partial string[] Presets { get; set; } = [];
     public bool AddingProject { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StarterLabel))]
+    public partial ProjectSetup? Starter { get; set; }
+    public string StarterLabel => Starter?.Template ?? "Empty repository";
     public bool Creating => AddingProject && Source != EXISTING;
     public bool FromIdea => Creating && Source == IDEA;
     public string FolderLabel => Creating ? "Parent folder" : "Git repository";

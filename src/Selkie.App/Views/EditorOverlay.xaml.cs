@@ -8,6 +8,12 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class EditorOverlay : UserControl
 {
+    private void SetupProject(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is BoardViewModel board)
+            new SetupWindow(System.Windows.Window.GetWindow(this), board).ShowDialog();
+    }
+
     private void EditLanguages(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Editor: { } editor }) return;

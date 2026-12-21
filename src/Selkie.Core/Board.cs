@@ -164,7 +164,19 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 var last = _items.Values.Select(t => t.Position).DefaultIfEmpty().Max();
                 Commit(draft.Place(checked(last + 1)), "Queued");
             }
-            Dispatch();
+            DispatchAfterSave();
+        }
+    }
+
+    private void DispatchAfterSave()
+    {
+        try { Dispatch(); }
+        catch (Exception error)
+        {
+            _running = false;
+            DispatchError = "Saved. Automatic start failed. Check storage before restarting the scheduler.";
+            _logger.LogError(error, "Automatic dispatch failed. Scheduling paused.");
+            Interlocked.Increment(ref _revision);
         }
     }
 
@@ -385,6 +397,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 _plan = null;
                 _selection.Clear();
             }
+            if (enabled) DispatchError = "";
             _running = enabled;
             Dispatch();
         }
@@ -753,7 +766,12 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 _store.Save(paused);
                 _projects[paused.Id] = paused;
             }
-            Commit(completion.Card, completion.Message, completion.Source);
+            var outcome = delivery.Accepted ? new EventContext
+            {
+                Kind = EventKind.AutomaticDelivery, ThreadId = item.ThreadId ?? "", TurnId = "",
+                CleanupWarning = delivery.CleanupWarning
+            } : null;
+            Commit(completion.Card, completion.Message, completion.Source, outcome);
         }
     }
 
@@ -788,9 +806,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         if (_active.ContainsKey(item.Id)) throw new InvalidOperationException("Stop this session first.");
     }
 
-    private void Commit(WorkItem item, string message, string source = "Board")
+    private void Commit(WorkItem item, string message, string source = "Board", EventContext? context = null)
     {
-        _store.Save([item], Event(item, source, message));
+        _store.Save([item], Event(item, source, message, context));
         _items[item.Id] = item;
         Publish();
     }
@@ -828,6 +846,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     public long StateRevision => _published.Version;
     public IReadOnlyList<RateWindow> Limits => _limits;
     public long Revision => Interlocked.Read(ref _revision);
+    public string DispatchError { get; private set; } = "";
     public bool Running => _running;
 
     private const int EXHAUSTED = 100;

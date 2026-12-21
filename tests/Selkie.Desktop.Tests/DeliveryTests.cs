@@ -8,6 +8,25 @@ namespace Selkie.Desktop.Tests;
 public sealed class DeliveryTests
 {
     [Fact]
+    public void PackageRequiresReviewIfContentsChanged()
+    {
+        var root = Directory.CreateTempSubdirectory("selkie-audit-output-");
+        try
+        {
+            var output = root.CreateSubdirectory("dist");
+            var file = Path.Combine(output.FullName, "index.html");
+            File.WriteAllText(file, "reviewed");
+            var reviewed = LocalDelivery.Manifest(root.FullName, "dist");
+            File.WriteAllText(file, "replaced");
+            var error = Assert.Throws<IOException>(() =>
+                LocalDelivery.Package(root.FullName, "dist", root.FullName, "1.0.0", "readme", reviewed, default));
+            Assert.Contains("changed", error.Message);
+            Assert.Single(root.GetDirectories());
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void ExportsOnlyReviewedFilesAndRefusesOverwrites()
     {
         var root = Directory.CreateTempSubdirectory();

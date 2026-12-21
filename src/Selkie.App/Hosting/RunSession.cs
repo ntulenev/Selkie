@@ -67,7 +67,7 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     private void TrimCompleted()
     {
         if (_runs.Count <= RetainedRuns) return;
-        var oldest = _runs.Where(pair => !pair.Value.Running && !_busy.Contains(pair.Key))
+        var oldest = _runs.Where(pair => !pair.Value.NeedsStop && !_busy.Contains(pair.Key))
             .OrderByDescending(pair => pair.Value.Started).Skip(RetainedRuns).Select(pair => pair.Key).ToArray();
         foreach (var key in oldest) _runs.Remove(key);
     }
@@ -154,6 +154,7 @@ internal sealed class RunSession(ILocalRunFactory factory) : IRunSession
     public int ArmedCount => _armed.Count + Suites.Count;
     public bool Busy => _busy.Count > 0;
     public bool Closing { get; private set; }
+    public bool NeedsStop => _runs.Values.Any(r => r.NeedsStop);
     public int Running => _runs.Values.Count(r => r.Running);
     public IEnumerable<IRunHandle> Services
     {

@@ -245,7 +245,8 @@ public sealed class DesktopTests
             return;
         }
         var screen = new BoardViewModel(board, sample, sample, library, sample);
-        var window = new MainWindow(screen, new RunSession(new LocalRunFactory(new WindowsCredentials())))
+        var launches = new RunSession(new LocalRunFactory(new WindowsCredentials()));
+        var window = new MainWindow(screen, launches)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowInTaskbar = false, ShowActivated = false,
@@ -833,10 +834,22 @@ public sealed class DesktopTests
             Assert.Contains(Descendants(progress).OfType<GraphTile>(), tile => tile.Detail.Text == "Running");
             progress.Close();
             board.Stop(graphTask.Id);
+            var detached = new Selkie.Presentation.LaunchProfile
+            {
+                Name = "Detached", Command = "'done'", StopCommand = "Add-Content stopped.txt yes"
+            };
+            CompleteOnDispatcher(launches.Change(directory.FullName, detached, true));
+            var launcher = launches.Find(directory.FullName, detached.Name)!;
+            CompleteOnDispatcher(launcher.Completion);
+            Assert.Equal("Exit 0", launcher.Status);
+            Assert.True(launches.NeedsStop);
+            window.Close();
+            Pump(() => !window.IsVisible);
+            Assert.Single(File.ReadAllLines(Path.Combine(directory.FullName, "stopped.txt")));
         }
         finally
         {
-            window.Close();
+            if (window.IsVisible) window.Close();
             Pump(() => !window.IsVisible);
             CompleteOnDispatcher(library.DisposeAsync().AsTask());
             CompleteOnDispatcher(board.DisposeAsync().AsTask());

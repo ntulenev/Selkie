@@ -28,7 +28,7 @@ internal static class ProjectReport
                 var entries = board.History(card.Id, cursor, HistoryPage.SIZE);
                 foreach (var entry in entries)
                 {
-                    if (entry.Source == "Delivery" && entry.Text == "Merged and verified.") automatic++;
+                    if (Delivered(entry)) automatic++;
                     if (entry.Context is not { Total: not null } context) continue;
                     known = true;
                     var delta = counter.Add(context);
@@ -64,6 +64,11 @@ internal static class ProjectReport
         long Period(int offset, int length) => days.Where(e => now.DayNumber - e.Key.DayNumber >= offset &&
             now.DayNumber - e.Key.DayNumber < offset + length).Sum(e => e.Value);
     }
+
+    private static bool Delivered(Entry entry) => entry.Context?.Kind == EventKind.AutomaticDelivery ||
+        entry.Context == null && entry.Source == "Delivery" &&
+        (entry.Text == "Merged and verified." ||
+            entry.Text.StartsWith("Merged and verified. Check worktree cleanup.", StringComparison.Ordinal));
 
     private const int WEEK = 7;
 }

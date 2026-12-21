@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.3.1
+
+- Cancel plan workers before writing the stop request. Preserve a queued card if its automatic start fails.
+- Run pending service cleanup on exit and Stop All, even after the launcher exits.
+- Check packaged bytes against the reviewed files and include verified merges with cleanup warnings in project reports.
+
 ## 9.3.0
 
 - Recover an interrupted restore before loading the board and workspace settings. Keep the safety ZIP after a successful import.

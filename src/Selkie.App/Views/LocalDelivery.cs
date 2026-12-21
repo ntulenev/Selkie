@@ -11,7 +11,18 @@ namespace Selkie.App.Views;
 /// </summary>
 internal static class LocalDelivery
 {
-    internal static string[] Manifest(string root, string source)
+    internal static (string Name, string Digest)[] Manifest(string root, string source)
+    {
+        var names = Names(root, source);
+        var folder = CheckoutFiles.Resolve(root, source);
+        return names.Select(name =>
+        {
+            using var stream = File.OpenRead(CheckoutFiles.Resolve(folder, name));
+            return (name, Convert.ToHexString(SHA256.HashData(stream)));
+        }).ToArray();
+    }
+
+    private static string[] Names(string root, string source)
     {
         if (string.IsNullOrWhiteSpace(source) || source.Trim() == ".")
             throw new ArgumentException("Choose a dedicated output subfolder.");
@@ -37,12 +48,13 @@ internal static class LocalDelivery
     }
 
     internal static string Package(string root, string source, string destination, string version, string notes,
-        string[] reviewed, CancellationToken token)
+        (string Name, string Digest)[] reviewed, CancellationToken token)
     {
         if (!Regex.IsMatch(version, @"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z"))
             throw new ArgumentException("Use a stable version such as 1.0.0.");
         if (string.IsNullOrWhiteSpace(notes)) throw new ArgumentException("Add release notes.");
-        if (!reviewed.SequenceEqual(Manifest(root, source))) throw new IOException("Output changed. Scan again.");
+        if (!reviewed.Select(file => file.Name).SequenceEqual(Names(root, source)))
+            throw new IOException(Changed);
         var target = Path.Combine(destination, "v" + version);
         var temp = Path.Combine(destination, ".selkie-" + Guid.NewGuid().ToString("N"));
         var archive = $"prototype-{version}.zip";
@@ -59,10 +71,20 @@ internal static class LocalDelivery
             using (var stream = new FileStream(zip, FileMode.CreateNew, FileAccess.Write))
             using (var pack = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                foreach (var name in reviewed)
+                var buffer = new byte[BufferSize];
+                foreach (var (name, expected) in reviewed)
                 {
                     token.ThrowIfCancellationRequested();
-                    pack.CreateEntryFromFile(CheckoutFiles.Resolve(folder, name), name.Replace('\\', '/'));
+                    using var input = File.OpenRead(CheckoutFiles.Resolve(folder, name));
+                    using var output = pack.CreateEntry(name.Replace('\\', '/')).Open();
+                    using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    while (input.Read(buffer) is var length && length > 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        output.Write(buffer, 0, length);
+                        hash.AppendData(buffer, 0, length);
+                    }
+                    if (Convert.ToHexString(hash.GetHashAndReset()) != expected) throw new IOException(Changed);
                 }
             }
             File.WriteAllText(doc, $"# Release {version}\n\n{notes.Trim()}\n");
@@ -87,6 +109,8 @@ internal static class LocalDelivery
         return $"{Convert.ToHexString(SHA256.HashData(stream))}  {Path.GetFileName(path)}\n";
     }
 
+    private const int BufferSize = 64 * 1024;
+    private const string Changed = "Output changed. Scan again.";
     private const int MAX_FILES = 10000;
     private static readonly HashSet<string> _restricted = new(StringComparer.OrdinalIgnoreCase)
         { ".pfx", ".p12", ".pem", ".key", ".sqlite", ".db", ".env" };

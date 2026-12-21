@@ -61,7 +61,7 @@ public partial class StudioWindow
             if (root != _root || source != Distribution.Text || _closed) return;
             _manifest = files;
             _reviewedSource = source;
-            Manifest.Text = string.Join(Environment.NewLine, files);
+            Manifest.Text = string.Join(Environment.NewLine, files.Select(file => file.Name));
             Notice.Text = "Check the selected files for secrets before packaging.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
@@ -125,7 +125,7 @@ public partial class StudioWindow
     }
 
     private const int RECENT = 12;
-    private string[] _manifest = [];
+    private (string Name, string Digest)[] _manifest = [];
     private string _reviewedSource = "";
     private string _releasePath = "";
     private CancellationTokenSource? _package;

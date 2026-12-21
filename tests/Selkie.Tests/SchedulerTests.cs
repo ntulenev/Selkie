@@ -1359,6 +1359,86 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => _board.PlanTasks([selected], "Changed", Priority.High));
     }
 
+    [Fact]
+    public async Task StopCancelsWhenPlanJournalFails()
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _agent.Run = async (_, token) =>
+        {
+            started.TrySetResult(token);
+            await Task.Delay(Timeout.Infinite, token);
+            return "finished";
+        };
+        var card = NewTask("Active");
+        _board.Save(card);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [card.Id] });
+        var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "CREATE TRIGGER reject_pause BEFORE UPDATE ON Project BEGIN SELECT RAISE(ABORT,'write failure'); END;";
+        command.ExecuteNonQuery();
+        var error = Record.Exception(() => _board.PausePlan(true));
+        command.CommandText = "DROP TRIGGER reject_pause";
+        command.ExecuteNonQuery();
+        Assert.NotNull(error);
+        Assert.False(_board.Running);
+        Assert.True(token.IsCancellationRequested, "Stop failed to cancel the worker after a timeline write failed.");
+    }
+
+    [Fact]
+    public async Task NewTaskSaveRetryIsIdempotentWhenDispatchFails()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        desktop.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
+        _board.Schedule(true);
+        vm.EditCommand.Execute("New");
+        vm.Editor.Title = "Single task";
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "CREATE TRIGGER reject_start BEFORE INSERT ON Entry WHEN NEW.Text='Started' BEGIN SELECT RAISE(ABORT,'dispatch write failure'); END;";
+        command.ExecuteNonQuery();
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.False(vm.Editing);
+        Assert.False(_board.Running);
+        Assert.Contains("Automatic start failed", vm.QueueStatus);
+        var saved = Assert.Single(_store.Tasks());
+        command.CommandText = "DROP TRIGGER reject_start";
+        command.ExecuteNonQuery();
+        _board.Schedule(true);
+        await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Equal(saved.Id, Assert.Single(_store.Tasks()).Id);
+        Assert.Empty(_board.DispatchError);
+    }
+
+    [Fact]
+    public async Task ReportCountsAcceptedDeliveriesWithCleanupWarnings()
+    {
+        foreach (var message in new[] { "Merged and verified.", "Merged and verified. Check worktree cleanup. Cleanup cancelled" })
+        {
+            var task = NewTask(message).Start(isolated: true).Complete("verified").Accept();
+            _store.Save([task], new Entry
+            {
+                WorkItemId = task.Id, Attempt = task.Attempt, Source = "Delivery", Text = message
+            });
+        }
+        await using var reloaded = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
+        var desktop = new TestDesktop { Folder = _folder.FullName };
+        desktop.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(reloaded, desktop, desktop, desktop, desktop);
+        var report = await vm.AnalyticsAsync(default);
+        Assert.Contains("Done 2/2", report);
+        Assert.Contains("Delivered automatically 2", report);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

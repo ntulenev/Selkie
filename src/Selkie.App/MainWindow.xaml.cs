@@ -66,7 +66,7 @@ public partial class MainWindow : Window
             args.Cancel = true;
             if (_services.Closing) return;
             try { await _services.Shutdown(); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message); }
+            catch (Exception ex) { Dialogs.Confirm(this, ex.Message); }
             _shutdown = true;
             _ = Dispatcher.BeginInvoke(Close);
         };
@@ -100,7 +100,7 @@ public partial class MainWindow : Window
                             _ = Dispatcher.BeginInvoke(Close);
                         }
                     }
-                    catch (Exception error) { MessageBox.Show(this, error.GetBaseException().Message, "Save failed"); }
+                    catch (Exception error) { Dialogs.Confirm(this, error.GetBaseException().Message, "Save failed"); }
                     finally { _flushing = false; IsEnabled = true; }
                     return;
                 }
@@ -224,7 +224,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel { Project: not null, Available: true, Editing: false, Planning: false } board)
             return;
-        new MemoryWindow(this, board.EditMemory()).ShowDialog();
+        Dialogs.Open(new MemoryWindow(this, board.EditMemory()));
         board.RefreshIfChanged();
     }
 
@@ -232,32 +232,32 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel { Project: not null } board) return;
         var activity = new ActivityWindow(this, board, HistoryReader);
-        activity.ShowDialog();
+        Dialogs.Open(activity);
         activity.OpenSelected?.Invoke();
     }
 
     internal void OpenHistory()
     {
         if (HistoryReader != null && DataContext is BoardViewModel { Project: { } project })
-            new GitHistoryWindow(this, new ProjectHistory(HistoryReader, project)).ShowDialog();
+            Dialogs.Open(new GitHistoryWindow(this, new ProjectHistory(HistoryReader, project)));
     }
 
     private void Survey(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Project: not null } board)
-            new SurveyWindow(this, board).ShowDialog();
+            Dialogs.Open(new SurveyWindow(this, board));
     }
 
     private void Checkpoints(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Project: not null } board)
-            new CheckpointsWindow(this, board).ShowDialog();
+            Dialogs.Open(new CheckpointsWindow(this, board));
     }
 
     internal void Plans(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Project: not null } board)
-            new PlanMonitor(this, board).ShowDialog();
+            Dialogs.Open(new PlanMonitor(this, board));
     }
 
     private void Ideas(object sender, RoutedEventArgs e)
@@ -278,7 +278,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel board) return;
         var window = new IdeaWindow(this, editor);
-        window.ShowDialog();
+        Dialogs.Open(window);
         board.ReturnFromIdeas(window.LinkedTask);
     }
 
@@ -286,11 +286,11 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
         var studio = new StudioWindow(this, board, _services);
-        studio.ShowDialog();
+        Dialogs.Open(studio);
         if (!studio.FollowUp) return;
         var reader = new TaskReader(this, false);
         reader.ChatTab.IsChecked = true;
-        reader.ShowDialog();
+        Dialogs.Open(reader);
     }
 
     private async void StopServices(object sender, RoutedEventArgs e)
@@ -298,11 +298,11 @@ public partial class MainWindow : Window
         var running = _services.Services.Where(s => s.NeedsStop).ToArray();
         if (running.Length == 0 && _services.ArmedCount == 0) return;
         var list = string.Join("\n", running.Select(s => $"{s.Profile.Name} · {s.Root}"));
-        if (MessageBox.Show(this, $"Disable {_services.ArmedCount} automatic runs and stop these services?\n{list}",
+        if (Dialogs.Confirm(this, $"Disable {_services.ArmedCount} automatic runs and stop these services?\n{list}",
             "Stop all services", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             return;
         try { await _services.StopAll(); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message); }
+        catch (Exception ex) { Dialogs.Confirm(this, ex.Message); }
     }
 
     private void OpenTools(object sender, RoutedEventArgs e) => Projects.OpenTools(sender, e);
@@ -310,7 +310,7 @@ public partial class MainWindow : Window
     internal void Workspace(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
-        new DeveloperWindow(this, board).ShowDialog();
+        Dialogs.Open(new DeveloperWindow(this, board));
     }
 
     private void OpenSearch(object sender, RoutedEventArgs e)
@@ -342,10 +342,10 @@ public partial class MainWindow : Window
                     Add($"Restore {name} layout", () => Layout(name, false));
             }
             Add("Project settings", () => board.EditCommand.Execute("Settings"));
-            Add("Local storage and shortcuts", () => new DailyWindow(this, board).ShowDialog());
+            Add("Local storage and shortcuts", () => Dialogs.Open(new DailyWindow(this, board)));
             Add("PowerShell terminals", () => new ShellWindow(this, board.Project!.Path.Value).Show());
             Add("Project tools", () => OpenTools(this, e));
-            if (board.HasTask) Add("Read task fullscreen", () => new TaskReader(this, false).ShowDialog(), "F11");
+            if (board.HasTask) Add("Read task fullscreen", () => Dialogs.Open(new TaskReader(this, false)), "F11");
         }
         Add("New project", () => board.EditCommand.Execute("Add"), "Ctrl+Shift+N");
         if (board.Connected) Add("Overview", () => board.ShowOverviewCommand.Execute(null), "Ctrl+1");
@@ -365,11 +365,17 @@ public partial class MainWindow : Window
 
     private void HandleShortcut(object sender, KeyEventArgs e)
     {
-        if (Palette.IsVisible || e.Handled || e.IsRepeat || DataContext is not BoardViewModel { Editing: false, Planning: false } board)
-            return;
-        if (Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false } && e.Key != Key.K) return;
-        if (board.Project is { } active && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt) &&
-            board.Workspace.QuickKeys.TryGetValue(e.Key.ToString(), out var command))
+        if (!e.Handled && !e.IsRepeat)
+            e.Handled = TryShortcut(e.Key, Keyboard.Modifiers, Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false });
+    }
+
+    internal bool TryShortcut(Key key, ModifierKeys modifiers, bool editingText)
+    {
+        if (Palette.IsVisible || DataContext is not BoardViewModel { Editing: false, Planning: false } board ||
+            editingText && key != Key.K) return false;
+        var e = new RoutedEventArgs();
+        if (board.Project is { } active && modifiers == (ModifierKeys.Control | ModifierKeys.Alt) &&
+            board.Workspace.QuickKeys.TryGetValue(key.ToString(), out var command))
         {
             switch (command)
             {
@@ -378,12 +384,11 @@ public partial class MainWindow : Window
                 case "Memory": OpenMemory(); break;
                 case "New task": board.EditCommand.Execute("New"); break;
                 case "Project chat": Chat(this, e); break;
-                default: return;
+                default: return false;
             }
-            e.Handled = true;
-            return;
+            return true;
         }
-        switch (Keyboard.Modifiers, e.Key)
+        switch (modifiers, key)
         {
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.C) when board.HasProject:
                 Chat(this, e);
@@ -425,12 +430,12 @@ public partial class MainWindow : Window
                 OpenStudio(this, e);
                 break;
             case (ModifierKeys.None, Key.F11) when board.HasTask:
-                new TaskReader(this, false).ShowDialog();
+                Dialogs.Open(new TaskReader(this, false));
                 break;
             default:
-                return;
+                return false;
         }
-        e.Handled = true;
+        return true;
     }
 
     private void MinimizeWindow(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
@@ -467,6 +472,7 @@ public partial class MainWindow : Window
             await board.DropCardAsync(source.Task, target.Task);
     }
 
+    internal DesktopDialogs Dialogs { get; init; } = new();
     internal Abstractions.IGitHistory? HistoryReader { get; init; }
     internal Abstractions.IEnvironmentProbe? Probe { get; init; }
     internal Hosting.IWorkspaceArchive? Archive { get; init; }

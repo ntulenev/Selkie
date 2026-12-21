@@ -9,6 +9,8 @@ internal static class TestPeer
 {
     internal static void Main(string[] args)
     {
+        if (args is ["--version"] or ["login", "status"]) { Console.WriteLine("offline"); return; }
+        if (args is ["sandbox", ..]) { Console.WriteLine(args.Last()); return; }
         if (args is ["symbols", var mode]) { Symbols(mode); return; }
         if (args is not ["app-server", "--listen", "stdio://"]) return;
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -18,6 +20,18 @@ internal static class TestPeer
             var request = JsonSerializer.Deserialize<JsonElement>(line);
             if (!request.TryGetProperty("id", out var id)) continue;
             var method = request.GetProperty("method").GetString();
+            if (method == "account/rateLimits/read")
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new { id, result = new { rateLimits = new { } } }));
+                Console.WriteLine("""{"method":"account/rateLimits/updated","params":{"rateLimits":{}}}""");
+                Console.WriteLine("""{"method":"turn/completed","params":{"threadId":"other","turn":{"id":"b"}}}""");
+                Console.WriteLine("""{"method":"turn/completed","params":{"threadId":"a","turn":{"id":"old"}}}""");
+                Console.WriteLine("""{"method":"item/completed","params":{"item":{"type":"commandExecution","status":"failed","exitCode":1}}}""");
+                Console.WriteLine("""{"method":"item/completed","params":{"item":{"type":"fileChange","changes":[{"path":"file.cs"}]}}}""");
+                Console.WriteLine("""{"method":"error","params":{"error":{"message":"temporary failure"}}}""");
+                Console.WriteLine("""{"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"failed","error":{"message":"offline"}}}}""");
+                continue;
+            }
             if (method == "turn/interrupt") return;
             object result = method switch
             {
@@ -29,6 +43,12 @@ internal static class TestPeer
             };
             Console.WriteLine(JsonSerializer.Serialize(new { id, result }));
             if (method != "turn/start") continue;
+            if (line.Contains("limits-test")) continue;
+            if (line.Contains("interrupted-test"))
+            {
+                Console.WriteLine("""{"method":"turn/completed","params":{"threadId":"a","turn":{"id":"b","status":"interrupted"}}}""");
+                continue;
+            }
             if (line.Contains("wait-test")) continue;
             if (line.Contains("invalid-test")) { Console.WriteLine("{"); continue; }
             Console.WriteLine("""{"method":"item/completed","params":{"item":{"type":"agentMessage","text":"Local result"}}}""");
@@ -72,6 +92,13 @@ internal static class TestPeer
                 Send("""{"id":42,"method":"workspace/configuration"}""");
                 Send("""{"id":99,"result":{}}""");
                 Send("""{"id":1,"result":{}}""");
+            }
+            if (method.GetString() == "textDocument/didOpen")
+            {
+                var document = request.GetProperty("params").GetProperty("textDocument");
+                var language = document.GetProperty("languageId").GetString();
+                if (document.GetProperty("text").GetString() != "// Café " + language)
+                    mode = "rejected";
             }
             if (method.GetString() == "textDocument/documentSymbol")
                 Send(mode switch

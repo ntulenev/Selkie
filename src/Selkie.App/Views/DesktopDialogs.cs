@@ -8,6 +8,8 @@ namespace Selkie.App.Views;
 /// </summary>
 internal class DesktopDialogs
 {
+    internal virtual void Open(Window window) => window.ShowDialog();
+
     internal virtual bool Pick(Window owner, CommonDialog dialog) => dialog.ShowDialog(owner) == true;
 
     internal virtual MessageBoxResult Confirm(Window owner, string message, string title = "",

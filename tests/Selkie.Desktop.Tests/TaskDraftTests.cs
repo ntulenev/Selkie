@@ -27,6 +27,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (_library != null) await _library.DisposeAsync();
         await _board.DisposeAsync();
         _logs.Dispose();
         _folder.Delete(true);
@@ -40,7 +41,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     public async Task RecoversRevocationButNeverGrantsAccess(bool granted, bool requested, bool keep)
     {
         _board.Save(new WorkItem(_project.Id, "Task").WithFullAccess(granted));
-        var screen = Open("Edit");
+        var screen = await OpenAsync("Edit");
         screen.Editor.FullAccess = requested;
         if (keep)
         {
@@ -54,7 +55,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         }
 
         Assert.Equal(granted, Assert.Single(_store.Tasks()).FullAccess);
-        var restored = Open("Edit");
+        var restored = await OpenAsync("Edit");
         Assert.Equal("Draft restored", restored.Editor.DraftStatus);
         Assert.Equal(granted && requested, restored.Editor.FullAccess);
         await restored.SaveCommand.ExecuteAsync(null);
@@ -69,18 +70,18 @@ public sealed class TaskDraftTests : IAsyncLifetime
         var retained = new WorkItem(_project.Id, "Two");
         _board.Save(removed);
         _board.Save(retained);
-        var screen = Open("New");
+        var screen = await OpenAsync("New");
         screen.Editor.Title = "Dependent";
         foreach (var candidate in screen.Editor.Candidates) candidate.Required = true;
         await screen.KeepDraftCommand.ExecuteAsync(null);
         _board.Delete(removed.Id);
 
-        var restored = Open("New");
+        var restored = await OpenAsync("New");
         Assert.True(restored.Editor.HasMissingPrerequisites);
         restored.Editor.Description = "Updated";
         restored.RefreshIfChanged();
         await WaitForAutosaveAsync(restored);
-        var reopened = Open("New");
+        var reopened = await OpenAsync("New");
         await reopened.SaveCommand.ExecuteAsync(null);
         Assert.True(reopened.Editing);
         Assert.Contains("missing links", reopened.Editor.Error);
@@ -95,11 +96,13 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Updated", saved.Description);
     }
 
-    private BoardViewModel Open(string mode)
+    private async Task<BoardViewModel> OpenAsync(string mode)
     {
-        var library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
-        library.Data.LastProject = _project.Id;
-        var screen = new BoardViewModel(_board, _desktop, _desktop, library, _desktop);
+        // Match application shutdown before reopening the same workspace with a new writer.
+        if (_library != null) await _library.DisposeAsync();
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(_board, _desktop, _desktop, _library, _desktop);
         if (mode == "Edit") screen.SelectCommand.Execute(Assert.Single(_board.Snapshot()));
         screen.EditCommand.Execute(mode);
         return screen;
@@ -112,6 +115,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Draft saved", screen.Editor.DraftStatus);
     }
 
+    private WorkspaceLibrary? _library;
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
     private readonly LoggerFactory _logs = new();
     private readonly SampleWorkspace _desktop = new();

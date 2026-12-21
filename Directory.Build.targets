@@ -2,6 +2,9 @@
   <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+  </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Selkie.Analyzers'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)build/Selkie.Analyzers/Selkie.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

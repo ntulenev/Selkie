@@ -49,6 +49,34 @@ public sealed class AdapterTests
     }
 
     [Fact]
+    public async Task EnvironmentChecksDistinguishMissingAndInitializedCheckouts()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = RepositoryPath.NewChild(root.FullName, "Checkout");
+            var project = new Project("Probe", path) { VerifyBuild = true, UseWorktrees = true };
+            var probe = new LocalEnvironment(Options.Create(new CodexOptions { Executable = Peer }));
+            Assert.True(Assert.Single(await probe.InspectAsync(project, default)).Blocks);
+            await new GitWorkspace().InitializeAsync(path, default);
+            var results = await probe.InspectAsync(project, default);
+            foreach (var name in new[] { "Git", "Worktrees", "Permissions", ".NET SDK", "Codex", "Login", "Sandbox" })
+            {
+                var check = Assert.Single(results, finding => finding.Name == name);
+                Assert.False(check.Blocks || check.Warning, name);
+            }
+            var missing = new LocalEnvironment(Options.Create(new CodexOptions
+                { Executable = Path.Combine(root.FullName, "missing.exe") }));
+            Assert.Contains(await missing.InspectAsync(project, default), f => f.Name == "Codex" && f.Blocks);
+        }
+        finally
+        {
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task DiscoveryTurnAndInvalidResponseUseIndependentProcesses()
     {
         using var logs = new LoggerFactory();
@@ -59,6 +87,36 @@ public sealed class AdapterTests
         Assert.Equal("Local result", await agent.ExecuteAsync(Job("normal-test", id => thread = id), default));
         Assert.Equal("a", thread);
         await Assert.ThrowsAnyAsync<JsonException>(() => agent.ExecuteAsync(Job("invalid-test", _ => { }), default));
+    }
+
+    [Fact]
+    public async Task ScopesCompletionToActiveTurnAndSurfacesFailureAndProgress()
+    {
+        using var logs = new LoggerFactory();
+        var agent = Agent(logs);
+        var limits = 0;
+        var entries = new List<string>();
+        var job = Job("limits-test", _ => { }) with
+        {
+            Limits = _ => limits++,
+            Log = (_, text) => entries.Add(text),
+            Progress = (source, text, context) =>
+            {
+                Assert.Equal("a", context.ThreadId);
+                Assert.Equal("b", context.TurnId);
+                Assert.Equal("Standard", context.Role);
+                entries.Add($"{source} {text}");
+            }
+        };
+        var failed = await Assert.ThrowsAsync<TurnFailedException>(() => agent.ExecuteAsync(job, default));
+        Assert.Equal("offline", failed.Message);
+        Assert.Equal(2, limits);
+        Assert.Contains("temporary failure", entries);
+        Assert.Contains("Files file.cs", entries);
+        Assert.Contains(entries, e => e.Contains("exit 1"));
+        var interrupted = await Assert.ThrowsAsync<TurnFailedException>(() =>
+            agent.ExecuteAsync(Job("interrupted-test", _ => { }), default));
+        Assert.Equal("Turn interrupted", interrupted.Message);
     }
 
     [Fact]
@@ -78,17 +136,26 @@ public sealed class AdapterTests
     }
 
     [Theory]
-    [InlineData("normal", "Café\nRun", ".cs")]
-    [InlineData("empty", "", ".rs")]
-    [InlineData("rejected", null, ".jsx")]
-    [InlineData("invalid", null, ".py")]
-    public async Task FramedSymbolQueriesHandleUnicodeAndServerFaults(string mode, string? expected, string extension)
+    [InlineData("normal", "Café\nRun", ".cs", "csharp")]
+    [InlineData("normal", "Café\nRun", ".kt", "kotlin")]
+    [InlineData("normal", "Café\nRun", ".py", "python")]
+    [InlineData("normal", "Café\nRun", ".ts", "typescript")]
+    [InlineData("normal", "Café\nRun", ".tsx", "typescriptreact")]
+    [InlineData("normal", "Café\nRun", ".js", "javascript")]
+    [InlineData("normal", "Café\nRun", ".mjs", "javascript")]
+    [InlineData("normal", "Café\nRun", ".cjs", "javascript")]
+    [InlineData("normal", "Café\nRun", ".go", "go")]
+    [InlineData("empty", "", ".rs", "rust")]
+    [InlineData("rejected", null, ".jsx", "javascriptreact")]
+    [InlineData("invalid", null, ".py", "python")]
+    public async Task FramedSymbolQueriesHandleUnicodeAndServerFaults(string mode, string? expected,
+        string extension, string language)
     {
         var root = Directory.CreateTempSubdirectory();
         try
         {
             var file = Path.Combine(root.FullName, "draft" + extension);
-            await File.WriteAllTextAsync(file, "// Café");
+            await File.WriteAllTextAsync(file, "// Café " + language);
             var profile = new LanguageProfile { Symbols = $"\"{Peer}\" symbols {mode}" };
             var read = SymbolSession.ReadAsync(root.FullName, profile, file, default);
             if (expected == null) await Assert.ThrowsAsync<IOException>(() => read);

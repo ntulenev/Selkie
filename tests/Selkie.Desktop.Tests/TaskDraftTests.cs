@@ -51,6 +51,61 @@ public sealed class TaskDraftTests : IAsyncLifetime
         _board.Stop(started.Id);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StudioHonorsMachineAndPlanBoundariesBeforeSaving(bool scoped)
+    {
+        var other = new Project("Second", new RepositoryPath(_folder.CreateSubdirectory("second").FullName));
+        _board.Save(other);
+        var running = new WorkItem(_project.Id, "Occupy the worker");
+        _board.Save(running);
+        if (scoped) _board.RunPlan(_project.Id, new PlanRun { Cards = [running.Id] });
+        else
+        {
+            _board.Machine(new MachineLimits { Workers = 1 }, "");
+            _board.Start(running.Id);
+        }
+        for (var retry = 0; retry < 2; retry++)
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => _board.StartSession(other.Id, "Second"));
+            Assert.Contains(scoped ? "plan" : "worker", error.Message);
+        }
+        Assert.Equal(running.Id, Assert.Single(_store.Tasks()).Id);
+        Assert.Empty(_board.Tasks(other.Id));
+        _board.Stop(running.Id);
+    }
+
+    [Fact]
+    public async Task ReviewSubmissionKeepsTheDraftOnFailureAndClearsItOnSuccess()
+    {
+        var card = new WorkItem(_project.Id, "Follow up").Start().Attach("thread").Complete("Ready");
+        _store.Save([card]);
+        await using var reloaded = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new StackVerifier());
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var vm = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        vm.SelectCommand.Execute(card);
+        vm.Feedback = "Retry this request";
+        vm.PasteScreenshot([1, 2, 3], true);
+        var file = Assert.Single(vm.FeedbackFiles);
+        var blocker = reloaded.StartSession(_project.Id, "Other task");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => vm.RequestChangesCommand.ExecuteAsync(null));
+        Assert.Equal("Retry this request", _library.Data.ReviewDrafts[card.Id.Value].Text);
+        Assert.Equal(file, Assert.Single(vm.FeedbackFiles));
+        reloaded.Stop(blocker.Id);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (reloaded.Snapshot().Single(t => t.Id == blocker.Id).Stage == Stage.InProgress)
+            await Task.Delay(20, timeout.Token);
+        await vm.RequestChangesCommand.ExecuteAsync(null);
+        Assert.Empty(_library.Data.ReviewDrafts);
+        Assert.Empty(vm.Feedback);
+        Assert.Empty(vm.FeedbackFiles);
+        Assert.True(File.Exists(file.Path));
+        Assert.Equal("Retry this request", _store.Tasks().Single(t => t.Id == card.Id).FollowUp);
+    }
+
     [Fact]
     public async Task FeedbackIsIsolatedRestoredAndReleasedOnDiscard()
     {

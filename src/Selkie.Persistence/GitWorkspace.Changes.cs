@@ -14,8 +14,12 @@ public sealed partial class GitWorkspace
         var result = new List<GitFile>();
         var size = 0;
         var flags = new[] { "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative" };
-        await Tracked(["HEAD"], true);
-        var files = await Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
+        var pendingPatch = Patch(["HEAD"]);
+        var committedPatch = baseline == null ? Task.FromResult("") : Patch([baseline, "HEAD"]);
+        var otherPaths = Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
+        await Task.WhenAll(pendingPatch, committedPatch, otherPaths);
+        Tracked(await pendingPatch, true);
+        var files = await otherPaths;
         var untracked = files.Split('\0', StringSplitOptions.RemoveEmptyEntries);
         if (untracked.Length + result.Count > MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
         foreach (var file in untracked)
@@ -24,13 +28,14 @@ public sealed partial class GitWorkspace
             var patch = await Git(path, token, ["diff", "--no-index", "--binary", .. flags, "--", "/dev/null", file]);
             Add(file, "A", patch, true);
         }
-        if (baseline != null) await Tracked([baseline, "HEAD"], false);
+        Tracked(await committedPatch, false);
         return result;
 
-        async Task Tracked(string[] revisions, bool pending)
+        Task<string> Patch(string[] revisions) => Git(path, token,
+            ["--no-optional-locks", "diff", "--raw", "-z", "--patch", "--binary", .. flags, .. revisions, "--"]);
+
+        void Tracked(string raw, bool pending)
         {
-            var raw = await Git(path, token,
-                ["diff", "--raw", "-z", "--patch", "--binary", .. flags, .. revisions, "--"]);
             if (raw.Length == 0) return;
             const string separator = "\0\0";
             var end = raw.IndexOf(separator, StringComparison.Ordinal);

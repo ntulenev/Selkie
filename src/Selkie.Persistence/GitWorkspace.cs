@@ -239,12 +239,17 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
 
         async Task<GitReview> Inspect()
         {
-            var branch = (await Git(path, token, "branch", "--show-current")).Trim();
-            var target = (await Git(root, token, "branch", "--show-current")).Trim();
-            var commit = (await Git(path, token, "rev-parse", "HEAD")).Trim();
-            var targetCommit = (await Git(root, token, "rev-parse", "HEAD")).Trim();
-            var status = await Git(path, token, "status", "--short", "--untracked-files=all");
-            var files = await ReadChanges(path, item.BaseRevision, token);
+            var local = ReadHead(path, token);
+            var parent = item.Isolated ? ReadHead(root, token) : local;
+            var state = Git(path, token, "--no-optional-locks", "status", "--short", "--untracked-files=all");
+            var changes = ReadChanges(path, item.BaseRevision, token);
+            await Task.WhenAll(local, parent, state, changes);
+            var (commit, branch) = await local;
+            var (targetCommit, target) = await parent;
+            var status = await state;
+            var files = await changes;
+            if (item.Isolated && branch != item.Branch)
+                throw new InvalidOperationException("The task branch changed during inspection.");
             var diff = string.Join("\n", files.Select(f => f.Patch));
             return new GitReview(path, branch, target, commit, targetCommit, status + "\n" + diff)
             {
@@ -254,6 +259,16 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                     status.Length == 0 && await ContainsRevision(root, commit, token)
             };
         }
+    }
+
+    private static async Task<(string Revision, string Branch)> ReadHead(string path, CancellationToken token)
+    {
+        const string prefix = "refs/heads/";
+        const int fields = 2;
+        var result = await Git(path, token, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD");
+        var rows = result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (rows.Length != fields) throw new IOException("Unable to read the current Git revision.");
+        return (rows[0], rows[1].StartsWith(prefix, StringComparison.Ordinal) ? rows[1][prefix.Length..] : "");
     }
 
     private static void RequireTarget(Project project, string target)
@@ -291,14 +306,20 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         if (!item.Isolated) return;
         var path = Location(project, item);
         var root = project.Path.Value;
-        var common = (await Git(root, token, "rev-parse", "--path-format=absolute", "--git-common-dir")).Trim();
-        var linked = (await Git(path, token, "rev-parse", "--path-format=absolute", "--git-common-dir")).Trim();
-        var branch = (await Git(path, token, "branch", "--show-current")).Trim();
-        var top = (await Git(path, token, "rev-parse", "--show-toplevel")).Trim();
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint) ||
             File.GetAttributes(Path.GetDirectoryName(path)!).HasFlag(FileAttributes.ReparsePoint) ||
-            !File.Exists(Path.Combine(path, ".git")) || new RepositoryPath(top) != new RepositoryPath(path)
-            || branch != item.Branch || new RepositoryPath(common) != new RepositoryPath(linked))
+            !File.Exists(Path.Combine(path, ".git")))
+            throw new InvalidOperationException("The saved worktree is no longer a local checkout.");
+        var main = Git(root, token, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        var linked = Git(path, token, "rev-parse", "--path-format=absolute", "--git-common-dir",
+            "--show-toplevel", "--symbolic-full-name", "HEAD");
+        await Task.WhenAll(main, linked);
+        var rows = (await linked).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        const int fields = 3;
+        const int reference = 2;
+        if (rows.Length != fields || new RepositoryPath(rows[1]) != new RepositoryPath(path) ||
+            rows[reference] != $"refs/heads/{item.Branch}" ||
+            new RepositoryPath((await main).Trim()) != new RepositoryPath(rows[0]))
             throw new InvalidOperationException("The saved worktree or branch no longer matches this task.");
     }
 

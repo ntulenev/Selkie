@@ -165,6 +165,11 @@ public sealed partial class DesktopTests
             var file = Path.Combine(root.FullName, "a b.cs");
             File.WriteAllText(file, "sample");
             Assert.Equal(file, LocalReference.Resolve(root.FullName, "a%20b.cs#L12"));
+            Assert.Equal((file, "sample"), LocalReference.Read(root.FullName, "a%20b.cs#L12", default));
+            Assert.Throws<OperationCanceledException>(() =>
+                LocalReference.Read(root.FullName, "a b.cs", new CancellationToken(true)));
+            File.WriteAllBytes(file, new byte[1024 * 1024 + 1]);
+            Assert.Throws<IOException>(() => LocalReference.Read(root.FullName, "a b.cs", default));
             Assert.Throws<InvalidOperationException>(() => ExternalEditor.Validate(file));
             Assert.Throws<InvalidOperationException>(() => ExternalEditor.Validate("Code.exe"));
             var literal = Path.Combine(root.FullName, "a#2.cs");
@@ -544,7 +549,17 @@ public sealed partial class DesktopTests
             Assert.NotEmpty(screen.Editor.Candidates);
             Assert.Equal(screen.Editor.Candidates.Length, Descendants(dependencies).OfType<CheckBox>().Count());
             dependencies.IsExpanded = false;
-            Assert.NotNull(Assert.Single(Descendants(window).OfType<AttachmentPreview>()).Source);
+            var thumbnail = Assert.Single(Descendants(window).OfType<AttachmentPreview>());
+            Pump(() => thumbnail.Source != null, () => thumbnail.Status);
+            Assert.True(thumbnail.Source!.IsFrozen);
+            var original = Assert.Single(screen.Editor.Attachments);
+            thumbnail.DataContext = new TaskAttachment(original.Path, new string('0', 64));
+            Pump(() => thumbnail.Status == "File changed");
+            thumbnail.DataContext = original;
+            thumbnail.DataContext = new TaskAttachment(original.Path + ".missing.png", original.Digest);
+            Pump(() => thumbnail.Status == "File missing");
+            Assert.Null(thumbnail.Source);
+            thumbnail.ClearValue(FrameworkElement.DataContextProperty);
             screen.RemoveFileCommand.Execute(Assert.Single(screen.Editor.Attachments));
             screen.Editor.Workflow = screen.Editor.Workflows[0];
             CheckWritingSpace(window);
@@ -1487,7 +1502,7 @@ public sealed partial class DesktopTests
         timer.Start();
         Dispatcher.PushFrame(frame);
         timer.Stop();
-        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>(), i => i is not AttachmentPreview).Source);
+        if (window is MainWindow) Assert.NotNull(Assert.Single(Descendants(window).OfType<Image>(), i => i.Parent is not AttachmentPreview).Source);
         var output = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(output)) return;
         Directory.CreateDirectory(output);

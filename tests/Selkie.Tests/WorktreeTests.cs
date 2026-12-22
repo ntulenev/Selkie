@@ -67,6 +67,52 @@ public sealed class WorktreeTests
     }
 
     [Fact]
+    public async Task BatchPreviewKeepsStagedFilesAndLeavesNewFilesUntracked()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-batch-");
+        try
+        {
+            var root = folder.FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            File.WriteAllText(Path.Combine(root, ".gitignore"), "*.ignored\n");
+            Git(root, "add", ".gitignore");
+            Git(root, "commit", "-m", "base");
+            File.WriteAllText(Path.Combine(root, "staged.cs"), "staged");
+            Git(root, "add", "staged.cs");
+            var index = Path.Combine(root, ".git", "index");
+            var before = File.ReadAllBytes(index);
+            var source = folder.CreateSubdirectory("src").FullName;
+            for (var i = 0; i < 497; i++)
+                File.WriteAllText(Path.Combine(source, $"[new] {i}.cs"), $"// source {i}");
+            File.WriteAllText(Path.Combine(source, "hidden.ignored"), "excluded");
+            File.WriteAllText(Path.Combine(source, "пустой.cs"), "");
+            File.WriteAllBytes(Path.Combine(source, "binary.dat"), [0, 1, 2]);
+            var project = new Project("Local", new RepositoryPath(root));
+            var item = new WorkItem(project.Id, "Preview").Start().Complete("done");
+            var git = new GitWorkspace();
+            var review = await git.GitAsync(project, item, GitAction.Inspect, null, default);
+            Assert.Equal(500, review.Files.Count);
+            Assert.Contains(review.Files, f => f.Path == "staged.cs");
+            Assert.Contains(review.Files, f => f.Path == "src/пустой.cs" && f.NewSource);
+            Assert.Contains(review.Files, f => f.Path == "src/binary.dat" && f.Patch.Contains("GIT binary patch"));
+            Assert.Contains(review.Files, f => f.Path == "src/[new] 496.cs" && f.Patch.Contains("+// source 496"));
+            Assert.DoesNotContain("hidden.ignored", review.Diff);
+            Assert.Equal(before, File.ReadAllBytes(index));
+            File.WriteAllText(Path.Combine(source, "extra.cs"), "// extra");
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                git.GitAsync(project, item, GitAction.Inspect, null, default));
+            Assert.Equal(before, File.ReadAllBytes(index));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task CommitsLongLiteralSelectionsWithoutIncludingOtherStagedFiles()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-paths-");

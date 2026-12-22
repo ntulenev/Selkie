@@ -361,9 +361,10 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         CancellationToken token, params string[] arguments) => await Run("git", directory, token, arguments);
 
     private static async Task<(int ExitCode, string Output, string Error)> Run(string executable, string directory,
-        CancellationToken token, string[] arguments, bool cleanGitEnvironment = false)
+        CancellationToken token, string[] arguments, bool cleanGitEnvironment = false, DirectoryInfo? preview = null)
     {
-        using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment);
+        token.ThrowIfCancellationRequested();
+        using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment, preview);
         var output = ReadBounded(process.StandardOutput, token);
         var errors = process.StandardError.ReadToEndAsync(token);
         await WaitForCommandAsync(process, $"{executable} {arguments.FirstOrDefault()}", _timeout, token);
@@ -385,7 +386,8 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         }
     }
 
-    private static Process StartProcess(string executable, string directory, string[] arguments, bool cleanGitEnvironment)
+    private static Process StartProcess(string executable, string directory, string[] arguments,
+        bool cleanGitEnvironment, DirectoryInfo? preview = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -397,6 +399,11 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         {
             var inherited = start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase));
             foreach (var key in inherited.ToArray()) start.Environment.Remove(key);
+        }
+        if (preview != null)
+        {
+            start.Environment["GIT_INDEX_FILE"] = Path.Combine(preview.FullName, "index");
+            start.Environment["GIT_OBJECT_DIRECTORY"] = Path.Combine(preview.FullName, "objects");
         }
         start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";

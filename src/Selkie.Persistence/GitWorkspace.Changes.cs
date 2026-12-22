@@ -25,12 +25,20 @@ public sealed partial class GitWorkspace
         Tracked(await pendingPatch, true);
         var files = await otherPaths;
         var untracked = files.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        if (untracked.Count(file => !staged.ContainsKey(file)) + result.Count > MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
-        foreach (var file in untracked)
+        if (untracked.Count(file => !staged.ContainsKey(file)) + result.Count > MAX_FILES)
+            throw new InvalidDataException(LARGE_DIFF);
+        if (untracked.Any(file => file.EndsWith('/')))
+            throw new InvalidOperationException("Review nested repositories in Git first.");
+        if (untracked.Length == 1)
         {
-            if (file.EndsWith('/')) throw new InvalidOperationException("Review nested repositories in Git first.");
+            var file = untracked[0];
             var patch = await Git(path, token, ["diff", "--no-index", "--binary", .. flags, "--", "/dev/null", file]);
             Add(file, "A", patch, true);
+        }
+        else if (untracked.Length > 1)
+        {
+            var raw = await UntrackedDiffAsync(path, untracked, flags, token);
+            Tracked(raw, true, untracked);
         }
         Tracked(await committedPatch, false);
         return result;
@@ -38,9 +46,9 @@ public sealed partial class GitWorkspace
         Task<string> Patch(string[] revisions) => Git(path, token,
             ["--no-optional-locks", "diff", "--raw", "-z", "--patch", "--binary", .. flags, .. revisions, "--"]);
 
-        void Tracked(string raw, bool pending)
+        void Tracked(string raw, bool pending, string[]? expected = null)
         {
-            if (raw.Length == 0) return;
+            if (raw.Length == 0 && expected == null) return;
             const string separator = "\0\0";
             var end = raw.IndexOf(separator, StringComparison.Ordinal);
             if (end < 0) throw new InvalidDataException("Unable to read Git file headers.");
@@ -49,6 +57,9 @@ public sealed partial class GitWorkspace
             var patches = Regex.Split(text, "(?m)(?=^diff --git )").Where(p => p.Length != 0).ToArray();
             if (parts.Length != patches.Length * FIELDS)
                 throw new InvalidDataException("Files changed or have unresolved conflicts. Refresh the review.");
+            if (expected != null && (expected.Length != patches.Length ||
+                !expected.ToHashSet(StringComparer.Ordinal).SetEquals(parts.Where((_, index) => index % FIELDS == 1))))
+                throw new InvalidDataException("Untracked files changed. Refresh the review.");
             for (var index = 0; index < patches.Length; index++)
                 Add(parts[index * FIELDS + 1], parts[index * FIELDS].Split(' ').Last(), patches[index], pending);
         }
@@ -70,6 +81,38 @@ public sealed partial class GitWorkspace
             size += patch.Length;
             if (size > MAX_PATCH_SIZE || result.Count >= MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
             result.Add(new GitFile(name, status, patch, pending));
+        }
+    }
+
+    private static async Task<string> UntrackedDiffAsync(string path, string[] files, string[] flags,
+        CancellationToken token)
+    {
+        // Intent-to-add lets Git render the entire set in one diff. Both its index and empty blob
+        // live outside the checkout, and the environment is scoped to these two processes.
+        var preview = Directory.CreateTempSubdirectory("selkie-diff-");
+        try
+        {
+            preview.CreateSubdirectory("objects");
+            var list = Path.Combine(preview.FullName, "paths");
+            await File.WriteAllTextAsync(list, string.Join('\0', files) + '\0', token);
+            await PreviewAsync("--literal-pathspecs", "add", "--intent-to-add", $"--pathspec-from-file={list}",
+                "--pathspec-file-nul");
+            return await PreviewAsync(["diff", "--ita-invisible-in-index", "--raw", "-z", "--patch",
+                "--binary", .. flags, "--"]);
+        }
+        finally
+        {
+            foreach (var file in preview.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            preview.Delete(true);
+        }
+
+        async Task<string> PreviewAsync(params string[] args)
+        {
+            var result = await Run("git", path, token,
+                ["--no-optional-locks", "-c", "core.splitIndex=false", "-c", $"core.hooksPath={preview.FullName}", .. args],
+                cleanGitEnvironment: true, preview: preview);
+            if (result.ExitCode != 0) throw new IOException($"Git could not preview new files. {result.Error}");
+            return result.Output;
         }
     }
 

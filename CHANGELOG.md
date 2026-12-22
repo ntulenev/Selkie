@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.9.7
+
+- Preview multiple untracked files in a single Git diff using a disposable index. Preserve the staged selection, ignore rules and review size limits.
+
 ## 10.9.6
 
 - Reuse completed workflow stages after the developer changes indexed symbols. Keep checking Git state, project guidance and task inputs.

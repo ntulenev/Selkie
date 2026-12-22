@@ -1,3 +1,4 @@
+using Selkie.Presentation.ViewModels;
 using Selkie.Models.Board;
 using System.IO;
 using System.Reflection;
@@ -98,7 +99,7 @@ public sealed class BoardResponsivenessTests
             var desktop = new SampleWorkspace();
             await using var board = TestBoard.Create(store, desktop, logs.CreateLogger<Board>(), desktop, new GitWorkspace(), new StackVerifier());
             var screen = new Selkie.Presentation.ViewModels.BoardViewModel(board, desktop, desktop, library, desktop);
-            screen.EditCommand.Execute("Settings");
+            screen.EditCommand.Execute(EditorMode.Settings);
             screen.Editor.Title = "Renamed";
             board.SetQueuePaused(project.Id, true);
             board.Schedule(true);

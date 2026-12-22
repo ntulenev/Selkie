@@ -9,12 +9,21 @@ namespace Selkie.Presentation.ViewModels;
 public sealed partial class BoardViewModel
 {
     /// <summary>
-    /// Remembers a fixed command label without storing the search query or task content.
+    /// Returns recently invoked palette actions in descending recency.
     /// </summary>
-    /// <param name="label">
-    /// Built-in action selected from the palette.
+    public IEnumerable<PaletteCommand> RecentActions() => CommandHistory.Read(Workspace.RecentCommands);
+
+    /// <summary>
+    /// Records a built-in action without storing the search query or task content.
+    /// </summary>
+    /// <param name="command">
+    /// Stable identifier of the action selected from the palette.
     /// </param>
-    public void RememberCommand(string label) => Remember(Workspace.RecentCommands, label);
+    public void RememberCommand(PaletteCommand command)
+    {
+        CommandHistory.Record(Workspace.RecentCommands, command);
+        _library.RequestSave();
+    }
 
     private void Remember<T>(List<T> history, T value)
     {

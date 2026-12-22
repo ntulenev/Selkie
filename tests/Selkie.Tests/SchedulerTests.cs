@@ -650,7 +650,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         screen.RefreshIfChanged();
         Assert.False(screen.Access!.CanChange);
         Assert.True(screen.Access.ShowHint);
-        screen.EditCommand.Execute("Edit");
+        screen.EditCommand.Execute(EditorMode.Edit);
         Assert.False(screen.Editor.CanChangeAccess);
         Assert.Contains("Use task settings", screen.Editor.AccessHelp);
         var item = Assert.Single(Items());
@@ -1486,7 +1486,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         desktop.Data.LastProject = _project.Id;
         var vm = new BoardViewModel(_board, desktop, desktop, desktop, desktop);
         _board.Schedule(true);
-        vm.EditCommand.Execute("New");
+        vm.EditCommand.Execute(EditorMode.New);
         vm.Editor.Title = "Single task";
         using var db = new Microsoft.Data.Sqlite.SqliteConnection(
             new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder

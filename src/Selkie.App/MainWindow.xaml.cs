@@ -441,56 +441,66 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel { Editing: false, Planning: false } board) return;
         var entries = new List<PaletteEntry>();
-        void Add(string label, Action run, string hint = "Command") => entries.Add(new(label, hint, () =>
+        var actions = new Dictionary<PaletteCommand, PaletteEntry>();
+        void Add(PaletteCommand command, string label, Action run, string hint = "Command")
         {
-            board.RememberCommand(label);
-            run();
-        }));
+            var entry = new PaletteEntry(label, hint, () =>
+            {
+                board.RememberCommand(command);
+                run();
+            });
+            actions.Add(command, entry);
+            entries.Add(entry);
+        }
         if (board.HasProject)
         {
-            Add("Quick task", () => board.EditCommand.Execute("Quick"), "Ctrl+Alt+N");
-            Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
-            Add("New idea", () => Ideas(this, e), "Ctrl+I");
-            Add("Ask project", () => Survey(this, e), "Ctrl+Shift+A");
-            Add("Git checkpoints", () => Checkpoints(this, e));
-            Add("Run plan", () => Plans(this, e), "Ctrl+Shift+R");
-            Add("Plan with Codex", () => board.OpenPlanCommand.Execute(null));
-            Add("Run and preview", () => OpenStudio(this, e), "F5");
-            Add("Project chat", () => Chat(this, e), "Ctrl+Shift+C");
-            Add("Project memory", OpenMemory, "Ctrl+Shift+M");
-            Add("Project activity", OpenActivity, "Ctrl+Shift+T");
+            Add(PaletteCommand.QuickTask, "Quick task", () => board.EditCommand.Execute(EditorMode.Quick), "Ctrl+Alt+N");
+            Add(PaletteCommand.NewTask, "New task", () => board.EditCommand.Execute(EditorMode.New), "Ctrl+N");
+            Add(PaletteCommand.NewIdea, "New idea", () => Ideas(this, e), "Ctrl+I");
+            Add(PaletteCommand.AskProject, "Ask project", () => Survey(this, e), "Ctrl+Shift+A");
+            Add(PaletteCommand.GitCheckpoints, "Git checkpoints", () => Checkpoints(this, e));
+            Add(PaletteCommand.RunPlan, "Run plan", () => Plans(this, e), "Ctrl+Shift+R");
+            Add(PaletteCommand.PlanWithCodex, "Plan with Codex", () => board.OpenPlanCommand.Execute(null));
+            Add(PaletteCommand.RunAndPreview, "Run and preview", () => OpenStudio(this, e), "F5");
+            Add(PaletteCommand.ProjectChat, "Project chat", () => Chat(this, e), "Ctrl+Shift+C");
+            Add(PaletteCommand.ProjectMemory, "Project memory", OpenMemory, "Ctrl+Shift+M");
+            Add(PaletteCommand.ProjectActivity, "Project activity", OpenActivity, "Ctrl+Shift+T");
             foreach (var task in board.Roadmap.Where(t => t.Block == Block.Interrupted))
                 entries.Add(new PaletteEntry($"Interrupted · {task.Title}", "Recovery",
                     () => board.OpenAlert(new TaskAlert(board.Project!, task))));
-            Add("Git history", OpenHistory, "Ctrl+Shift+G");
-            Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
-            if (board.HasTask) Add("Float selected task log", FloatLog);
-            foreach (var name in new[] { "Develop", "Review", "Focus" })
+            Add(PaletteCommand.GitHistory, "Git history", OpenHistory, "Ctrl+Shift+G");
+            Add(PaletteCommand.DeveloperWorkspace, "Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
+            if (board.HasTask) Add(PaletteCommand.FloatSelectedTaskLog, "Float selected task log", FloatLog);
+            foreach (var (name, save, restore) in new[]
             {
-                Add($"Save {name} layout", () => Layout(name, true));
+                ("Develop", PaletteCommand.SaveDevelop, PaletteCommand.RestoreDevelop),
+                ("Review", PaletteCommand.SaveReview, PaletteCommand.RestoreReview),
+                ("Focus", PaletteCommand.SaveFocus, PaletteCommand.RestoreFocus)
+            })
+            {
+                Add(save, $"Save {name} layout", () => Layout(name, true));
                 if (board.Workspace.Layouts.ContainsKey(name))
-                    Add($"Restore {name} layout", () => Layout(name, false));
+                    Add(restore, $"Restore {name} layout", () => Layout(name, false));
             }
-            Add("Project settings", () => board.EditCommand.Execute("Settings"));
-            Add("Local storage and shortcuts", () => Dialogs.Open(new DailyWindow(this, board)));
-            Add("PowerShell terminals", () => new ShellWindow(this, board.Project!.Path.Value).Show());
-            Add("Project tools", () => OpenTools(this, e));
-            if (board.HasTask) Add("Read task fullscreen", () => Dialogs.Open(new TaskReader(this, false)), "F11");
+            Add(PaletteCommand.ProjectSettings, "Project settings", () => board.EditCommand.Execute(EditorMode.Settings));
+            Add(PaletteCommand.LocalStorageAndShortcuts, "Local storage and shortcuts", () => Dialogs.Open(new DailyWindow(this, board)));
+            Add(PaletteCommand.PowerShellTerminals, "PowerShell terminals", () => new ShellWindow(this, board.Project!.Path.Value).Show());
+            Add(PaletteCommand.ProjectTools, "Project tools", () => OpenTools(this, e));
+            if (board.HasTask) Add(PaletteCommand.ReadTaskFullscreen, "Read task fullscreen", () => Dialogs.Open(new TaskReader(this, false)), "F11");
         }
-        Add("New project", () => board.EditCommand.Execute("Add"), "Ctrl+Shift+N");
+        Add(PaletteCommand.NewProject, "New project", () => board.EditCommand.Execute(EditorMode.Add), "Ctrl+Shift+N");
         if (board.NextRequest != null && board.CanLeaveQuestion)
-            Add("Next item needing attention", () => board.NextAttentionCommand.Execute(null), "F8");
-        if (board.Connected) Add("Overview", () => board.ShowOverviewCommand.Execute(null), "Ctrl+1");
-        Add("App settings", () => board.EditCommand.Execute("Defaults"));
-        Add("Agents & workflows", () => Projects.OpenAgents(this, e));
-        Add("Workflow designer", () => Projects.OpenDesigner(this, e));
-        Add("Reset layout", ResetLayout);
+            Add(PaletteCommand.NextItemNeedingAttention, "Next item needing attention", () => board.NextAttentionCommand.Execute(null), "F8");
+        if (board.Connected) Add(PaletteCommand.Overview, "Overview", () => board.ShowOverviewCommand.Execute(null), "Ctrl+1");
+        Add(PaletteCommand.AppSettings, "App settings", () => board.EditCommand.Execute(EditorMode.Defaults));
+        Add(PaletteCommand.AgentsWorkflows, "Agents & workflows", () => Projects.OpenAgents(this, e));
+        Add(PaletteCommand.WorkflowDesigner, "Workflow designer", () => Projects.OpenDesigner(this, e));
+        Add(PaletteCommand.ResetLayout, "Reset layout", ResetLayout);
         const int recentPerGroup = 3;
         var recent = new List<PaletteEntry>();
-        foreach (var label in board.Workspace.RecentCommands)
+        foreach (var id in board.RecentActions())
         {
-            var command = entries.FirstOrDefault(e => e.Label == label && e.Hint != "Recovery");
-            if (command == null) continue;
+            if (!actions.TryGetValue(id, out var command)) continue;
             entries.Remove(command);
             recent.Add(command);
             if (recent.Count == recentPerGroup) break;
@@ -536,7 +546,7 @@ public partial class MainWindow : Window
                 case "Terminals": new ShellWindow(this, active.Path.Value).Show(); break;
                 case "Studio": OpenStudio(this, e); break;
                 case "Memory": OpenMemory(); break;
-                case "New task": board.EditCommand.Execute("New"); break;
+                case "New task": board.EditCommand.Execute(EditorMode.New); break;
                 case "Project chat": Chat(this, e); break;
                 default: return false;
             }
@@ -572,13 +582,13 @@ public partial class MainWindow : Window
                 Ideas(this, e);
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.N):
-                board.EditCommand.Execute("Add");
+                board.EditCommand.Execute(EditorMode.Add);
                 break;
             case (ModifierKeys.Control | ModifierKeys.Alt, Key.N) when board.HasProject:
-                board.EditCommand.Execute("Quick");
+                board.EditCommand.Execute(EditorMode.Quick);
                 break;
             case (ModifierKeys.Control, Key.N) when board.HasProject:
-                board.EditCommand.Execute("New");
+                board.EditCommand.Execute(EditorMode.New);
                 break;
             case (ModifierKeys.Control, Key.D1) when board.Connected:
                 board.ShowOverviewCommand.Execute(null);

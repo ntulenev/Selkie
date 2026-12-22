@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.6.0
+
+- Preserve recent commands across label changes and migrate older labels when you next invoke a command.
+- Use typed editor actions in menus and shortcuts. Separate screenshot drawing and editor preferences from window commands.
+
 ## 10.5.0
 
 - Centralize plan scope, worker tracking and recovery. Share automatic scheduling rules with the board's waiting explanations.

@@ -72,11 +72,6 @@ public partial class CommandPalette : UserControl
         return MatchQuality.None;
     }
 
-    /// <summary>
-    /// Local result tiers, preserving recent-first order within each tier.
-    /// </summary>
-    private enum MatchQuality { Exact, Prefix, Substring, Initials, Subsequence, None }
-
     private void Show(PaletteEntry[] rows, string status)
     {
         Results.ItemsSource = rows;

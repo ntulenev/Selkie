@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.7.1
+
+- Require confirmation before a restored edit can replace newer task fields. Legacy drafts also get this check.
+- Close completed runs even when worker, resource, time or usage limits prevent new work.
+- Preserve Unicode characters at title and preview boundaries.
+
 ## 10.7.0
 
 - Expand regression checks for local release commands, update handling, workspace persistence and scheduling failures.

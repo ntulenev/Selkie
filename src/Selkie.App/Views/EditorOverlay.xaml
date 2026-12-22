@@ -19,12 +19,18 @@
                 </Style.Triggers>
             </Style>
         </Grid.Style>
-        <Border DataContext="{Binding Editor}" MaxWidth="1100" Background="{DynamicResource EditorSurface}" Padding="26" CornerRadius="14"
-                BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" Margin="24">
+        <Border DataContext="{Binding Editor}" MaxWidth="1100" Background="{DynamicResource EditorSurface}" CornerRadius="14"
+                BorderBrush="{DynamicResource InputBorder}" BorderThickness="1">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="MaxHeight" Value="900"/>
+                    <Setter Property="Padding" Value="26"/>
+                    <Setter Property="Margin" Value="24"/>
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                            <Setter Property="Padding" Value="18,12"/>
+                            <Setter Property="Margin" Value="12,7"/>
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsDefaults}" Value="True">
                             <Setter Property="MaxHeight" Value="490"/>
                         </DataTrigger>
@@ -245,6 +251,31 @@
                                     </ListBox.ItemContainerStyle>
                                 </ListBox>
                             </StackPanel>
+                            <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
+                                    CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
+                                <StackPanel>
+                                    <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
+                                              IsEnabled="{Binding CanChangeAccess}"
+                                              Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                               Text="{Binding AccessHelp}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FullAccess}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
+                                               Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
+                                               Foreground="{StaticResource Muted}"
+                                               Text="Turning this off starts a fresh thread on the next retry."/>
+                                </StackPanel>
+                            </Border>
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Workflow or agent" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
                                 <ComboBox ItemsSource="{Binding Workflows}" SelectedItem="{Binding Workflow}"
@@ -340,31 +371,6 @@
                                 </StackPanel>
                                 </Expander>
                             </StackPanel>
-                            <Border Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
-                                    CornerRadius="6" Padding="11,9" Margin="0,8,0,0" Background="{DynamicResource InputSurface}">
-                                <StackPanel>
-                                    <CheckBox Content="Full access for this task" IsChecked="{Binding FullAccess}"
-                                              IsEnabled="{Binding CanChangeAccess}"
-                                              Cursor="Hand" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
-                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                               Text="{Binding AccessHelp}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding FullAccess}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
-                                               Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
-                                               Foreground="{StaticResource Muted}"
-                                               Text="Turning this off starts a fresh thread on the next retry."/>
-                                </StackPanel>
-                            </Border>
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}" Margin="0,14,0,0">
                                 <Button Content="Attach files" HorizontalAlignment="Left"
                                         Command="{Binding DataContext.AttachFilesCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>

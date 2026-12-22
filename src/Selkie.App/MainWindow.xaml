@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:Selkie.App.Views"
         PreviewKeyDown="HandleShortcut"
-        Title="Selkie" Icon="/Selkie.App;component/Assets/selkie-shell.ico" Width="1400" Height="870" MinWidth="1060" MinHeight="670"
+        Title="Selkie" Icon="/Selkie.App;component/Assets/selkie-shell.ico" Width="1400" Height="870" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <WindowChrome.WindowChrome>
@@ -69,7 +69,7 @@
                 <StackPanel x:Name="Brand" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
                     <Grid Style="{StaticResource BoardAvailable}">
                         <Button Style="{StaticResource CaptionButton}" Content="&#xE700;" FontSize="16"
-                                ToolTip="Toggle projects" Click="ToggleProjects"/>
+                                x:Name="ToggleSidebar" AutomationProperties.Name="Toggle projects" ToolTip="Toggle projects" Click="ToggleProjects"/>
                     </Grid>
                     <Viewbox Height="33" Margin="9,0,8,0">
                         <Canvas Width="680" Height="430" ClipToBounds="True">
@@ -215,12 +215,54 @@
                     <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <ItemsControl Grid.Row="1" PreviewMouseLeftButtonDown="StartDrag" PreviewMouseMove="DragCard" AllowDrop="True"
-                              Drop="DropCard" ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                <DockPanel Grid.Row="1">
+                    <ListBox x:Name="StagePicker" DockPanel.Dock="Top" Visibility="Collapsed" Margin="5,0,0,8"
+                             Background="Transparent" BorderThickness="0" ItemsSource="{Binding Lanes}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Visible task stage" SelectionChanged="ChangeStage">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="StageTab" CornerRadius="6" Margin="0,0,5,0" Padding="4,7"
+                                                    Background="{DynamicResource OptionSurface}" BorderThickness="1" BorderBrush="Transparent">
+                                                <TextBlock HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Name, Mode=OneWay}"/>  <Run Text="{Binding Cards.Count, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                </TextBlock>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Muted}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="StageTab" Property="Background" Value="{DynamicResource SelectedCard}"/>
+                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Ink}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <ItemsControl x:Name="BoardLanes" PreviewMouseLeftButtonDown="StartDrag" PreviewMouseMove="DragCard" AllowDrop="True"
+                                  Drop="DropCard" ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}"
+                                  Tag="{Binding Visibility, ElementName=StagePicker}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </DockPanel>
                 <DockPanel Grid.Row="2" Visibility="{Binding HasTask, Converter={StaticResource Visible}}">
                     <Thumb DockPanel.Dock="Top" Height="5" Margin="6,6,6,7" Cursor="SizeNS" ToolTip="Resize board and inspector"
                            DragDelta="ResizeInspector" DragCompleted="RememberLayout">

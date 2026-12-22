@@ -8,6 +8,37 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class BoardViewModel
 {
+    /// <summary>
+    /// Remembers a fixed command label without storing the search query or task content.
+    /// </summary>
+    /// <param name="label">
+    /// Built-in action selected from the palette.
+    /// </param>
+    public void RememberCommand(string label) => Remember(Workspace.RecentCommands, label);
+
+    private void Remember<T>(List<T> history, T value)
+    {
+        history.Remove(value);
+        history.Insert(0, value);
+        if (history.Count > WorkspaceData.HistoryCapacity) history.RemoveAt(history.Count - 1);
+        _library.RequestSave();
+    }
+
+    /// <summary>
+    /// Resolves recent task identifiers against the live board, skipping archived and deleted cards.
+    /// </summary>
+    public IEnumerable<TaskAlert> RecentCards()
+    {
+        var ids = Workspace.RecentTasks.ToHashSet();
+        if (ids.Count == 0) yield break;
+        var owners = Projects.ToDictionary(project => project.Id);
+        var tasks = _board.Snapshot().Where(t => ids.Contains(t.Id.Value) && !IsArchived(t))
+            .ToDictionary(t => t.Id.Value);
+        foreach (var id in Workspace.RecentTasks)
+            if (tasks.TryGetValue(id, out var item) && owners.TryGetValue(item.ProjectId, out var project))
+                yield return new TaskAlert(project, item);
+    }
+
     private void RestoreSelection()
     {
         _selection = null;

@@ -506,7 +506,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         if (Project != null)
         {
             if (task == null) Workspace.LastTasks.Remove(Project.Id.Value);
-            else Workspace.LastTasks[Project.Id.Value] = task.Id.Value;
+            else
+            {
+                Workspace.LastTasks[Project.Id.Value] = task.Id.Value;
+                Remember(Workspace.RecentTasks, task.Id.Value);
+            }
         }
         Refresh();
         if (task != null && Selected != null) TaskNavigationRequested?.Invoke();

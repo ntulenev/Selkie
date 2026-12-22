@@ -18,6 +18,9 @@ public sealed class WorkspaceData
             LaunchHistory.Any(row => row == null || string.IsNullOrWhiteSpace(row.Name) ||
                 string.IsNullOrWhiteSpace(row.Root) || row.Started == default))
             throw new ArgumentException("Invalid prototype launch history.");
+        if (RecentCommands == null || RecentTasks == null || RecentCommands.Count > HistoryCapacity ||
+            RecentTasks.Count > HistoryCapacity || RecentCommands.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Invalid recent command or task history.");
         ArgumentNullException.ThrowIfNull(RecentProjects);
         ArgumentNullException.ThrowIfNull(LastTasks);
         ArgumentNullException.ThrowIfNull(QuickKeys);
@@ -103,6 +106,8 @@ public sealed class WorkspaceData
         copy.Scenarios = new(Scenarios);
         copy.Starters = new(Starters);
         copy.Launches = Launches.ToDictionary(pair => pair.Key, pair => pair.Value.ToList());
+        copy.RecentTasks = new(RecentTasks);
+        copy.RecentCommands = new(RecentCommands);
         copy.RecentProjects = new(RecentProjects);
         copy.LastTasks = new(LastTasks);
         copy.QuickKeys = new(QuickKeys);
@@ -125,6 +130,9 @@ public sealed class WorkspaceData
     public Dictionary<ProjectId, string> Scenarios { get; set; } = [];
     public List<PrototypeKit> Starters { get; set; } = [];
     public Dictionary<ProjectId, List<LaunchProfile>> Launches { get; set; } = [];
+    public List<Guid> RecentTasks { get; set; } = [];
+    public List<string> RecentCommands { get; set; } = [];
+    internal const int HistoryCapacity = 12;
     public List<Guid> RecentProjects { get; set; } = [];
     public Dictionary<Guid, Guid> LastTasks { get; set; } = [];
     public Dictionary<string, string> QuickKeys { get; set; } = [];

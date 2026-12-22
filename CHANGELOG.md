@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.1.0
+
+- Show delayed activity indicators for startup, planning, Git, model loading and data operations. Respect Windows motion preferences and distinguish running tasks from approval waits.
+- Default idea creation to a selected run. Explain project and global scheduling effects before confirmation and label one-time approvals consistently.
+- Name task cards and editor tools for screen readers, focus the title when editing and return focus when closing.
+
 ## 10.0.3
 
 - Keep task drafts on close or Escape and ask before discarding. Retain the editor and its attachments if writing fails.

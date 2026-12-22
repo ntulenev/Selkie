@@ -534,6 +534,63 @@ public sealed class WorktreeTests
     }
 
     [Theory]
+    [InlineData("{bad json}")]
+    [InlineData("""{"Unknown":"Which tests?"}""")]
+    public async Task RetryRequestsNewAssignmentsAfterInvalidCoordinatorOutput(string invalid)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-coordinator-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "commit", "--allow-empty", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root))
+            {
+                UseWorktrees = true, Policy = new ExecutionPolicy { DelegateReviews = true }
+            };
+            var task = new WorkItem(project.Id, "Demo").WithWorkflow(new Workflow
+            {
+                Name = "Team", Turns = 5,
+                Developer = new AgentProfile { Name = "Dev", Instructions = "Code", Access = ProfileAccess.Workspace }
+            });
+            var assignments = 0;
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    if (attempt.Profile?.Name == "Coordinator" && attempt.StagePrompt.Contains("Allowed roles"))
+                        return Task.FromResult(++assignments == 1 ? invalid : """{"Testing":"Which tests?"}""");
+                    return Task.FromResult("Done");
+                }
+            };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            using var logs = new LoggerFactory();
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                new GitWorkspace(), new StackVerifier());
+            board.Save(project);
+            board.Save(task);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            foreach (var expected in new[] { Stage.Blocked, Stage.Review })
+            {
+                board.Start(task.Id);
+                while (board.Snapshot().Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
+                var result = board.Snapshot().Single();
+                Assert.True(result.Stage == expected, result.Reason);
+                if (expected == Stage.Blocked) Assert.Empty(store.Checkpoints(task.Id, result.Attempt));
+            }
+            Assert.Equal(2, assignments);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData("unchanged", 1)]
     [InlineData("plan", 1)]
     [InlineData("plan edited", 2)]

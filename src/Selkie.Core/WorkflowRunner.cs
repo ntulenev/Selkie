@@ -137,7 +137,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
     }
 
     private Task<string> RoleAsync(AgentProfile role, string context, CancellationToken token,
-        bool primary = false, bool verdict = false, bool parallel = false)
+        bool primary = false, bool verdict = false, bool parallel = false, Func<string, bool>? validCheckpoint = null)
     {
         lock (_turnGate) BeginTurn(role.Name, token);
         var stage = attempt with
@@ -159,10 +159,10 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
                 """
         };
         return parallel || verdict || _fingerprint == null
-            ? RunAsync(stage, token) : RecoverAsync(stage, token);
+            ? RunAsync(stage, token) : RecoverAsync(stage, validCheckpoint, token);
     }
 
-    private async Task<string> RecoverAsync(Attempt stage, CancellationToken token)
+    private async Task<string> RecoverAsync(Attempt stage, Func<string, bool>? validCheckpoint, CancellationToken token)
     {
         var item = stage.Item;
         var input = JsonSerializer.SerializeToUtf8Bytes(new
@@ -179,7 +179,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
         string result;
         if (_completed.TryDequeue(out var previous) && previous.CheckpointKey == key &&
-            previous.StageResult is { } saved)
+            previous.StageResult is { } saved && validCheckpoint?.Invoke(saved) != false)
         {
             result = saved;
             attempt.Log("Workflow", $"Resumed completed stage · {stage.Profile!.Name}");
@@ -189,8 +189,9 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
             _completed.Clear();
             result = await RunAsync(stage, token);
         }
+        if (result.Length > MAX_CONTEXT || validCheckpoint?.Invoke(result) == false) return result;
         var checkout = await _fingerprint!();
-        if (checkout != null && result.Length <= MAX_CONTEXT)
+        if (checkout != null)
             attempt.Progress?.Invoke("Checkpoint", stage.Profile!.Name, new EventContext
             {
                 ThreadId = "", TurnId = "", CheckpointKey = key, Checkout = checkout, StageResult = result

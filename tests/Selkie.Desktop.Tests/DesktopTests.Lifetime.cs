@@ -109,6 +109,7 @@ public sealed partial class DesktopTests
             }
             finally { studio.Close(); }
 
+            CheckStudioDrafts(window, board, runs, dialogs);
             var variants = new ExperimentWindow(window, board) { ShowActivated = false, Dialogs = dialogs };
             variants.Show();
             try
@@ -139,6 +140,60 @@ public sealed partial class DesktopTests
             finally { variants.Close(); }
         }
         finally { CompleteOnDispatcher(fixture.DisposeAsync()); }
+    }
+
+    private static void CheckStudioDrafts(Window owner, BoardViewModel board, RunSession runs, TestDialogs prompts)
+    {
+        StudioWindow Open()
+        {
+            var view = new StudioWindow(owner, board, runs) { ShowActivated = false, Dialogs = prompts };
+            view.Show();
+            view.UpdateLayout();
+            return view;
+        }
+
+        var follow = Open();
+        try
+        {
+            follow.FeedbackTab.IsSelected = true;
+            follow.UpdateLayout();
+            follow.Message.Text = "Clarify the review";
+            Click(follow, "Request changes");
+            Assert.True(follow.FollowUp);
+            Assert.Contains("Clarify the review", board.Feedback);
+        }
+        finally { if (follow.IsVisible) follow.Close(); }
+
+        var draft = Open();
+        try
+        {
+            draft.LaunchTab.IsSelected = true;
+            draft.UpdateLayout();
+            Click(draft, "New task");
+            Assert.True(draft.FeedbackTab.IsSelected);
+            draft.Message.Text = "Cover missing rates";
+            board.EditCommand.Execute(EditorMode.New);
+            board.Editor.Title = "Existing task";
+            board.Editor.Description = "First note";
+            Click(draft, "New task");
+            Assert.Contains("Reopen", draft.Notice.Text);
+            CompleteOnDispatcher(board.KeepDraftCommand.ExecuteAsync(null));
+            prompts.Answer = MessageBoxResult.No;
+            Click(draft, "New task");
+            Assert.Contains("Append", prompts.LastPrompt);
+            Assert.False(board.Editing);
+            prompts.Answer = MessageBoxResult.Yes;
+            Click(draft, "New task");
+            Assert.False(draft.IsVisible);
+            Assert.Equal("Existing task", board.Editor.Title);
+            Assert.Equal("First note\n\nCover missing rates", board.Editor.Description);
+            CompleteOnDispatcher(board.DiscardTaskDraftCommand.ExecuteAsync(null));
+        }
+        finally
+        {
+            prompts.Answer = MessageBoxResult.No;
+            if (draft.IsVisible) draft.Close();
+        }
     }
 
     private static void CheckDrawing(Window window)

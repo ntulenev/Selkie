@@ -332,6 +332,8 @@ public sealed partial class DesktopTests
         Click(studio, "⛶");
         Assert.True(studio.Header.IsVisible);
         Show(studio.ExplorerTab);
+        Click(studio, "Edit file");
+        Pump(() => prompts.LastView == typeof(SourceWindow));
         studio.SourceCode.SelectAll();
         Click(studio, "Explain selection");
         Assert.Contains("Program.cs", studio.Message.Text);
@@ -352,6 +354,15 @@ public sealed partial class DesktopTests
         Click(studio, "Remove image");
 
         Show(studio.QaTab);
+        Click(studio, "Review with AI");
+        Assert.Contains("scenario", studio.Notice.Text);
+        Click(studio, "Draft scenario with AI");
+        Assert.Contains("Draft an acceptance scenario", studio.Message.Text);
+        studio.Message.Clear();
+        Show(studio.QaTab);
+        studio.Scenario.Text = "unknown";
+        Click(studio, "Save scenario");
+        Assert.DoesNotContain("Scenario saved", studio.Notice.Text);
         studio.Scenario.Text = "exists main";
         Click(studio, "Save scenario");
         Pump(() => studio.Notice.Text.StartsWith("Scenario saved"));

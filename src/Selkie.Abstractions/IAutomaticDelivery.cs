@@ -21,7 +21,7 @@ public interface IAutomaticDelivery
     /// Accepted prerequisites.
     /// </param>
     /// <param name="reserve">
-    /// Acquire exclusive Git access before merging.
+    /// Recheck settings and acquire exclusive Git access before the first write.
     /// </param>
     /// <param name="log">
     /// Attempt transcript.

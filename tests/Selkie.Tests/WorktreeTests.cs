@@ -359,7 +359,9 @@ public sealed class WorktreeTests
     [Theory]
     [InlineData(GitAction.Commit)]
     [InlineData(GitAction.Merge)]
-    public async Task OnlyLocalGitFailuresFallBackToReview(GitAction failure)
+    [InlineData(GitAction.CheckMerge)]
+    [InlineData(null)]
+    public async Task OnlyLocalGitFailuresFallBackToReview(GitAction? failure)
     {
         var git = System.Reflection.DispatchProxy.Create<IGitWorkspace, CancelledCleanupGit>();
         ((CancelledCleanupGit)git).FailOn = failure;
@@ -374,13 +376,18 @@ public sealed class WorktreeTests
         var review = new WorkItem(project.Id, "One").Start(isolated: true).RecordBase("aaaa").Complete("done");
         var delivery = new AutomaticDelivery(git, new DeliveryVerifier(project.Path.Value, true));
         var events = new List<string>();
-        var result = delivery.DeliverAsync(project, review, [], () => { }, (_, text) => events.Add(text), default);
+        void Reserve()
+        {
+            if (failure == null) throw new InvalidOperationException("Git is busy.");
+        }
+        var result = delivery.DeliverAsync(project, review, [], Reserve, (_, text) => events.Add(text), default);
         if (failure == GitAction.Merge)
             await Assert.ThrowsAsync<IOException>(() => result);
         else
         {
             Assert.Equal(DeliveryOutcome.Review, await result);
-            Assert.Contains("Git failed", Assert.Single(events));
+            if (failure != GitAction.CheckMerge) Assert.Single(events);
+            Assert.Contains(failure == null ? "Git is busy" : "Git failed", events.Last());
         }
     }
 
@@ -414,6 +421,9 @@ public sealed class WorktreeTests
     [InlineData(true, "normal")]
     [InlineData(false, "normal")]
     [InlineData(true, "pause")]
+    [InlineData(true, "rename")]
+    [InlineData(true, "disable")]
+    [InlineData(true, "dirty")]
     [InlineData(true, "large")]
     public async Task AutomatedDeliveryRechecksTargetAndPausesOnFailure(bool success, string scenario)
     {
@@ -442,6 +452,10 @@ public sealed class WorktreeTests
                 {
                     var path = Directory.CreateDirectory(Path.Combine(attempt.Project.Path.Value, "src"));
                     if (scenario == "pause") running!.SetQueuePaused(project.Id, true);
+                    if (scenario == "rename") running!.Save(project with { Name = "Renamed" }, project);
+                    if (scenario == "disable")
+                        running!.Save(project with { Policy = policy with { AutoCommit = false, AutoMerge = false } }, project);
+                    if (scenario == "dirty") File.WriteAllText(Path.Combine(root, "unrelated.txt"), "pending");
                     if (scenario == "large")
                         for (var index = 0; index < 500; index++)
                             File.WriteAllText(Path.Combine(path.FullName, $"{index}.cs"), "// source");
@@ -461,11 +475,18 @@ public sealed class WorktreeTests
             board.Save(project);
             var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
             var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id]);
-            board.EnqueuePlan([task, next]);
+            if (scenario == "rename") board.Save(task);
+            else board.EnqueuePlan([task, next]);
             board.Schedule(true);
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
             var result = board.Tasks(project.Id).Single(t => t.Id == task.Id);
+            if (scenario == "rename")
+            {
+                Assert.Equal(Stage.Done, result.Stage);
+                Assert.Equal("Renamed", board.Projects().Single().Name);
+                return;
+            }
             var nextStage = board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage;
             if (scenario != "normal")
             {
@@ -479,7 +500,16 @@ public sealed class WorktreeTests
                 else
                 {
                     Assert.Equal(Stage.Review, result.Stage);
-                    Assert.Contains(board.History(task.Id), e => e.Source == "Delivery" && e.Text.Contains("large diff"));
+                    var reason = scenario switch
+                    {
+                        "disable" => "settings changed",
+                        "dirty" => "clean branch",
+                        _ => "large diff"
+                    };
+                    var events = board.History(task.Id);
+                    Assert.Contains(events, e => e.Source == "Delivery" && e.Text.Contains(reason));
+                    Assert.Equal(scenario == "dirty", events.Any(e => e.Text.Contains("Created local commit")));
+                    Assert.False(File.Exists(Path.Combine(root, "src", "Demo.cs")));
                 }
                 return;
             }

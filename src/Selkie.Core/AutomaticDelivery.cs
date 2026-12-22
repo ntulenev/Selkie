@@ -29,13 +29,26 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
             log("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
             return DeliveryOutcome.Review;
         }
+        try { reserve(); }
+        catch (InvalidOperationException error) when (!token.IsCancellationRequested)
+        {
+            log("Delivery", $"Auto-commit skipped. {error.Message} Review the pending files manually.");
+            return DeliveryOutcome.Review;
+        }
         var commit = await TryLocalAsync(GitAction.Commit, snapshot);
         if (commit == null) return DeliveryOutcome.Review;
         log("Delivery", $"Created local commit {commit.Commit}.");
         if (!Eligible(project, review, snapshot, commit)) return DeliveryOutcome.Review;
 
-        reserve();
+        // Only failures known to precede a merge can fall back to ordinary review.
         if (dependencies.Count > 0) await git.CheckDependenciesAsync(project, null, dependencies, token);
+        var preflight = await TryLocalAsync(GitAction.CheckMerge, commit);
+        if (preflight == null) return DeliveryOutcome.Review;
+        if (preflight.HasConflicts)
+        {
+            log("Delivery", $"Auto-merge skipped. Resolve conflicts in Git. {preflight.Conflicts}");
+            return DeliveryOutcome.Review;
+        }
         var merged = await git.GitAsync(project, review, GitAction.Merge, commit, token);
         if (!merged.CanCleanup || merged.TargetCommit != commit.Commit || merged.HasConflicts)
             throw new InvalidOperationException("Inspect the project branch before continuing.");
@@ -69,7 +82,12 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
                 InvalidDataException or InvalidOperationException or UnauthorizedAccessException or
                 TimeoutException or System.ComponentModel.Win32Exception)
             {
-                var step = action == GitAction.Inspect ? "inspection" : "commit";
+                var step = action switch
+                {
+                    GitAction.Inspect => "inspection",
+                    GitAction.Commit => "commit",
+                    _ => "merge check"
+                };
                 log("Delivery", $"Automatic {step} stopped before merge. Inspect the worktree and branch. {error.Message}");
                 return null;
             }

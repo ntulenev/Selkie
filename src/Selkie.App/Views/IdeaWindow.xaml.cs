@@ -28,8 +28,7 @@ public partial class IdeaWindow : Window
         Owner = owner;
         _editor = editor;
         DataContext = editor;
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        WindowBounds.Fit(this);
         MinWidth = Math.Min(Width, MIN_WIDTH);
         MinHeight = Math.Min(Height, MIN_HEIGHT);
         Loaded += async (_, _) =>
@@ -47,6 +46,8 @@ public partial class IdeaWindow : Window
             editor.PropertyChanged -= Changed;
         };
     }
+
+    private void DismissSettings(object sender, RoutedEventArgs e) => ArchitectSettings.IsExpanded = false;
 
     private void ContextMenuClick(object sender, RoutedEventArgs e)
     {
@@ -203,7 +204,7 @@ public partial class IdeaWindow : Window
     private const string Global = "Global";
     private const int DISCUSSION = 0;
     private const int MIN_WIDTH = 930;
-    private const int MIN_HEIGHT = 650;
+    private const int MIN_HEIGHT = 600;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly IdeaEditor _editor;
     private bool _closing;

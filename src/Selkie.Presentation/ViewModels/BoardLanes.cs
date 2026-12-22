@@ -40,6 +40,32 @@ internal sealed class BoardLanes
         return _lanes;
     }
 
+    internal void Explain(Project project, IEnumerable<WorkItem> items, DispatchStatus status)
+    {
+        var all = items.ToDictionary(item => item.Id);
+        var workers = all.Values.Where(t => t.Stage == Stage.InProgress || t.AwaitingInput).ToArray();
+        var scope = status.Plan?.Cards.ToHashSet();
+        var review = project.WaitForReview && all.Values.Any(t => t.Stage == Stage.Review);
+        var serial = status.Plan != null && status.Plan.Mode != PlanMode.Autonomous;
+        var pending = serial && all.Values.Any(t => scope!.Contains(t.Id) && t.Stage is Stage.Blocked or Stage.Review);
+        foreach (var card in _lanes[(int)Stage.Todo].Cards) card.Explain(Reason(card.Task));
+
+        string Reason(WorkItem task)
+        {
+            if (!QueuePolicy.Ready(task, all)) return "Waiting for prerequisites";
+            if (project.QueuePaused) return "Project paused";
+            if (scope != null && !scope.Contains(task.Id)) return "Outside active plan";
+            if (status.Hold.Length != 0) return status.Hold;
+            if (review) return "Waiting for review";
+            if (pending) return "Plan needs attention";
+            if (status.ProjectBusy) return "Project worker limit";
+            if (serial && workers.Length > 0) return "Waiting for prior step";
+            return QueuePolicy.CanShare(project, task, workers) ? "" : "Shared checkout or files";
+        }
+    }
+
+    internal string SelectedHold => _selected?.Hold ?? "";
+
     private static readonly string[] _names = ["TODO", "In Progress", "Blocked", "Review", "Done"];
     private static readonly string[] _colors = ["#9DAEC7", "#42DCE7", "#FBAB76", "#BEA4FF", "#61DDB0"];
     private Dictionary<WorkItemId, Card> _cards = [];

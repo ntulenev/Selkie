@@ -80,7 +80,11 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         _ = _autosave.TickAsync();
         if (Editing && Editor.EditingTask) _ = _drafts.SaveAsync();
         if (_revision != _board.Revision) Guard(Refresh);
-        else if (Active) UpdateActivity();
+        else
+        {
+            if (Active) UpdateActivity();
+            ExplainQueue();
+        }
     }
 
     /// <inheritdoc/>
@@ -95,6 +99,29 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         if (IsArchived(item)) ShowArchived = true;
         Choose(project);
         Select(item);
+    }
+
+    private void ExplainQueue()
+    {
+        if (Project == null || Lanes.Length == 0 || Lanes[(int)Stage.Todo].Cards.Count == 0)
+        {
+            QueueExplanation = "";
+            _dispatch = null;
+            return;
+        }
+        if (_board.ReadDispatchStatus(Project.Id) is not { } status)
+        {
+            QueueExplanation = Queued ? _lanes.SelectedHold : "";
+            return;
+        }
+        if (_dispatch != status || _queueProject != Project.Id || _queueRevision != _stateRevision)
+        {
+            _dispatch = status;
+            _queueProject = Project.Id;
+            _queueRevision = _stateRevision;
+            _lanes.Explain(Project, _board.Tasks(Project.Id), status);
+        }
+        QueueExplanation = Queued ? _lanes.SelectedHold : "";
     }
 
     private void RefreshAlerts()
@@ -246,6 +273,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         HasFlow = selected?.Workflow?.Graph != null;
         HasTask = selected != null;
         Queued = selected?.Stage == Stage.Todo;
+        ExplainQueue();
         Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
             "Requires " + string.Join(", ", _board.Tasks(Project.Id)
                 .Where(t => selected.Dependencies.Contains(t.Id)).Select(t => $"{t.Title} ({t.Stage})"));
@@ -807,6 +835,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial string PlanStatus { get; set; } = "";
     [ObservableProperty] public partial PlanRow[] Proposal { get; set; } = [];
     [ObservableProperty] public partial string Prerequisites { get; set; } = "";
+    [ObservableProperty] public partial string QueueExplanation { get; set; } = "";
     [ObservableProperty] public partial bool Queued { get; set; }
     [ObservableProperty] public partial bool Asking { get; set; }
     [ObservableProperty] public partial bool Approval { get; set; }
@@ -920,6 +949,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private readonly DraftAutosave _autosave;
     private readonly ReviewDraftSession _reviews;
     private readonly TaskDraftSession _drafts;
+    private DispatchStatus? _dispatch;
+    private ProjectId? _queueProject;
+    private long _queueRevision;
     private readonly BoardLanes _lanes = new();
     private readonly BoardInbox _inbox = new();
     private readonly TaskCommands _commands;

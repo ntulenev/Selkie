@@ -429,6 +429,35 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Updated", saved.Description);
     }
 
+    [Fact]
+    public async Task QueuedCardsExplainDependenciesAndLiveSchedulerHolds()
+    {
+        var prerequisite = new WorkItem(_project.Id, "Read rates");
+        var deferred = new WorkItem(_project.Id, "Convert totals").WithDependencies([prerequisite.Id]);
+        _board.Save(prerequisite);
+        _board.Save(deferred);
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(_board, _desktop, _desktop, _library, _desktop);
+        var cards = screen.Lanes[(int)Stage.Todo].Cards;
+        var first = cards.Single(card => card.Task.Id == prerequisite.Id);
+        Assert.Equal("Scheduler paused", first.Status);
+        screen.SelectCommand.Execute(deferred);
+        Assert.Contains("prerequisites", screen.QueueExplanation);
+        Assert.Contains(prerequisite.Title, screen.Prerequisites);
+        _board.SetQueuePaused(_project.Id, true);
+        _board.Schedule(true);
+        screen.RefreshIfChanged();
+        Assert.Equal("Project paused", first.Status);
+        _board.Machine(new MachineLimits { Pressure = true }, "Low memory");
+        _board.SetQueuePaused(_project.Id, false);
+        screen.RefreshIfChanged();
+        Assert.Equal("Low memory", first.Status);
+        _board.Schedule(false);
+        screen.RefreshIfChanged();
+        Assert.Equal("Scheduler paused", first.Status);
+    }
+
     private async Task<BoardViewModel> OpenAsync(string mode)
     {
         // Match application shutdown before reopening the same workspace with a new writer.

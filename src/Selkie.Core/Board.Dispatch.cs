@@ -70,11 +70,39 @@ public sealed partial class Board
         }
     }
 
+    /// <inheritdoc/>
+    public DispatchStatus? ReadDispatchStatus(ProjectId id)
+    {
+        if (!_gate.TryEnter()) return null;
+        try
+        {
+            if (!_running) return new DispatchStatus
+            {
+                Hold = DispatchError.Length > 0 ? DispatchError :
+                    _plan is { Tokens: > 0 } plan && plan.Used >= plan.Tokens
+                        ? "Plan token limit reached" : _plan != null ? "Plan paused" : "Scheduler paused"
+            };
+            var hold = Hold();
+            if (hold.Length == 0 && RateLimited()) hold = "Codex limit reached";
+            if (hold.Length == 0 && _gitBusy.Contains(id)) hold = "Git operation in progress";
+            return new DispatchStatus
+            {
+                Hold = hold, Plan = _plan,
+                ProjectBusy = _projects.TryGetValue(id, out var project) &&
+                    _active.Keys.Count(key => _items[key].ProjectId == id) >= project.MaxConcurrency
+            };
+        }
+        finally { _gate.Exit(); }
+    }
+
+    private bool RateLimited() =>
+        _limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow);
+
     private void DispatchReady()
     {
         using var batch = GroupChanges();
         if (!_running || _closing || Hold().Length != 0) return;
-        if (_limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow)) return;
+        if (RateLimited()) return;
         if (_plan is { } plan)
         {
             DispatchPlan(plan);

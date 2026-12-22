@@ -1576,6 +1576,8 @@ public sealed partial class DesktopTests
             Assert.Same(active, services.Find(root, profile.Name));
             Assert.True(active.Running);
             var checks = studio.LaunchAndCheck(profile);
+            Assert.True(studio.CancelChecks.IsVisible);
+            Assert.False(studio.Pages.IsEnabled);
             PumpPreview(() => checks.IsCompleted);
             checks.GetAwaiter().GetResult();
             Assert.Contains("PASS   text Selkie", studio.Results.Text);
@@ -1586,6 +1588,18 @@ public sealed partial class DesktopTests
             Assert.True(trial.Passed, trial.Evidence);
             Assert.Single(Directory.GetFiles(root, "check-*.png"));
             Render(studio, "checks");
+            var cancelled = studio.RunChecks();
+            Assert.False(studio.Pages.IsEnabled);
+            Assert.True(studio.CancelChecks.IsEnabled);
+            Assert.True(studio.CheckProgress.Busy);
+            studio.CancelChecks.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpPreview(() => cancelled.IsCompleted);
+            cancelled.GetAwaiter().GetResult();
+            Assert.True(studio.Pages.IsEnabled);
+            Assert.False(studio.CheckProgress.Busy);
+            Assert.False(studio.CancelChecks.IsVisible);
+            Assert.Contains("cancelled", studio.Notice.Text);
+            Assert.True(services.Find(root, profile.Name)!.Running);
             studio.Scenario.Text = "text Missing value\nclick button";
             var fail = studio.RunChecks();
             PumpPreview(() => fail.IsCompleted);

@@ -14,7 +14,7 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow
 {
-    private async Task Navigate(bool waitForPage = false)
+    private async Task Navigate(bool waitForPage = false, CancellationToken token = default)
     {
         try
         {
@@ -49,6 +49,7 @@ public partial class StudioWindow
                 browser.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
                 browser.SourceChanged += (_, _) => Address.Text = browser.Source;
             }
+            token.ThrowIfCancellationRequested();
             var core = web.CoreWebView2;
             if (!waitForPage) { core.Navigate(address); return; }
             var navigation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -58,10 +59,15 @@ public partial class StudioWindow
             try
             {
                 core.Navigate(address);
-                if (!await navigation.Task.WaitAsync(_pageTimeout) ||
+                if (!await navigation.Task.WaitAsync(_pageTimeout, token) ||
                     new Uri(core.Source).GetLeftPart(UriPartial.Authority) !=
                     new Uri(address).GetLeftPart(UriPartial.Authority))
                     throw new InvalidOperationException("The selected local application did not load at this origin.");
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                if (!_closed) core.Stop();
+                throw;
             }
             finally { core.NavigationCompleted -= Finished; }
         }

@@ -472,6 +472,8 @@ public partial class MainWindow : Window
             if (board.HasTask) Add("Read task fullscreen", () => Dialogs.Open(new TaskReader(this, false)), "F11");
         }
         Add("New project", () => board.EditCommand.Execute("Add"), "Ctrl+Shift+N");
+        if (board.NextRequest != null && board.CanLeaveQuestion)
+            Add("Next item needing attention", () => board.NextAttentionCommand.Execute(null), "F8");
         if (board.Connected) Add("Overview", () => board.ShowOverviewCommand.Execute(null), "Ctrl+1");
         Add("App settings", () => board.EditCommand.Execute("Defaults"));
         Add("Agents & workflows", () => Projects.OpenAgents(this, e));
@@ -549,6 +551,9 @@ public partial class MainWindow : Window
                 break;
             case (ModifierKeys.Control, Key.D1) when board.Connected:
                 board.ShowOverviewCommand.Execute(null);
+                break;
+            case (ModifierKeys.None, Key.F8) when board.NextRequest != null && board.CanLeaveQuestion:
+                board.NextAttentionCommand.Execute(null);
                 break;
             case (ModifierKeys.None, Key.F5) when board.HasProject:
                 OpenStudio(this, e);

@@ -37,6 +37,15 @@ internal sealed class BoardInbox
         _alerts = current;
     }
 
+    internal AttentionRequest? Next(WorkItemId? selected)
+    {
+        if (Requests.Count == 0) return null;
+        var index = 0;
+        while (index < Requests.Count && Requests[index].Alert.Item.Id != selected) index++;
+        if (index == Requests.Count) return Requests[0];
+        return Requests.Count == 1 ? null : Requests[(index + 1) % Requests.Count];
+    }
+
     internal void Read(WorkItemId id) => _unread.Remove(id);
 
     internal ProjectLink[] Links(IReadOnlyList<Project> projects, ProjectId? selected) =>

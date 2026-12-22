@@ -277,6 +277,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         Prerequisites = selected == null || Project == null || selected.Dependencies.IsEmpty ? "" :
             "Requires " + string.Join(", ", _board.Tasks(Project.Id)
                 .Where(t => selected.Dependencies.Contains(t.Id)).Select(t => $"{t.Title} ({t.Stage})"));
+        NextRequest = _inbox.Next(selected?.Id);
         Asking = selected?.Block == Block.Question;
         Approval = selected?.Block == Block.Approval;
         Blocked = selected?.Stage == Stage.Blocked;
@@ -378,6 +379,16 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         _library.RequestSave();
         _selection = null;
     });
+
+    [RelayCommand]
+    private void NextAttention()
+    {
+        if (!Available || Editing || Planning || !CanLeaveQuestion) return;
+        RefreshIfChanged();
+        if (NextRequest is { } next && CanLeaveQuestion) OpenAlert(next.Alert);
+    }
+
+    partial void OnAnswerChanged(string value) => OnPropertyChanged(nameof(CanLeaveQuestion));
 
     [RelayCommand]
     private void PickMatch(TaskAlert alert)
@@ -922,6 +933,8 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [NotifyPropertyChangedFor(nameof(History))]
     public partial LogSnapshot LogSnapshot { get; set; } = new("");
     public string History { get => LogSnapshot.Text; set => LogSnapshot = new LogSnapshot(value); }
+    [ObservableProperty] public partial AttentionRequest? NextRequest { get; set; }
+    public bool CanLeaveQuestion => string.IsNullOrWhiteSpace(Answer);
     [ObservableProperty] public partial string Answer { get; set; } = "";
     [ObservableProperty] public partial string ModelStatus { get; set; } = "";
     [ObservableProperty] public partial string ModelError { get; set; } = "";

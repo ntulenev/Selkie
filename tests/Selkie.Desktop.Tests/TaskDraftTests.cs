@@ -458,6 +458,34 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Scheduler paused", first.Status);
     }
 
+    [Fact]
+    public async Task AttentionNavigationCyclesAcrossProjectsAndSkipsResolvedItems()
+    {
+        var other = new Project("Reports", new RepositoryPath(_folder.CreateSubdirectory("reports").FullName));
+        _board.Save(other);
+        var first = new WorkItem(_project.Id, "Read quotes").Start().Complete("Ready");
+        var second = new WorkItem(other.Id, "Publish summary").Start().Complete("Ready");
+        _store.Save([first, second]);
+        await using var reloaded = TestBoard.Create(_store, _desktop, _logs.CreateLogger<Board>(), _desktop,
+            new GitWorkspace(), new StackVerifier());
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var screen = new BoardViewModel(reloaded, _desktop, _desktop, _library, _desktop);
+        screen.SelectCommand.Execute(first);
+        screen.NextAttentionCommand.Execute(null);
+        Assert.Equal(other.Id, screen.Project!.Id);
+        Assert.Equal(second.Id, screen.Selected!.Id);
+        Assert.Equal(first.Id, screen.NextRequest!.Alert.Item.Id);
+        screen.Answer = "unsent";
+        screen.NextAttentionCommand.Execute(null);
+        Assert.Equal(second.Id, screen.Selected.Id);
+        screen.Answer = "";
+        reloaded.Accept(first.Id);
+        screen.NextAttentionCommand.Execute(null);
+        Assert.Null(screen.NextRequest);
+        Assert.Equal(second.Id, screen.Selected.Id);
+    }
+
     private async Task<BoardViewModel> OpenAsync(string mode)
     {
         // Match application shutdown before reopening the same workspace with a new writer.

@@ -43,9 +43,39 @@ public partial class CommandPalette : UserControl
     private void ShowLocal()
     {
         var query = Query.Text.Trim();
-        var rows = _entries.Where(entry => entry.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
-        Show(rows.ToArray(), "↑ ↓   Select     Enter   Open");
+        var rows = query.Length == 0 ? _entries.ToArray() : Rank(_entries, query);
+        Show(rows, "↑ ↓   Select     Enter   Open");
     }
+
+    internal static PaletteEntry[] Rank(IEnumerable<PaletteEntry> entries, string query) =>
+        entries.Select(row => (Row: row, Quality: Match(row.Label, query)))
+            .Where(item => item.Quality != MatchQuality.None).OrderBy(item => item.Quality)
+            .Select(item => item.Row).ToArray();
+
+    private static MatchQuality Match(string text, string query)
+    {
+        if (query.Length == 0 || text.Equals(query, StringComparison.OrdinalIgnoreCase)) return MatchQuality.Exact;
+        if (text.StartsWith(query, StringComparison.OrdinalIgnoreCase)) return MatchQuality.Prefix;
+        if (text.Contains(query, StringComparison.OrdinalIgnoreCase)) return MatchQuality.Substring;
+        var next = 0;
+        var initials = true;
+        var boundary = true;
+        foreach (var ch in text)
+        {
+            if (char.ToUpperInvariant(ch) == char.ToUpperInvariant(query[next]))
+            {
+                initials &= boundary;
+                if (++next == query.Length) return initials ? MatchQuality.Initials : MatchQuality.Subsequence;
+            }
+            boundary = !char.IsLetterOrDigit(ch);
+        }
+        return MatchQuality.None;
+    }
+
+    /// <summary>
+    /// Local result tiers, preserving recent-first order within each tier.
+    /// </summary>
+    private enum MatchQuality { Exact, Prefix, Substring, Initials, Subsequence, None }
 
     private void Show(PaletteEntry[] rows, string status)
     {

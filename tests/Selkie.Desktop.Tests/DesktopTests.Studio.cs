@@ -15,6 +15,15 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    [Fact]
+    public void PaletteRanksExactAndPrefixMatchesBeforeFuzzyMatches()
+    {
+        var labels = new[] { "General tools", "Project GT", "GT status", "GT", "Git", "Unrelated" };
+        var rows = labels.Select(label => new PaletteEntry(label, "", () => { }));
+        Assert.Equal(new[] { "GT", "GT status", "Project GT", "General tools", "Git" },
+            CommandPalette.Rank(rows, "gt").Select(row => row.Label));
+    }
+
     private static void CheckShortcuts(MainWindow owner, BoardViewModel board)
     {
         var prompts = Assert.IsType<TestDialogs>(owner.Dialogs);
@@ -32,6 +41,10 @@ public sealed partial class DesktopTests
         var width = board.Workspace.SidebarWidth;
         board.Workspace.SidebarWidth += 10;
         Assert.True(owner.TryShortcut(Key.K, ModifierKeys.Control, false));
+        Assert.Equal("Save Develop layout", ((PaletteEntry)palette.Results.Items[0]).Label);
+        palette.Query.Text = "gthst";
+        Assert.Contains(palette.Results.Items.Cast<PaletteEntry>(), row => row.Label == "Git history");
+        palette.Query.Clear();
         var restore = palette.Results.Items.Cast<PaletteEntry>().Single(e => e.Label == "Restore Develop layout");
         Press(palette, Key.Escape);
         restore.Invoke();

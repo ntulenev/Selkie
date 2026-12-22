@@ -441,7 +441,11 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel { Editing: false, Planning: false } board) return;
         var entries = new List<PaletteEntry>();
-        void Add(string label, Action run, string hint = "Command") => entries.Add(new(label, hint, run));
+        void Add(string label, Action run, string hint = "Command") => entries.Add(new(label, hint, () =>
+        {
+            board.RememberCommand(label);
+            run();
+        }));
         if (board.HasProject)
         {
             Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
@@ -455,7 +459,8 @@ public partial class MainWindow : Window
             Add("Project memory", OpenMemory, "Ctrl+Shift+M");
             Add("Project activity", OpenActivity, "Ctrl+Shift+T");
             foreach (var task in board.Roadmap.Where(t => t.Block == Block.Interrupted))
-                Add($"Interrupted · {task.Title}", () => board.OpenAlert(new TaskAlert(board.Project!, task)), "Recovery");
+                entries.Add(new PaletteEntry($"Interrupted · {task.Title}", "Recovery",
+                    () => board.OpenAlert(new TaskAlert(board.Project!, task))));
             Add("Git history", OpenHistory, "Ctrl+Shift+G");
             Add("Developer workspace", () => Workspace(this, e), "Ctrl+Shift+P");
             if (board.HasTask) Add("Float selected task log", FloatLog);
@@ -479,13 +484,34 @@ public partial class MainWindow : Window
         Add("Agents & workflows", () => Projects.OpenAgents(this, e));
         Add("Workflow designer", () => Projects.OpenDesigner(this, e));
         Add("Reset layout", ResetLayout);
+        const int recentPerGroup = 3;
+        var recent = new List<PaletteEntry>();
+        foreach (var label in board.Workspace.RecentCommands)
+        {
+            var command = entries.FirstOrDefault(e => e.Label == label && e.Hint != "Recovery");
+            if (command == null) continue;
+            entries.Remove(command);
+            recent.Add(command);
+            if (recent.Count == recentPerGroup) break;
+        }
+        var cards = board.RecentCards().Take(recentPerGroup).ToArray();
+        foreach (var card in cards)
+            recent.Add(new PaletteEntry(card.Item.Title, $"Recent · {card.Project.Name}",
+                () => board.PickMatchCommand.Execute(card)));
+        var projects = board.Workspace.RecentProjects.Take(recentPerGroup).ToList();
         foreach (var link in board.Sidebar.OrderBy(l =>
             board.Workspace.RecentProjects.IndexOf(l.Project.Id.Value) is var index && index >= 0 ? index : int.MaxValue))
-            Add(link.Project.Name, () => board.ChooseCommand.Execute(link.Project),
-                board.Workspace.RecentProjects.Contains(link.Project.Id.Value) ? "Recent project" : "Project");
+        {
+            var seen = projects.Contains(link.Project.Id.Value);
+            (seen ? recent : entries).Add(new PaletteEntry(link.Project.Name, seen ? "Recent project" : "Project",
+                () => board.ChooseCommand.Execute(link.Project)));
+        }
         if (board.Project is { } project)
             foreach (var item in board.Roadmap)
-                Add(item.Title, () => board.PickMatchCommand.Execute(new TaskAlert(project, item)), project.Name);
+                if (!cards.Any(card => card.Item.Id == item.Id))
+                    entries.Add(new PaletteEntry(item.Title, project.Name,
+                        () => board.PickMatchCommand.Execute(new TaskAlert(project, item))));
+        entries.InsertRange(0, recent);
         Palette.Open(entries);
     }
 

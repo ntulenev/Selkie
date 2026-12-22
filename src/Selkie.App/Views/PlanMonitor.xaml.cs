@@ -30,6 +30,7 @@ public partial class PlanMonitor : Window
         Limit.Text = (last?.Tokens ?? 0).ToString();
         Reload(approved ?? last?.Cards.ToArray() ?? []);
         Cards.SelectionChanged += (_, _) => UpdateStatus();
+        Limit.TextChanged += (_, _) => UpdateStatus();
         _timer.Tick += (_, _) => Reload(Selection());
         Closed += (_, _) => _timer.Stop();
         _timer.Start();
@@ -56,15 +57,58 @@ public partial class PlanMonitor : Window
         Bar.Value = selected.Count(t => t.Stage == Stage.Done);
         var plan = _board.MonitoredPlan;
         var active = plan != null && _board.Running;
-        Cards.IsEnabled = Mode.IsEnabled = Limit.IsEnabled = !active;
+        var locked = active || _changing;
+        Cards.IsEnabled = Mode.IsEnabled = Limit.IsEnabled = !locked;
         var last = _board.Project!.Policy.LastPlan;
-        ContinueRun.IsEnabled = !_board.Running && last != null;
+        var pending = plan != null && _items.Any(item => plan.Cards.Contains(item.Id) &&
+            (item.Stage == Stage.InProgress || item.AwaitingInput));
+        PauseRun.IsEnabled = active && !_changing;
+        StopRun.IsEnabled = (active || pending) && !_changing;
+        CopyReport.IsEnabled = selected.Length > 0;
+        var reason = StartRestriction(selected);
+        StartRun.IsEnabled = !_changing && reason.Length == 0;
+        var grants = selected.Count(item => item.FullAccess);
+        SelectionStatus.Text = $"{selected.Length} selected · {grants} full access grants" +
+            (reason.Length == 0 ? "" : $"   ·   {reason}");
+        ContinueRun.IsEnabled = !_changing && !_board.Running && !pending && last != null &&
+            (last.Tokens == 0 || last.Used < last.Tokens) && CanResume(last);
         var history = string.Join(Environment.NewLine, (last?.Timeline.Reverse() ?? [])
             .Concat(_board.Project.Policy.PreviousRuns.Reverse()));
         if (History.Text != history) History.Text = history;
         var stats = plan == null ? last == null ? "" : $"   ·   Last run {last.Used:N0} tokens" :
             $"   ·   {_board.ReportedTokens:N0} tokens   ·   {(DateTimeOffset.UtcNow - plan.Started):g} since start";
         ProgressText.Text = $"{_board.Project!.Name}   /   {Bar.Value} of {selected.Length} done{stats}";
+    }
+
+    private string StartRestriction(WorkItem[] selected)
+    {
+        if (_board.Running) return _board.MonitoredPlan != null ? "Run active" : "Pause the scheduler first.";
+        if (selected.Length == 0) return "Select tasks to start a run.";
+        if (selected.Length > PlanRun.MaxCards) return $"Select up to {PlanRun.MaxCards} tasks.";
+        if (selected.All(item => item.Stage == Stage.Done)) return "All selected tasks are complete.";
+        if (!long.TryParse(Limit.Text, out var budget) || budget < 0 || budget > PlanRun.MaxBudget)
+            return $"Enter a token limit from 0 to {PlanRun.MaxBudget:N0}.";
+        if (_items.Any(item => item.Stage == Stage.InProgress || item.AwaitingInput))
+            return "Finish active tasks first.";
+        if (HasMissingDependencies(selected)) return "Include unfinished prerequisites.";
+        return "";
+    }
+
+    private bool CanResume(PlanRun run)
+    {
+        var ids = run.Cards.ToHashSet();
+        var saved = _items.Where(item => ids.Contains(item.Id)).ToArray();
+        return saved.Length == ids.Count && saved.Any(item => item.Stage != Stage.Done) &&
+            !_items.Any(item => item.Stage == Stage.InProgress || item.AwaitingInput) &&
+            !HasMissingDependencies(saved);
+    }
+
+    private bool HasMissingDependencies(WorkItem[] selected)
+    {
+        var dependencies = selected.SelectMany(item => item.Dependencies).ToHashSet();
+        dependencies.ExceptWith(selected.Select(item => item.Id));
+        return dependencies.Count != 0 && _items.Any(item =>
+            dependencies.Contains(item.Id) && item.Stage != Stage.Done);
     }
 
     private void Diagram(object sender, RoutedEventArgs e)
@@ -83,6 +127,9 @@ public partial class PlanMonitor : Window
 
     private async void Resume(object sender, RoutedEventArgs e)
     {
+        if (_changing) return;
+        _changing = true;
+        UpdateStatus();
         try
         {
             var run = _board.Project!.Policy.LastPlan ?? throw new InvalidOperationException("No run saved.");
@@ -100,10 +147,18 @@ public partial class PlanMonitor : Window
             Notice.Text = "Resumed. Review or retry any remaining blocked cards.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+        finally
+        {
+            _changing = false;
+            UpdateStatus();
+        }
     }
 
     private async void Run(object sender, RoutedEventArgs e)
     {
+        if (_changing) return;
+        _changing = true;
+        UpdateStatus();
         try
         {
             if (!long.TryParse(Limit.Text, out var budget)) throw new ArgumentException("Enter a token limit or 0.");
@@ -114,6 +169,11 @@ public partial class PlanMonitor : Window
             Reload(run.Cards);
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+        finally
+        {
+            _changing = false;
+            UpdateStatus();
+        }
     }
 
     private async void Pause(object sender, RoutedEventArgs e) => await Halt(false);
@@ -122,6 +182,9 @@ public partial class PlanMonitor : Window
 
     private async Task Halt(bool stop)
     {
+        if (_changing) return;
+        _changing = true;
+        UpdateStatus();
         try
         {
             if (_board.MonitoredPlan == null) return;
@@ -130,6 +193,11 @@ public partial class PlanMonitor : Window
                 "Paused. Active tasks finish. Resume keeps the budget. Run selected starts a new session.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
+        finally
+        {
+            _changing = false;
+            UpdateStatus();
+        }
     }
 
     private async void Report(object sender, RoutedEventArgs e)
@@ -143,6 +211,7 @@ public partial class PlanMonitor : Window
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
+    private bool _changing;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private IReadOnlyList<WorkItem> _items = [];
     private readonly BoardViewModel _board;

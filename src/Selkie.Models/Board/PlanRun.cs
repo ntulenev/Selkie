@@ -37,5 +37,5 @@ public sealed record PlanRun
     public long Tokens { get; init; }
     public DateTimeOffset Started { get; init; }
     public const int MaxCards = 50;
-    private const long MaxBudget = 100_000_000;
+    public const long MaxBudget = 100_000_000;
 }

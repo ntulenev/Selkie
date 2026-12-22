@@ -933,6 +933,18 @@ public sealed partial class DesktopTests
             Render(monitor, "run-plan");
             Assert.Contains(Descendants(monitor.Mode).OfType<TextBlock>(), b => b.Text == "Supervised");
             Assert.Equal(ids.Length, monitor.Cards.SelectedItems.Count);
+            Assert.Contains($"{ids.Length} selected", monitor.SelectionStatus.Text);
+            var grants = screen.Roadmap.Take(ids.Length).Count(item => item.FullAccess);
+            Assert.Contains($"{grants} full access", monitor.SelectionStatus.Text);
+            Assert.False(monitor.PauseRun.IsEnabled);
+            Assert.False(monitor.StopRun.IsEnabled);
+            monitor.Cards.UnselectAll();
+            Assert.False(monitor.StartRun.IsEnabled);
+            Assert.False(monitor.CopyReport.IsEnabled);
+            monitor.Cards.SelectedIndex = 0;
+            monitor.Limit.Text = "-1";
+            Assert.False(monitor.StartRun.IsEnabled);
+            Assert.True(monitor.CopyReport.IsEnabled);
             monitor.Close();
             try { CheckMemory(window, screen); }
             finally { SynchronizationContext.SetSynchronizationContext(savedContext); }

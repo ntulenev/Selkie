@@ -222,7 +222,11 @@ public partial class StudioWindow : Window
         var profile = Current();
         Automatic.IsChecked = _services.Armed(_root, profile);
         var run = _services.Find(_root, profile.Name);
-        StartButton.IsEnabled = run?.Running != true;
+        var running = run?.Running == true;
+        StartButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        RestartButton.Visibility = StopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        var output = run?.Output ?? "";
+        Diagnostics.Visibility = output.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (run == null)
         {
             State.Text = "Idle";
@@ -230,7 +234,7 @@ public partial class StudioWindow : Window
             return;
         }
         State.Text = run.Running ? $"Running  ·  {DateTime.UtcNow - run.Started:hh\\:mm\\:ss}" : run.Status;
-        LiveOutput.Update(Output, run.Output);
+        LiveOutput.Update(Output, output);
         if (_combined || _check != null || !run.Running || run.Url.Length == 0 || _previewed == run) return;
         _previewed = run;
         Address.Text = run.Url;

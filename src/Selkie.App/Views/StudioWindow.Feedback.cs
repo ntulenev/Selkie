@@ -107,14 +107,15 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    private void Diagnose(object sender, RoutedEventArgs e)
+    private void Diagnose(object sender, RoutedEventArgs e) =>
+        PrepareDiagnostics("Explain this failure without modifying files.");
+
+    private void DraftFix(object sender, RoutedEventArgs e) =>
+        PrepareDiagnostics("Fix this failure and add a regression test.");
+
+    private void PrepareDiagnostics(string request)
     {
-        try
-        {
-            var request = ((Button)sender).Content.ToString() == "Explain error"
-                ? "Explain this failure without modifying files." : "Fix this failure and add a regression test.";
-            Prepare(request, Report());
-        }
+        try { Prepare(request, Report()); }
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 

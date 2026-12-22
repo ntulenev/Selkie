@@ -123,6 +123,8 @@ public sealed partial class DesktopTests
     private static void CheckWheelUp(FrameworkElement host)
     {
         if (SystemParameters.WheelScrollLines == 0) return;
+        // The routed wheel handler reads the physical keyboard even for synthetic wheel events.
+        Pump(() => Keyboard.Modifiers == ModifierKeys.None);
         var scroll = Assert.Single(Descendants(host).OfType<ScrollViewer>());
         var position = scroll.VerticalOffset;
         Assert.True(position > 0);
@@ -131,7 +133,8 @@ public sealed partial class DesktopTests
             RoutedEvent = Mouse.PreviewMouseWheelEvent
         };
         scroll.RaiseEvent(input);
-        Assert.True(input.Handled);
+        Assert.True(input.Handled, $"{host.Name} wheel was ignored at {position}/{scroll.ScrollableHeight}, " +
+            $"modifiers {Keyboard.Modifiers}, vertical scrolling {scroll.VerticalScrollBarVisibility}.");
         Pump(() => !SmoothScroll.IsMoving && scroll.VerticalOffset < position,
             () => $"{host.Name} remained at {scroll.VerticalOffset} after a wheel step.");
     }

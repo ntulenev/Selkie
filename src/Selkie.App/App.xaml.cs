@@ -1,6 +1,5 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Selkie.App.Hosting;
 using Selkie.App.Views;
 using Selkie.Presentation;
@@ -37,41 +36,29 @@ public partial class App : Application
         }
         try
         {
-            _provider = Composition.Build();
-            _journal = _provider.GetRequiredService<IDiagnosticJournal>();
+            var provider = Composition.Build();
+            _lifetime = new DesktopLifetime(provider);
+            _journal = provider.GetRequiredService<IDiagnosticJournal>();
             AppDomain.CurrentDomain.UnhandledException += RecordFatal;
             DispatcherUnhandledException += RecordDispatcher;
             TaskScheduler.UnobservedTaskException += RecordTask;
             _journal.Record("App", "Starting");
-            _provider.GetRequiredService<IStartupValidator>().Validate();
-            var archive = _provider.GetRequiredService<IWorkspaceArchive>();
-            if (archive.Pending)
-            {
-                try { await StartupProgress.WaitAsync(Task.Run(archive.ApplyPending), "Restoring workspace…"); }
-                catch (Exception error)
-                {
-                    if (archive.Pending) throw;
-                    DesktopDialogs.Notify(error.GetBaseException().Message, "Selkie restore failed");
-                }
-            }
-            var boardReady = Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
-            var workspaceReady = Task.Run(() => _provider.GetRequiredService<IWorkspaceLibrary>());
-            await StartupProgress.WaitAsync(Task.WhenAll(boardReady, workspaceReady), "Opening workspace…");
-            var library = await workspaceReady;
+            var library = await _lifetime.OpenAsync(StartupProgress.WaitAsync,
+                message => DesktopDialogs.Notify(message, "Selkie restore failed"));
             if (library.Data.Light)
                 Resources.MergedDictionaries[0] = new ResourceDictionary
                 {
                     Source = new Uri("/Selkie.App;component/Themes/Light.xaml", UriKind.Relative)
                 };
-            MainWindow = _provider.GetRequiredService<MainWindow>();
+            MainWindow = provider.GetRequiredService<MainWindow>();
             MainWindow.Show();
             ShutdownMode = shutdownMode;
             if (library is WorkspaceLibrary { RecoveryFile: { } file }) ShowRecovery(file);
-            _retention.Tick += async (_, _) => await PruneAsync(library);
+            _retention.Tick += async (_, _) => await _lifetime.MaintainAsync(library.Data);
             _retention.Start();
-            _ = PruneAsync(library);
-            var updates = _provider.GetRequiredService<IDesktopUpdates>();
-            _tray = new DesktopTray(MainWindow, _provider.GetRequiredService<IBoardScreen>(), library, updates);
+            _ = _lifetime.MaintainAsync(library.Data);
+            var updates = provider.GetRequiredService<IDesktopUpdates>();
+            _tray = new DesktopTray(MainWindow, provider.GetRequiredService<IBoardScreen>(), library, updates);
             if (library.Data.AutomaticUpdates) _ = updates.CheckAsync(interactive: false);
         }
         catch (Exception error)
@@ -106,23 +93,6 @@ public partial class App : Application
         }
     }
 
-    private async Task PruneAsync(IWorkspaceLibrary library)
-    {
-        if (library.Data.BackupCount is > 0 and var count)
-        {
-            try { await Task.Run(() => _provider!.GetRequiredService<IWorkspaceArchive>().Rotate(count)); }
-            catch (Exception error) { _journal?.Record("Daily backup", "Warning", error); }
-        }
-        var days = library.Data.RetentionDays;
-        if (days <= 0) return;
-        try
-        {
-            var store = _provider!.GetRequiredService<Selkie.Abstractions.ILogRetention>();
-            await Task.Run(() => store.Prune(DateTime.UtcNow.AddDays(-days)));
-        }
-        catch (Exception error) { _journal?.Record("Retention", "Warning", error); }
-    }
-
     private void RecordFatal(object sender, UnhandledExceptionEventArgs args) =>
         _journal?.Record("Runtime", "Critical", args.ExceptionObject as Exception);
 
@@ -141,7 +111,7 @@ public partial class App : Application
         _journal?.Record("App", "Exiting");
         _retention.Stop();
         _tray?.Dispose();
-        if (_provider != null) Task.Run(async () => await _provider.DisposeAsync()).GetAwaiter().GetResult();
+        if (_lifetime != null) Task.Run(async () => await _lifetime.DisposeAsync()).GetAwaiter().GetResult();
         _instance?.Dispose();
         base.OnExit(e);
     }
@@ -151,5 +121,5 @@ public partial class App : Application
     private IDiagnosticJournal? _journal;
     private DesktopTray? _tray;
     private Mutex? _instance;
-    private ServiceProvider? _provider;
+    private DesktopLifetime? _lifetime;
 }

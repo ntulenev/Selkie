@@ -9,6 +9,60 @@ namespace Selkie.Tests;
 
 public sealed class LanguageProfileTests
 {
+    [Theory]
+    [InlineData("Gradle", "build/test-results/test")]
+    [InlineData("Maven", "target/surefire-reports")]
+    public async Task VerifiesJUnitEvidenceInNestedComponent(string preset, string reports)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = LanguageCatalog.Presets.Single(p => p.Language == "Java" && p.Preset == preset) with
+            {
+                Folder = "apps/demo",
+                Test = $"New-Item -ItemType Directory -Force '{reports}' | Out-Null; " +
+                    $"Set-Content '{reports}/TEST-demo.xml' '<testsuite><testcase/></testsuite>'"
+            };
+            var project = new Project("Demo", new RepositoryPath(root.FullName))
+            {
+                VerifyTests = true,
+                Policy = new ExecutionPolicy { RequireTests = true, Languages = new() { Main = profile } }
+            };
+            var verifier = new StackVerifier();
+            await Assert.ThrowsAsync<TurnFailedException>(() => verifier.VerifyAsync(project, (_, _) => { }, default));
+            root.CreateSubdirectory(profile.Folder);
+            var events = new List<string>();
+            await verifier.VerifyAsync(project, (_, text) => events.Add(text), default);
+            Assert.Contains(events, text => text.EndsWith("passed"));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task CancellingVerificationStopsTheChildBeforeReportingSuccess()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = LanguageCatalog.Presets.Single(p => p.Language == "Custom") with
+            {
+                Build = "Set-Content started.txt ready; Start-Sleep 60; Set-Content done.txt unexpected"
+            };
+            var project = new Project("Demo", new RepositoryPath(root.FullName))
+            {
+                VerifyBuild = true, Policy = new ExecutionPolicy { Languages = new() { Main = profile } }
+            };
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var running = new StackVerifier().VerifyAsync(project, (_, _) => { }, timeout.Token);
+            while (!File.Exists(Path.Combine(root.FullName, "started.txt")) && !running.IsCompleted)
+                await Task.Delay(20, timeout.Token);
+            timeout.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+            Assert.False(File.Exists(Path.Combine(root.FullName, "done.txt")));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void DefaultsAndTemplatesPreserveProjectPolicy()
     {

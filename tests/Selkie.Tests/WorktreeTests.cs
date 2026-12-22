@@ -530,7 +530,10 @@ public sealed class WorktreeTests
             Git(root, "init", "-b", "main");
             foreach (var name in new[] { "Setup.cs", "InvoiceService.cs", ".env", "secret.json" })
                 File.WriteAllText(Path.Combine(root, name), "private body");
-            Git(root, "add", "--", "Setup.cs", "InvoiceService.cs", ".env", "secret.json");
+            string[] manifests = ["pom.xml", "build.gradle", "build.gradle.kts", "Cargo.toml", "pyproject.toml",
+                "go.mod", "package.json", "requirements.txt"];
+            foreach (var manifest in manifests) File.WriteAllText(Path.Combine(root, manifest), "private body");
+            Git(root, ["add", "--", "Setup.cs", "InvoiceService.cs", ".env", "secret.json", .. manifests]);
             var project = new Project("Lab", new RepositoryPath(root));
             var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = Path.Combine(root, "db") }));
             using var logs = new LoggerFactory();
@@ -551,6 +554,7 @@ public sealed class WorktreeTests
             var preview = await board.PreviewContextAsync(project.Id, "Invoice", default);
             Assert.Contains("Use UTC", preview);
             Assert.Contains("Setup.cs", preview);
+            Assert.All(manifests, manifest => Assert.Contains(manifest, preview));
             Assert.True(preview.IndexOf("InvoiceService.cs") < preview.IndexOf("Setup.cs"));
             Assert.DoesNotContain("private body", preview);
             Assert.DoesNotContain("secret.json", preview);

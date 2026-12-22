@@ -67,7 +67,7 @@ public sealed class WorktreeTests
         else
         {
             var error = await Assert.ThrowsAsync<TimeoutException>(() => wait);
-            Assert.Contains("git push timed out", error.Message);
+            Assert.Contains("git push timed out", error.GetBaseException().Message);
         }
         Assert.True(process.HasExited);
     }
@@ -301,6 +301,34 @@ public sealed class WorktreeTests
         {
             foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
             folder.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(GitAction.Commit)]
+    [InlineData(GitAction.Merge)]
+    public async Task OnlyLocalGitFailuresFallBackToReview(GitAction failure)
+    {
+        var git = System.Reflection.DispatchProxy.Create<IGitWorkspace, CancelledCleanupGit>();
+        ((CancelledCleanupGit)git).FailOn = failure;
+        var project = new Project("Demo", new RepositoryPath(Path.GetTempPath()))
+        {
+            UseWorktrees = true, VerifyBuild = true, VerifyTests = true,
+            Policy = new ExecutionPolicy
+            {
+                AutoCommit = true, AutoMerge = true, TargetBranch = "main", FastForwardOnly = true, RequireTests = true
+            }
+        };
+        var review = new WorkItem(project.Id, "One").Start(isolated: true).RecordBase("aaaa").Complete("done");
+        var delivery = new AutomaticDelivery(git, new DeliveryVerifier(project.Path.Value, true));
+        var events = new List<string>();
+        var result = delivery.DeliverAsync(project, review, [], () => { }, (_, text) => events.Add(text), default);
+        if (failure == GitAction.Merge)
+            await Assert.ThrowsAsync<IOException>(() => result);
+        else
+        {
+            Assert.Equal(DeliveryOutcome.Review, await result);
+            Assert.Contains("Git failed", Assert.Single(events));
         }
     }
 

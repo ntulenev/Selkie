@@ -54,7 +54,7 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
         {
             try { await git.GitAsync(project, review, GitAction.Cleanup, merged, token); }
             catch (Exception error) when (error is IOException or InvalidOperationException or
-                OperationCanceledException or UnauthorizedAccessException)
+                OperationCanceledException or UnauthorizedAccessException or TimeoutException)
             {
                 // A cancelled session can no longer append log events. Carry the warning to the board commit.
                 return DeliveryOutcome.CleanupFailed(error.Message);
@@ -69,7 +69,8 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
                 InvalidDataException or InvalidOperationException or UnauthorizedAccessException or
                 TimeoutException or System.ComponentModel.Win32Exception)
             {
-                log("Delivery", $"Automatic {action} stopped before merge. Inspect the worktree and branch. {error.Message}");
+                var step = action == GitAction.Inspect ? "inspection" : "commit";
+                log("Delivery", $"Automatic {step} stopped before merge. Inspect the worktree and branch. {error.Message}");
                 return null;
             }
         }

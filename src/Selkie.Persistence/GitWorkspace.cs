@@ -49,7 +49,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             var input = System.Text.Encoding.UTF8.GetBytes(head + state + index + others + changed + hashes);
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or TimeoutException)
         {
             return null;
         }
@@ -373,12 +373,12 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(limit);
         try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException error)
+        catch (OperationCanceledException)
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync();
             token.ThrowIfCancellationRequested();
-            throw new TimeoutException($"{command} timed out after {limit:g}. Check Git status before retrying.", error);
+            throw new TimeoutException($"{command} timed out after {limit:g}. Check Git status before retrying.");
         }
     }
 

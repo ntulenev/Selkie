@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.9.4
+
+- Keep timeout details visible on the Git panel and preserve verified results if cleanup times out.
+- Check that local delivery failures preserve results while merge failures still require attention.
+
 ## 10.9.3
 
 - Accept fenced JSON assignments and reject malformed or duplicate specialist requests.

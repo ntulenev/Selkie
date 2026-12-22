@@ -334,7 +334,7 @@ Open a task fullscreen and select **Current changes**. The file list separates p
 
 - **Choose editor** selects a local Zed, Rider, Visual Studio or VS Code executable. **Open in editor** opens the current file on disk. Choose a trusted installation. Removed files remain available in the diff.
 - Select a numbered row, choose **Before** or **After**, type your comment and choose **Add comment**. Selkie saves the path, reviewed revision, line text and note locally. **Draft feedback** appends the notes to the conversation draft. Review them before sending. Notes stay local until you send feedback and remain listed until removed.
-- In an isolated task in Review, check pending files and choose **Commit selected** to commit their complete current contents. Previously staged files outside the selection remain staged. **Commit all** includes all pending files, including non-ignored untracked files. Git writes require confirmation and a fresh review.
+- In an isolated task in Review, check pending files and choose **Commit selected** to commit their complete current contents. Previously staged files outside the selection remain staged. Partially staged files show both versions. Resolve them in Git before including them in a commit. **Commit all** includes all pending files, including non-ignored untracked files. Git writes require confirmation and a fresh review.
 
 ### Isolated branches and merging
 

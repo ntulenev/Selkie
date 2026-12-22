@@ -12,16 +12,20 @@ public sealed partial class GitWorkspace
         CancellationToken token)
     {
         var result = new List<GitFile>();
+        var staged = new Dictionary<string, int>(StringComparer.Ordinal);
         var size = 0;
         var flags = new[] { "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative" };
-        var pendingPatch = Patch(["HEAD"]);
+        var indexPatch = Patch(["--cached", "HEAD"]);
+        var pendingPatch = Patch([]);
         var committedPatch = baseline == null ? Task.FromResult("") : Patch([baseline, "HEAD"]);
         var otherPaths = Git(path, token, "ls-files", "-z", "--others", "--exclude-standard");
-        await Task.WhenAll(pendingPatch, committedPatch, otherPaths);
+        await Task.WhenAll(indexPatch, pendingPatch, committedPatch, otherPaths);
+        Tracked(await indexPatch, true);
+        for (var index = 0; index < result.Count; index++) staged.Add(result[index].Path, index);
         Tracked(await pendingPatch, true);
         var files = await otherPaths;
         var untracked = files.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        if (untracked.Length + result.Count > MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
+        if (untracked.Count(file => !staged.ContainsKey(file)) + result.Count > MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
         foreach (var file in untracked)
         {
             if (file.EndsWith('/')) throw new InvalidOperationException("Review nested repositories in Git first.");
@@ -51,6 +55,18 @@ public sealed partial class GitWorkspace
 
         void Add(string name, string status, string patch, bool pending)
         {
+            if (pending && staged.TryGetValue(name, out var index))
+            {
+                var cached = result[index];
+                var combined = $"Staged changes\n{cached.Patch}\nWorking tree changes\n{patch}";
+                size += combined.Length - cached.Patch.Length;
+                if (size > MAX_PATCH_SIZE) throw new InvalidDataException(LARGE_DIFF);
+                result[index] = cached with
+                {
+                    Patch = combined, Status = cached.Status + status, PartiallyStaged = true
+                };
+                return;
+            }
             size += patch.Length;
             if (size > MAX_PATCH_SIZE || result.Count >= MAX_FILES) throw new InvalidDataException(LARGE_DIFF);
             result.Add(new GitFile(name, status, patch, pending));

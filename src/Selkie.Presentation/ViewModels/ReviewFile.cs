@@ -12,6 +12,6 @@ namespace Selkie.Presentation.ViewModels;
 public sealed partial class ReviewFile(GitFile file) : ObservableObject
 {
     public GitFile File { get; } = file;
-    public string Scope => File.Pending ? "Pending" : "Committed";
+    public string Scope => File.PartiallyStaged ? "Partially staged" : File.Pending ? "Pending" : "Committed";
     [ObservableProperty] public partial bool Included { get; set; }
 }

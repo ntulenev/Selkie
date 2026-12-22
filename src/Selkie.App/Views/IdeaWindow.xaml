@@ -81,7 +81,8 @@
                             <ItemsControl ItemsSource="{Binding Saved}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        <Button AutomationProperties.Name="{Binding Draft.Title}"
+                                                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 CommandParameter="{Binding}" HorizontalContentAlignment="Stretch" Padding="10"
                                                 Margin="0,0,4,6" Background="{StaticResource CardSurface}">
                                             <StackPanel>
@@ -123,16 +124,19 @@
                                                 <UniformGrid Rows="1">
                                                     <StackPanel Margin="0,0,10,0">
                                                         <TextBlock Style="{StaticResource Hint}" Text="Architect profile"/>
-                                                        <ComboBox ItemsSource="{Binding ProfileNames}" SelectedValuePath="Value"
+                                                        <ComboBox AutomationProperties.Name="Architect profile"
+                                                                 ItemsSource="{Binding ProfileNames}" SelectedValuePath="Value"
                                                                   SelectedValue="{Binding ProfileName}" ToolTip="{Binding Profile.Instructions}"/>
                                                     </StackPanel>
                                                     <StackPanel Margin="0,0,10,0">
                                                         <TextBlock Style="{StaticResource Hint}" Text="Model"/>
-                                                        <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
+                                                        <ComboBox AutomationProperties.Name="Model"
+                                                                 ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
                                                     </StackPanel>
                                                     <StackPanel>
                                                         <TextBlock Style="{StaticResource Hint}" Text="Reasoning effort"/>
-                                                        <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
+                                                        <ComboBox AutomationProperties.Name="Reasoning effort"
+                                                                 ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
                                                     </StackPanel>
                                                 </UniformGrid>
                                             </DockPanel>
@@ -307,15 +311,18 @@
                                                                           FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                                                                           Margin="6,0,10,0" ToolTip="{Binding AccessRestriction}"
                                                                           AutomationProperties.Name="{Binding Number, StringFormat=Full access for task {0}}"/>
-                                                                <Button Content="↑" Style="{StaticResource Small}" ToolTip="Move up" CommandParameter="{Binding}"
+                                                                <Button Content="↑" Style="{StaticResource Small}"
+                                                                        AutomationProperties.Name="{Binding Number, StringFormat=Move task {0} up}" ToolTip="Move up" CommandParameter="{Binding}"
                                                                         Command="{Binding DataContext.UpCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                                                <Button Content="↓" Style="{StaticResource Small}" ToolTip="Move down" CommandParameter="{Binding}"
+                                                                <Button Content="↓" Style="{StaticResource Small}"
+                                                                        AutomationProperties.Name="{Binding Number, StringFormat=Move task {0} down}" ToolTip="Move down" CommandParameter="{Binding}"
                                                                         Command="{Binding DataContext.DownCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                                                <Button Content="Remove" Style="{StaticResource Small}" CommandParameter="{Binding}"
+                                                                <Button Content="Remove" Style="{StaticResource Small}"
+                                                                        AutomationProperties.Name="{Binding Number, StringFormat=Remove task {0}}" CommandParameter="{Binding}"
                                                                         Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                             </StackPanel>
                                                             <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"
-                                                                     AutomationProperties.Name="Task title"/>
+                                                                     AutomationProperties.Name="{Binding Number, StringFormat=Title for task {0}}"/>
                                                         </DockPanel>
                                                         <TextBlock Text="{Binding AccessRestriction}" TextWrapping="Wrap"
                                                                    FontSize="12" Foreground="{DynamicResource Muted}">
@@ -330,17 +337,20 @@
                                                             </TextBlock.Style>
                                                         </TextBlock>
                                                         <TextBlock Style="{StaticResource Hint}" Text="Description"/>
-                                                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                                        <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Description for task {0}}"
+                                                                Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                                                  AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="64" MaxHeight="180"/>
                                                         <UniformGrid Rows="1">
                                                             <StackPanel Margin="0,0,10,0">
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Acceptance criteria"/>
-                                                                <TextBox Text="{Binding Criteria, UpdateSourceTrigger=PropertyChanged}" Height="88"
+                                                                <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Acceptance criteria for task {0}}"
+                                                                        Text="{Binding Criteria, UpdateSourceTrigger=PropertyChanged}" Height="88"
                                                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                                                             </StackPanel>
                                                             <StackPanel>
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Implementation instructions"/>
-                                                                <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" Height="88"
+                                                                <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Agent instructions for task {0}}"
+                                                                        Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" Height="88"
                                                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                                                             </StackPanel>
                                                         </UniformGrid>
@@ -350,25 +360,30 @@
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel Margin="0,0,10,0">
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Prerequisite numbers"/>
-                                                                <TextBox Text="{Binding Prerequisites, UpdateSourceTrigger=PropertyChanged}"/>
+                                                                <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Prerequisite task numbers for task {0}}"
+                                                                        Text="{Binding Prerequisites, UpdateSourceTrigger=PropertyChanged}"/>
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Priority"/>
-                                                                <ComboBox ItemsSource="{Binding Priorities}" SelectedValuePath="Value" SelectedValue="{Binding PriorityName}"/>
+                                                                <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Priority for task {0}}"
+                                                                         ItemsSource="{Binding Priorities}" SelectedValuePath="Value" SelectedValue="{Binding PriorityName}"/>
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="2">
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Workflow or agent"/>
-                                                                <ComboBox ItemsSource="{Binding Workflows}" SelectedItem="{Binding Choice}"/>
+                                                                <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Workflow for task {0}}"
+                                                                         ItemsSource="{Binding Workflows}" SelectedItem="{Binding Choice}"/>
                                                             </StackPanel>
                                                         </Grid>
                                                         <UniformGrid Rows="1">
                                                             <StackPanel Margin="0,0,10,0">
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Model"/>
-                                                                <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
+                                                                <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Model for task {0}}"
+                                                                         ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
                                                             </StackPanel>
                                                             <StackPanel>
                                                                 <TextBlock Style="{StaticResource Hint}" Text="Reasoning effort"/>
-                                                                <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
+                                                                <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Reasoning effort for task {0}}"
+                                                                         ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
                                                             </StackPanel>
                                                         </UniformGrid>
                                                     </StackPanel>

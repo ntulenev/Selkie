@@ -34,27 +34,34 @@
                                         <TextBlock Text="{Binding Number}" FontWeight="Bold" Foreground="{StaticResource Accent}"
                                                    Width="32" Margin="0,8,0,0"/>
                                         <StackPanel>
-                                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"/>
+                                            <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Title for task {0}}"
+                                                    Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold"/>
                                             <TextBlock Text="Milestone / Epic / Feature / Story" Style="{StaticResource Caption}" Margin="0,6,0,4"/>
-                                            <TextBox Text="{Binding Roadmap, UpdateSourceTrigger=PropertyChanged}"/>
-                                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                            <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Roadmap for task {0}}"
+                                                    Text="{Binding Roadmap, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Description for task {0}}"
+                                                    Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                                      AcceptsReturn="True" MinHeight="48" MaxHeight="160" Margin="0,6"/>
                                             <UniformGrid Rows="1">
                                                 <StackPanel Margin="0,0,8,0">
                                                     <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                                                    <ComboBox ItemsSource="{Binding Priorities}" SelectedValuePath="Value" SelectedValue="{Binding Priority}"/>
+                                                    <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Priority for task {0}}"
+                                                             ItemsSource="{Binding Priorities}" SelectedValuePath="Value" SelectedValue="{Binding Priority}"/>
                                                 </StackPanel>
                                                 <StackPanel Margin="0,0,8,0">
                                                     <TextBlock Text="Requires task numbers" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                                                    <TextBox Text="{Binding Prerequisites, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <TextBox AutomationProperties.Name="{Binding Number, StringFormat=Prerequisite task numbers for task {0}}"
+                                                            Text="{Binding Prerequisites, UpdateSourceTrigger=PropertyChanged}"/>
                                                 </StackPanel>
                                                 <StackPanel Margin="0,0,8,0">
                                                     <TextBlock Text="Model override" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                                                    <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
+                                                    <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Model for task {0}}"
+                                                             ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
                                                 </StackPanel>
                                                 <StackPanel Margin="0,0,8,0">
                                                     <TextBlock Text="Effort override" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                                                    <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
+                                                    <ComboBox AutomationProperties.Name="{Binding Number, StringFormat=Reasoning effort for task {0}}"
+                                                             ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
                                                 </StackPanel>
                                             </UniformGrid>
                                         </StackPanel>

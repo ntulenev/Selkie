@@ -16,24 +16,27 @@
                     <TextBlock Text="Personal templates" Style="{StaticResource Caption}"/>
                     <DockPanel Margin="0,5,0,12">
                         <Button Content="Save as…" DockPanel.Dock="Right" Click="Store"/>
-                        <ComboBox Name="Personal" Width="190" SelectionChanged="LoadTemplate" Margin="0,0,8,0"/>
-                        <TextBox Name="TemplateName" ToolTip="Template name" Margin="0,0,8,0"/>
+                        <ComboBox AutomationProperties.Name="Personal templates"
+                                 Name="Personal" Width="190" SelectionChanged="LoadTemplate" Margin="0,0,8,0"/>
+                        <TextBox AutomationProperties.Name="Template name"
+                                Name="TemplateName" ToolTip="Template name" Margin="0,0,8,0"/>
                     </DockPanel>
                     <TextBlock Text="Starter with build and test commands" Style="{StaticResource Caption}"/>
-                    <ComboBox Name="Starter" Margin="0,5,0,10"/>
+                    <ComboBox AutomationProperties.Name="Starter" Name="Starter" Margin="0,5,0,10"/>
                     <TextBlock Text="What should the first version do?" Style="{StaticResource Caption}"/>
-                    <TextBox Name="Goal" Height="92" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,10"
+                    <TextBox AutomationProperties.Name="First version requirements"
+                            Name="Goal" Height="92" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,10"
                              VerticalScrollBarVisibility="Auto"/>
                     <TextBlock Text="Implementation plan" FontSize="17" FontWeight="SemiBold"/>
                     <TextBlock Text="These requirements go into AGENTS.md and optional follow-up tasks. The starter includes a sample app, tests and README."
                                TextWrapping="Wrap" Margin="0,6,0,10" Foreground="{StaticResource Muted}"/>
                     <UniformGrid Columns="3">
                         <StackPanel Margin="0,0,8,12"><TextBlock Text="Architecture"/>
-                            <ComboBox Name="Design" Margin="0,5,0,0"/></StackPanel>
+                            <ComboBox AutomationProperties.Name="Architecture" Name="Design" Margin="0,5,0,0"/></StackPanel>
                         <StackPanel Margin="0,0,8,12"><TextBlock Text="Database"/>
-                            <ComboBox Name="Db" Margin="0,5,0,0"/></StackPanel>
+                            <ComboBox AutomationProperties.Name="Database" Name="Db" Margin="0,5,0,0"/></StackPanel>
                         <StackPanel Margin="0,0,8,12"><TextBlock Text="Authentication"/>
-                            <ComboBox Name="Auth" Margin="0,5,0,0"/></StackPanel>
+                            <ComboBox AutomationProperties.Name="Authentication" Name="Auth" Margin="0,5,0,0"/></StackPanel>
                     </UniformGrid>
                     <CheckBox Foreground="{StaticResource Ink}" Name="Client" Content="Include React and TypeScript in the plan" Margin="0,5"/>
                     <CheckBox Foreground="{StaticResource Ink}" Name="Docker" Content="Generate Docker Compose for PostgreSQL or SQL Server" Margin="0,5"/>

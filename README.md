@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v10.3.0 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v10.4.0 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -64,7 +64,7 @@ Review the listed paths and size, then repeat the command with `-Apply` to delet
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.3.0`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.4.0`.
 
 [Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 10 keeps SQLite schema 7 and adds local review drafts. See the [upgrade and rollback notes](docs/release.md#upgrading-from-971-to-1000) before opening this workspace in an older version. Older schema 6 boards upgrade automatically. It saves a database copy before migration. Daily usage now survives task deletion. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
@@ -82,15 +82,29 @@ The screenshots follow a sample task through the WPF app. A scripted agent suppl
 
 ### Find your way around the board
 
-Use the title bar to switch the scheduler on or off for **all projects**. Press **Ctrl+K** to find a command, a project or a task title in the current project. Use **↑**, **↓** and **Enter** to open a result, or **Esc** to leave. **Ctrl+Enter** searches saved tasks and logs across projects, including archived tasks.
+Use the title bar to switch the scheduler on or off for **all projects**. Press **Ctrl+K** to see recent commands, tasks and projects. Type a title or a few letters in order, such as `gthst` for Git history. Exact matches come first. The list includes tasks in this project and recently opened cards from other projects. Use **↑**, **↓** and **Enter** to open a result, or **Esc** to leave. **Ctrl+Enter** searches saved tasks and logs across projects, including archived tasks.
 
 | Where | What you can do |
 | --- | --- |
 | **•••** beside the project name | Pause or resume this project, open **Project tools** or change **Project settings** |
-| Arrow beside **New task** | Discuss a **New idea** or **Plan with Codex** |
+| Arrow beside **New task** | Create a **Quick task**, discuss a **New idea** or **Plan with Codex** |
 | Sidebar | Switch projects, return to **Board**, open **Memory**, browse **Git history** or open the developer **Workspace** |
 | **Settings** at the bottom of the sidebar | Open **App settings**, **Agents & workflows**, **Workflow designer** or **Reset layout** |
 | **•••** beside the task title | Find secondary actions such as Edit, Duplicate, Move up, Archive or Delete when available |
+
+### Capture a task quickly
+
+Press **Ctrl+Alt+N** or choose **Quick task** from the arrow beside **New task**. Enter a title and optional description. The card uses the project workflow, model and reasoning defaults, normal priority and no Full access grant. Press **Ctrl+Enter** to create it. If scheduling is enabled, eligible cards can start immediately.
+
+Choose **More options** to edit the same draft with instructions, attachments, permissions and dependencies visible. A pasted screenshot or an existing draft opens the full editor for review. **Esc** keeps your draft.
+
+[![Quick task with a title and short description](assets/quick-task.png)](assets/quick-task.png)
+
+### Follow the queue
+
+A waiting card shows the current reason for an automatic hold. Hover over the card or select it to read the full reason. Check the named prerequisites in **Summary**, review pending work or resume the project as appropriate. Automatic scheduling and manual starts have separate rules.
+
+Press **F8** or choose **Next item** beside the inspector tabs to cycle through pending approvals, questions, failures and reviews in the Home list. The tooltip names the destination project and task. Send or clear a typed answer first. Switching never approves, retries or accepts an item.
 
 In a narrow window, choose a stage above the cards to see its tasks. Search results take you to the card’s stage. If you browse another stage while the details stay open, choose **Show card** to return to the selection. Use the menu at the top left to reopen the project list. Widen the window to restore all five columns and your usual sidebar setting.
 
@@ -188,7 +202,7 @@ Select a task and click the diagonal arrows beside its title or above the execut
 
 ### Continue a conversation
 
-Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab streams replies and groups command output into expandable rows. Select **Copy code** on a fenced snippet. Local Markdown links open a read-only text preview for regular files up to 1 MiB inside the task checkout. External links stay inactive.
+Choose **Request changes** on a reviewed card. Write your feedback and choose **Send changes** to start a new turn on the saved Codex thread. The project needs an idle slot. The existing Full access setting still applies. Use **Reopen** on a Done card to return it to Review without starting work. The **Conversation** tab streams replies and groups command output into expandable rows. Select **Copy code** on a fenced snippet. Local Markdown links open a read-only text preview for regular files up to 1 MiB inside the task checkout. The board and fullscreen reader format headings, lists, pipe tables and code. Responses over 131,072 characters stay selectable as plain text. When you select an HTTP or HTTPS link, check the address and confirm before opening it in your browser. The reader does not load remote images.
 
 If a review draft cannot be saved, keep Selkie open and check the warning for the cause. Selkie retries automatically and clears the warning once the latest edit is saved. Removing a screenshot keeps the saved copy available for recovery until the change reaches disk.
 
@@ -273,6 +287,9 @@ Switch to light colors or hide the Overview count widgets for the next launch. T
 | Ctrl+I | Start an idea or reopen a saved discussion |
 | Ctrl+Enter | Send a message in the idea discussion |
 | Ctrl+N | Create a task on the current board |
+| Ctrl+Alt+N | Open Quick task with project defaults |
+| Ctrl+Enter in Quick task | Create the card |
+| F8 | Go to the next item needing attention across projects |
 | Ctrl+V | Paste a screenshot in a task, follow-up or idea discussion |
 | F11 | Open the selected task fullscreen or return to its board |
 | Esc | Close search or exit fullscreen |

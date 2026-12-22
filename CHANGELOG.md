@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.9.2
+
+- Commit long file selections in one Git operation without including unrelated staged changes.
+- Report the command and timeout when Git takes too long. Keep user cancellation separate.
+
 ## 10.9.1
 
 - Keep completed work available for review when Git cannot inspect or commit local changes.

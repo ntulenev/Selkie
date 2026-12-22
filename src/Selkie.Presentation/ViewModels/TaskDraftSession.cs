@@ -18,6 +18,8 @@ internal sealed class TaskDraftSession
 
     internal BoardEditor Open(string mode, Project? project, WorkItem? selected, IReadOnlyList<AgentModel> models)
     {
+        var quick = mode == "Quick";
+        if (quick) mode = "New";
         var editor = new BoardEditor(mode, project, selected, _library.Data);
         if (editor.EditingTask && project != null)
             editor.Candidates = _board.Tasks(project.Id).Where(t => mode != "Edit" || t.Id != selected?.Id)
@@ -37,6 +39,7 @@ internal sealed class TaskDraftSession
             Editor.Restore(saved, project, models);
             Editor.DraftStatus = "Draft restored";
         }
+        else if (quick) Editor.QuickTask = true;
         Editor.Picker.Populate(models);
         _lastDraft = Editor.Snapshot();
         return editor;

@@ -10,6 +10,13 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class EditorOverlay : UserControl
 {
+    private void ExpandTask(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not BoardViewModel { Editor.QuickTask: true } board) return;
+        board.Editor.QuickTask = false;
+        TaskTitle.Focus();
+    }
+
     private void Discard(object sender, RoutedEventArgs args)
     {
         if (Window.GetWindow(this) is not MainWindow owner ||
@@ -74,7 +81,16 @@ public partial class EditorOverlay : UserControl
         PreviewKeyDown += (_, e) =>
         {
             if (DataContext is BoardViewModel { Editing: true, Editor.EditingTask: true } board)
+            {
+                if (board.Editor.QuickTask && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control &&
+                    board.Available && board.SaveCommand.CanExecute(null))
+                {
+                    e.Handled = true;
+                    if (!e.IsRepeat) board.SaveCommand.Execute(null);
+                    return;
+                }
                 ScreenshotPaste.Handle(e, board, false);
+            }
         };
     }
 }

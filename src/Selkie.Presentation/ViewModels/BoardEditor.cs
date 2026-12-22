@@ -244,6 +244,7 @@ public sealed partial class BoardEditor : ObservableObject
         Picker.Populate(models);
     }
 
+    [ObservableProperty] public partial bool QuickTask { get; set; }
     [ObservableProperty] public partial string DraftStatus { get; set; } = "";
     [ObservableProperty] public partial string TemplateName { get; set; } = "";
     [ObservableProperty] public partial string[] Templates { get; set; } = [];

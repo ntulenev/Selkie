@@ -181,9 +181,11 @@
                             <Border Width="1" Background="#55081924" Margin="0,5"/>
                             <views:ActionButton x:Name="CreateMenu" Style="{StaticResource Quiet}" Content="&#xE70D;"
                                     FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource OnAccent}" Padding="11,6"
-                                    ToolTip="New idea or plan with Codex" AutomationProperties.Name="More creation options">
+                                    ToolTip="Quick task, new idea or plan with Codex" AutomationProperties.Name="More creation options">
                                 <Button.ContextMenu>
                                     <ContextMenu Style="{StaticResource Actions}">
+                                        <MenuItem Header="Quick task" Command="{Binding EditCommand}"
+                                                  CommandParameter="Quick" InputGestureText="Ctrl+Alt+N"/>
                                         <MenuItem Header="New idea" Click="Ideas" InputGestureText="Ctrl+I"/>
                                         <MenuItem Header="Plan with Codex" Command="{Binding OpenPlanCommand}"/>
                                     </ContextMenu>

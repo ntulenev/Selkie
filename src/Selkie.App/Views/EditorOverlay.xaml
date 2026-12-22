@@ -19,17 +19,22 @@
                 </Style.Triggers>
             </Style>
         </Grid.Style>
-        <Border DataContext="{Binding Editor}" MaxWidth="1100" Background="{DynamicResource EditorSurface}" CornerRadius="14"
+        <Border DataContext="{Binding Editor}" Background="{DynamicResource EditorSurface}" CornerRadius="14"
                 BorderBrush="{DynamicResource InputBorder}" BorderThickness="1">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="MaxHeight" Value="900"/>
+                    <Setter Property="MaxWidth" Value="1100"/>
                     <Setter Property="Padding" Value="26"/>
                     <Setter Property="Margin" Value="24"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                             <Setter Property="Padding" Value="18,12"/>
                             <Setter Property="Margin" Value="12,7"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding QuickTask}" Value="True">
+                            <Setter Property="MaxHeight" Value="510"/>
+                            <Setter Property="MaxWidth" Value="790"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsDefaults}" Value="True">
                             <Setter Property="MaxHeight" Value="490"/>
@@ -41,7 +46,29 @@
                 </Style>
             </Border.Style>
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" FontSize="24"/>
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="More options" Click="ExpandTask" x:Name="Advanced"
+                            Visibility="{Binding QuickTask, Converter={StaticResource Visible}}"/>
+                    <TextBlock FontWeight="SemiBold" FontSize="24">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{Binding Heading}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding QuickTask}" Value="True">
+                                        <Setter Property="Text" Value="Quick task"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding QuickTask, Converter={StaticResource Visible}}">
+                    <Run Text="{Binding Workflow.Label, Mode=OneWay}"/><Run Text="  ·  "/>
+                    <Run Text="{Binding Picker.Model.Label, Mode=OneWay}"/><Run Text="  ·  "/>
+                    <Run Text="{Binding Picker.Effort.Label, Mode=OneWay}"/>
+                    <Run Text="  ·  Normal priority  ·  Full access off  ·  Ctrl+Enter to create"/>
+                </TextBlock>
                 <StackPanel DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
                     <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" MaxHeight="62"/>
                     <DockPanel Margin="0,14,0,0">
@@ -95,7 +122,18 @@
                                 Click="OpenData"/>
                         <TextBlock Text="Model and effort defaults apply when you add a project." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <DockPanel Margin="0,0,26,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                    <DockPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Setter Property="Margin" Value="0,0,26,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding QuickTask}" Value="True">
+                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                        <Setter Property="Margin" Value="0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                         <TextBox x:Name="TaskTitle" TabIndex="0" AutomationProperties.Name="Task title" DockPanel.Dock="Top" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
                         <UniformGrid Columns="1">
@@ -105,6 +143,15 @@
                                          AcceptsReturn="True" AutomationProperties.Name="Description"/>
                             </DockPanel>
                             <DockPanel>
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding QuickTask}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
                                 <TextBlock DockPanel.Dock="Top" Text="Agent instructions" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
                                          AcceptsReturn="True" AutomationProperties.Name="Agent instructions"/>
@@ -205,7 +252,16 @@
                             </Expander>
                         </StackPanel>
                     </ScrollViewer>
-                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" x:Name="Options">
+                        <ScrollViewer.Style>
+                            <Style TargetType="ScrollViewer">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding QuickTask}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Style>
                         <StackPanel Margin="0,0,4,0">
                             <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}">
                                 <TextBlock Text="{Binding FolderLabel}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>

@@ -448,6 +448,7 @@ public partial class MainWindow : Window
         }));
         if (board.HasProject)
         {
+            Add("Quick task", () => board.EditCommand.Execute("Quick"), "Ctrl+Alt+N");
             Add("New task", () => board.EditCommand.Execute("New"), "Ctrl+N");
             Add("New idea", () => Ideas(this, e), "Ctrl+I");
             Add("Ask project", () => Survey(this, e), "Ctrl+Shift+A");
@@ -518,7 +519,8 @@ public partial class MainWindow : Window
     private void HandleShortcut(object sender, KeyEventArgs e)
     {
         if (!e.Handled && !e.IsRepeat)
-            e.Handled = TryShortcut(e.Key, Keyboard.Modifiers, Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false });
+            e.Handled = TryShortcut(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers,
+                Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false });
     }
 
     internal bool TryShortcut(Key key, ModifierKeys modifiers, bool editingText)
@@ -571,6 +573,9 @@ public partial class MainWindow : Window
                 break;
             case (ModifierKeys.Control | ModifierKeys.Shift, Key.N):
                 board.EditCommand.Execute("Add");
+                break;
+            case (ModifierKeys.Control | ModifierKeys.Alt, Key.N) when board.HasProject:
+                board.EditCommand.Execute("Quick");
                 break;
             case (ModifierKeys.Control, Key.N) when board.HasProject:
                 board.EditCommand.Execute("New");

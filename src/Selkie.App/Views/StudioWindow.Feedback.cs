@@ -1,10 +1,7 @@
-using System.IO;
+using Selkie.Presentation.ViewModels;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace Selkie.App.Views;
 
@@ -13,20 +10,11 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class StudioWindow
 {
-    private void SetImage(BitmapSource image)
-    {
-        ResetImage();
-        Sheet.Width = image.PixelWidth;
-        Sheet.Height = image.PixelHeight;
-        Sheet.Background = new ImageBrush(image);
-    }
+    private FeedbackDrawing Drawing => _drawing ??= new FeedbackDrawing(Sheet);
 
-    private void ResetImage()
-    {
-        Sheet.Children.Clear();
-        Sheet.Background = null;
-        Sheet.Width = Sheet.Height = 0;
-    }
+    private void SetImage(BitmapSource image) => Drawing.SetImage(image);
+
+    private void ResetImage() => Drawing.ResetImage();
 
     private void Paste(object sender, RoutedEventArgs e)
     {
@@ -42,54 +30,17 @@ public partial class StudioWindow
 
     private void Shape(object sender, RoutedEventArgs e)
     {
-        _arrow = ((Button)sender).Content.ToString() == "Arrow";
-        Notice.Text = _arrow ? "Draw an arrow" : "Draw a rectangle";
+        Drawing.Arrow = sender == ArrowTool;
+        Notice.Text = Drawing.Arrow ? "Draw an arrow" : "Draw a rectangle";
     }
 
-    private void Undo(object sender, RoutedEventArgs e)
-    {
-        if (Sheet.Children.Count > 0) Sheet.Children.RemoveAt(Sheet.Children.Count - 1);
-    }
+    private void Undo(object sender, RoutedEventArgs e) => Drawing.Undo();
 
-    private void BeginMark(object sender, MouseButtonEventArgs e)
-    {
-        _origin = e.GetPosition(Sheet);
-        _mark = new Polyline { Stroke = Brushes.OrangeRed, StrokeThickness = STROKE };
-        Sheet.Children.Add(_mark);
-        Sheet.CaptureMouse();
-    }
+    private void BeginMark(object sender, MouseButtonEventArgs e) => Drawing.BeginMark(e.GetPosition(Sheet));
 
-    private void Draw(object sender, MouseEventArgs e)
-    {
-        if (_mark == null) return;
-        var end = e.GetPosition(Sheet);
-        var delta = end - _origin;
-        if (delta.Length < 1) return;
-        delta.Normalize();
-        var normal = new Vector(-delta.Y, delta.X) * WING;
-        var neck = end - delta * HEAD;
-        _mark.Points = _arrow
-            ? [_origin, end, neck + normal, end, neck - normal]
-            : [_origin, new Point(end.X, _origin.Y), end, new Point(_origin.X, end.Y), _origin];
-    }
+    private void Draw(object sender, MouseEventArgs e) => Drawing.Draw(e.GetPosition(Sheet));
 
-    private void EndMark(object sender, MouseButtonEventArgs e)
-    {
-        _mark = null;
-        Sheet.ReleaseMouseCapture();
-    }
-
-    private byte[]? Encode()
-    {
-        if (Sheet.Background == null) return null;
-        var bitmap = new RenderTargetBitmap((int)Sheet.Width, (int)Sheet.Height, DPI, DPI, PixelFormats.Pbgra32);
-        bitmap.Render(Sheet);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = new MemoryStream();
-        encoder.Save(stream);
-        return stream.ToArray();
-    }
+    private void EndMark(object sender, MouseButtonEventArgs e) => Drawing.EndMark();
 
     private string Report()
     {
@@ -136,13 +87,13 @@ public partial class StudioWindow
             if (_board.Project?.Id != _project.Id || _board.Editing || !_board.Available ||
                 follow && (!_board.CanContinue || _task?.Id != _board.Selected?.Id))
                 throw new InvalidOperationException("Reopen the workspace for the selected task.");
-            var image = Encode();
+            var image = Drawing.Encode();
             if (image?.Length > Selkie.Models.Board.TaskAttachment.MAX_BYTES)
                 throw new InvalidOperationException("Capture a smaller image for this task.");
             if (!follow && _board.Workspace.Drafts.ContainsKey($"new-{_project.Id.Value}") &&
                 Dialogs.Confirm(this, "Append to your existing task draft?", "New task",
                     MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            if (!follow) _board.EditCommand.Execute("New");
+            if (!follow) _board.EditCommand.Execute(EditorMode.New);
             if (image != null) _board.PasteScreenshot(image, follow);
             if (follow) _board.Feedback = (_board.Feedback + "\n\n" + Message.Text).Trim();
             else
@@ -158,11 +109,5 @@ public partial class StudioWindow
     }
 
     private const int REPORT_LENGTH = 6000;
-    private const int STROKE = 4;
-    private const int WING = 10;
-    private const int HEAD = 22;
-    private const double DPI = 96;
-    private bool _arrow;
-    private Point _origin;
-    private Polyline? _mark;
+    private FeedbackDrawing? _drawing;
 }

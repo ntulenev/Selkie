@@ -11,24 +11,24 @@ namespace Selkie.Presentation.ViewModels;
 /// </summary>
 public sealed partial class BoardEditor : ObservableObject
 {
-    internal BoardEditor(string mode, Project? project, WorkItem? selected, WorkspaceData data)
+    internal BoardEditor(EditorMode mode, Project? project, WorkItem? selected, WorkspaceData data)
     {
         _taskPolicy = project?.Policy ?? new ExecutionPolicy();
-        EditingProject = mode is "Add" or "Settings";
-        AddingProject = mode == "Add";
-        IsDefaults = mode == "Defaults";
+        EditingProject = mode is EditorMode.Add or EditorMode.Settings;
+        AddingProject = mode == EditorMode.Add;
+        IsDefaults = mode == EditorMode.Defaults;
         EditingTask = !EditingProject && !IsDefaults;
         LargeText = data.LargeText;
         Notifications = data.Notifications;
         MinimizeToTray = data.MinimizeToTray;
         Chime = data.Chime;
         AutomaticUpdates = data.AutomaticUpdates;
-        _draftProject = mode == "Settings" ? project : null;
-        _draftTask = mode == "Edit" ? selected : null;
+        _draftProject = mode == EditorMode.Settings ? project : null;
+        _draftTask = mode == EditorMode.Edit ? selected : null;
         Heading = mode switch
         {
-            "Settings" => "Project settings", "Add" => "New project",
-            "Edit" => "Edit task", "Duplicate" => "Duplicate task", "Defaults" => "App settings", _ => "New task"
+            EditorMode.Settings => "Project settings", EditorMode.Add => "New project",
+            EditorMode.Edit => "Edit task", EditorMode.Duplicate => "Duplicate task", EditorMode.Defaults => "App settings", _ => "New task"
         };
         Label = EditingProject ? "Project name" : "Task title";
         Title = _draftProject?.Name ?? _draftTask?.Title ?? "";
@@ -43,8 +43,8 @@ public sealed partial class BoardEditor : ObservableObject
         _workflow = Workflows.First();
         SelectWorkflow(mode switch
         {
-            "Duplicate" => selected?.Workflow,
-            "New" or "Settings" => project?.Policy.DefaultWorkflow,
+            EditorMode.Duplicate => selected?.Workflow,
+            EditorMode.New or EditorMode.Settings => project?.Policy.DefaultWorkflow,
             _ => _draftTask?.Workflow
         });
         FullAccess = _draftTask?.FullAccess ?? false;
@@ -81,8 +81,8 @@ public sealed partial class BoardEditor : ObservableObject
         BranchPattern = _draftProject?.BranchPattern ?? BranchTemplate.Default;
         UseWorktrees = _draftProject?.UseWorktrees ?? false;
         WaitForReview = _draftProject?.WaitForReview ?? false;
-        if (mode == "Add" || IsDefaults) Picker = new ModelPicker(null, data.DefaultModel, data.DefaultEffort);
-        if (mode == "Duplicate" && selected != null)
+        if (mode == EditorMode.Add || IsDefaults) Picker = new ModelPicker(null, data.DefaultModel, data.DefaultEffort);
+        if (mode == EditorMode.Duplicate && selected != null)
         {
             Title = selected.Title + " (copy)";
             Description = selected.Description;

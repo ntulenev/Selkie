@@ -16,22 +16,22 @@ internal sealed class TaskDraftSession
         _collect = collect;
     }
 
-    internal BoardEditor Open(string mode, Project? project, WorkItem? selected, IReadOnlyList<AgentModel> models)
+    internal BoardEditor Open(EditorMode mode, Project? project, WorkItem? selected, IReadOnlyList<AgentModel> models)
     {
-        var quick = mode == "Quick";
-        if (quick) mode = "New";
+        var quick = mode == EditorMode.Quick;
+        if (quick) mode = EditorMode.New;
         var editor = new BoardEditor(mode, project, selected, _library.Data);
         if (editor.EditingTask && project != null)
-            editor.Candidates = _board.Tasks(project.Id).Where(t => mode != "Edit" || t.Id != selected?.Id)
+            editor.Candidates = _board.Tasks(project.Id).Where(t => mode != EditorMode.Edit || t.Id != selected?.Id)
                 .Select(t => new Prerequisite(t,
-                    mode == "Edit" && selected?.Dependencies.Contains(t.Id) == true)).ToArray();
+                    mode == EditorMode.Edit && selected?.Dependencies.Contains(t.Id) == true)).ToArray();
         editor.Presets = _library.Data.Standards.Keys.Order().ToArray();
         editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
         Editor = editor;
         _draftKey = mode switch
         {
-            "Edit" => $"task-{selected?.Id.Value}",
-            "Duplicate" => $"copy-{selected?.Id.Value}",
+            EditorMode.Edit => $"task-{selected?.Id.Value}",
+            EditorMode.Duplicate => $"copy-{selected?.Id.Value}",
             _ => $"new-{project?.Id.Value}"
         };
         if (Editor.EditingTask && _library.Data.Drafts.TryGetValue(_draftKey, out var saved))
@@ -124,7 +124,38 @@ internal sealed class TaskDraftSession
         Editor.Templates = _library.Data.Templates.Keys.Order().ToArray();
     }
 
-    private BoardEditor Editor { get; set; } = new("Add", null, null, new());
+    internal async Task SaveStandardsAsync()
+    {
+        try
+        {
+            var name = Editor.PresetName.Trim();
+            var standards = _library.Data.Standards;
+            if (name.Length == 0 || !standards.TryAdd(name, Editor.Standards()))
+                throw new ArgumentException("Choose a new name for these standards.");
+            try { await _library.SaveAsync(); }
+            catch { standards.Remove(name); throw; }
+            Editor.Presets = standards.Keys.Order().ToArray();
+            Editor.PresetName = "";
+            Editor.Error = "";
+        }
+        catch (Exception error) { Editor.Error = error.Message; }
+    }
+
+    internal void UseStandards(string name)
+    {
+        if (_library.Data.Standards.TryGetValue(name, out var standards)) Editor.ApplyStandards(standards);
+    }
+
+    internal Task SaveDefaultsAsync() =>
+        _library.SaveDefaultsAsync(new WorkspaceData
+        {
+            DefaultModel = Editor.Picker.Model.Value, DefaultEffort = Editor.Picker.Effort.Value,
+            LargeText = Editor.LargeText, Notifications = Editor.Notifications,
+            MinimizeToTray = Editor.MinimizeToTray, Chime = Editor.Chime,
+            AutomaticUpdates = Editor.AutomaticUpdates
+        });
+
+    private BoardEditor Editor { get; set; } = new(EditorMode.Add, null, null, new());
     private readonly IBoardQueries _board;
     private readonly IWorkspaceLibrary _library;
     private readonly Action _collect;

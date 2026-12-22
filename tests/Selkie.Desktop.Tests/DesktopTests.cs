@@ -374,7 +374,7 @@ public sealed partial class DesktopTests
             reset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             settingsMenu.IsOpen = false;
             Assert.Equal(width, side.Width);
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             screen.BrowseCommand.Execute(null);
             window.UpdateLayout();
             var agentSettings = Assert.Single(Descendants(window).OfType<Expander>(),
@@ -499,7 +499,7 @@ public sealed partial class DesktopTests
             var active = new WorkItem(harbor.Id, "Verify webhook signatures");
             board.Save(active);
             board.Start(active.Id);
-            screen.EditCommand.Execute("Settings");
+            screen.EditCommand.Execute(EditorMode.Settings);
             CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
 
             WorkItem Add(string title, Priority priority = Priority.Normal)
@@ -546,7 +546,7 @@ public sealed partial class DesktopTests
             var recovered = new WorkspaceLibrary(settings, new AttachmentStore(settings));
             Assert.Equal("Draft text", Assert.Single(recovered.Data.Drafts).Value.Title);
             CompleteOnDispatcher(screen.KeepDraftCommand.ExecuteAsync(null));
-            screen.EditCommand.Execute("Quick");
+            screen.EditCommand.Execute(EditorMode.Quick);
             Assert.False(screen.Editor.QuickTask);
             Assert.Equal("Feature delivery", screen.Editor.Workflow.Plan?.Name);
             Assert.Equal("Draft text", screen.Editor.Title);
@@ -607,7 +607,7 @@ public sealed partial class DesktopTests
             window.TaskEditor.TaskTitle.RaiseEvent(escape);
             Assert.True(escape.Handled);
             Pump(() => !screen.Editing && screen.Available);
-            screen.EditCommand.Execute("New");
+            screen.EditCommand.Execute(EditorMode.New);
             window.UpdateLayout();
             Assert.Equal(title, screen.Editor.Title);
             Click(window, "Create task");
@@ -778,7 +778,7 @@ public sealed partial class DesktopTests
             Assert.Contains(Descendants(chat).OfType<MarkdownText>(), b => b.SourceText.Contains("**regression"));
             chat.Close();
             Click(window, "Mark done");
-            screen.EditCommand.Execute("Duplicate");
+            screen.EditCommand.Execute(EditorMode.Duplicate);
             Assert.False(screen.Editor.FullAccess);
             Assert.EndsWith("(copy)", screen.Editor.Title);
             window.UpdateLayout();
@@ -791,7 +791,7 @@ public sealed partial class DesktopTests
             Click(window, "Discard draft…");
             Pump(() => !screen.Editing);
             discard.Answer = MessageBoxResult.No;
-            screen.EditCommand.Execute("Defaults");
+            screen.EditCommand.Execute(EditorMode.Defaults);
             screen.Editor.LargeText = true;
             CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
             Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LargeText);
@@ -1214,7 +1214,7 @@ public sealed partial class DesktopTests
             var buttons = Descendants(header).OfType<Button>().Where(b => b.IsVisible).ToArray();
             var main = (MainWindow)window;
             var create = Assert.Single(Descendants(main.ProjectBar).OfType<Button>(),
-                b => Equals(b.CommandParameter, "New"));
+                b => Equals(b.CommandParameter, EditorMode.New));
             var run = main.StudioButton;
             Assert.DoesNotContain(create, buttons);
             Assert.DoesNotContain(run, buttons);

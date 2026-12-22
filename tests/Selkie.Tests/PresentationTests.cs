@@ -106,7 +106,7 @@ public sealed class PresentationTests
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             IdeaEditor? opened = null;
             screen.DiscussionRequested += value => opened = value;
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             var editor = screen.Editor;
             editor.Source = editor.Sources[discuss ? 2 : 1];
             screen.BrowseCommand.Execute(null);
@@ -158,7 +158,7 @@ public sealed class PresentationTests
             await using var board = TestBoard.Create(store, new FakeAgent(), logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             screen.BrowseCommand.Execute(null);
             var editor = screen.Editor;
             editor.PresetName = "Desktop";
@@ -174,10 +174,10 @@ public sealed class PresentationTests
             Assert.False(screen.Editing, editor.Error);
             var policy = Assert.Single(store.Projects()).Policy;
             Assert.Equal("design", Assert.Single(policy.Standards.SkillNames()));
-            screen.EditCommand.Execute("New");
+            screen.EditCommand.Execute(EditorMode.New);
             Assert.Equal(policy.DefaultWorkflow, screen.Editor.Workflow.Plan);
             screen.CancelCommand.Execute(null);
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             screen.UseStandardsCommand.Execute("Desktop");
             Assert.Equal("WPF", screen.Editor.Stack);
             Assert.Equal("Use MVVM", screen.Editor.Guidelines);
@@ -216,7 +216,7 @@ public sealed class PresentationTests
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(),
                 new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             screen.BrowseCommand.Execute(null);
             screen.SaveCommand.Execute(null);
             var editor = screen.EditIdeas();
@@ -306,7 +306,7 @@ public sealed class PresentationTests
                 new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             Assert.True(screen.Welcome);
-            screen.EditCommand.Execute("Add");
+            screen.EditCommand.Execute(EditorMode.Add);
             screen.BrowseCommand.Execute(null);
             var projectPicker = screen.Editor.Picker;
             projectPicker.Model = projectPicker.Models[1];
@@ -326,7 +326,7 @@ public sealed class PresentationTests
             Assert.Single(screen.Dashboard.Projects);
             screen.ChooseCommand.Execute(owner);
 
-            screen.EditCommand.Execute("New");
+            screen.EditCommand.Execute(EditorMode.New);
             var taskPicker = screen.Editor.Picker;
             Assert.Equal("", taskPicker.Model.Value);
             Assert.Contains("GPT-5.4", taskPicker.Model.Label);
@@ -338,7 +338,7 @@ public sealed class PresentationTests
             var image = Assert.Single(screen.Editor.Attachments);
             Assert.True(File.Exists(image.Path));
             screen.KeepDraftCommand.Execute(null);
-            screen.EditCommand.Execute("New");
+            screen.EditCommand.Execute(EditorMode.New);
             Assert.Equal(image, Assert.Single(screen.Editor.Attachments));
             screen.RemoveFileCommand.Execute(image);
             screen.RefreshIfChanged();
@@ -349,7 +349,7 @@ public sealed class PresentationTests
             screen.Editor.Priority = Priority.High;
             screen.SaveCommand.Execute(null);
             Assert.Equal(Priority.High, screen.Selected!.Priority);
-            screen.EditCommand.Execute("Edit");
+            screen.EditCommand.Execute(EditorMode.Edit);
             Assert.True(screen.Editor.FullAccess);
             Assert.Equal("other", screen.Editor.Picker.Model.Value);
             Assert.Equal("low", screen.Editor.Picker.Effort.Value);

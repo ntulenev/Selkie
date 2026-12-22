@@ -645,7 +645,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     }
 
     [RelayCommand]
-    private void Edit(string mode)
+    private void Edit(EditorMode mode)
     {
         Editor = _drafts.Open(mode, Project, Selected, _models);
         Editing = true;
@@ -754,28 +754,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     private void RemoveTemplate(string name) => Guard(() => _drafts.RemoveTemplate(name));
 
     [RelayCommand]
-    private async Task SaveStandards()
-    {
-        try
-        {
-            var name = Editor.PresetName.Trim();
-            var standards = _library.Data.Standards;
-            if (name.Length == 0 || !standards.TryAdd(name, Editor.Standards()))
-                throw new ArgumentException("Choose a new name for these standards.");
-            try { await _library.SaveAsync(); }
-            catch { standards.Remove(name); throw; }
-            Editor.Presets = standards.Keys.Order().ToArray();
-            Editor.PresetName = "";
-            Editor.Error = "";
-        }
-        catch (Exception error) { Editor.Error = error.Message; }
-    }
+    private Task SaveStandards() => _drafts.SaveStandardsAsync();
 
     [RelayCommand]
-    private void UseStandards(string name)
-    {
-        if (_library.Data.Standards.TryGetValue(name, out var standards)) Editor.ApplyStandards(standards);
-    }
+    private void UseStandards(string name) => _drafts.UseStandards(name);
 
     [RelayCommand]
     private async Task Save()
@@ -788,13 +770,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
                 Available = false;
                 try
                 {
-                    await _library.SaveDefaultsAsync(new WorkspaceData
-                    {
-                        DefaultModel = Editor.Picker.Model.Value, DefaultEffort = Editor.Picker.Effort.Value,
-                        LargeText = Editor.LargeText, Notifications = Editor.Notifications,
-                        MinimizeToTray = Editor.MinimizeToTray, Chime = Editor.Chime,
-                        AutomaticUpdates = Editor.AutomaticUpdates
-                    });
+                    await _drafts.SaveDefaultsAsync();
                 }
                 finally { Available = true; }
                 OnPropertyChanged(nameof(ReaderFontSize));
@@ -833,7 +809,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         catch (Exception e) { Editor.Error = e.Message; }
     }
 
-    [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null, new());
+    [ObservableProperty] public partial BoardEditor Editor { get; set; } = new(EditorMode.Add, null, null, new());
     private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
     [ObservableProperty] public partial bool TaskQuiet { get; set; }

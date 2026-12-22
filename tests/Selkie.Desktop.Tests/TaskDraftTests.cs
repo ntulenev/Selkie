@@ -245,7 +245,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     {
         var item = new WorkItem(_project.Id, "Sample");
         _board.Save(item);
-        var screen = await OpenAsync("Edit");
+        var screen = await OpenAsync(EditorMode.Edit);
         screen.Editor.Description = "Abandoned task draft";
         screen.PasteScreenshot([1, 2, 3], false);
         var file = Assert.Single(screen.Editor.Attachments);
@@ -276,16 +276,16 @@ public sealed class TaskDraftTests : IAsyncLifetime
     [Fact]
     public async Task CloseKeepsRestoredTextAndOnlyConfirmedDiscardRemovesIt()
     {
-        var screen = await OpenAsync("New");
+        var screen = await OpenAsync(EditorMode.New);
         var description = new string('x', 500);
         screen.Editor.Description = description;
         screen.PasteScreenshot([1, 2, 3], false);
         var file = Assert.Single(screen.Editor.Attachments);
         await screen.KeepDraftCommand.ExecuteAsync(null);
-        screen.EditCommand.Execute("New");
+        screen.EditCommand.Execute(EditorMode.New);
         screen.CancelCommand.Execute(null);
         await screen.KeepDraftCommand.ExecutionTask!;
-        screen.EditCommand.Execute("New");
+        screen.EditCommand.Execute(EditorMode.New);
         Assert.Equal(description, screen.Editor.Description);
         Assert.Equal(file, Assert.Single(screen.Editor.Attachments));
         var config = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
@@ -308,7 +308,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     [Fact]
     public async Task FailedSettingsSaveDoesNotSurviveCancelOrClose()
     {
-        var screen = await OpenAsync("Defaults");
+        var screen = await OpenAsync(EditorMode.Defaults);
         var settings = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
         await _library!.SaveAsync();
         screen.Editor.AutomaticUpdates = true;
@@ -322,7 +322,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.False(_library.Data.AutomaticUpdates);
         await screen.FlushDraftAsync();
         Assert.False(WorkspaceLibrary.ReadValidated(settings).AutomaticUpdates);
-        screen.EditCommand.Execute("Defaults");
+        screen.EditCommand.Execute(EditorMode.Defaults);
         screen.Editor.AutomaticUpdates = true;
         await screen.SaveCommand.ExecuteAsync(null);
         Assert.True(WorkspaceLibrary.ReadValidated(settings).AutomaticUpdates);
@@ -339,7 +339,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Log("Delivery", "Merged locally");
         Log("Tests", "Different attempt", 2);
         for (var index = 0; index < HistoryPage.SIZE; index++) Log("Output", "Noise");
-        var screen = await OpenAsync("New");
+        var screen = await OpenAsync(EditorMode.New);
         var report = await screen.PlanReportAsync([item]);
         Assert.Contains("Passed 10", report);
         Assert.Contains("Merged locally", report);
@@ -353,7 +353,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     {
         _board.Save(new WorkItem(_project.Id, "First"));
         _board.Save(new WorkItem(_project.Id, "Second"));
-        var screen = await OpenAsync("New");
+        var screen = await OpenAsync(EditorMode.New);
         await screen.KeepDraftCommand.ExecuteAsync(null);
         var lanes = screen.Lanes;
         var cards = lanes.SelectMany(lane => lane.Cards).ToArray();
@@ -374,7 +374,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     public async Task RecoversRevocationButNeverGrantsAccess(bool granted, bool requested, bool keep)
     {
         _board.Save(new WorkItem(_project.Id, "Task").WithFullAccess(granted));
-        var screen = await OpenAsync("Edit");
+        var screen = await OpenAsync(EditorMode.Edit);
         screen.Editor.FullAccess = requested;
         if (keep)
         {
@@ -388,7 +388,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         }
 
         Assert.Equal(granted, Assert.Single(_store.Tasks()).FullAccess);
-        var restored = await OpenAsync("Edit");
+        var restored = await OpenAsync(EditorMode.Edit);
         Assert.Equal("Draft restored", restored.Editor.DraftStatus);
         Assert.Equal(granted && requested, restored.Editor.FullAccess);
         await restored.SaveCommand.ExecuteAsync(null);
@@ -403,18 +403,18 @@ public sealed class TaskDraftTests : IAsyncLifetime
         var retained = new WorkItem(_project.Id, "Two");
         _board.Save(removed);
         _board.Save(retained);
-        var screen = await OpenAsync("New");
+        var screen = await OpenAsync(EditorMode.New);
         screen.Editor.Title = "Dependent";
         foreach (var candidate in screen.Editor.Candidates) candidate.Required = true;
         await screen.KeepDraftCommand.ExecuteAsync(null);
         _board.Delete(removed.Id);
 
-        var restored = await OpenAsync("New");
+        var restored = await OpenAsync(EditorMode.New);
         Assert.True(restored.Editor.HasMissingPrerequisites);
         restored.Editor.Description = "Updated";
         restored.RefreshIfChanged();
         await WaitForAutosaveAsync(restored);
-        var reopened = await OpenAsync("New");
+        var reopened = await OpenAsync(EditorMode.New);
         await reopened.SaveCommand.ExecuteAsync(null);
         Assert.True(reopened.Editing);
         Assert.Contains("missing links", reopened.Editor.Error);
@@ -490,7 +490,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
     [Fact]
     public async Task QuickTaskUsesNormalValidationAndProjectDefaults()
     {
-        var screen = await OpenAsync("Quick");
+        var screen = await OpenAsync(EditorMode.Quick);
         Assert.True(screen.Editor.QuickTask);
         await screen.SaveCommand.ExecuteAsync(null);
         Assert.True(screen.Editing);
@@ -507,14 +507,26 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal(Stage.Todo, item.Stage);
     }
 
-    private async Task<BoardViewModel> OpenAsync(string mode)
+    [Fact]
+    public async Task LegacyPaletteLabelsMigrateToStableIdentifiersOnSelection()
+    {
+        var screen = await OpenAsync(EditorMode.New);
+        screen.Workspace.RecentCommands.AddRange(["Quick task", "Unknown command", "New task", "QuickTask"]);
+        Assert.Equal([PaletteCommand.QuickTask, PaletteCommand.NewTask], screen.RecentActions());
+        screen.RememberCommand(PaletteCommand.NewTask);
+        Assert.Equal(["NewTask", "QuickTask"], screen.Workspace.RecentCommands);
+        screen.RememberCommand(PaletteCommand.ProjectSettings);
+        Assert.Equal(PaletteCommand.ProjectSettings, screen.RecentActions().First());
+    }
+
+    private async Task<BoardViewModel> OpenAsync(EditorMode mode)
     {
         // Match application shutdown before reopening the same workspace with a new writer.
         if (_library != null) await _library.DisposeAsync();
         _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
         _library.Data.LastProject = _project.Id;
         var screen = new BoardViewModel(_board, _desktop, _desktop, _library, _desktop);
-        if (mode == "Edit") screen.SelectCommand.Execute(Assert.Single(_board.Snapshot()));
+        if (mode == EditorMode.Edit) screen.SelectCommand.Execute(Assert.Single(_board.Snapshot()));
         screen.EditCommand.Execute(mode);
         return screen;
     }

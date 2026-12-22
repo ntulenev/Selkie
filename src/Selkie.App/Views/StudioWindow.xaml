@@ -261,7 +261,7 @@
                 <DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button Content="Rectangle" Click="Shape"/>
-                        <Button Content="Arrow" Click="Shape" Margin="6,0"/>
+                        <Button x:Name="ArrowTool" Content="Arrow" Click="Shape" Margin="6,0"/>
                         <Button Content="Undo" Click="Undo"/>
                         <Button Content="Paste screenshot" Click="Paste" Margin="6,0"/>
                         <Button Content="Remove image" Click="ClearImage"/>

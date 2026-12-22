@@ -8,7 +8,7 @@ Let active tasks finish or stop them, then exit Selkie from the main window or t
 
 Versions 10.0.3 through 10.9.0 keep schema 7 and the existing workspace format. Escape now keeps task drafts. Use **Discard draft…** to remove one. In Ideas, the default **Prepare selected run** lets you review the selected tasks before starting. Check the scheduling effect before you confirm.
 
-If a task changes or is deleted while its editor is open, Selkie keeps the text in the editor and rejects the outdated save. Copy any text you want to keep before reopening the current task. A completed plan remains in session history. **Stop** in the plan monitor cancels only workers owned by that plan. Use the task's own stop control for a manual run started after pausing.
+If a task changes or is deleted while its editor is open, Selkie keeps the text in the editor and rejects the outdated save. For a changed task, keep the draft and reopen it. Review the current title and priority, then hover over the title to read the saved description. Confirm replacement before saving the draft over the current task, or discard the draft to keep the current task. Drafts from before 10.7.1 also require review. A completed plan remains in session history. **Stop** in the plan monitor cancels only workers owned by that plan. Use the task's own stop control for a manual run started after pausing.
 
 Command history from 10.4.0 migrates to stable identifiers the next time you invoke a palette action. Existing workflow YAML and JSON files remain supported.
 

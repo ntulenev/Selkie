@@ -106,6 +106,31 @@
         </StackPanel>
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,0,0,10">
             <DockPanel>
+                <Button x:Name="NextItem" DockPanel.Dock="Right" Command="{Binding NextAttentionCommand}"
+                        IsEnabled="{Binding CanLeaveQuestion}" ToolTipService.ShowOnDisabled="True"
+                        Content="Next item  ›" Margin="0,0,6,0" Padding="10,4">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Quiet}">
+                            <Setter Property="ToolTip">
+                                <Setter.Value>
+                                    <MultiBinding StringFormat="{}F8 · {0} · {1} · {2}">
+                                        <Binding Path="NextRequest.Alert.Project.Name"/>
+                                        <Binding Path="NextRequest.Alert.Status"/>
+                                        <Binding Path="NextRequest.Alert.Item.Title"/>
+                                    </MultiBinding>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding NextRequest}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="ToolTip" Value="Send or clear your answer before moving on."/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button x:Name="Pin" DockPanel.Dock="Right" Content="Pin log" Style="{StaticResource Quiet}"
                         ToolTip="Keep the execution log beside this task" Click="TogglePin"/>
                 <StackPanel Orientation="Horizontal">

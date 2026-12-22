@@ -70,6 +70,14 @@
                     <Run Text="  ·  Normal priority  ·  Full access off  ·  Ctrl+Enter to create"/>
                 </TextBlock>
                 <StackPanel DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
+                    <StackPanel Visibility="{Binding HasDraftConflict, Converter={StaticResource Visible}}">
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}"
+                                   Text="This draft may be out of date. Discard it to keep the current task, or review it before saving."/>
+                        <TextBlock Text="{Binding CurrentTaskSummary, StringFormat=Current task · {0}}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentDescription}"/>
+                        <CheckBox Content="Replace the current task fields with this draft"
+                                  IsChecked="{Binding ConfirmReplacement}" Margin="0,6"/>
+                    </StackPanel>
                     <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" MaxHeight="62"/>
                     <DockPanel Margin="0,14,0,0">
                         <Button TabIndex="1002" Content="Discard draft…" Click="Discard" Margin="0,0,16,0"

@@ -36,7 +36,7 @@ internal sealed class TaskDraftSession
         };
         if (Editor.EditingTask && _library.Data.Drafts.TryGetValue(_draftKey, out var saved))
         {
-            Editor.Restore(saved, project, models);
+            Editor.RestoreDraft(saved, project, models);
             Editor.DraftStatus = "Draft restored";
         }
         else if (quick) Editor.QuickTask = true;

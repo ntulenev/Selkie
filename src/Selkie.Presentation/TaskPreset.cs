@@ -40,4 +40,9 @@ public sealed record TaskPreset(string Title, string Description, string Instruc
     /// Records a pending revocation of an existing task grant. A draft can never grant access.
     /// </summary>
     public bool RevokeFullAccess { get; init; }
+
+    /// <summary>
+    /// Identifies the editable task values when editing began. Older drafts have no baseline.
+    /// </summary>
+    public string? OriginalVersion { get; init; }
 }

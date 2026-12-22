@@ -815,6 +815,7 @@ public sealed partial class DesktopTests
             Assert.False(studio.StopButton.IsVisible);
             Assert.False(studio.RestartButton.IsVisible);
             Assert.False(studio.Diagnostics.IsVisible);
+            CheckPickerEscape(studio, studio.Profiles);
             Render(studio, "run");
             studio.InspectorTab.IsSelected = true;
             studio.RequestMethod.SelectedValue = "MCP call";
@@ -1312,6 +1313,24 @@ public sealed partial class DesktopTests
         }
     }
 
+    private static void CheckPickerEscape(Window window, ComboBox picker)
+    {
+        var original = picker.SelectedItem;
+        picker.IsDropDownOpen = true;
+        Assert.True(picker.IsDropDownOpen);
+        var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+            0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        picker.RaiseEvent(escape);
+        if (!escape.Handled)
+        {
+            escape.RoutedEvent = Keyboard.KeyDownEvent;
+            picker.RaiseEvent(escape);
+        }
+        Assert.False(picker.IsDropDownOpen);
+        Assert.True(window.IsVisible);
+        Assert.Equal(original, picker.SelectedItem);
+    }
+
     private static void CheckIdeas(Window window, BoardViewModel screen, Board board)
     {
         var create = ((MainWindow)window).CreateMenu;
@@ -1357,6 +1376,12 @@ public sealed partial class DesktopTests
         ideas.Width = originalSize.Width;
         ideas.Height = originalSize.Height;
         ideas.UpdateLayout();
+        ideas.ArchitectSettings.IsExpanded = true;
+        ideas.UpdateLayout();
+        var profile = Descendants(ideas.ArchitectSettings).OfType<ComboBox>().First();
+        CheckPickerEscape(ideas, profile);
+        Assert.True(ideas.ArchitectSettings.IsExpanded);
+        ideas.ArchitectSettings.IsExpanded = false;
         Render(ideas, "idea");
         var generate = Descendants(ideas).OfType<Button>().Single(b => Equals(b.Content, "Generate implementation plan"));
         generate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

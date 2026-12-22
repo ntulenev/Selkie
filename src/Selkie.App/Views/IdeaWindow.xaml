@@ -5,7 +5,7 @@
         Title="Project ideas" Width="1190" Height="846" WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI"
-        FontSize="14" PreviewKeyDown="Shortcut">
+        FontSize="14" PreviewKeyDown="Shortcut" KeyDown="DismissOnEscape">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>

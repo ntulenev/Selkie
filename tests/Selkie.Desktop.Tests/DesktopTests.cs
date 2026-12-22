@@ -273,6 +273,7 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckPlanControls(window, directory.FullName);
             CheckWorkIndicator(window);
             CheckVirtualBoard(window);
             Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.HeaderLogo.Source).PixelWidth);
@@ -1016,6 +1017,63 @@ public sealed partial class DesktopTests
         }
     }
 
+    private static void CheckPlanControls(Window window, string folder)
+    {
+        using var logs = new LoggerFactory();
+        var sample = new SampleWorkspace();
+        var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder, "plan.db") });
+        var store = new SqliteStore(options);
+        var project = new Project("Harbor API", new RepositoryPath(folder));
+        store.Save(project);
+        var board = TestBoard.Create(store, sample, logs.CreateLogger<Board>(), sample,
+            new GitWorkspace(), new StackVerifier());
+        var library = new WorkspaceLibrary(options, new AttachmentStore(options));
+        try
+        {
+            var first = new WorkItem(project.Id, "Read daily exchange rates");
+            var second = new WorkItem(project.Id, "Refresh the currency cache").WithFullAccess(true);
+            board.Save(first);
+            board.Save(second);
+            library.Data.LastProject = project.Id;
+            var screen = new BoardViewModel(board, sample, sample, library, sample);
+            var monitor = new PlanMonitor(window, screen, [first.Id, second.Id]) { ShowActivated = false };
+            monitor.Show();
+            try
+            {
+                monitor.UpdateLayout();
+                Assert.True(monitor.StartRun.IsEnabled, monitor.SelectionStatus.Text);
+                Assert.Contains("1 full access", monitor.SelectionStatus.Text);
+                Assert.Single(Descendants(monitor.Cards).OfType<TextBlock>(), b => b.Text == "Full access granted");
+                monitor.Limit.Text = "-1";
+                Assert.False(monitor.StartRun.IsEnabled);
+                monitor.Limit.Text = "0";
+                Assert.True(monitor.StartRun.IsEnabled);
+                monitor.StartRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(() => monitor.PauseRun.IsEnabled);
+                Assert.False(monitor.StartRun.IsEnabled);
+                Assert.False(monitor.Cards.IsEnabled);
+                Assert.True(monitor.StopRun.IsEnabled);
+                monitor.PauseRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(() => !screen.Running && monitor.Cards.IsEnabled);
+                Assert.False(monitor.PauseRun.IsEnabled);
+                Assert.True(monitor.StopRun.IsEnabled);
+                Assert.False(monitor.ContinueRun.IsEnabled);
+                monitor.StopRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(() =>
+                {
+                    screen.RefreshIfChanged();
+                    return !monitor.StopRun.IsEnabled && monitor.ContinueRun.IsEnabled;
+                });
+            }
+            finally { monitor.Close(); }
+        }
+        finally
+        {
+            CompleteOnDispatcher(library.DisposeAsync().AsTask());
+            CompleteOnDispatcher(board.DisposeAsync().AsTask());
+        }
+    }
+
     private static void CheckGitReview(TaskReader reader, BoardViewModel screen, IOptions<StorageOptions> settings)
     {
         var original = screen.Selected!;
@@ -1654,6 +1712,20 @@ public sealed partial class DesktopTests
             Assert.Equal("exists main", studio.Scenario.Text);
             Assert.DoesNotContain("click button", studio.Results.Text);
             Assert.True(studio.EvidenceReady);
+            var waiting = studio.LaunchAndCheck(profile with
+            {
+                Name = "Waiting", Command = "Start-Sleep -Seconds 90",
+                Url = $"http://127.0.0.1:{ServiceGroup.Available(0)}/"
+            });
+            PumpPreview(() => studio.Notice.Text.StartsWith("Waiting for the local service") || waiting.IsCompleted);
+            Assert.False(waiting.IsCompleted, studio.Notice.Text);
+            Assert.True(studio.CancelChecks.IsVisible);
+            studio.CancelChecks.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpPreview(() => waiting.IsCompleted);
+            waiting.GetAwaiter().GetResult();
+            Assert.Contains("cancelled", studio.Notice.Text);
+            Assert.True(studio.Pages.IsEnabled);
+            Assert.True(services.Find(root, "Waiting")!.Running);
         }
         finally
         {

@@ -34,6 +34,84 @@ public sealed class SchedulerTests : IAsyncLifetime
         _folder.Delete(true);
     }
 
+    [Theory]
+    [InlineData("quota")]
+    [InlineData("hours")]
+    [InlineData("tokens")]
+    [InlineData("combined")]
+    public async Task CompletingHeldRunRestoresIdleStateWithoutStartingOtherWork(string restriction)
+    {
+        var first = NewTask("First");
+        var other = NewTask("Other");
+        _board.EnqueuePlan([first, other]);
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "turn", Total = new TokenCounts { Total = 40 }
+            });
+            if (restriction is "quota" or "combined")
+                attempt.Limits!([new RateWindow { UsedPercent = 100, Resets = DateTimeOffset.UtcNow.AddHours(1) }]);
+            return Task.FromResult("Built");
+        };
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id], Tokens = 100 });
+        await WaitFor(t => t.Stage == Stage.Review);
+        var hour = DateTime.Now.Hour;
+        var limits = restriction switch
+        {
+            "hours" => new MachineLimits { From = (hour + 2) % 24, To = (hour + 3) % 24 },
+            "tokens" => new MachineLimits { DailyTokens = 40 },
+            "combined" => new MachineLimits { Pressure = true, DailyTokens = 40, Workers = 1 },
+            _ => new MachineLimits()
+        };
+        _board.Machine(limits, "Waiting for memory");
+        var status = _board.ReadDispatchStatus(_project.Id);
+        Assert.NotEmpty(status!.Hold);
+        Assert.NotNull(status.Plan);
+        _board.Accept(first.Id);
+        Assert.True(_board.CanStartPlan);
+        Assert.Null(_board.ActivePlan);
+        Assert.False(_board.Running);
+        _board.Machine(new MachineLimits(), "");
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == other.Id).Stage);
+        var run = _store.Projects().Single().Policy.LastPlan!;
+        Assert.Equal(40, run.Used);
+        Assert.Single(run.Timeline, row => row.EndsWith("Completed"));
+    }
+
+    [Fact]
+    public async Task DependentWaitsForEveryHoldToClearAndStartsExactlyOnce()
+    {
+        var first = NewTask("Build");
+        var next = NewTask("Verify").WithDependencies([first.Id]);
+        _board.EnqueuePlan([first, next]);
+        _agent.Run = (attempt, _) =>
+        {
+            attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = attempt.Item.Title, TurnId = "turn", Total = new TokenCounts { Total = 10 }
+            });
+            return Task.FromResult("Ready");
+        };
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
+        await WaitFor(t => t.Stage == Stage.Review);
+        var limits = new MachineLimits { Pressure = true, Workers = 1, DailyTokens = 10 };
+        _board.Machine(limits, "Waiting for memory");
+        _board.Accept(first.Id);
+        Assert.Equal("Daily token limit reached", _board.HoldReason);
+        _board.Machine(limits with { DailyTokens = 0 }, null);
+        Assert.Equal("Waiting for memory", _board.HoldReason);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == next.Id).Stage);
+        Assert.True(_board.Running);
+        _board.Machine(limits with { DailyTokens = 0 }, "");
+        _board.Machine(limits, "");
+        var completed = await WaitFor(t => t.Id == next.Id && t.Stage == Stage.Review);
+        Assert.Equal(1, completed.Attempt);
+        _board.Accept(next.Id);
+        Assert.Null(_board.ActivePlan);
+        Assert.Equal(20, _store.Projects().Single().Policy.LastPlan!.Used);
+    }
+
     [Fact]
     public async Task ChatTitleStopsBeforeAnEmojiAtTheStorageBoundary()
     {

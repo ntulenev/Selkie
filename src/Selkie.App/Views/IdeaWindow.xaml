@@ -240,11 +240,7 @@
                                                 IsEnabled="{Binding HasPlan}" Style="{StaticResource Primary}"/>
                                         <Button Content="Continue discussion" Click="Discuss"/>
                                         <ComboBox x:Name="RunScope" AutomationProperties.Name="Scheduling after creation"
-                                                  SelectedIndex="0" Margin="10,0" HorizontalAlignment="Right" Width="244">
-                                            <ComboBoxItem Content="Prepare selected run"/>
-                                            <ComboBoxItem x:Name="Hold" Content="Create and hold"/>
-                                            <ComboBoxItem x:Name="Global" Content="Enable global scheduler"/>
-                                        </ComboBox>
+                                                  SelectedValuePath="Value" Margin="10,0" HorizontalAlignment="Right" Width="244"/>
                                     </DockPanel>
                                     <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
                                                AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Right">
@@ -253,10 +249,10 @@
                                                 <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                                 <Setter Property="Text" Value="Select these tasks in Run plan. If scheduling is on, this project pauses. Pause global scheduling before starting the run."/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected, ElementName=Hold}" Value="True">
+                                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=RunScope}" Value="Hold">
                                                         <Setter Property="Text" Value="If scheduling is on, pause automatic starts for this project. Active tasks continue."/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsSelected, ElementName=Global}" Value="True">
+                                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=RunScope}" Value="Global">
                                                         <Setter Property="Foreground" Value="{DynamicResource RequestText}"/>
                                                         <Setter Property="Text" Value="Resume this project and start scheduling across all projects. Other queued tasks can start too."/>
                                                     </DataTrigger>

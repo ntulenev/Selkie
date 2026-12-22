@@ -43,8 +43,12 @@
                 </Style>
             </Button.Style>
             <StackPanel>
-                <ContentPresenter Content="{Binding Access}" ContentTemplate="{StaticResource AccessBadge}"
-                                  Margin="0,0,0,8"/>
+                <Grid Margin="0,0,0,8">
+                    <ContentPresenter Content="{Binding Access}" ContentTemplate="{StaticResource AccessBadge}"
+                                      x:Name="GrantedAccess" Visibility="Collapsed"/>
+                    <TextBlock Text="Default access" ToolTip="Full access off" Style="{StaticResource Caption}"
+                               x:Name="DefaultAccess"/>
+                </Grid>
                 <TextBlock Text="{Binding Task.Title}" TextWrapping="Wrap" MaxHeight="78" TextTrimming="CharacterEllipsis"/>
                 <WrapPanel Margin="0,13,0,0">
                     <TextBlock Text="{Binding Task.Priority}" Margin="0,0,10,0">
@@ -65,6 +69,12 @@
                 </WrapPanel>
             </StackPanel>
         </Button>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Access.Granted}" Value="True">
+                <Setter TargetName="GrantedAccess" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="DefaultAccess" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
     <DataTemplate x:Key="Lane">
         <Border Margin="5,0" Background="{DynamicResource LaneSurface}" CornerRadius="9">
@@ -74,6 +84,15 @@
                 <RowDefinition/>
             </Grid.RowDefinitions>
             <DockPanel Margin="12,14">
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="Visible">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
                 <Ellipse Fill="{Binding Color}" Width="8" Height="8" Margin="0,1,8,0"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Cards.Count}" Style="{StaticResource Caption}"/>
                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>

@@ -32,10 +32,17 @@ public partial class MainWindow : Window
         InitializeComponent();
         WindowBounds.Fit(this);
         VersionLabel.Text = _version;
+        BoardLanes.ItemContainerGenerator.StatusChanged += (_, _) =>
+        {
+            if (BoardLanes.ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
+                UpdateLaneVisibility();
+        };
         DataContext = screen;
         if (screen is BoardViewModel model)
         {
             _timer.Tick += async (_, _) => await Sample(model);
+            model.PropertyChanged += FollowSelection;
+            Closed += (_, _) => model.PropertyChanged -= FollowSelection;
             model.DiscussionRequested += OpenDiscussion;
             model.BoardChanged += _services.Observe;
             void RememberLaunch(IRunHandle run)
@@ -150,6 +157,12 @@ public partial class MainWindow : Window
     private void ToggleProjects(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel board) return;
+        if (_compact)
+        {
+            _showCompactProjects = !Projects.IsVisible;
+            ApplyLayout();
+            return;
+        }
         board.Workspace.SidebarHidden = Projects.IsVisible;
         ApplyLayout();
         board.SaveLayout();
@@ -205,12 +218,55 @@ public partial class MainWindow : Window
         board.SaveLayout();
     }
 
+    private void FollowSelection(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (!_compact || sender is not BoardViewModel board) return;
+        if (args.PropertyName == nameof(BoardViewModel.Selected) && board.Selected is { } task &&
+            (_followedTask != task.Id || _followedStage != task.Stage))
+            SelectStage(board);
+        if (args.PropertyName == nameof(BoardViewModel.Lanes))
+            Dispatcher.InvokeAsync(() => { if (_compact) SelectStage(board); }, DispatcherPriority.DataBind);
+    }
+
+    private void SelectStage(BoardViewModel board)
+    {
+        _followedTask = board.Selected?.Id;
+        _followedStage = board.Selected?.Stage;
+        if (StagePicker.Items.Count == 0) return;
+        StagePicker.SelectedIndex = _followedStage is { } stage ? (int)stage :
+            Math.Max(0, Array.FindIndex(board.Lanes, lane => lane.Cards.Count != 0));
+    }
+
+    private void ChangeStage(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (BoardLanes != null) UpdateLaneVisibility();
+    }
+
+    private void UpdateLaneVisibility()
+    {
+        var index = Math.Max(0, StagePicker.SelectedIndex);
+        for (var i = 0; i < BoardLanes.Items.Count; i++)
+            if (BoardLanes.ItemContainerGenerator.ContainerFromIndex(i) is UIElement container)
+                container.Visibility = !_compact || index == i ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void ApplyLayout()
     {
         if (DataContext is not BoardViewModel board) return;
         var data = board.Workspace;
         Brand.Width = ActualWidth < COMPACT_HEADER ? double.NaN : BRAND_WIDTH;
-        Projects.Visibility = data.SidebarHidden ? Visibility.Collapsed : Visibility.Visible;
+        TaskEditor.Tag = ActualHeight < COMPACT_EDITOR_HEIGHT;
+        var compact = ActualWidth < COMPACT_BOARD_WIDTH;
+        if (_compact != compact)
+        {
+            _compact = compact;
+            _showCompactProjects = false;
+            StagePicker.Visibility = _compact ? Visibility.Visible : Visibility.Collapsed;
+            if (_compact) SelectStage(board);
+            UpdateLaneVisibility();
+        }
+        var showProjects = _compact ? _showCompactProjects : !data.SidebarHidden;
+        Projects.Visibility = showProjects ? Visibility.Visible : Visibility.Collapsed;
         Projects.Width = Math.Clamp(data.SidebarWidth, MIN_SIDE, Math.Max(MIN_SIDE, ActualWidth - MIN_BOARD));
         Inspector.Height = Math.Clamp(data.InspectorHeight, MIN_INSPECTOR,
             Math.Max(MIN_INSPECTOR, ActualHeight - BOARD_RESERVE));
@@ -221,7 +277,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel board) return;
         board.Workspace.SidebarWidth = Math.Clamp(Projects.Width + e.HorizontalChange,
-            MIN_SIDE, ActualWidth - MIN_BOARD);
+            MIN_SIDE, Math.Max(MIN_SIDE, ActualWidth - MIN_BOARD));
         ApplyLayout();
     }
 
@@ -229,7 +285,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not BoardViewModel board) return;
         board.Workspace.InspectorHeight = Math.Clamp(Inspector.Height - e.VerticalChange, MIN_INSPECTOR,
-            ActualHeight - BOARD_RESERVE);
+            Math.Max(MIN_INSPECTOR, ActualHeight - BOARD_RESERVE));
         ApplyLayout();
     }
 
@@ -506,6 +562,12 @@ public partial class MainWindow : Window
     private Window? _logWindow;
     private bool _sampling;
     private readonly IRunSession _services;
+    private const double COMPACT_BOARD_WIDTH = 1160;
+    private const double COMPACT_EDITOR_HEIGHT = 700;
+    private bool _compact;
+    private bool _showCompactProjects;
+    private WorkItemId? _followedTask;
+    private Stage? _followedStage;
     private const double COMPACT_HEADER = 1360;
     private const double BRAND_WIDTH = 190;
     private WeakReference<UIElement>? _lastBoardFocus;

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Selkie.App;
 using Selkie.App.Views;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
@@ -13,6 +14,61 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    private static void CheckCompactBoard(MainWindow window, BoardViewModel board)
+    {
+        var original = window.RenderSize;
+        var hidden = board.Workspace.SidebarHidden;
+        var selected = board.Selected!;
+        foreach (var (width, height) in new[] { (1060, 670), (960, 600) })
+        {
+            window.Width = width;
+            window.Height = height;
+            window.UpdateLayout();
+            Assert.Equal(width, window.ActualWidth);
+            Assert.Equal(height, window.ActualHeight);
+            Assert.False(window.Projects.IsVisible);
+            Assert.True(window.StagePicker.IsVisible);
+            Assert.Equal((int)selected.Stage, window.StagePicker.SelectedIndex);
+            Assert.Equal(1, VisibleLanes());
+            Assert.Contains(Descendants(window.BoardLanes).OfType<Button>(), b =>
+                b.IsVisible && b.DataContext is Card { Selected: true } && b.ActualWidth > width / 2);
+            window.ToggleSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.True(window.Projects.IsVisible);
+            Assert.Equal(hidden, board.Workspace.SidebarHidden);
+            window.ToggleSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.StagePicker.SelectedIndex = (int)Stage.Todo;
+            window.UpdateLayout();
+            Assert.Equal(1, VisibleLanes());
+            Assert.Same(selected, board.Selected);
+            window.StagePicker.SelectedIndex = (int)selected.Stage;
+            window.UpdateLayout();
+        }
+        Render(window, "compact-board");
+        var themes = Application.Current.Resources.MergedDictionaries;
+        var dark = themes[0];
+        try
+        {
+            themes[0] = new ResourceDictionary
+            {
+                Source = new Uri("/Selkie.App;component/Themes/Light.xaml", UriKind.Relative)
+            };
+            Render(window, "compact-board-light");
+            Assert.Equal(1, VisibleLanes());
+        }
+        finally { themes[0] = dark; }
+        window.Width = original.Width;
+        window.Height = original.Height;
+        window.UpdateLayout();
+        Assert.Equal(board.Lanes.Length, VisibleLanes());
+        Assert.False(window.StagePicker.IsVisible);
+        Assert.Equal(!hidden, window.Projects.IsVisible);
+        Assert.Same(selected, board.Selected);
+
+        int VisibleLanes() => Enumerable.Range(0, board.Lanes.Length).Count(i =>
+            window.BoardLanes.ItemContainerGenerator.ContainerFromIndex(i) is UIElement { IsVisible: true });
+    }
+
     private static void CheckWorkIndicator(Window owner)
     {
         var indicator = new WorkIndicator();

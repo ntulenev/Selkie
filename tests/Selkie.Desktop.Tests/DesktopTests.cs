@@ -653,6 +653,7 @@ public sealed partial class DesktopTests
             Press(palette, Key.Escape);
             Assert.False(palette.IsVisible);
             Render(window, "review");
+            CheckCompactBoard(window, screen);
             var workspace = new DeveloperWindow(window, screen)
             {
                 ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
@@ -1123,8 +1124,8 @@ public sealed partial class DesktopTests
                 main.SearchButton.ActualWidth <= -10);
             Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(), header).X,
                 0, header.ActualWidth - b.ActualWidth));
-            var board = Assert.Single(Descendants(window).OfType<ItemsControl>(),
-                control => ReferenceEquals(control.ItemsSource, screen.Lanes));
+            var board = main.BoardLanes;
+            Assert.Same(screen.Lanes, board.ItemsSource);
             var inspector = Assert.Single(Descendants(window).OfType<TaskInspector>());
             FrameworkElement bottom = screen.HasTask ? inspector.SummaryPanel : board;
             Assert.True(bottom.IsVisible);
@@ -1425,6 +1426,7 @@ public sealed partial class DesktopTests
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         window.UpdateLayout();
+        Render(window, "compact-editor");
         foreach (var box in fields)
         {
             Assert.True(box.ActualHeight >= 120);

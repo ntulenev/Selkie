@@ -40,18 +40,8 @@ try {
     dotnet tool run reportgenerator -- "-reports:$reports" "-targetdir:$review/report" `
         "-reporttypes:Html;TextSummary;JsonSummary;Cobertura"
     if ($LASTEXITCODE) { throw 'Could not combine coverage results.' }
-    $report = Get-Content "$review/report/Summary.json" -Raw | ConvertFrom-Json
-    $expected = (Get-ChildItem "$root/src/Selkie.*/*.csproj").BaseName
-    if (Compare-Object $expected $report.coverage.assemblies.name) {
-        throw 'Coverage report does not match the production assemblies.'
-    }
     Get-Content "$review/report/Summary.txt" -TotalCount 20
-    $summary = $report.summary
-    if ($summary.coverablelines -le 0 -or $summary.totalbranches -le 0 -or
-        100L * $summary.coveredlines -lt 80L * $summary.coverablelines -or
-        100L * $summary.coveredbranches -lt 70L * $summary.totalbranches) {
-        throw 'Coverage must reach 80% of executable lines and 70% of branches across production assemblies.'
-    }
+    & "$PSScriptRoot/Assert-Coverage.ps1" -ReportPath "$review/report/Summary.json"
 }
 finally {
     foreach ($key in $previous.Keys) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.9.0
+
+- Check each production assembly separately alongside combined line and branch coverage.
+- Test overlapping scheduler holds, stale Git reviews, invalid recovery data and incomplete agent responses.
+- Exercise Studio draft handoff, source editing, browser evidence and activity navigation.
+
 ## 10.8.0
 
 - Finish pending restores before opening workspace files. Wait for in-flight backups and retention work at exit.

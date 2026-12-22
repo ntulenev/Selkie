@@ -22,7 +22,43 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    private void CancelCheck(object sender, RoutedEventArgs e) => _check?.Cancel();
+    private void CancelCheck(object sender, RoutedEventArgs e)
+    {
+        if (_check == null) return;
+        CancelChecks.IsEnabled = false;
+        Notice.Text = "Cancelling checks…";
+        _check.Cancel();
+    }
+
+    private async Task WithCheckProgress(Func<CancellationToken, Task> action)
+    {
+        if (_closed || _combined || _check != null || _package != null || !Pages.IsEnabled) return;
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _check = session;
+        _combined = true;
+        Pages.IsEnabled = Checkout.IsEnabled = false;
+        CancelChecks.Visibility = Visibility.Visible;
+        CancelChecks.IsEnabled = CheckProgress.Busy = true;
+        try { await action(session.Token); }
+        catch (OperationCanceledException) when (session.IsCancellationRequested)
+        {
+            Results.AppendText("Cancelled\n");
+            Notice.Text = "Checks cancelled. Running services stay active.";
+        }
+        catch (Exception ex)
+        {
+            Notice.Text = ex.GetBaseException().Message;
+            Results.AppendText($"Error · {Notice.Text}\n");
+        }
+        finally
+        {
+            CheckProgress.Busy = false;
+            CancelChecks.Visibility = Visibility.Collapsed;
+            _check = null;
+            _combined = false;
+            Pages.IsEnabled = Checkout.IsEnabled = true;
+        }
+    }
 
     private async void CheckPage(object sender, RoutedEventArgs e)
     {
@@ -39,25 +75,31 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    internal async Task RunChecks(string? replay = null)
+    internal Task RunChecks(string? replay = null) =>
+        WithCheckProgress(token => EvaluatePage(replay, token));
+
+    private async Task EvaluatePage(string? replay, CancellationToken token)
     {
         var browser = _web?.CoreWebView2 ?? throw new InvalidOperationException("Load a local preview first.");
         var origin = new Uri(browser.Source).GetLeftPart(UriPartial.Authority);
         var location = browser.Source;
         var scenario = replay ?? Scenario.Text;
         var steps = BrowserChecks.Parse(scenario);
-        using var lifetime = new CancellationTokenSource();
-        _check = lifetime;
-        var token = lifetime.Token;
-        CheckButton.IsEnabled = Checkout.IsEnabled = false;
+        Notice.Text = $"Running browser checks · 0 of {steps.Length}";
         Results.Clear();
         _evidence = null;
         BrowserTab.IsSelected = true;
         try
         {
             await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            var passed = await Evaluate(browser, origin, steps,
-                (ok, step) => Results.AppendText((ok ? "PASS   " : "FAIL   ") + step + "\n"), token);
+            token.ThrowIfCancellationRequested();
+            var completed = 0;
+            var passed = await Evaluate(browser, origin, steps, (ok, step) =>
+            {
+                Results.AppendText((ok ? "PASS   " : "FAIL   ") + step + "\n");
+                Notice.Text = $"Running browser checks · {++completed} of {steps.Length}";
+            }, token);
+            Notice.Text = "Capturing check results…";
             await Task.Delay(BrowserChecksViewModel.RetryDelay, token);
             _evidence = await Snapshot().WaitAsync(BrowserChecksViewModel.StepTimeout, token);
             if (_exceptions > 0)
@@ -80,12 +122,8 @@ public partial class StudioWindow
             Notice.Text = replay == null ? (passed ? "Checks passed · Screenshot ready" : "Check failed · Replay available")
                 : passed ? "Replay passed · Failure no longer reproduced" : "Replay failed · Compare the new evidence";
         }
-        catch (OperationCanceledException) { Results.AppendText("Cancelled\n"); }
-        catch (Exception ex) { Results.AppendText("Error · " + ex.Message); }
         finally
         {
-            _check = null;
-            CheckButton.IsEnabled = Checkout.IsEnabled = true;
             if (!_closed)
             {
                 if (QaTab.Visibility != Visibility.Visible)
@@ -108,22 +146,18 @@ public partial class StudioWindow
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
     }
 
-    internal async Task ReplayFailure()
+    internal Task ReplayFailure()
     {
-        if (_checks.FailedUrl == null || _checks.FailedScenario == null || _combined || _check != null) return;
-        _combined = true;
-        Pages.IsEnabled = Checkout.IsEnabled = false;
-        try
+        if (_checks.FailedUrl == null || _checks.FailedScenario == null) return Task.CompletedTask;
+        var scenario = _checks.FailedScenario;
+        return WithCheckProgress(async token =>
         {
+            Notice.Text = "Reloading failed scenario…";
             Address.Text = _checks.FailedUrl;
-            await Navigate(true);
-            if (!_closed) await RunChecks(_checks.FailedScenario);
-        }
-        finally
-        {
-            _combined = false;
-            Pages.IsEnabled = Checkout.IsEnabled = true;
-        }
+            await Navigate(true, token);
+            token.ThrowIfCancellationRequested();
+            await EvaluatePage(scenario, token);
+        });
     }
 
     private static Task<bool> Evaluate(Microsoft.Web.WebView2.Core.CoreWebView2 browser,

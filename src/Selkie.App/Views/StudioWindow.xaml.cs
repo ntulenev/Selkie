@@ -271,36 +271,29 @@ public partial class StudioWindow : Window
         catch (Exception ex) { Notice.Text = ex.Message; }
     }
 
-    internal async Task LaunchAndCheck(LaunchProfile profile)
-    {
-        if (_combined || _check != null || _package != null) return;
-        _combined = true;
-        Pages.IsEnabled = Checkout.IsEnabled = false;
-        try
+    internal Task LaunchAndCheck(LaunchProfile profile) =>
+        WithCheckProgress(async token =>
         {
-            Notice.Text = "Starting and waiting for the local application…";
+            Notice.Text = "Starting local service…";
             await _services.Change(_root, profile, true);
             var run = _services.Find(_root, profile.Name)!;
             _previewed = run;
-            if (!await _services.ReadyAsync(run, _lifetime.Token))
+            token.ThrowIfCancellationRequested();
+            Notice.Text = "Waiting for the local service…";
+            if (!await _services.ReadyAsync(run, token))
             {
+                token.ThrowIfCancellationRequested();
                 if (!run.Running) throw new InvalidOperationException($"Service stopped · {run.Status}");
                 throw new TimeoutException("Service did not become ready. See the run output.");
             }
-            if (_closed) return;
+            token.ThrowIfCancellationRequested();
             Address.Text = profile.Url;
-            await Navigate(true);
-            if (_closed || !run.Running) return;
-            Notice.Text = "Running browser checks…";
-            await RunChecks();
-        }
-        catch (OperationCanceledException) when (_closed) { }
-        finally
-        {
-            _combined = false;
-            Pages.IsEnabled = Checkout.IsEnabled = true;
-        }
-    }
+            Notice.Text = "Opening local preview…";
+            await Navigate(true, token);
+            token.ThrowIfCancellationRequested();
+            if (!run.Running) throw new InvalidOperationException($"Service stopped · {run.Status}");
+            await EvaluatePage(null, token);
+        });
 
     private void DragTitle(object sender, MouseButtonEventArgs e)
     {

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Selkie.Models.Board;
@@ -25,6 +27,7 @@ public sealed partial class BoardEditor : ObservableObject
         AutomaticUpdates = data.AutomaticUpdates;
         _draftProject = mode == EditorMode.Settings ? project : null;
         _draftTask = mode == EditorMode.Edit ? selected : null;
+        if (_draftTask != null) _originalVersion = EditableVersion(_draftTask);
         Heading = mode switch
         {
             EditorMode.Settings => "Project settings", EditorMode.Add => "New project",
@@ -171,6 +174,8 @@ public sealed partial class BoardEditor : ObservableObject
 
     internal WorkItem TaskDraft(ProjectId project)
     {
+        if (HasDraftConflict && !ConfirmReplacement)
+            throw new InvalidOperationException("Review the current task before replacing its saved values.");
         if (HasMissingPrerequisites) throw new InvalidOperationException(MISSING_PREREQUISITES);
         return (_draftTask ?? new WorkItem(project, Title)).Edit(Title, Description, Priority,
             Picker.Model.Value, Picker.Effort.Value, Instructions)
@@ -218,10 +223,37 @@ public sealed partial class BoardEditor : ObservableObject
 
     public Prerequisite[] Candidates { get; internal set; } = [];
 
+    private static string EditableVersion(WorkItem task)
+    {
+        var fields = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            task.Title, task.Description, task.Instructions, task.Priority, task.Model, task.Effort,
+            task.Attachments, task.Dependencies, task.Workflow, task.FullAccess
+        });
+        return Convert.ToHexString(SHA256.HashData(fields));
+    }
+
+    internal void RestoreDraft(TaskPreset preset, Project? project, IReadOnlyList<AgentModel> models)
+    {
+        if (_draftTask != null && _originalVersion != preset.OriginalVersion)
+        {
+            HasDraftConflict = true;
+            // Keep the stale baseline across autosaves and restarts until the user actually saves.
+            _originalVersion = preset.OriginalVersion;
+        }
+        Restore(preset, project, models);
+    }
+
+    public bool HasDraftConflict { get; private set; }
+    public string CurrentTaskSummary => $"{_draftTask?.Title} · {_draftTask?.Priority}";
+    public string? CurrentDescription => _draftTask?.Description;
+    [ObservableProperty] public partial bool ConfirmReplacement { get; set; }
+
     internal TaskPreset Snapshot(bool template = false) => new(Title, Description, Instructions, Priority,
         Picker.Model.Value, Picker.Effort.Value, template ? [] : Attachments.ToArray(),
         template ? null : RequiredIds(), Workflow.Plan)
     {
+        OriginalVersion = template ? null : _originalVersion,
         RevokeFullAccess = !template && _draftTask?.FullAccess == true && !FullAccess
     };
 
@@ -396,5 +428,6 @@ public sealed partial class BoardEditor : ObservableObject
     private WorkflowChoice _workflow;
     private readonly ExecutionPolicy _taskPolicy;
     private readonly Project? _draftProject;
+    private string? _originalVersion;
     private readonly WorkItem? _draftTask;
 }

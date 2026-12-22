@@ -35,6 +35,68 @@ public sealed class TaskDraftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LegacyDraftRequiresReviewAndCanBeDiscardedWithoutChangingTheTask()
+    {
+        _board.Save(new WorkItem(_project.Id, "Original"));
+        var screen = await OpenAsync(EditorMode.Edit);
+        screen.Editor.Title = "Legacy";
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        var drafts = _library!.Data.Drafts;
+        var key = drafts.Keys.Single();
+        drafts[key] = drafts[key] with { OriginalVersion = null };
+        await _library.SaveAsync();
+        var restored = await OpenAsync(EditorMode.Edit);
+        Assert.True(restored.Editor.HasDraftConflict);
+        Assert.Contains("Original", restored.Editor.CurrentTaskSummary);
+        Assert.Equal("Legacy", restored.Editor.Title);
+        await restored.DiscardTaskDraftCommand.ExecuteAsync(null);
+        var current = await OpenAsync(EditorMode.Edit);
+        Assert.False(current.Editor.HasDraftConflict);
+        Assert.Equal("Original", current.Editor.Title);
+    }
+
+    [Fact]
+    public async Task ReopenedConflictRequiresExplicitReplacement()
+    {
+        _board.Save(new WorkItem(_project.Id, "Initial"));
+        var screen = await OpenAsync(EditorMode.Edit);
+        var original = _board.Snapshot().Single();
+        screen.Editor.Description = "My draft";
+        _board.EditTask(original, original.Edit("Current title", "Changed elsewhere", Priority.High));
+        await screen.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("changed or was deleted", screen.Editor.Error);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        var restored = await OpenAsync(EditorMode.Edit);
+        Assert.Equal("Draft restored", restored.Editor.DraftStatus);
+        await restored.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Current title", _store.Tasks().Single().Title);
+        Assert.True(restored.Editor.HasDraftConflict);
+        Assert.Contains("Review the current task", restored.Editor.Error);
+        restored.Editor.ConfirmReplacement = true;
+        await restored.KeepDraftCommand.ExecuteAsync(null);
+        var reopened = await OpenAsync(EditorMode.Edit);
+        Assert.True(reopened.Editor.HasDraftConflict);
+        Assert.False(reopened.Editor.ConfirmReplacement);
+        reopened.Editor.ConfirmReplacement = true;
+        await reopened.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("My draft", _store.Tasks().Single().Description);
+    }
+
+    [Fact]
+    public async Task KeptDraftCannotUndoNewerPlanningChanges()
+    {
+        _board.Save(new WorkItem(_project.Id, "Initial"));
+        var screen = await OpenAsync(EditorMode.Edit);
+        screen.Editor.Description = "My draft";
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        _board.PlanTasks([_board.Snapshot().Single()], "Backend", Priority.High);
+        Assert.Equal(Priority.High, _store.Tasks().Single().Priority);
+        var restored = await OpenAsync(EditorMode.Edit);
+        await restored.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(Priority.High, _store.Tasks().Single().Priority);
+    }
+
+    [Fact]
     public async Task FailedCloseCanRetryImmediately()
     {
         var attempts = 0;

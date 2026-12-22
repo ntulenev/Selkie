@@ -33,7 +33,7 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource SecondaryAction}"/>
+                    <Setter Property="Background" Value="{DynamicResource SecondaryAction}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -43,7 +43,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
-        <Border x:Name="TitleBar" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}"
+        <Border x:Name="TitleBar" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="0,0,0,1">
             <Border.Style>
                 <Style TargetType="Border">
@@ -79,14 +79,14 @@
                     </Viewbox>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Selkie" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="VersionLabel" FontSize="11" Foreground="{StaticResource Muted}"/>
+                        <TextBlock x:Name="VersionLabel" FontSize="11" Foreground="{DynamicResource Muted}"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="StopAll" Click="StopServices" Content="■  Stop services" Margin="0,0,10,0"
                             WindowChrome.IsHitTestVisibleInChrome="True" Visibility="Collapsed"
                             ToolTip="Stop running services and disarm automatic runs across all projects"/>
-                    <Border Background="{StaticResource Line}" Width="1" Height="22" Margin="16,0,8,0"/>
+                    <Border Background="{DynamicResource Line}" Width="1" Height="22" Margin="16,0,8,0"/>
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="MinimizeWindow" ToolTip="Minimize"/>
                     <Button Click="ToggleMaximized">
                         <Button.Style>
@@ -125,7 +125,7 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Running}" Value="True">
                                         <Setter Property="Content" Value="Ⅱ  Pause scheduler"/>
-                                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -156,14 +156,14 @@
             <Thumb Width="5" Cursor="SizeWE" HorizontalAlignment="Right" ToolTip="Resize projects"
                    Visibility="{Binding Visibility, ElementName=Projects}" DragDelta="ResizeSidebar" DragCompleted="RememberLayout">
                 <Thumb.Template>
-                    <ControlTemplate TargetType="Thumb"><Border Background="{StaticResource Line}"/></ControlTemplate>
+                    <ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource Line}"/></ControlTemplate>
                 </Thumb.Template>
             </Thumb>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding Welcome, Converter={StaticResource Visible}}">
                 <TextBlock Text="Start a project" FontSize="30" FontWeight="SemiBold"/>
                 <TextBlock Text="Open a checkout, create a repository or start with an idea."
-                           Foreground="{StaticResource Muted}" Margin="0,8,0,24"/>
+                           Foreground="{DynamicResource Muted}" Margin="0,8,0,24"/>
                 <Button Content="＋  New project" Style="{StaticResource Primary}" HorizontalAlignment="Left"
                         Command="{Binding EditCommand}" CommandParameter="Add"/>
             </StackPanel>
@@ -174,13 +174,13 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <DockPanel x:Name="ProjectBar" Margin="5,0,5,18">
-                    <Border DockPanel.Dock="Right" Background="{StaticResource Accent}" CornerRadius="7">
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource Accent}" CornerRadius="7">
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="＋  New task" Background="Transparent" Foreground="{DynamicResource Sidebar}"
+                            <Button Content="＋  New task" Background="Transparent" Foreground="{DynamicResource OnAccent}"
                                     ToolTip="New task (Ctrl+N)" Command="{Binding EditCommand}" CommandParameter="New"/>
                             <Border Width="1" Background="#55081924" Margin="0,5"/>
                             <views:ActionButton x:Name="CreateMenu" Style="{StaticResource Quiet}" Content="&#xE70D;"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource Sidebar}" Padding="11,6"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource OnAccent}" Padding="11,6"
                                     ToolTip="New idea or plan with Codex" AutomationProperties.Name="More creation options">
                                 <Button.ContextMenu>
                                     <ContextMenu Style="{StaticResource Actions}">
@@ -211,8 +211,8 @@
                         </Button.ContextMenu>
                     </views:ActionButton>
                     <TextBlock Style="{StaticResource DraftWarning}" Margin="0,0,10,0"/>
-                    <TextBlock Text="{Binding QueueStatus}" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding QueueStatus}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
                 <DockPanel Grid.Row="1">
@@ -267,7 +267,7 @@
                     <Thumb DockPanel.Dock="Top" Height="5" Margin="6,6,6,7" Cursor="SizeNS" ToolTip="Resize board and inspector"
                            DragDelta="ResizeInspector" DragCompleted="RememberLayout">
                         <Thumb.Template>
-                            <ControlTemplate TargetType="Thumb"><Border Background="{StaticResource Line}"/></ControlTemplate>
+                            <ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource Line}"/></ControlTemplate>
                         </Thumb.Template>
                     </Thumb>
                     <views:TaskInspector x:Name="Inspector" Height="306"/>

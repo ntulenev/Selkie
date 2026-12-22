@@ -53,6 +53,7 @@ public sealed partial class DesktopTests
             {
                 Source = new Uri("/Selkie.App;component/Themes/Light.xaml", UriKind.Relative)
             };
+            Assert.Same(themes[0]["Sidebar"], window.TitleBar.Background);
             Render(window, "compact-board-light");
             Assert.Equal(1, VisibleLanes());
         }

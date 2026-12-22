@@ -166,7 +166,12 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         var item = stage.Item;
         var input = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            stage.Project, stage.Profile, stage.StagePrompt, item.Title, item.Description, item.Instructions,
+            Project = stage.Project with
+            {
+                QueuePaused = false,
+                Policy = stage.Project.Policy with { LastPlan = null, PreviousRuns = [] }
+            },
+            stage.Profile, stage.StagePrompt, item.Title, item.Description, item.Instructions,
             item.Model, item.Effort, item.FollowUp, item.Workflow
         });
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));

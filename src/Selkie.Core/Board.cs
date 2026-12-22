@@ -114,12 +114,12 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                     t.Roadmap.StartsWith("Experiment / ", StringComparison.Ordinal)))
                 throw new InvalidOperationException("Keep worktrees and manual delivery until all variants have started.");
             var previous = _projects.GetValueOrDefault(project.Id);
-            if (original != null && (previous == null || WithHistory(original, previous) with { QueuePaused = previous.QueuePaused } != previous))
+            if (original != null && (previous == null || WithRuntimeState(original, previous) != previous))
                 throw new InvalidOperationException("Project settings changed. Reopen the editor before saving.");
             if (previous != null && project.Path != previous.Path &&
                 _items.Values.Any(t => t.ProjectId == project.Id))
                 throw new InvalidOperationException("Create a new project for a different repository.");
-            SaveProject(previous == null ? project : WithHistory(project, previous) with { QueuePaused = previous.QueuePaused });
+            SaveProject(previous == null ? project : WithRuntimeState(project, previous));
         }
     }
 
@@ -134,6 +134,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             if (current.QueuePaused != paused) SaveProject(current with { QueuePaused = paused });
         }
     }
+
+    private static Project WithRuntimeState(Project project, Project current) =>
+        WithHistory(project, current) with { QueuePaused = current.QueuePaused };
 
     private void SaveProject(Project project)
     {
@@ -675,7 +678,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             lock (_gate)
             {
                 RequireCurrent(id, session);
-                if (WithHistory(sourceProject, _projects[sourceProject.Id]) != _projects[sourceProject.Id] || !_gitBusy.Add(sourceProject.Id))
+                var current = _projects[sourceProject.Id];
+                if (WithRuntimeState(sourceProject, current) != current || !_gitBusy.Add(sourceProject.Id))
                     throw new InvalidOperationException("Delivery settings changed or Git is busy.");
                 reserved = true;
             }

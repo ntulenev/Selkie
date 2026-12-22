@@ -273,9 +273,11 @@ public sealed class WorktreeTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AutomatedDeliveryRechecksTargetAndPausesOnFailure(bool success)
+    [InlineData(true, "normal")]
+    [InlineData(false, "normal")]
+    [InlineData(true, "pause")]
+    [InlineData(true, "large")]
+    public async Task AutomatedDeliveryRechecksTargetAndPausesOnFailure(bool success, string scenario)
     {
         var folder = Directory.CreateTempSubdirectory("selkie-automated-");
         try
@@ -295,11 +297,16 @@ public sealed class WorktreeTests
             var store = new SqliteStore(Options.Create(new StorageOptions
                 { FilePath = Path.Combine(folder.FullName, "db") }));
             using var logs = new LoggerFactory();
+            Board? running = null;
             var agent = new FakeAgent
             {
                 Run = (attempt, _) =>
                 {
                     var path = Directory.CreateDirectory(Path.Combine(attempt.Project.Path.Value, "src"));
+                    if (scenario == "pause") running!.SetQueuePaused(project.Id, true);
+                    if (scenario == "large")
+                        for (var index = 0; index < 500; index++)
+                            File.WriteAllText(Path.Combine(path.FullName, $"{index}.cs"), "// source");
                     var source = Path.Combine(path.FullName, "Demo.cs");
                     if (attempt.Item.Title == "Extend demo")
                     {
@@ -312,6 +319,7 @@ public sealed class WorktreeTests
             };
             await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                 new GitWorkspace(), new DeliveryVerifier(root, success));
+            running = board;
             board.Save(project);
             var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
             var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id]);
@@ -320,7 +328,24 @@ public sealed class WorktreeTests
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
             var result = board.Tasks(project.Id).Single(t => t.Id == task.Id);
-            Assert.Equal(success ? Stage.Done : Stage.Todo, board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage);
+            var nextStage = board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage;
+            if (scenario != "normal")
+            {
+                Assert.Equal(Stage.Todo, nextStage);
+                Assert.Equal("Done", result.Result);
+                if (scenario == "pause")
+                {
+                    Assert.Equal(Stage.Done, result.Stage);
+                    Assert.True(board.Projects().Single().QueuePaused);
+                }
+                else
+                {
+                    Assert.Equal(Stage.Review, result.Stage);
+                    Assert.Contains(board.History(task.Id), e => e.Source == "Delivery" && e.Text.Contains("large diff"));
+                }
+                return;
+            }
+            Assert.Equal(success ? Stage.Done : Stage.Todo, nextStage);
             if (success)
             {
                 Assert.Equal("// original and verified", File.ReadAllText(Path.Combine(root, "src", "Demo.cs")));
@@ -342,6 +367,8 @@ public sealed class WorktreeTests
 
     [Theory]
     [InlineData("unchanged", 1)]
+    [InlineData("plan", 1)]
+    [InlineData("plan edited", 2)]
     [InlineData("edited", 2)]
     [InlineData("fresh", 2)]
     [InlineData("attachment", 2)]
@@ -379,7 +406,7 @@ public sealed class WorktreeTests
                 {
                     if (attempt.RequireVerdict)
                     {
-                        if (++reviews == disconnectOn) throw new IOException("Disconnected");
+                        if (++reviews == disconnectOn) throw new IOException("stream disconnected");
                         return Task.FromResult("""{"passed":true,"summary":"Good"}""");
                     }
                     writes++;
@@ -395,8 +422,11 @@ public sealed class WorktreeTests
                 await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                     new GitWorkspace(), new StackVerifier());
                 if (pass == 0) { board.Save(project); board.Save(task); }
-                else if (scenario == "edited") File.WriteAllText(file, "// changed");
-                board.Start(task.Id, fresh: pass == 1 && scenario == "fresh");
+                else if (scenario is "edited" or "plan edited") File.WriteAllText(file, "// changed");
+                if (scenario is "plan" or "plan edited")
+                    board.RunPlan(project.Id, pass == 0 ? new PlanRun { Cards = [task.Id] }
+                        : board.Projects().Single().Policy.LastPlan!);
+                else board.Start(task.Id, fresh: pass == 1 && scenario == "fresh");
                 if (pass == 0 && followUp)
                 {
                     while (board.Snapshot().Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);

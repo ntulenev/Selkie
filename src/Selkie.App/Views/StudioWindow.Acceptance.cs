@@ -99,7 +99,7 @@ public partial class StudioWindow
         var changed = 0;
         for (var index = 0; index < old.Length; index++)
             if (old[index] != next[index]) changed++;
-        return $"{changed:N0} pixels changed ({(double)changed / size:P2})";
+        return $"{changed:N0} {(changed == 1 ? "pixel" : "pixels")} changed ({(double)changed / size:P2})";
 
         static int[] Pixels(BitmapSource image)
         {

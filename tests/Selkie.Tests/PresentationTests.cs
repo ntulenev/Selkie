@@ -31,6 +31,18 @@ public sealed class PresentationTests
                 new GitRepositoryProbe(), new GitWorkspace(), new StackVerifier());
             var screen = new BoardViewModel(board, desktop, desktop, desktop, desktop);
             var editor = screen.EditMemory();
+            var suggestion = screen.EditMemory();
+            suggestion.Suggestion = new("Keep reads consistent", "Prefer a single snapshot");
+            suggestion.AdoptCommand.Execute("personal");
+            Assert.Equal("Keep reads consistent", suggestion.EntryText);
+            suggestion.AdoptCommand.Execute("standards");
+            Assert.Contains("Keep reads consistent", suggestion.Guidelines);
+            suggestion.AdoptCommand.Execute("decision");
+            Assert.Equal("Keep reads consistent", Assert.Single(suggestion.Decisions).Reason);
+            suggestion.ProposedNote = "";
+            suggestion.AdoptCommand.Execute("decision");
+            Assert.Single(suggestion.Decisions);
+            suggestion.LibraryQuery = "filtered";
             editor.EntryName = "Reusable pattern";
             editor.EntryText = "Check EF concurrency.";
             editor.StoreNoteCommand.Execute(null);

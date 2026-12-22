@@ -191,6 +191,19 @@ public sealed partial class DesktopTests
         win.Content = outer;
         win.UpdateLayout();
         var inner = Assert.Single(Descendants(content).OfType<ScrollViewer>());
+        Assert.False(SmoothScroll.Route(null, -120, ModifierKeys.None, animated, 3));
+        Assert.False(SmoothScroll.Route(new System.Windows.Documents.Run("Detached"), -120,
+            ModifierKeys.None, animated, 3));
+        Assert.False(SmoothScroll.Route(new TextBox(), -120, ModifierKeys.None, animated, 3));
+        Assert.True(SmoothScroll.Route(content, -120, ModifierKeys.None, true, 3));
+        Assert.False(SmoothScroll.Move(inner, 120, false, true, 3));
+        Assert.False(SmoothScroll.IsMoving);
+        Assert.True(SmoothScroll.Move(inner, -120, false, true, 3));
+        Assert.True(SmoothScroll.Move(inner, -120, false, false, -1));
+        Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset > 0);
+        Assert.Equal(inner.ViewportHeight, inner.VerticalOffset, 1);
+        inner.ScrollToTop();
+        Pump(() => inner.VerticalOffset == 0);
         Assert.False(SmoothScroll.Move(inner, 120, false, true, 3));
         Assert.True(SmoothScroll.Move(inner, -30, false, true, 3));
         Assert.True(SmoothScroll.Move(inner, -30, false, true, 3));

@@ -6,6 +6,7 @@ using Selkie.Core;
 using Selkie.Models.Board;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
+using Selkie.Presentation;
 using Selkie.Presentation.ViewModels;
 using Xunit;
 
@@ -517,6 +518,239 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal(["NewTask", "QuickTask"], screen.Workspace.RecentCommands);
         screen.RememberCommand(PaletteCommand.ProjectSettings);
         Assert.Equal(PaletteCommand.ProjectSettings, screen.RecentActions().First());
+    }
+
+    [Fact]
+    public void ReadsAllLegacyActionsWithoutSavingSearchTerms()
+    {
+        string[] labels = [
+            "Quick task", "New task", "New idea", "Ask project", "Git checkpoints", "Run plan",
+            "Plan with Codex", "Run and preview", "Project chat", "Project memory", "Project activity",
+            "Git history", "Developer workspace", "Float selected task log", "Project settings",
+            "Local storage and shortcuts", "PowerShell terminals", "Project tools", "Read task fullscreen",
+            "New project", "Next item needing attention", "Overview", "App settings", "Agents & workflows",
+            "Workflow designer", "Reset layout", "Save Develop layout", "Restore Develop layout",
+            "Save Review layout", "Restore Review layout", "Save Focus layout", "Restore Focus layout"
+        ];
+        var migrated = CommandHistory.Read(labels).ToArray();
+        Assert.Equal(Enum.GetValues<PaletteCommand>(), migrated);
+        var history = new List<string> { "retired name", "0", "999" };
+        foreach (var command in migrated) CommandHistory.Record(history, command);
+        Assert.Equal(migrated.Reverse().Take(WorkspaceData.HistoryCapacity), CommandHistory.Read(history));
+        Assert.Equal(WorkspaceData.HistoryCapacity, history.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ObsoleteEditorPreservesTextAndNeverWritesOverCurrentBoard(bool deleted)
+    {
+        _board.Save(new WorkItem(_project.Id, "Initial"));
+        var screen = await OpenAsync(EditorMode.Edit);
+        var original = _board.Snapshot().Single();
+        screen.Editor.Description = "My unsaved draft";
+        if (deleted) _board.Delete(original.Id);
+        else _board.EditTask(original, original.Edit("New title", "Changed elsewhere", Priority.Normal));
+        await screen.SaveCommand.ExecuteAsync(null);
+        Assert.True(screen.Editing);
+        Assert.Contains("changed or was deleted", screen.Editor.Error);
+        Assert.Equal("My unsaved draft", screen.Editor.Description);
+        if (deleted) Assert.Empty(_store.Tasks());
+        else Assert.Equal("Changed elsewhere", _store.Tasks().Single().Description);
+    }
+
+    [Fact]
+    public async Task ProjectChatRestoresTextAndForksWithoutQueuingACard()
+    {
+        _library = new WorkspaceLibrary(_options, new AttachmentStore(_options));
+        _library.Data.LastProject = _project.Id;
+        var board = new BoardViewModel(_board, _desktop, _desktop, _library, _desktop);
+        var chat = board.EditIdeas();
+        chat.ProjectChat = true;
+        Assert.True(await chat.InitializeAsync());
+        chat.CardFromMessageCommand.Execute(null);
+        Assert.Empty(chat.Rows);
+        chat.Input = "Review exchange rates\nKeep the current cache.";
+        await chat.SaveCommand.ExecuteAsync(null);
+        var reopened = board.EditIdeas();
+        reopened.ProjectChat = true;
+        Assert.True(await reopened.InitializeAsync());
+        Assert.Equal(chat.Input, reopened.Input);
+        reopened.ResetThreadCommand.Execute(null);
+        Assert.Contains("thread", reopened.Status);
+        reopened.CardFromMessageCommand.Execute(null);
+        var first = Assert.Single(reopened.Rows);
+        Assert.Equal("Review exchange rates", first.Title);
+        reopened.AddCommand.Execute(null);
+        var second = reopened.Rows.Last();
+        second.Title = "Second";
+        first.Prerequisites = "invalid";
+        reopened.UpCommand.Execute(second);
+        Assert.Contains("prerequisite", reopened.Status);
+        first.Prerequisites = "";
+        reopened.UpCommand.Execute(second);
+        Assert.Same(second, reopened.Rows.First());
+        await reopened.RefreshModelsCommand.ExecuteAsync(null);
+        await reopened.ForkCommand.ExecuteAsync(null);
+        Assert.StartsWith("Fork", reopened.Title);
+        Assert.Empty(reopened.Rows);
+        Assert.Empty(_board.Snapshot());
+    }
+
+    [Fact]
+    public async Task IdeaAttachmentsIgnoreDuplicatesAndReportMissingFiles()
+    {
+        var board = await OpenAsync(EditorMode.New);
+        await board.KeepDraftCommand.ExecuteAsync(null);
+        var editor = board.EditIdeas();
+        Assert.True(await editor.InitializeAsync());
+        var path = Path.Combine(_folder.FullName, "spec.md");
+        File.WriteAllText(path, "example");
+        editor.AttachFiles([path, path]);
+        var file = Assert.Single(editor.Files);
+        editor.AttachFiles([Path.Combine(_folder.FullName, "missing.md")]);
+        Assert.NotEmpty(editor.Status);
+        _desktop.Picked = Enumerable.Range(1, TaskAttachment.MAX_COUNT)
+            .Select(i => Path.Combine(_folder.FullName, $"more{i}.md")).ToArray();
+        foreach (var extra in _desktop.Picked) File.WriteAllText(extra, "Notes");
+        editor.AttachCommand.Execute(null);
+        Assert.Contains("Attach up to", editor.Status);
+        Assert.Equal(TaskAttachment.MAX_COUNT, editor.Files.Count);
+        Assert.Throws<ArgumentException>(() => editor.Paste([]));
+        foreach (var extra in editor.Files.Skip(1).ToArray()) editor.RemoveFileCommand.Execute(extra);
+        editor.RemoveFileCommand.Execute(file);
+        Assert.Empty(editor.Files);
+    }
+
+    [Fact]
+    public async Task FilePickerDeduplicatesAndKeepsValidAttachmentsAfterFailures()
+    {
+        var board = await OpenAsync(EditorMode.New);
+        var paths = Enumerable.Range(0, TaskAttachment.MAX_COUNT + 1)
+            .Select(i => Path.Combine(_folder.FullName, $"spec{i}.md")).ToArray();
+        foreach (var path in paths) await File.WriteAllTextAsync(path, "Requirements");
+        _desktop.Picked = [paths[0], paths[0].ToUpperInvariant()];
+        board.AttachFilesCommand.Execute(null);
+        var first = Assert.Single(board.Editor.Attachments);
+        _desktop.Picked = paths;
+        board.AttachFilesCommand.Execute(null);
+        Assert.Contains("Attach up to", board.Editor.Error);
+        Assert.Equal(TaskAttachment.MAX_COUNT, board.Editor.Attachments.Count);
+        board.RemoveFileCommand.Execute(first);
+        _desktop.Picked = [Path.Combine(_folder.FullName, "missing.md")];
+        board.AttachFilesCommand.Execute(null);
+        Assert.NotEmpty(board.Editor.Error);
+        Assert.DoesNotContain(first, board.Editor.Attachments);
+        _desktop.Picked = [paths[^1]];
+        board.AttachFilesCommand.Execute(null);
+        Assert.Empty(board.Editor.Error);
+        Assert.Equal(paths[^1], board.Editor.Attachments.Last().Path);
+    }
+
+    [Fact]
+    public void ReportCarriesUsageAcrossPagesAndDistinguishesPartialCountersFromUnknownOnes()
+    {
+        var complete = new WorkItem(_project.Id, "Verified").Start().Complete("Done").Accept();
+        var running = new WorkItem(_project.Id, "In progress").Start();
+        _store.Save([complete, running]);
+        var resumed = new EventContext
+        {
+            ThreadId = "resumed", TurnId = "turn", Resumed = true, Kind = EventKind.Usage,
+            Total = new TokenCounts { Total = 100 }
+        };
+        Append("Usage", "", resumed);
+        for (var i = 1; i < HistoryPage.SIZE; i++) Append("Log", "Working");
+        Append("Usage", "", resumed with { Total = new TokenCounts { Total = 125 } });
+        Append("Usage", "", resumed with
+        {
+            ThreadId = "new", Resumed = false, Role = "Developer", Model = "local",
+            Total = new TokenCounts { Total = 30 }
+        });
+        Append("Delivery", "Merged and verified.");
+        Append("Delivery", "Merged and verified. Check worktree cleanup. Busy");
+        Append("Delivery", "Pending");
+        Append("Delivery", "Done", new EventContext
+        {
+            Kind = EventKind.AutomaticDelivery, ThreadId = "new", TurnId = "turn"
+        });
+        var report = ProjectReport.Create([complete, running], _board, default);
+        Assert.Contains("Done 1/2", report);
+        Assert.Contains("Delivered automatically 3", report);
+        Assert.Contains("1/2 cards with counters", report);
+        Assert.Contains("55 partial", report);
+        Assert.Contains("unknown", report);
+        Assert.Contains("25   ·   Unknown · Default", report);
+        Assert.Contains("30   ·   Developer · local", report);
+        Assert.Throws<OperationCanceledException>(() =>
+            ProjectReport.Create([complete], _board, new CancellationToken(true)));
+
+        void Append(string source, string text, EventContext? context = null) =>
+            _store.Save([], new Entry
+            {
+                WorkItemId = complete.Id, Attempt = complete.Attempt, Source = source, Text = text, Context = context
+            });
+    }
+
+    [Fact]
+    public async Task StarterRequiresMatchingMainComponentBeforeCreatingARepository()
+    {
+        var editor = (await OpenAsync(EditorMode.Add)).Editor;
+        editor.Source = "From idea";
+        editor.Path = _folder.FullName;
+        editor.Title = "Prototype";
+        Assert.Equal("Create and discuss", editor.SaveLabel);
+        Assert.Equal("Empty repository", editor.StarterLabel);
+        editor.Starter = new ProjectSetup();
+        var profile = editor.Starter.Profile();
+        editor.Limit = "invalid";
+        Assert.Throws<ArgumentException>(() => editor.ProjectDraft());
+        editor.Limit = "1";
+        foreach (var other in new[]
+        {
+            profile with { Folder = "src" }, profile with { Language = "Python" }, profile with { Preset = "Other" }
+        })
+        {
+            editor.Languages = new LanguagePlan { Main = other };
+            Assert.Contains("matching starter", Assert.Throws<ArgumentException>(() => editor.ProjectDraft()).Message);
+        }
+        editor.Languages = new LanguagePlan { Main = profile };
+        Assert.Equal(editor.Starter, editor.ProjectDraft().Policy.Starter);
+        Assert.False(Directory.Exists(Path.Combine(editor.Path, editor.Title)));
+    }
+
+    [Fact]
+    public async Task IdeaPlanPreservesOrderWhenPrerequisitesCannotMoveAndHonorsRowLimit()
+    {
+        var board = await OpenAsync(EditorMode.New);
+        await board.KeepDraftCommand.ExecuteAsync(null);
+        var editor = board.EditIdeas();
+        Assert.True(await editor.InitializeAsync());
+        editor.ProfileName = editor.Profiles.Last().Name;
+        editor.ProfileName = "missing";
+        Assert.Equal(editor.Profiles.Last().Name, editor.ProfileName);
+        editor.AddCommand.Execute(null);
+        editor.AddCommand.Execute(null);
+        var first = editor.Rows.First();
+        var second = editor.Rows.Last();
+        editor.UpCommand.Execute(first);
+        editor.DownCommand.Execute(second);
+        foreach (var invalid in new[] { "0", "3", "x", "1" })
+        {
+            second.Prerequisites = invalid;
+            editor.UpCommand.Execute(second);
+            Assert.NotEmpty(editor.Status);
+            Assert.Same(first, editor.Rows.First());
+            Assert.Equal(invalid, second.Prerequisites);
+        }
+        editor.RemoveCommand.Execute(first);
+        Assert.Contains("Remove links", editor.Status);
+        Assert.Equal(2, editor.Rows.Count);
+        for (var i = 2; i < Selkie.Models.Ideas.IdeaDraft.MAX_TASKS; i++) editor.AddCommand.Execute(null);
+        editor.AddCommand.Execute(null);
+        Assert.Contains("50 tasks", editor.Status);
+        editor.Input = "Extra";
+        editor.CardFromMessageCommand.Execute(null);
+        Assert.Equal(Selkie.Models.Ideas.IdeaDraft.MAX_TASKS, editor.Rows.Count);
     }
 
     private async Task<BoardViewModel> OpenAsync(EditorMode mode)

@@ -844,6 +844,15 @@ public sealed class WorktreeTests
                 class Controller {}
                 """ + new string('\n', 510));
             File.WriteAllText(Path.Combine(root, "review.ts"), "// TODO review\nexport function review() {}");
+            var sources = new Dictionary<string, string>
+            {
+                ["Rates.java"] = "class QuoteService {}", ["Rates.kt"] = "fun quoteKotlin() {}",
+                ["App.tsx"] = "export function RateView() {}", ["Row.jsx"] = "export const RateRow = 0",
+                ["api.js"] = "function quoteJs() {}", ["lib.mjs"] = "export function quoteModule() {}",
+                ["read.cjs"] = "function readQuote() {}", ["api.go"] = "func ReadQuote() {}",
+                ["lib.rs"] = "pub fn fetch_quote() {}"
+            };
+            foreach (var source in sources) File.WriteAllText(Path.Combine(root, source.Key), source.Value);
             File.WriteAllText(Path.Combine(root, "main.py"), "def execute(): pass");
             File.WriteAllText(Path.Combine(root, "Excluded.cs"), new string(' ', 200 * 1024) + "app.MapGet(\"/huge\");");
             File.WriteAllText(Path.Combine(root, "Invalid.csproj"), "<!DOCTYPE Project><Project/>");
@@ -863,6 +872,9 @@ public sealed class WorktreeTests
                 "MapPatch /edit", "MapDelete /remove", "HttpGet", "HttpPost", "HttpPut", "HttpPatch", "HttpDelete",
                 "McpServerTool", "Large file · Routes.cs", "TODO · review.ts", "TODO · Routes.cs" })
                 Assert.Contains(route, report);
+            foreach (var symbol in new[] { "QuoteService", "quoteKotlin", "RateView", "RateRow", "quoteJs",
+                "quoteModule", "readQuote", "ReadQuote", "fetch_quote" })
+                Assert.Contains(symbol, report);
             Assert.DoesNotContain("MapGet dynamicPath", report);
             Assert.DoesNotContain("MapGet /huge", report);
             Assert.DoesNotContain("Obsolete ·", report);

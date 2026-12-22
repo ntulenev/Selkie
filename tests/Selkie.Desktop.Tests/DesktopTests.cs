@@ -273,6 +273,8 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckDesktopLifetime(screen, directory.FullName);
+            ExerciseReviewActions(window);
             CheckPlanControls(window, directory.FullName);
             CheckWorkIndicator(window);
             CheckVirtualBoard(window);
@@ -756,6 +758,15 @@ public sealed partial class DesktopTests
             var chatTab = Descendants(chat).OfType<RadioButton>().Single(b => Equals(b.Content, "Conversation"));
             chatTab.IsChecked = true;
             chat.UpdateLayout();
+            screen.Feedback = "Unsent feedback";
+            chat.UpdateLayout();
+            prompts.Answer = MessageBoxResult.No;
+            Click(chat, "Discard draft");
+            Assert.Equal("Unsent feedback", screen.Feedback);
+            prompts.Answer = MessageBoxResult.Yes;
+            Click(chat, "Discard draft");
+            Assert.Empty(screen.Feedback);
+            prompts.Answer = MessageBoxResult.No;
             screen.Feedback = "Add a regression test for duplicate addresses.";
             Click(chat, "Send changes");
             Pump(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
@@ -1046,13 +1057,16 @@ public sealed partial class DesktopTests
         var library = new WorkspaceLibrary(options, new AttachmentStore(options));
         try
         {
-            var first = new WorkItem(project.Id, "Read daily exchange rates");
-            var second = new WorkItem(project.Id, "Refresh the currency cache").WithFullAccess(true);
+            var first = new WorkItem(project.Id, "Read daily exchange rates in Rates.cs");
+            var second = new WorkItem(project.Id, "Refresh the cache in Rates.cs")
+                .WithFullAccess(true).WithDependencies([first.Id]);
             board.Save(first);
             board.Save(second);
             library.Data.LastProject = project.Id;
             var screen = new BoardViewModel(board, sample, sample, library, sample);
-            var monitor = new PlanMonitor(window, screen, [first.Id, second.Id]) { ShowActivated = false };
+            var prompts = new TestDialogs();
+            var monitor = new PlanMonitor(window, screen, [first.Id, second.Id])
+                { ShowActivated = false, Dialogs = prompts };
             monitor.Show();
             try
             {
@@ -1060,6 +1074,20 @@ public sealed partial class DesktopTests
                 Assert.True(monitor.StartRun.IsEnabled, monitor.SelectionStatus.Text);
                 Assert.Contains("1 full access", monitor.SelectionStatus.Text);
                 Assert.Single(Descendants(monitor.Cards).OfType<TextBlock>(), b => b.Text == "Full access granted");
+                monitor.Mode.SelectedValue = PlanMode.Assisted;
+                Assert.Contains("acceptance", monitor.Hint.Text);
+                monitor.Mode.SelectedValue = PlanMode.Autonomous;
+                Assert.Contains("parallel", monitor.Hint.Text);
+                monitor.Mode.SelectedValue = PlanMode.Supervised;
+                Descendants(monitor).OfType<Expander>().Single(e =>
+                    Equals(e.Header, "Dependencies and shared files")).IsExpanded = true;
+                Assert.Contains("Same file", monitor.Edges.Text);
+                Assert.Contains(first.Title, monitor.Edges.Text);
+                monitor.Cards.UnselectAll();
+                Assert.False(monitor.StartRun.IsEnabled);
+                monitor.Cards.SelectedItems.Add(screen.Roadmap.Single(t => t.Id == second.Id));
+                Assert.Contains("prerequisites", monitor.SelectionStatus.Text);
+                monitor.Cards.SelectAll();
                 monitor.Limit.Text = "-1";
                 Assert.False(monitor.StartRun.IsEnabled);
                 monitor.Limit.Text = "0";
@@ -1079,6 +1107,19 @@ public sealed partial class DesktopTests
                 {
                     screen.RefreshIfChanged();
                     return !monitor.StopRun.IsEnabled && monitor.ContinueRun.IsEnabled;
+                });
+                monitor.ContinueRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Contains("Resume pending", prompts.LastPrompt);
+                Assert.False(screen.Running);
+                prompts.Answer = MessageBoxResult.Yes;
+                monitor.ContinueRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(() => monitor.PauseRun.IsEnabled, () => monitor.Notice.Text);
+                Assert.Contains("Resumed", monitor.History.Text);
+                monitor.StopRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(() =>
+                {
+                    screen.RefreshIfChanged();
+                    return !monitor.StopRun.IsEnabled;
                 });
             }
             finally { monitor.Close(); }
@@ -1454,6 +1495,18 @@ public sealed partial class DesktopTests
         };
         ideas.Show();
         Pump(() => !editor.Busy);
+        ideas.UpdateLayout();
+        var context = Descendants(ideas).OfType<Button>().Single(b => Equals(b.Content, "Context ▾"));
+        var menu = context.ContextMenu!;
+        var report = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "report"));
+        report.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Pump(() => editor.Input.Contains("@report"), () => editor.Status);
+        editor.Input = "";
+        ideas.ArchitectSettings.IsExpanded = true;
+        ideas.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(ideas),
+            Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+        Assert.False(ideas.ArchitectSettings.IsExpanded);
+        Assert.True(ideas.IsVisible);
         editor.Title = "Order totals in local currencies";
         ideas.Prompt.Text = "Let customers see an order total in their own currency without changing the order.";
         Click(ideas, "Send");

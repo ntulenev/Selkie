@@ -60,6 +60,21 @@ public sealed partial class DesktopTests
             Assert.True(owner.TryShortcut(key, command, false));
             Assert.Equal(type, prompts.LastView);
         }
+        Assert.True(owner.TryShortcut(Key.C, command, false));
+        Assert.Equal(typeof(IdeaWindow), prompts.LastView);
+        Assert.True(owner.TryShortcut(Key.I, ModifierKeys.Control, false));
+        Assert.Equal(typeof(IdeaWindow), prompts.LastView);
+        if (board.HasTask)
+        {
+            Assert.True(owner.TryShortcut(Key.F11, ModifierKeys.None, false));
+            Assert.Equal(typeof(TaskReader), prompts.LastView);
+        }
+        board.Workspace.QuickKeys["B"] = "Project chat";
+        Assert.True(owner.TryShortcut(Key.B, ModifierKeys.Control | ModifierKeys.Alt, false));
+        Assert.Equal(typeof(IdeaWindow), prompts.LastView);
+        board.Workspace.QuickKeys["B"] = "Missing action";
+        Assert.False(owner.TryShortcut(Key.B, ModifierKeys.Control | ModifierKeys.Alt, false));
+        board.Workspace.QuickKeys.Remove("B");
         Assert.True(owner.TryShortcut(Key.G, command, false));
         Assert.True(owner.TryShortcut(Key.F5, ModifierKeys.None, false));
         Assert.Equal(typeof(StudioWindow), prompts.LastView);
@@ -166,7 +181,7 @@ public sealed partial class DesktopTests
         var prompts = Assert.IsType<TestDialogs>(reader.Dialogs);
         prompts.Answer = MessageBoxResult.No;
         var actions = Descendants(reader).OfType<Button>().Where(b => b.Tag is string).ToArray();
-        foreach (var tag in new[] { "Merge", "MergeAndAccept", "Commit", "Push", "Cleanup", "CreatePull" })
+        foreach (var tag in new[] { "Merge", "MergeAndAccept", "Commit", "Push", "Cleanup", "CreatePull", "CommitSelected" })
         {
             var button = actions.SingleOrDefault(b => Equals(tag, b.Tag));
             if (button == null) continue;
@@ -175,6 +190,10 @@ public sealed partial class DesktopTests
             Assert.NotEqual(old, prompts.LastPrompt);
             Assert.False(board.GitCommand.IsRunning);
         }
+        board.Files[0].Included = false;
+        actions.Single(b => Equals("CommitSelected", b.Tag)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Contains("Check at least one", board.GitStatus);
+        board.Files[0].Included = true;
         Assert.Contains(actions, b => Equals("Merge", b.Tag));
     }
 

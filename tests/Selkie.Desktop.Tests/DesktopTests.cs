@@ -1335,6 +1335,27 @@ public sealed partial class DesktopTests
         Click(ideas, "Send");
         Pump(() => !editor.Busy);
         Assert.Equal(4, editor.Messages.Count);
+        var originalSize = ideas.RenderSize;
+        using (var stream = new MemoryStream())
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create((BitmapSource)((MainWindow)window).HeaderLogo.Source));
+            encoder.Save(stream);
+            editor.Paste(stream.ToArray());
+        }
+        foreach (var height in new[] { 650, 600 })
+        {
+            ideas.Width = 960;
+            ideas.Height = height;
+            ideas.UpdateLayout();
+            Assert.True(ideas.Chat.ViewportHeight >= 80);
+            Assert.True(ideas.Prompt.ActualHeight >= 45);
+        }
+        Render(ideas, "compact-idea");
+        editor.RemoveFileCommand.Execute(Assert.Single(editor.Files));
+        ideas.Width = originalSize.Width;
+        ideas.Height = originalSize.Height;
+        ideas.UpdateLayout();
         Render(ideas, "idea");
         var generate = Descendants(ideas).OfType<Button>().Single(b => Equals(b.Content, "Generate implementation plan"));
         generate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

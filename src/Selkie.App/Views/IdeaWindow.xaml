@@ -104,114 +104,145 @@
                     <TabControl ItemContainerStyle="{StaticResource SectionTab}" SelectedIndex="{Binding Tab}" Margin="0,9,0,0" Padding="0,12,0,0"
                                 BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}">
                         <TabItem Header="Discussion">
-                            <DockPanel>
-                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                                    <Button DockPanel.Dock="Right" Content="⟳" ToolTip="Refresh models" VerticalAlignment="Bottom"
-                                            Command="{Binding RefreshModelsCommand}" Margin="10,0,0,0"/>
-                                    <UniformGrid Rows="1">
-                                        <StackPanel Margin="0,0,10,0">
-                                            <TextBlock Style="{StaticResource Hint}" Text="Architect profile"/>
-                                            <ComboBox ItemsSource="{Binding ProfileNames}" SelectedValuePath="Value"
-                                                      SelectedValue="{Binding ProfileName}" ToolTip="{Binding Profile.Instructions}"/>
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,10,0">
-                                            <TextBlock Style="{StaticResource Hint}" Text="Model"/>
-                                            <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
-                                        </StackPanel>
+                            <Grid>
+                                <Expander x:Name="ArchitectSettings" VerticalAlignment="Top" Panel.ZIndex="1"
+                                          AutomationProperties.Name="Architect settings">
+                                    <Expander.Header>
+                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                            <Run Text="Architect settings" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding ProfileName, Mode=OneWay}" Foreground="{DynamicResource Muted}"/>
+                                            <Run Text=" · "/><Run Text="{Binding Picker.Model.Label, Mode=OneWay}"/>
+                                            <Run Text=" · "/><Run Text="{Binding Picker.Effort.Label, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </Expander.Header>
+                                    <Border Background="{DynamicResource EditorSurface}" CornerRadius="0,0,8,8" Padding="12,0">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Hint}" Text="Reasoning effort"/>
-                                            <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
+                                            <DockPanel Margin="0,4,0,10">
+                                                <Button DockPanel.Dock="Right" AutomationProperties.Name="Refresh models" Content="⟳" ToolTip="Refresh models" VerticalAlignment="Bottom"
+                                                        Command="{Binding RefreshModelsCommand}" Margin="10,0,0,0"/>
+                                                <UniformGrid Rows="1">
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <TextBlock Style="{StaticResource Hint}" Text="Architect profile"/>
+                                                        <ComboBox ItemsSource="{Binding ProfileNames}" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding ProfileName}" ToolTip="{Binding Profile.Instructions}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <TextBlock Style="{StaticResource Hint}" Text="Model"/>
+                                                        <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"/>
+                                                    </StackPanel>
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Hint}" Text="Reasoning effort"/>
+                                                        <ComboBox ItemsSource="{Binding Picker.Efforts}" SelectedItem="{Binding Picker.Effort}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding DiscussionAccess}" TextWrapping="Wrap"
+                                                       Foreground="{StaticResource Muted}" FontSize="13" Margin="0,0,0,10"/>
                                         </StackPanel>
-                                    </UniformGrid>
-                                </DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="{Binding DiscussionAccess}" TextWrapping="Wrap"
-                                           Foreground="{StaticResource Muted}" FontSize="13" Margin="0,0,0,10"/>
-                                <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                    <Button Content="Context ▾" Click="ContextMenuClick" Margin="0,0,8,0">
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="@task · selected card" Tag="task" Click="Reference"/>
-                                                <MenuItem Header="@commit · current revision" Tag="commit" Click="Reference"/>
-                                                <MenuItem Header="@selection · clipboard text" Tag="selection" Click="Reference"/>
-                                                <MenuItem Header="@file · attach files" Command="{Binding AttachCommand}"/>
-                                                <MenuItem Header="Recent tests and delivery" Tag="report" Click="Reference"/>
-                                                <Separator/>
-                                                <MenuItem Header="Fork conversation…" Command="{Binding ForkCommand}"/>
-                                                <MenuItem Header="Turn last message into a card" Command="{Binding CardFromMessageCommand}"/>
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                    </Button>
-                                    <Button Content="New thread" Command="{Binding ResetThreadCommand}" Margin="0,0,8,0"
-                                            ToolTip="Keep this idea and start a fresh read-only session on the next turn"/>
-                                    <Button Content="Attach files" Command="{Binding AttachCommand}" Margin="0,0,8,0"/>
-                                    <Button Content="Send" Command="{Binding SendCommand}" Margin="0,0,8,0" ToolTip="Ctrl+Enter"/>
-                                    <Button Content="Generate implementation plan" Click="Generate" Style="{StaticResource Primary}"/>
-                                </WrapPanel>
-                                <TextBox DockPanel.Dock="Bottom" x:Name="Prompt" AllowDrop="True" PreviewDragOver="HoverFiles" PreviewDrop="DropFiles" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
-                                         MinHeight="86" Height="116" TextWrapping="Wrap" AcceptsReturn="True"
-                                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Message to architect"/>
-                                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}"
-                                           Text="Message the architect  ·  Ctrl+Enter to send  ·  Ctrl+V to paste a screenshot"/>
-                                <ScrollViewer DockPanel.Dock="Bottom" HorizontalScrollBarVisibility="Auto"
-                                              VerticalScrollBarVisibility="Disabled" MaxHeight="92">
-                                    <ItemsControl ItemsSource="{Binding Files}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" Margin="0,6,10,0">
-                                                    <views:AttachmentPreview MaxHeight="60" MaxWidth="90" Margin="0,0,5,0"/>
-                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="170"
-                                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
-                                                    <Button Content="×" Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}" Style="{StaticResource Small}"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="Chat" Margin="0,2,0,4">
-                                    <StackPanel>
-                                        <Border Background="{StaticResource EditorSurface}" CornerRadius="10" Padding="22" Margin="0,8">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Messages.Length}" Value="0">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
+                                    </Border>
+                                </Expander>
+                                <DockPanel Margin="0,42,0,0" GotKeyboardFocus="DismissSettings" PreviewMouseDown="DismissSettings">
+                                    <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                        <Button Content="Context ▾" Click="ContextMenuClick" Margin="0,0,8,0">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="@task · selected card" Tag="task" Click="Reference"/>
+                                                    <MenuItem Header="@commit · current revision" Tag="commit" Click="Reference"/>
+                                                    <MenuItem Header="@selection · clipboard text" Tag="selection" Click="Reference"/>
+                                                    <MenuItem Header="@file · attach files" Command="{Binding AttachCommand}"/>
+                                                    <MenuItem Header="Recent tests and delivery" Tag="report" Click="Reference"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Fork conversation…" Command="{Binding ForkCommand}"/>
+                                                    <MenuItem Header="Turn last message into a card" Command="{Binding CardFromMessageCommand}"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                        <Button Content="New thread" Command="{Binding ResetThreadCommand}" Margin="0,0,8,0"
+                                                ToolTip="Keep this idea and start a fresh read-only session on the next turn"/>
+                                        <Button Content="Attach files" Command="{Binding AttachCommand}" Margin="0,0,8,0"/>
+                                        <Button Content="Send" Command="{Binding SendCommand}" Margin="0,0,8,0" ToolTip="Ctrl+Enter"/>
+                                        <Button Content="Generate implementation plan" Click="Generate" Style="{StaticResource Primary}"/>
+                                    </WrapPanel>
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="2*" MinHeight="82"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="1.6*" MinHeight="130"/>
+                                        </Grid.RowDefinitions>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="Chat" Margin="0,2,0,4">
                                             <StackPanel>
-                                                <TextBlock Text="What would you like to build?" FontSize="22" FontWeight="SemiBold"/>
-                                                <TextBlock Text="Describe the problem, who will use the prototype and what a first version should do. Send a message to discuss tradeoffs, or generate a plan right away."
-                                                           TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
+                                                <Border Background="{StaticResource EditorSurface}" CornerRadius="10" Padding="22" Margin="0,8">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Messages.Length}" Value="0">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel>
+                                                        <TextBlock Text="What would you like to build?" FontSize="22" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="Describe the problem, who will use the prototype and what a first version should do. Send a message to discuss tradeoffs, or generate a plan right away."
+                                                                   TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding Messages}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{StaticResource EditorSurface}" Padding="16,8" CornerRadius="9" Margin="0,0,6,6">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Speaker}" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+                                                                    <views:MarkdownText SourceText="{Binding Text}" Margin="0,6,0,0"/>
+                                                                    <ItemsControl ItemsSource="{Binding Files}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </StackPanel>
-                                        </Border>
-                                        <ItemsControl ItemsSource="{Binding Messages}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{StaticResource EditorSurface}" Padding="16,8" CornerRadius="9" Margin="0,0,6,6">
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding Speaker}" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
-                                                            <views:MarkdownText SourceText="{Binding Text}" Margin="0,6,0,0"/>
-                                                            <ItemsControl ItemsSource="{Binding Files}">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" FontSize="12"/>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </DockPanel>
+                                        </ScrollViewer>
+                                        <GridSplitter Grid.Row="1" Height="5" Margin="0,4" HorizontalAlignment="Stretch"
+                                                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                                                      Background="{DynamicResource Line}" ToolTip="Resize conversation and message"
+                                                      AutomationProperties.Name="Resize conversation and message"/>
+                                        <DockPanel Grid.Row="2">
+                                            <ScrollViewer DockPanel.Dock="Top" HorizontalScrollBarVisibility="Auto"
+                                                          VerticalScrollBarVisibility="Disabled" MaxHeight="54">
+                                                <ItemsControl ItemsSource="{Binding Files}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,6,10,0">
+                                                                <views:AttachmentPreview MaxHeight="28" MaxWidth="40" Margin="0,0,5,0"/>
+                                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="170"
+                                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                                <Button Content="×" AutomationProperties.Name="{Binding Name, StringFormat=Remove attachment {0}}"
+                                                                        Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}" Style="{StaticResource Small}" Padding="8,3"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
+                                                       Text="Message the architect  ·  Ctrl+Enter to send  ·  Ctrl+V to paste a screenshot"/>
+                                            <TextBox x:Name="Prompt" AllowDrop="True" PreviewDragOver="HoverFiles" PreviewDrop="DropFiles" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
+                                                     TextWrapping="Wrap" AcceptsReturn="True"
+                                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Message to architect"/>
+                                        </DockPanel>
+                                    </Grid>
+                                </DockPanel>
+                            </Grid>
                         </TabItem>
                         <TabItem Header="Implementation plan">
                             <DockPanel>

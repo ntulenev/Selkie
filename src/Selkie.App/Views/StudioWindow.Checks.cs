@@ -37,6 +37,8 @@ public partial class StudioWindow
         _check = session;
         _combined = true;
         Pages.IsEnabled = Checkout.IsEnabled = false;
+        var previousFooter = Footer.Visibility;
+        Footer.Visibility = Visibility.Visible;
         CancelChecks.Visibility = Visibility.Visible;
         CancelChecks.IsEnabled = CheckProgress.Busy = true;
         try { await action(session.Token); }
@@ -54,6 +56,7 @@ public partial class StudioWindow
         {
             CheckProgress.Busy = false;
             CancelChecks.Visibility = Visibility.Collapsed;
+            Footer.Visibility = previousFooter;
             _check = null;
             _combined = false;
             Pages.IsEnabled = Checkout.IsEnabled = true;

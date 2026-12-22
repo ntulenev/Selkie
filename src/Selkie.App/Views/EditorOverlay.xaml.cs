@@ -40,8 +40,8 @@ public partial class EditorOverlay : UserControl
 
     private void SetupProject(object sender, System.Windows.RoutedEventArgs e)
     {
-        if (DataContext is BoardViewModel board)
-            new SetupWindow(System.Windows.Window.GetWindow(this), board).ShowDialog();
+        if (DataContext is BoardViewModel board && Window.GetWindow(this) is MainWindow owner)
+            owner.Dialogs.Open(new SetupWindow(owner, board));
     }
 
     private void EditLanguages(object sender, System.Windows.RoutedEventArgs e)
@@ -55,7 +55,7 @@ public partial class EditorOverlay : UserControl
     {
         if (System.Windows.Window.GetWindow(this) is MainWindow { Archive: { } archive } owner &&
             DataContext is BoardViewModel board)
-            new DataWindow(owner, board, archive).ShowDialog();
+            owner.Dialogs.Open(new DataWindow(owner, board, archive));
     }
 
     /// <summary>

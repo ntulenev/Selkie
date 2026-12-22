@@ -97,7 +97,7 @@ public partial class TaskInspector : UserControl
     private void InspectGraph(object sender, RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel { Selected.Workflow.Graph: not null } board)
-            new DesignerWindow(Window.GetWindow(this), board, true).ShowDialog();
+            Dialogs.Open(new DesignerWindow(Window.GetWindow(this), board, true));
     }
 
     internal DesktopDialogs Dialogs { get; set; } = new();
@@ -114,7 +114,7 @@ public partial class TaskInspector : UserControl
     {
         var reader = new TaskReader(Window.GetWindow(this), showLog: false);
         reader.ChatTab.IsChecked = true;
-        reader.ShowDialog();
+        Dialogs.Open(reader);
     }
 
     private void ExpandDetails(object sender, RoutedEventArgs e)
@@ -122,11 +122,11 @@ public partial class TaskInspector : UserControl
         var reader = new TaskReader(Window.GetWindow(this), showLog: false);
         if (ConversationTab.IsChecked == true) reader.ChatTab.IsChecked = true;
         if (ChangesTab.IsChecked == true) reader.ChangesTab.IsChecked = true;
-        reader.ShowDialog();
+        Dialogs.Open(reader);
     }
 
     private void ExpandLog(object sender, RoutedEventArgs e) =>
-        new TaskReader(Window.GetWindow(this), showLog: true).ShowDialog();
+        Dialogs.Open(new TaskReader(Window.GetWindow(this), showLog: true));
 
     private object? _selection;
     private const double MIN_DETAILS = 340;

@@ -24,6 +24,30 @@ public sealed partial class DesktopTests
             CommandPalette.Rank(rows, "gt").Select(row => row.Label));
     }
 
+    private static void CheckSidebarNavigation(MainWindow owner)
+    {
+        var prompts = Assert.IsType<TestDialogs>(owner.Dialogs);
+        var sidebar = owner.Projects;
+        var args = new RoutedEventArgs();
+        sidebar.OpenTools(sidebar, args);
+        Assert.Equal(typeof(ProjectTools), prompts.LastView);
+        sidebar.OpenAgents(sidebar, args);
+        Assert.Equal(typeof(AgentsWindow), prompts.LastView);
+        sidebar.OpenDesigner(sidebar, args);
+        Assert.Equal(typeof(DesignerWindow), prompts.LastView);
+        foreach (var (label, view) in new[]
+        {
+            ("Memory", typeof(MemoryWindow)), ("Activity", typeof(ActivityWindow)),
+            ("Git history", typeof(GitHistoryWindow)), ("Workspace", typeof(DeveloperWindow)),
+            ("Run plan", typeof(PlanMonitor)), ("Run & preview", typeof(StudioWindow))
+        })
+        {
+            var button = Descendants(sidebar).OfType<Button>().Single(row => Equals(row.Content, label));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(view, prompts.LastView);
+        }
+    }
+
     private static void CheckShortcuts(MainWindow owner, BoardViewModel board)
     {
         var prompts = Assert.IsType<TestDialogs>(owner.Dialogs);

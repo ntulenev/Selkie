@@ -37,19 +37,21 @@ public partial class ProjectSidebar : UserControl
     {
         if (DataContext is Presentation.ViewModels.BoardViewModel { Project: not null } board &&
             System.Windows.Window.GetWindow(this) is MainWindow { Probe: { } probe } owner)
-            new ProjectTools(owner, board, probe).ShowDialog();
+            owner.Dialogs.Open(new ProjectTools(owner, board, probe));
     }
 
     internal void OpenAgents(object sender, System.Windows.RoutedEventArgs e)
     {
-        if (DataContext is Presentation.ViewModels.BoardViewModel board)
-            new AgentsWindow(System.Windows.Window.GetWindow(this), board.EditAgents()).ShowDialog();
+        if (DataContext is Presentation.ViewModels.BoardViewModel board &&
+            System.Windows.Window.GetWindow(this) is MainWindow owner)
+            owner.Dialogs.Open(new AgentsWindow(owner, board.EditAgents()));
     }
 
     internal void OpenDesigner(object sender, System.Windows.RoutedEventArgs e)
     {
-        if (DataContext is Presentation.ViewModels.BoardViewModel board)
-            new DesignerWindow(System.Windows.Window.GetWindow(this), board).ShowDialog();
+        if (DataContext is Presentation.ViewModels.BoardViewModel board &&
+            System.Windows.Window.GetWindow(this) is MainWindow owner)
+            owner.Dialogs.Open(new DesignerWindow(owner, board));
     }
 
     private void ResetLayout(object sender, System.Windows.RoutedEventArgs e) =>

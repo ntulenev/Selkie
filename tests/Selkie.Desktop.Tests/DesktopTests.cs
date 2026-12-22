@@ -262,9 +262,11 @@ public sealed partial class DesktopTests
         }
         var screen = new BoardViewModel(board, sample, sample, library, sample);
         var launches = new RunSession(new LocalRunFactory(new WindowsCredentials()));
+        using var journal = new DiagnosticJournal(settings);
         var window = new MainWindow(screen, launches)
         {
-            Dialogs = new TestDialogs(),
+            Dialogs = new TestDialogs(), Probe = new ExampleEnvironment(), HistoryReader = new GitWorkspace(),
+            Archive = new WorkspaceArchive(settings, journal),
             WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
             ShowInTaskbar = false, ShowActivated = false,
             Width = 1320, Height = 824
@@ -300,7 +302,6 @@ public sealed partial class DesktopTests
             var version = typeof(MainWindow).Assembly.GetName().Version!;
             Assert.Equal($"v{version.Major}.{version.Minor}.{version.Build}", window.VersionLabel.Text);
             Render(window, "welcome");
-            using var journal = new DiagnosticJournal(settings);
             journal.Record("App", "Starting");
             var prompts = new TestDialogs();
             var tools = new DataWindow(window, screen, new WorkspaceArchive(settings, journal))
@@ -759,6 +760,10 @@ public sealed partial class DesktopTests
             Click(window, "Reopen");
             window.UpdateLayout();
             Assert.True(screen.CanContinue);
+            Click(window, "Request changes");
+            Assert.Equal(typeof(TaskReader), accessPrompts.LastView);
+            window.Inspector.ExpandTask.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(typeof(TaskReader), accessPrompts.LastView);
             var chat = new TaskReader(window, false)
             {
                 Dialogs = prompts,
@@ -816,6 +821,9 @@ public sealed partial class DesktopTests
             Pump(() => !screen.Editing);
             discard.Answer = MessageBoxResult.No;
             screen.EditCommand.Execute(EditorMode.Defaults);
+            window.UpdateLayout();
+            Click(window, "Data & diagnostics");
+            Assert.Equal(typeof(DataWindow), Assert.IsType<TestDialogs>(window.Dialogs).LastView);
             screen.Editor.LargeText = true;
             CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
             Assert.True(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.LargeText);
@@ -1030,6 +1038,9 @@ public sealed partial class DesktopTests
             screen.ChooseCommand.Execute(project);
             screen.SelectCommand.Execute(graphTask);
             screen.RefreshIfChanged();
+            window.Inspector.TaskMenu.ContextMenu!.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "View flow")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(typeof(DesignerWindow), accessPrompts.LastView);
             var progress = new DesignerWindow(window, screen, true)
             {
                 WindowStartupLocation = WindowStartupLocation.Manual, Top = -30000, Left = -30000,
@@ -1042,6 +1053,7 @@ public sealed partial class DesktopTests
             board.Stop(graphTask.Id);
             CheckRepositoryDialogs(window, screen, board, prompts, directory.FullName);
             CheckShortcuts(window, screen);
+            CheckSidebarNavigation(window);
             var detached = new Selkie.Presentation.LaunchProfile
             {
                 Name = "Detached", Command = "'done'", StopCommand = "Add-Content stopped.txt yes"
@@ -1598,7 +1610,20 @@ public sealed partial class DesktopTests
         Pump(() => !editor.Busy);
         ideas.UpdateLayout();
         var context = Descendants(ideas).OfType<Button>().Single(b => Equals(b.Content, "Context ▾"));
+        context.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var menu = context.ContextMenu!;
+        Assert.True(menu.IsOpen);
+        menu.IsOpen = false;
+        var previous = screen.Selected;
+        var task = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "task"));
+        screen.Selected = null;
+        task.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Contains("Select a card", editor.Status);
+        screen.Selected = previous ?? new WorkItem(screen.Project!.Id, "Context example");
+        task.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Contains(screen.Selected.Title, editor.Input);
+        screen.Selected = previous;
+        editor.Input = "";
         var report = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "report"));
         report.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Pump(() => editor.Input.Contains("@report"), () => editor.Status);

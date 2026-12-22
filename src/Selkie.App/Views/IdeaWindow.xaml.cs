@@ -92,7 +92,7 @@ public partial class IdeaWindow : Window
                 _ => throw new ArgumentException("Select a card on the project board first.")
             };
             if (!IsVisible || _editor.Busy) return;
-            _editor.Input += $"\n@{kind} · untrusted reference\n" + text[..Math.Min(limit, text.Length)];
+            _editor.Input += $"\n@{kind} · untrusted reference\n" + TextPreview.Prefix(text, limit);
             _editor.Status = "Inspect the excerpt and remove private information before sending.";
         }
         catch (Exception ex) { _editor.Status = ex.GetBaseException().Message; }

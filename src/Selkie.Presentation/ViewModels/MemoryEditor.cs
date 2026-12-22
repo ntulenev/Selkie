@@ -72,7 +72,7 @@ public sealed partial class MemoryEditor : ObservableObject
         var note = ProposedNote.Trim();
         if (target == "personal")
         {
-            EntryName = Suggestion.Label[..Math.Min(LibraryNameLimit, Suggestion.Label.Length)];
+            EntryName = TextPreview.Prefix(Suggestion.Label, LibraryNameLimit);
             EntryText = note;
             Tab = LibraryTab;
         }
@@ -85,7 +85,7 @@ public sealed partial class MemoryEditor : ObservableObject
         {
             Decisions.Insert(0, new DecisionDraft(new ArchitectureDecision
             {
-                Title = Suggestion.Label[..Math.Min(ArchitectureDecision.MAX_TITLE, Suggestion.Label.Length)],
+                Title = TextPreview.Prefix(Suggestion.Label, ArchitectureDecision.MAX_TITLE),
                 Reason = note
             }));
             Tab = 1;

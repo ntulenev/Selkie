@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -100,7 +101,7 @@ public partial class DeveloperWindow : Window
 
     private TabItem Open(string title, UIElement content)
     {
-        var tab = new TabItem { Header = title[..Math.Min(title.Length, TITLE)], ToolTip = title, Content = content };
+        var tab = new TabItem { Header = TextPreview.Prefix(title, TITLE), ToolTip = title, Content = content };
         Tabs.Items.Add(tab);
         Tabs.SelectedItem = tab;
         return tab;

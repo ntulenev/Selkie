@@ -16,7 +16,7 @@ public sealed partial class Board
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         const int titleLimit = 90;
         var line = text.Trim().Split('\n')[0].Trim();
-        var title = line[..Math.Min(titleLimit, line.Length)];
+        var title = TextPreview.Prefix(line, titleLimit);
         lock (_gate)
         {
             var project = _projects[id];

@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -89,7 +90,7 @@ public partial class StudioWindow
     {
         if (_lastRequest.Length == 0 || !SendButton.IsEnabled) return;
         Prepare("Diagnose this local request, fix the failure and add a regression test.",
-            _lastRequest[..Math.Min(MaxFeedback, _lastRequest.Length)]);
+            TextPreview.Prefix(_lastRequest, MaxFeedback));
     }
 
     private void Compare(object sender, RoutedEventArgs e)

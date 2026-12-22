@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -155,7 +156,7 @@ public partial class LanguageWindow : Window
                 $"{c.Language} · {c.Folder}\n{c.Restore}\n{c.Build}\n{c.Test}\n{c.Run}\n{c.Package}\n{c.Symbols}"));
             if (Dialogs.Confirm(this, "Replace this draft with local commands from a trusted file?\n" +
                 "Review every component before saving. Existing project checks will use these commands.\n\n" +
-                commands[..Math.Min(PreviewLimit, commands.Length)], "Import profiles", MessageBoxButton.YesNo,
+                TextPreview.Prefix(commands, PreviewLimit), "Import profiles", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             _items.Clear();
             _items.AddRange(plan.Components());

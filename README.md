@@ -48,18 +48,6 @@ Use **Ctrl+Shift+R** to run selected cards with a shared token budget. Use **Ctr
 
 Follow the [Selkie 5 walkthrough](docs/selkie-5.md) to inspect a local API, compare screenshots and prepare a versioned .NET release. The sample inspector shows a staged response from the currency lab.
 
-## Clean local builds of Selkie
-
-From the repository root in PowerShell 7, preview the [cleanup](build/Clean.ps1) before deleting anything. Stop builds, tests, packaging and processes using those outputs first.
-
-| Preview | Selected directories |
-| --- | --- |
-| `./build/Clean.ps1` | `bin` and `obj` for projects in `Selkie.slnx` |
-| `./build/Clean.ps1 -Mode Artifacts` | Standard outputs plus temporary publish directories, packaging copies, test environments and generated screenshot galleries |
-| `./build/Clean.ps1 -Mode Deep` | All of the above plus local tool caches and older release packages |
-
-Review the listed paths and size, then repeat the command with `-Apply` to delete them permanently. Deep cleanup keeps the current and latest release folders, introduction videos and guide data. Archive any older installers you need before using Deep. Packages and toolchains may need downloading again. The next `dotnet build` restores dependencies. Run `dotnet restore` first if you use `--no-restore`.
-
 ## Install and update
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
@@ -595,3 +583,15 @@ The optional [read-only bridge](build/bridge/selkie.mjs) needs Node 24 and suppo
 - Human interaction uses structured App Server requests. Reply to questions in a completed message with **Request changes**. Only command, file-change and permission approvals plus non-secret tool questions are handled.
 - Upgrading from versions before 0.3.0 adds a FullAccess flag to existing task rows with a default of off. Back up the database while the app is closed before upgrading.
 - Current changes supports text comparisons. Use Git for reviews above 500 changes or two million output characters. Review binary files and resolve conflicts with your local tools.
+
+## Clean local builds of Selkie
+
+From the repository root in PowerShell 7, preview the [cleanup](build/Clean.ps1) before deleting anything. Stop builds, tests, packaging and processes using those outputs first.
+
+| Preview | Selected directories |
+| --- | --- |
+| `./build/Clean.ps1` | `bin` and `obj` for projects in `Selkie.slnx` |
+| `./build/Clean.ps1 -Mode Artifacts` | Standard outputs plus temporary publish directories, packaging copies, test environments and generated screenshot galleries |
+| `./build/Clean.ps1 -Mode Deep` | All of the above plus local tool caches and older release packages |
+
+Review the listed paths and size, then repeat the command with `-Apply` to delete them permanently. Deep cleanup keeps the current and latest release folders, introduction videos and guide data. Archive any older installers you need before using Deep. Packages and toolchains may need downloading again. The next `dotnet build` restores dependencies. Run `dotnet restore` first if you use `--no-restore`.

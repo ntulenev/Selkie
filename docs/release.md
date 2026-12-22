@@ -4,9 +4,13 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-### Updating to 10.6.0
+### Updating to 10.7.0
 
-Versions 10.0.3 through 10.6.0 keep schema 7 and the existing workspace format. Escape now keeps task drafts. Use **Discard draft…** to remove one. In Ideas, the default **Prepare selected run** lets you review the selected tasks before starting. Check the scheduling effect before you confirm.
+Versions 10.0.3 through 10.7.0 keep schema 7 and the existing workspace format. Escape now keeps task drafts. Use **Discard draft…** to remove one. In Ideas, the default **Prepare selected run** lets you review the selected tasks before starting. Check the scheduling effect before you confirm.
+
+If a task changes or is deleted while its editor is open, Selkie keeps the text in the editor and rejects the outdated save. Copy any text you want to keep before reopening the current task. A completed plan remains in session history. **Stop** in the plan monitor cancels only workers owned by that plan. Use the task's own stop control for a manual run started after pausing.
+
+Command history from 10.4.0 migrates to stable identifiers the next time you invoke a palette action. Existing workflow YAML and JSON files remain supported.
 
 At narrow widths, choose a board stage above the cards. The project list reopens from the top left. Use **Run app** for the local prototype or **Start task** for the selected coding task.
 

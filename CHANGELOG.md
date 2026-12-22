@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.7.0
+
+- Expand regression checks for local release commands, update handling, workspace persistence and scheduling failures.
+- Update YamlDotNet to 18.1.2 and verify workflow import and export.
+- Show the singular form when the screenshot comparison finds one changed pixel.
+
 ## 10.6.0
 
 - Preserve recent commands across label changes and migrate older labels when you next invoke a command.

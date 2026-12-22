@@ -106,7 +106,7 @@ internal sealed class LocalEnvironment : IEnvironmentProbe
         }
     }
 
-    private static string[] Tools(LanguageProfile p) => p.Language switch
+    internal static string[] Tools(LanguageProfile p) => p.Language switch
     {
         ".NET" => ["dotnet"],
         "Java" when p.Build.StartsWith(@".\") => ["javac"],

@@ -15,7 +15,8 @@ internal sealed class SampleWorkspace : IModelCatalog, IDesktopActions, ICodingA
         ]);
 
     public string PickRepository() => @"C:\work\Northwind";
-    public IReadOnlyList<string> PickFiles() => [];
+    public string[] Picked { get; set; } = [];
+    public IReadOnlyList<string> PickFiles() => Picked;
     public bool ConfirmDeletion(string title) => AllowDeletion;
     public bool AllowDeletion { get; set; }
     public void ReportError(string message) => throw new InvalidOperationException(message);

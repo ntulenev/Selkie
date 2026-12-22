@@ -64,6 +64,60 @@ public sealed class EnvironmentTests
         finally { root.Delete(true); }
     }
 
+    [Theory]
+    [InlineData(true, "panic: crash app.go:45", "Service panic. app.go:45")]
+    [InlineData(false, "", "Service exited")]
+    [InlineData(true, "HTTP/1.1 500", "HTTP 500 response")]
+    public async Task RuntimeFailuresOverridePassingBrowserChecks(bool running, string output, string message)
+    {
+        var stops = new List<string>();
+        var host = new RunSession(new CleanupFailure(stops) { Output = output, Running = running });
+        var suite = new AcceptanceSuite
+        {
+            Profiles = [new LaunchProfile { Name = "server" }],
+            Checks = [],
+            MonitorRuntime = true,
+            Browser = _ => Task.FromResult((true, "OK"))
+        };
+        var error = await Assert.ThrowsAsync<Selkie.Abstractions.TurnFailedException>(() =>
+            AcceptanceVerifier.Replay("checkout", suite, host, (_, _) => { }, () => true, default));
+        Assert.Contains(message, error.Message);
+        Assert.Equal(["server"], stops);
+    }
+
+    [Fact]
+    public async Task ReportsUnreachableCheckAndStillCleansUp()
+    {
+        var stops = new List<string>();
+        var host = new RunSession(new CleanupFailure(stops) { Running = false });
+        var suite = new AcceptanceSuite
+        {
+            Profiles = [new LaunchProfile { Name = "server" }],
+            Checks = [new SavedRequest { Name = "Readiness" }]
+        };
+        var error = await Assert.ThrowsAsync<Selkie.Abstractions.TurnFailedException>(() =>
+            AcceptanceVerifier.Replay("checkout", suite, host, (_, _) => { }, () => true, default));
+        Assert.Contains("Readiness", error.Message);
+        Assert.Equal(["server"], stops);
+    }
+
+    [Fact]
+    public async Task DisarmingAfterBrowserStepCancelsMonitoringAndShutsServicesDown()
+    {
+        var stops = new List<string>();
+        var host = new RunSession(new CleanupFailure(stops));
+        var enabled = true;
+        var suite = new AcceptanceSuite
+        {
+            Profiles = [new LaunchProfile { Name = "server" }], Checks = [], MonitorRuntime = true,
+            Browser = _ => { enabled = false; return Task.FromResult((true, "OK")); }
+        };
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AcceptanceVerifier.Replay("checkout", suite, host, (_, _) => { }, () => enabled, default));
+        Assert.Contains("disarmed", error.Message);
+        Assert.Equal(["server"], stops);
+    }
+
     [Fact]
     public void FailedResponsesCannotPassEvenWhenTheyContainTheExpectedText()
     {

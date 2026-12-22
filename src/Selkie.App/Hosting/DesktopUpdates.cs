@@ -1,8 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.Logging;
 using Selkie.App.Views;
-using Velopack;
-using Velopack.Sources;
 
 namespace Selkie.App.Hosting;
 
@@ -23,6 +21,13 @@ internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
         _logger = logger;
     }
 
+    internal DesktopUpdates(ILogger<DesktopUpdates> logger, IUpdateFeed feed, Action<string> notify)
+        : this(logger)
+    {
+        _feed = () => feed;
+        _notify = notify;
+    }
+
     /// <inheritdoc/>
     public async Task CheckAsync(bool interactive)
     {
@@ -30,25 +35,26 @@ internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
         _busy = true;
         try
         {
-            var manager = new UpdateManager(new GithubSource(REPOSITORY, null, false));
+            var manager = _feed();
             if (!manager.IsInstalled)
             {
                 Report("Use the packaged Windows app to receive updates.");
                 return;
             }
-            if (manager.UpdatePendingRestart != null)
+            if (manager.PendingRestart)
             {
                 Report("An update is ready for the next launch.");
                 return;
             }
-            var update = await manager.CheckForUpdatesAsync();
-            _stop.Token.ThrowIfCancellationRequested();
-            if (update == null)
+            var token = _stop.Token;
+            var available = await manager.CheckAsync();
+            token.ThrowIfCancellationRequested();
+            if (!available)
             {
                 Report("Selkie is up to date.");
                 return;
             }
-            await manager.DownloadUpdatesAsync(update, null, _stop.Token);
+            await manager.DownloadAsync(token);
             Report("The update is ready. Close Selkie and reopen it when your tasks are finished.");
         }
         catch (Exception error)
@@ -62,7 +68,7 @@ internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
         void Report(string message)
         {
             if (interactive && !_stop.IsCancellationRequested)
-                DesktopDialogs.Notify(message, "Selkie updates", image: MessageBoxImage.Information);
+                _notify(message);
         }
     }
 
@@ -73,7 +79,9 @@ internal sealed class DesktopUpdates : IDesktopUpdates, IDisposable
         _stop.Dispose();
     }
 
-    private const string REPOSITORY = "https://github.com/ntulenev/Selkie";
+    private readonly Func<IUpdateFeed> _feed = () => new PackagedUpdates();
+    private readonly Action<string> _notify = message =>
+        DesktopDialogs.Notify(message, "Selkie updates", image: MessageBoxImage.Information);
     private readonly CancellationTokenSource _stop = new();
     private readonly ILogger<DesktopUpdates> _logger;
     private bool _busy;

@@ -11,7 +11,8 @@ namespace Selkie.App.Hosting;
 /// </summary>
 internal sealed class DesktopTray : IDisposable, INotificationProvider
 {
-    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, IDesktopUpdates updates)
+    internal DesktopTray(Window window, IBoardScreen screen, IWorkspaceLibrary library, IDesktopUpdates updates,
+        bool visible = true)
     {
         _window = window;
         _library = library;
@@ -40,7 +41,7 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
             Restore();
             if (_last != null && _window.IsEnabled) _screen.OpenAlert(_last);
         };
-        _icon.Visible = true;
+        _icon.Visible = visible;
         _window.StateChanged += OnStateChanged;
         _screen.Attention += Notify;
     }
@@ -60,11 +61,11 @@ internal sealed class DesktopTray : IDisposable, INotificationProvider
         else if (_library.Data.MinimizeToTray) _window.Hide();
     }
 
-    private void Restore()
+    internal void Restore()
     {
         _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = _restoreState;
-        _window.Activate();
+        if (_window.ShowActivated) _window.Activate();
     }
 
     /// <inheritdoc/>

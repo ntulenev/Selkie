@@ -9,6 +9,61 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class LanguageProfileTests(ITestOutputHelper output)
 {
+    [Theory]
+    [InlineData(".NET", "", "dotnet")]
+    [InlineData("Java", "Gradle", "javac gradle.bat")]
+    [InlineData("Java", "Maven", "javac mvn.cmd")]
+    [InlineData("Node.js", "pnpm", "node pnpm.cmd")]
+    [InlineData("Node.js", "npm", "node npm.cmd")]
+    [InlineData("Python", "uv", "uv")]
+    [InlineData("Python", "pytest", "python")]
+    [InlineData("Rust", "", "cargo")]
+    [InlineData("Go", "", "go")]
+    [InlineData("Custom", "", "")]
+    public void ReadinessUsesTheSelectedLanguageAndPackageManager(string language, string preset, string expected)
+    {
+        var profile = LanguageCatalog.Presets.First() with { Language = language, Preset = preset, Build = "build" };
+        Assert.Equal(expected, string.Join(" ", LocalEnvironment.Tools(profile)));
+        if (language == "Java")
+            Assert.Equal(["javac"], LocalEnvironment.Tools(profile with { Build = @".\wrapper" }));
+    }
+
+    [Fact]
+    public void DetectsNestedLaunchProfilesAndHandlesDamagedSettings()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var name in new[] { "local.slnx", "compose.yaml", "index.html", "package.json" })
+                File.WriteAllText(Path.Combine(root.FullName, name), "");
+            var api = root.CreateSubdirectory("api");
+            File.WriteAllText(Path.Combine(api.FullName, "Rates.csproj"), "");
+            var path = Path.Combine(api.CreateSubdirectory("Properties").FullName, "launchSettings.json");
+            File.WriteAllText(path, """
+                {"profiles":{
+                    "Dev's API":{"commandName":"Project","applicationUrl":"invalid;http://localhost:5003"},
+                    "Worker":{"commandName":"Project"},
+                    "Other":{"commandName":"IISExpress"},
+                    "Incomplete":{}
+                }}
+                """);
+            var detected = CheckoutFiles.Detect(root.FullName).ToArray();
+            Assert.Contains(detected, p => p.Url == "http://localhost:5003" && p.Command.Contains("Dev''s API"));
+            Assert.Contains(detected, p => p.Name.EndsWith("Worker") && p.Url == "" && p.Folder == "api");
+            Assert.Contains(detected, p => p.Command.StartsWith("npm.cmd"));
+            Assert.Contains(detected, p => p.Command.StartsWith("dotnet build"));
+            Assert.Contains(detected, p => p.Command.StartsWith("python"));
+            Assert.Contains(detected, p => p.StopCommand == "docker compose stop");
+            Assert.Equal(7, detected.Length);
+            foreach (var invalid in new[] { "{}", "{", "[]", new string('x', 300000) })
+            {
+                File.WriteAllText(path, invalid);
+                Assert.Equal(5, CheckoutFiles.Detect(root.FullName).Count());
+            }
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void DetectsMultipleToolchainsWithoutExecutingCheckoutCode()
     {

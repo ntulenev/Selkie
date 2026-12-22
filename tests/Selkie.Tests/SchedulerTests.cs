@@ -1697,6 +1697,108 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.False(_board.Running);
     }
 
+    [Fact]
+    public async Task FailedUsageWritePausesOwnedWorkersAndPreservesLastBudget()
+    {
+        var signal = new TaskCompletionSource<(Exception? Error, bool Cancelled)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        _agent.Run = (attempt, token) =>
+        {
+            using var db = new Microsoft.Data.Sqlite.SqliteConnection(
+                new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "CREATE TRIGGER reject_usage BEFORE UPDATE ON Project " +
+                "BEGIN SELECT RAISE(ABORT,'usage failure'); END;";
+            command.ExecuteNonQuery();
+            var error = Record.Exception(() => attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "first", Total = new TokenCounts { Total = 51 }
+            }));
+            command.CommandText = "DROP TRIGGER reject_usage";
+            command.ExecuteNonQuery();
+            signal.TrySetResult((error, token.IsCancellationRequested));
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult("Unexpected completion");
+        };
+        var first = NewTask("First");
+        var second = NewTask("Second");
+        _board.EnqueuePlan([first, second]);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, second.Id], Tokens = 100 });
+        var result = await signal.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Contains("usage failure", result.Error!.GetBaseException().Message);
+        Assert.True(result.Cancelled);
+        await WaitFor(t => t.Id == first.Id && t.Stage == Stage.Blocked);
+        Assert.False(_board.Running);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == second.Id).Stage);
+        Assert.Equal(0, _store.Projects().Single().Policy.LastPlan!.Used);
+    }
+
+    [Theory]
+    [InlineData(NodeKind.Plugin, true)]
+    [InlineData(NodeKind.Plugin, false)]
+    [InlineData(NodeKind.Build, true)]
+    [InlineData(NodeKind.Build, false)]
+    [InlineData(NodeKind.Test, true)]
+    [InlineData(NodeKind.Test, false)]
+    public async Task GraphRunsRemainingChecksOnlyAfterSuccessfulNode(NodeKind kind, bool fail)
+    {
+        var verifier = new GraphVerifier(fail);
+        var project = _project with
+        {
+            VerifyBuild = true, VerifyTests = true, Policy = _project.Policy with { CheckPreset = 1 }
+        };
+        _store.Save(project);
+        await using var board = TestBoard.Create(_store, _agent, _logs.CreateLogger<Board>(),
+            new GitRepositoryProbe(), new GitWorkspace(), verifier);
+        _agent.Run = (_, _) => Task.FromResult("Implemented");
+        var card = NewTask("Verify").WithWorkflow(LinearGraph(kind));
+        board.Save(card);
+        board.Start(card.Id);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (board.Tasks(_project.Id).Single().Stage == Stage.InProgress) await Task.Delay(20, timeout.Token);
+        var task = board.Tasks(_project.Id).Single();
+        Assert.Equal(fail ? Stage.Blocked : Stage.Review, task.Stage);
+        Assert.Equal((kind == NodeKind.Build, kind == NodeKind.Test, kind == NodeKind.Plugin ? 1 : 0),
+            verifier.Calls.First());
+        if (fail) Assert.Single(verifier.Calls);
+        else
+        {
+            Assert.Equal(2, verifier.Calls.Count);
+            Assert.Equal((kind != NodeKind.Build, kind != NodeKind.Test, kind == NodeKind.Plugin ? 0 : 1),
+                verifier.Calls.Last());
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GraphApprovalRespectsDecision(bool approved)
+    {
+        _agent.Run = (_, _) => Task.FromResult("Implemented");
+        var card = NewTask("Decision").WithWorkflow(LinearGraph(NodeKind.Approval));
+        _board.Save(card);
+        _board.Start(card.Id);
+        _board.Respond(await WaitFor(t => t.AwaitingInput), HumanReply.Decide(approved));
+        var result = await WaitFor(t => t.Stage == Stage.Review || t.Block == Block.Failure);
+        Assert.Equal(approved ? Stage.Review : Stage.Blocked, result.Stage);
+    }
+
+    private static Workflow LinearGraph(NodeKind kind)
+    {
+        var plan = GraphTests.Example();
+        var nodes = plan.Graph!.Nodes;
+        return plan with
+        {
+            Graph = new WorkflowGraph
+            {
+                Nodes = [nodes[0], nodes[1], new GraphNode { Id = 3, Kind = kind, Label = kind.ToString() }, nodes[6]],
+                Links = [new(1, 2), new(2, 3), new(3, 7)]
+            }
+        };
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

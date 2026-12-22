@@ -1300,7 +1300,8 @@ public sealed partial class DesktopTests
             Assert.Contains("email", history.SearchHint);
             Assert.Contains(Descendants(window).OfType<CommitLanes>(), g => g.ActualWidth > 0);
             window.Search.Text = "seed";
-            Pump(() => history.Selected?.Commit.Subject == "Seed the order catalog");
+            Pump(() => history.Selected?.Commit.Subject == "Seed the order catalog" &&
+                history.Patch.Contains("# Northwind", StringComparison.Ordinal), () => history.Patch);
             Assert.Same(history.Selected, window.History.SelectedItem);
             window.Close();
         }

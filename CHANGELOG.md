@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.2.0
+
+- Put New idea, Run plan, Board, Run & preview and Git history in the sidebar. Separate Start task from Run app, show launch controls by service state and offer diagnostics after output arrives.
+- Support 960 × 600 windows with stage tabs, live counts and a collapsible project list. Preserve the selected task, virtualized lanes and wide layout. Keep task permissions near priority and draft actions in view.
+- Open the execution log directly after five quiet minutes. Distinguish questions from approvals and reset idea scheduling to a selected run when returning to the discussion.
+- Show the chosen scheduling option in Ideas and keep board colors readable after a theme change.
+
 ## 10.1.0
 
 - Show delayed activity indicators for startup, planning, Git, model loading and data operations. Respect Windows motion preferences and distinguish running tasks from approval waits.

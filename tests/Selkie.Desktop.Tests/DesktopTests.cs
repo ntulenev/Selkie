@@ -1056,8 +1056,8 @@ public sealed partial class DesktopTests
             progress.Close();
             board.Stop(graphTask.Id);
             CheckRepositoryDialogs(window, screen, board, prompts, directory.FullName);
-            CheckShortcuts(window, screen);
             CheckSidebarNavigation(window);
+            CheckShortcuts(window, screen);
             var detached = new Selkie.Presentation.LaunchProfile
             {
                 Name = "Detached", Command = "'done'", StopCommand = "Add-Content stopped.txt yes"

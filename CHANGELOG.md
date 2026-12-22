@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.9.1
+
+- Keep completed work available for review when Git cannot inspect or commit local changes.
+- Let active deliveries finish while a project queue is paused. Reuse matching workflow stages after plan recovery.
+- Count independent review activity, suspend inactivity checks during verification and explain idle stops.
+
 ## 10.9.0
 
 - Check each production assembly separately alongside combined line and branch coverage.

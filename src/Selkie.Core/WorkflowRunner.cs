@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Selkie.Abstractions;
 using Selkie.Models.Board;
+using Selkie.Models.Projects;
 using Selkie.Models.Workflows;
 
 namespace Selkie.Core;
@@ -233,12 +234,20 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         attempt.Log("Workflow", $"Turn {++_turns}/{attempt.Item.Workflow!.Turns} · {role}");
     }
 
+    private async Task RunChecksAsync(Project checks, Action<string, string> log, CancellationToken token)
+    {
+        // Verification owns a separate timeout. Keep user cancellation and the workflow budget active.
+        session.Watch(0);
+        try { await verifier.VerifyAsync(checks, log, token); }
+        finally { session.Watch(attempt.Project.Policy.IdleLimit); }
+    }
+
     private async Task VerifyAsync(CancellationToken token)
     {
         var project = attempt.Project;
         _verification = "";
         if (!project.VerifyBuild && !project.VerifyTests && project.Policy.CheckPreset == 0) return;
-        await verifier.VerifyAsync(project, (source, text) =>
+        await RunChecksAsync(project, (source, text) =>
         {
             attempt.Log(source, text);
             _verification += text + Environment.NewLine;
@@ -260,16 +269,17 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
             Base commit: {item.BaseRevision ?? "HEAD"}
             Previous answer: {result}
             """;
-        var analysis = Attempt.Analysis(attempt.Project, prompt);
-        if (item.Workflow != null)
-            analysis = analysis with
+        var analysis = Attempt.Analysis(attempt.Project, prompt) with
+        {
+            Log = (_, _) => session.Touch(),
+            Limits = attempt.Limits,
+            Progress = (source, text, context) =>
             {
-                Limits = attempt.Limits,
-                Progress = (source, text, context) =>
-                {
-                    if (context.Total != null) attempt.Progress?.Invoke(source, text, context);
-                }
-            };
+                session.Touch();
+                if (item.Workflow != null && context.Total != null)
+                    attempt.Progress?.Invoke(source, text, context);
+            }
+        };
         var notes = await agent.ExecuteAsync(analysis, token);
         attempt.Log("Reviewer", notes);
         return notes;

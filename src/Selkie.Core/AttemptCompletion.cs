@@ -9,7 +9,7 @@ namespace Selkie.Core;
 internal sealed record AttemptCompletion
 {
     internal static AttemptCompletion Decide(WorkItem card, DeliveryOutcome delivery, string? result,
-        Exception? error, bool cancelled, bool budgetReached)
+        Exception? error, bool cancelled, bool budgetReached, bool idleExpired)
     {
         if (delivery.VerificationError is { } detail)
             return new(card.Complete(result!), "Post-merge verification stopped. Project paused. " +
@@ -22,7 +22,8 @@ internal sealed record AttemptCompletion
         }
         if (cancelled)
         {
-            var reason = budgetReached ? "Reported token budget reached." : "Execution stopped.";
+            var reason = budgetReached ? "Reported token budget reached." :
+                idleExpired ? "Project idle limit reached. Check the execution log before retrying." : "Execution stopped.";
             return new(card.Fail(Block.Interrupted, reason), reason);
         }
         if (error == null) return new(card.Complete(result!), "Ready for review");

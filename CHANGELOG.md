@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.2.1
+
+- Keep MCP arguments readable at 960 × 600. Review request bodies before sending, with bearer credentials kept separate.
+- Collapse architect settings, compact attachment previews and resize the conversation and prompt with a divider.
+- Return to the selected card from other stages. Repeated search results reveal the card and scroll it into view.
+
 ## 10.2.0
 
 - Put New idea, Run plan, Board, Run & preview and Git history in the sidebar. Separate Start task from Run app, show launch controls by service state and offer diagnostics after output arrives.

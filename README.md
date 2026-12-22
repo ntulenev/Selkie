@@ -6,7 +6,7 @@
 
 Selkie is a local-first Windows Kanban board for coding tasks. Start with an idea or an existing Git repository, turn a plan into tasks and run them with your signed-in Codex CLI. Review Git changes, run a prototype, test it in a browser and package a local release from the same board.
 
-**Stable · v10.0.3 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+**Stable · v10.1.0 · Windows x64** · [Daily development guide](docs/selkie-9.md) · [Local prototype walkthrough](docs/selkie-8.md) · [Language profiles](docs/language-profiles.md) · [Local workflow in 6.0](docs/selkie-6.md) · [Install](#install-and-update) · [New project](#start-a-project) · [New idea](#discuss-a-new-idea) · [Run and preview](#run-and-preview) · [Project memory](#project-memory-and-context) · [Git history](#browse-git-history) · [Project tools](#project-tools) · [.NET developer guide](docs/developer-guide.md) · [Screenshots](#desktop-walkthrough) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Selkie running a task in the Northwind sample project](assets/board.png)
 
@@ -64,7 +64,7 @@ Review the listed paths and size, then repeat the command with `-Apply` to delet
 
 Windows x64 builds are self-contained. Install Git for Windows and the native Codex CLI, then sign in with `codex login`. For the installer use **Selkie-win-Setup.exe**. For a portable copy extract **Selkie-win-Portable.zip** and launch **Selkie.exe** from its root. Keep the entire folder intact. Both use the same local data directory. Close older versions before switching.
 
-Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.0.3`.
+Check the SHA-256 digest of your download against `SHA256SUMS.txt`. Windows may warn about the unsigned publisher. Build the installer and portable package from the release checkout with the .NET 10 SDK and PowerShell 7 using `./build/Package-Windows.ps1`. The output is under `artifacts/releases/10.1.0`.
 
 [Back up your data](docs/release.md#before-upgrading) before switching versions. Selkie 10 keeps SQLite schema 7 and adds local review drafts. See the [upgrade and rollback notes](docs/release.md#upgrading-from-971-to-1000) before opening this workspace in an older version. Older schema 6 boards upgrade automatically. It saves a database copy before migration. Daily usage now survives task deletion. It validates settings, idea history, prerequisites and managed screenshot contents before accepting a restore. During database writes, the board keeps displaying the last committed state.
 
@@ -276,6 +276,7 @@ Drag the sidebar edge or the horizontal and vertical dividers to resize the boar
 
 ### Control a queue and get notified
 
+- Longer operations show an activity indicator and a description. Windows reduced motion and high contrast settings suppress the animation. Check the execution log for the latest output from a running task.
 - **Pause project** lets the current task finish and holds automatic starts in that project. **Start** still runs a selected task manually. **Pause scheduler** does the same across all projects.
 - Enable **Wait for review** in project settings to hold the queue while any card is in Review. Accept the remaining results to release the queue. These project preferences survive restarts.
 - Select a task to see its current activity and elapsed time. Five minutes of silence triggers a hint. Selkie leaves the task running.
@@ -348,12 +349,11 @@ The architect stays read-only. In **Implementation plan**, check **Full access**
 
 ![Idea plan with Full access selected for one of three tasks](assets/idea-plan.png)
 
-No cards are created until you confirm one of these actions.
+Choose what happens after creation, then select **Create tasks…** and review the confirmation. The default is **Prepare selected run**.
 
-- **Stage and run plan** saves the cards and opens a separate run selection. Pause the global scheduler before starting the selected batch.
-
-- **Create tasks** adds the cards without starting them. If scheduling is active, Selkie pauses automatic starts for this project. Active tasks continue.
-- **Create tasks and start** resumes this project and enables the global scheduler. Other eligible cards across projects can start too.
+- **Prepare selected run** saves the cards and opens a separate run selection. Pause the global scheduler before starting the selected batch.
+- **Create and hold** adds the cards without starting them. If scheduling is active, Selkie pauses automatic starts for this project. Active tasks continue.
+- **Enable global scheduler** resumes this project and enables the global scheduler. Other eligible cards across projects can start too.
 
 Open **Linked tasks** to see progress or jump to a card. Return through **New idea → Saved ideas** to discuss a follow-up and propose another batch. Earlier cards remain linked. If the Codex thread is unavailable, choose **New thread** to continue with recent discussion text.
 

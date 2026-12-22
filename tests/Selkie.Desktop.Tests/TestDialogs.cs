@@ -12,6 +12,14 @@ internal sealed class TestDialogs : DesktopDialogs
         window.Close();
     }
 
+    internal override void OpenExternal(string target)
+    {
+        if (FailOpen) throw new System.ComponentModel.Win32Exception("Unable to open");
+        ExternalTarget = target;
+    }
+
+    internal string? ExternalTarget { get; set; }
+    internal bool FailOpen { get; set; }
     internal Type? LastView { get; private set; }
 
     internal override bool Pick(Window owner, CommonDialog dialog)

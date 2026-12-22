@@ -320,6 +320,17 @@ public sealed partial class DesktopTests
             tab.IsSelected = true;
             studio.UpdateLayout();
         }
+        Show(studio.BrowserTab);
+        Click(studio, "Pick element");
+        Assert.Contains("preview", studio.Notice.Text);
+        Click(studio, "Layout");
+        Assert.Contains("preview", studio.Notice.Text);
+        Click(studio, "Capture");
+        Assert.Contains("preview", studio.Notice.Text);
+        Click(studio, "⛶");
+        Assert.False(studio.Header.IsVisible);
+        Click(studio, "⛶");
+        Assert.True(studio.Header.IsVisible);
         Show(studio.ExplorerTab);
         studio.SourceCode.SelectAll();
         Click(studio, "Explain selection");

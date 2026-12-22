@@ -10,6 +10,10 @@ internal class DesktopDialogs
 {
     internal virtual void Open(Window window) => window.ShowDialog();
 
+    internal virtual void OpenExternal(string target) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target)
+            { UseShellExecute = true })?.Dispose();
+
     internal virtual bool Pick(Window owner, CommonDialog dialog) => dialog.ShowDialog(owner) == true;
 
     internal static void Notify(string message, string title, Window? owner = null,

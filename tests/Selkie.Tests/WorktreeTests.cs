@@ -537,6 +537,8 @@ public sealed class WorktreeTests
     [InlineData("unchanged", 1)]
     [InlineData("plan", 1)]
     [InlineData("plan edited", 2)]
+    [InlineData("symbols", 1)]
+    [InlineData("guidance", 2)]
     [InlineData("edited", 2)]
     [InlineData("fresh", 2)]
     [InlineData("attachment", 2)]
@@ -550,8 +552,13 @@ public sealed class WorktreeTests
             Git(root, "init", "-b", "main");
             Git(root, "config", "user.name", "Selkie Test");
             Git(root, "config", "user.email", "test@example.invalid");
-            Git(root, "commit", "--allow-empty", "-m", "base");
-            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            File.WriteAllText(Path.Combine(root, "Demo.cs"), "namespace Test; public class Demo { }");
+            Git(root, "add", "Demo.cs");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root))
+            {
+                UseWorktrees = true, Policy = new ExecutionPolicy { IncludeSymbols = scenario is "symbols" or "guidance" }
+            };
             var store = new SqliteStore(Options.Create(new StorageOptions
                 { FilePath = Path.Combine(folder.FullName, "db") }));
             using var logs = new LoggerFactory();
@@ -580,7 +587,7 @@ public sealed class WorktreeTests
                     writes++;
                     attempt.Thread("worktree-thread");
                     file = Path.Combine(attempt.Project.Path.Value, "Demo.cs");
-                    File.WriteAllText(file, "// original");
+                    File.WriteAllText(file, "namespace Test; public class Demo { public void Run() {} }");
                     return Task.FromResult("Done");
                 }
             };
@@ -590,6 +597,7 @@ public sealed class WorktreeTests
                 await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
                     new GitWorkspace(), new StackVerifier());
                 if (pass == 0) { board.Save(project); board.Save(task); }
+                else if (scenario == "guidance") board.Save(project with { Instructions = "Use async methods" });
                 else if (scenario is "edited" or "plan edited") File.WriteAllText(file, "// changed");
                 if (scenario is "plan" or "plan edited")
                     board.RunPlan(project.Id, pass == 0 ? new PlanRun { Cards = [task.Id] }

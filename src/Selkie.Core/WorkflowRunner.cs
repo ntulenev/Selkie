@@ -169,6 +169,7 @@ internal sealed partial class WorkflowRunner(ICodingAgent agent, IVerifier verif
         {
             Project = stage.Project with
             {
+                Instructions = stage.CheckpointInstructions ?? stage.Project.Instructions,
                 QueuePaused = false,
                 Policy = stage.Project.Policy with { LastPlan = null, PreviousRuns = [] }
             },

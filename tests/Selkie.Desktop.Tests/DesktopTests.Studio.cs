@@ -353,7 +353,7 @@ public sealed partial class DesktopTests
         Assert.Contains("preview", studio.Notice.Text);
         Click(studio, "⛶");
         Assert.False(studio.Header.IsVisible);
-        Click(studio, "⛶");
+        Assert.True(studio.HandleStudioKey(Key.Escape, ModifierKeys.None));
         Assert.True(studio.Header.IsVisible);
         Show(studio.ExplorerTab);
         Click(studio, "Edit file");

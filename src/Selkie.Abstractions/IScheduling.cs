@@ -54,7 +54,15 @@ public interface IScheduling
     /// <param name="stop">
     /// Whether to cancel work in progress.
     /// </param>
-    void PausePlan(bool stop);
+    /// <param name="started">
+    /// Optional run identity to protect against a change while the monitor is open.
+    /// </param>
+    /// <returns>
+    /// Number of workers sent a cancellation request.
+    /// </returns>
+    int PausePlan(bool stop, DateTimeOffset? started = null);
+
+    int PlanWorkerCount { get; }
 
     /// <summary>
     /// Indicates whether the scheduler is idle across all projects and available for a plan.

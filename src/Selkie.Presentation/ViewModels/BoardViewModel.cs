@@ -819,7 +819,12 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             else
             {
                 var item = Editor.TaskDraft(Project!.Id);
-                await WriteAsync(() => _board.Save(item));
+                var original = Editor.OriginalTask;
+                await WriteAsync(() =>
+                {
+                    if (original == null) _board.Save(item);
+                    else _board.EditTask(original, item);
+                });
                 Select(item);
                 Editing = false;
                 _drafts.Discard();

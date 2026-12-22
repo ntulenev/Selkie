@@ -53,15 +53,18 @@ public sealed partial class Board
     }
 
     /// <inheritdoc/>
-    public void PausePlan(bool stop)
+    public int PausePlan(bool stop, DateTimeOffset? started = null)
     {
         lock (_gate)
         {
-            if (_plan == null) return;
+            if (started != null && _plan?.Started != started)
+                throw new InvalidOperationException("The monitored run changed. Refresh the monitor.");
+            if (_plan == null) return 0;
             _running = false;
-            if (stop) CancelPlanWorkers(budgetReached: false);
+            var count = stop ? CancelPlanWorkers(budgetReached: false) : 0;
             Interlocked.Increment(ref _revision);
-            UpdateRun(_plan.Note(stop ? "Stop requested" : "Paused"));
+            UpdateRun(_plan.Note(count > 0 ? "Stop requested" : "Paused"));
+            return count;
         }
     }
 
@@ -78,6 +81,9 @@ public sealed partial class Board
         {
             _running = false;
             if (items.All(t => t?.Stage == Stage.Done)) UpdateRun(run.Note("Completed"));
+            _plan = null;
+            _selection.Clear();
+            _recover.Clear();
             return;
         }
         var project = _projects[items[0]!.ProjectId];
@@ -123,14 +129,18 @@ public sealed partial class Board
         CancelPlanWorkers(budgetReached: true);
     }
 
-    private void CancelPlanWorkers(bool budgetReached)
+    private int CancelPlanWorkers(bool budgetReached)
     {
+        var count = 0;
         foreach (var key in _planWorkers.ToArray())
         {
             if (!_active.TryGetValue(key, out var worker)) continue;
             if (budgetReached) worker.BudgetReached = true;
+            if (worker.Token.IsCancellationRequested) continue;
             worker.Cancel();
+            count++;
         }
+        return count;
     }
 
     private void UpdateRun(PlanRun run, Entry? entry = null)
@@ -167,6 +177,16 @@ public sealed partial class Board
     }
 
     private bool IdleForPlan => !_closing && !_running && _active.Count == 0 && _gitBusy.Count == 0;
+    public int PlanWorkerCount
+    {
+        get
+        {
+            if (!_gate.TryEnter()) return 0;
+            try { return _planWorkers.Count; }
+            finally { _gate.Exit(); }
+        }
+    }
+
     public PlanRun? ActivePlan => _plan;
     public long PlanTokens => Interlocked.Read(ref _planTokens);
     private volatile PlanRun? _plan;

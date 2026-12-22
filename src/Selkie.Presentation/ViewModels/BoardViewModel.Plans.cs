@@ -48,11 +48,16 @@ public sealed partial class BoardViewModel
     /// <param name="stop">
     /// Cancel active members too.
     /// </param>
-    public async Task HaltBatchAsync(bool stop)
+    public async Task<int> HaltBatchAsync(bool stop)
     {
-        await WriteAsync(() => _board.PausePlan(stop));
+        var run = MonitoredPlan ?? throw new InvalidOperationException("The monitored run ended.");
+        var count = 0;
+        await WriteAsync(() => count = _board.PausePlan(stop, run.Started));
         Refresh();
+        return count;
     }
+
+    public bool HasPlanWorkers => _board.PlanWorkerCount > 0;
 
     /// <summary>
     /// Builds a local Markdown report from task results and verification events.

@@ -104,7 +104,7 @@ public sealed partial class Board
             using var batch = GroupChanges();
             if (_closing || idea.Revision == 0 || idea.Draft.Proposal.IsEmpty)
                 throw new InvalidOperationException("Save and review a plan before creating tasks.");
-            if (start && _plan != null)
+            if (start && _planExecution.Current != null)
                 throw new InvalidOperationException("Switch to global scheduling first or choose Create tasks.");
             var project = _projects[idea.ProjectId];
             if (_gitBusy.Contains(project.Id)) throw new InvalidOperationException("Wait for Git to finish.");

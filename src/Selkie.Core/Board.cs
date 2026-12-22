@@ -416,12 +416,11 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     {
         lock (_gate)
         {
-            if (enabled && _plan != null)
+            if (enabled && _planExecution.Current != null)
             {
                 if (_active.Count != 0 || _running)
                     throw new InvalidOperationException("Pause the plan and wait for active tasks first.");
-                _plan = null;
-                _selection.Clear();
+                _planExecution.End();
             }
             if (enabled) DispatchError = "";
             _running = enabled;
@@ -700,7 +699,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             finally
             {
                 _active.Remove(id);
-                _planWorkers.Remove(id);
+                _planExecution.Detach(id);
                 session.Dispose();
                 if (reserved) _gitBusy.Remove(sourceProject.Id);
             }
@@ -710,8 +709,8 @@ public sealed partial class Board : IBoard, IAsyncDisposable
         void FinishAttempt()
         {
             var budgetReached = session.BudgetReached;
-            if (_planWorkers.Contains(id) && _plan != null)
-                UpdateRun(_plan.Note($"{item.Title} · attempt {item.Attempt} · " +
+            if (_planExecution.Owns(id) && _planExecution.Current != null)
+                UpdateRun(_planExecution.Current.Note($"{item.Title} · attempt {item.Attempt} · " +
                     (token.IsCancellationRequested ? "stopped" : failure != null ? "failed" : "finished")));
             var completion = AttemptCompletion.Decide(_items[id], delivery, result, failure,
                 token.IsCancellationRequested, budgetReached);

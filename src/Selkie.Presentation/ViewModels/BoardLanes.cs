@@ -45,21 +45,21 @@ internal sealed class BoardLanes
         var all = items.ToDictionary(item => item.Id);
         var workers = all.Values.Where(t => t.Stage == Stage.InProgress || t.AwaitingInput).ToArray();
         var scope = status.Plan?.Cards.ToHashSet();
-        var review = project.WaitForReview && all.Values.Any(t => t.Stage == Stage.Review);
-        var serial = status.Plan != null && status.Plan.Mode != PlanMode.Autonomous;
-        var pending = serial && all.Values.Any(t => scope!.Contains(t.Id) && t.Stage is Stage.Blocked or Stage.Review);
+        var hold = QueuePolicy.Evaluate(project, all.Values, workers.Length, status.Plan?.Mode, scope);
         foreach (var card in _lanes[(int)Stage.Todo].Cards) card.Explain(Reason(card.Task));
 
         string Reason(WorkItem task)
         {
-            if (!QueuePolicy.Ready(task, all)) return "Waiting for prerequisites";
-            if (project.QueuePaused) return "Project paused";
+            if (QueuePolicy.UnfinishedPrerequisite(task, all) is { } id)
+                return all.TryGetValue(id, out var dependency)
+                    ? $"Waiting for prerequisites · {dependency.Title}" : "Waiting for prerequisites";
+            if (hold == QueueHold.Paused) return "Project paused";
             if (scope != null && !scope.Contains(task.Id)) return "Outside active plan";
             if (status.Hold.Length != 0) return status.Hold;
-            if (review) return "Waiting for review";
-            if (pending) return "Plan needs attention";
-            if (status.ProjectBusy) return "Project worker limit";
-            if (serial && workers.Length > 0) return "Waiting for prior step";
+            if (hold == QueueHold.Review) return "Waiting for review";
+            if (hold == QueueHold.PlanAttention) return "Plan needs attention";
+            if (hold == QueueHold.PriorStep) return "Waiting for prior step";
+            if (hold == QueueHold.WorkerLimit || status.ProjectBusy) return "Project worker limit";
             return QueuePolicy.CanShare(project, task, workers) ? "" : "Shared checkout or files";
         }
     }

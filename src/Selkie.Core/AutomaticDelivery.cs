@@ -21,14 +21,16 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
     {
         if (!project.Policy.AutoCommit || !review.Isolated || review.Attempt != 1 || review.Stage != Stage.Review)
             return DeliveryOutcome.Review;
-        var snapshot = await git.GitAsync(project, review, GitAction.Inspect, null, token);
+        var snapshot = await TryLocalAsync(GitAction.Inspect, null);
+        if (snapshot == null) return DeliveryOutcome.Review;
         if (snapshot.Commit != review.BaseRevision || snapshot.Files.Count == 0 ||
             snapshot.Files.Any(file => !file.CanAutoCommit && !(project.Policy.AllowNewSource && file.NewSource)))
         {
             log("Delivery", "Auto-commit skipped. Inspect all pending files manually.");
             return DeliveryOutcome.Review;
         }
-        var commit = await git.GitAsync(project, review, GitAction.Commit, snapshot, token);
+        var commit = await TryLocalAsync(GitAction.Commit, snapshot);
+        if (commit == null) return DeliveryOutcome.Review;
         log("Delivery", $"Created local commit {commit.Commit}.");
         if (!Eligible(project, review, snapshot, commit)) return DeliveryOutcome.Review;
 
@@ -59,6 +61,18 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
             }
         }
         return DeliveryOutcome.Verified;
+
+        async Task<GitReview?> TryLocalAsync(GitAction action, GitReview? expected)
+        {
+            try { return await git.GitAsync(project, review, action, expected, token); }
+            catch (Exception error) when (!token.IsCancellationRequested && error is IOException or
+                InvalidDataException or InvalidOperationException or UnauthorizedAccessException or
+                TimeoutException or System.ComponentModel.Win32Exception)
+            {
+                log("Delivery", $"Automatic {action} stopped before merge. Inspect the worktree and branch. {error.Message}");
+                return null;
+            }
+        }
     }
 
     private static bool Eligible(Project project, WorkItem item, GitReview snapshot, GitReview commit) =>

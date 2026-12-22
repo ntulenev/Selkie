@@ -4,9 +4,9 @@
 
 Let active tasks finish or stop them, then exit Selkie from the main window or tray. Copy the entire `%LOCALAPPDATA%\Selkie` directory to a private backup location while the app is closed. Keep your repositories and any linked worktrees. SQLite backups do not contain repository files, external attachments, pasted screenshots or the Codex thread store. Keep the `board.workspace.screenshots` folder together with `board.workspace.json` and the database. Restore it to the same location so attachment paths remain valid.
 
-### Updating to 10.4.1
+### Updating to 10.4.2
 
-Versions 10.0.3 through 10.4.1 keep schema 7 and the existing workspace format. Escape now keeps task drafts. Use **Discard draft…** to remove one. In Ideas, the default **Prepare selected run** lets you review the selected tasks before starting. Check the scheduling effect before you confirm.
+Versions 10.0.3 through 10.4.2 keep schema 7 and the existing workspace format. Escape now keeps task drafts. Use **Discard draft…** to remove one. In Ideas, the default **Prepare selected run** lets you review the selected tasks before starting. Check the scheduling effect before you confirm.
 
 At narrow widths, choose a board stage above the cards. The project list reopens from the top left. Use **Run app** for the local prototype or **Start task** for the selected coding task.
 

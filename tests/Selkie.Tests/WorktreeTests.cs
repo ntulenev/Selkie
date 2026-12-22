@@ -15,6 +15,66 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Fact]
+    public async Task RejectsStaleReviewsAndInvalidPartialOperationsWithoutChangingEitherCheckout()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-review-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie");
+            Git(root, "config", "user.email", "test@example.invalid");
+            File.WriteAllText(Path.Combine(root, "code.cs"), "original");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            var git = new GitWorkspace();
+            var active = new WorkItem(project.Id, "Review me").Start(isolated: true);
+            var (path, revision) = await git.PrepareAsync(project, active, default);
+            var item = active.RecordBase(revision).Complete("Done");
+            var file = Path.Combine(path.Value, "code.cs");
+            File.WriteAllText(file, "changed");
+            var current = await git.GitAsync(project, item, GitAction.Inspect, null, default);
+            var selected = current with { SelectedPaths = ["code.cs"] };
+            Task<GitReview> Apply(GitAction action, GitReview review) =>
+                git.GitAsync(project, item, action, review, default);
+            foreach (var stale in new[]
+            {
+                selected with { Directory = root }, selected with { Branch = "other" },
+                selected with { Target = "next" }, selected with { Commit = "old" },
+                selected with { TargetCommit = "old" }, selected with { Diff = "old" },
+                selected with { Repository = "another" }, selected with { Files = [] }
+            })
+                Assert.False(current.Matches(stale));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Apply(GitAction.CommitSelected, selected with { Commit = "old" }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.RestoreSelected, current));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.CommitSelected, current));
+            var missing = current with { SelectedPaths = ["missing.cs"] };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.RestoreSelected, missing));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.CommitSelected, missing));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.CreatePull, current));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(GitAction.Cleanup, current));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                git.GitAsync(project, item.Accept(), GitAction.Commit, current, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                git.GitAsync(project, active, GitAction.Commit, current, default));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Apply((GitAction)(-1), current));
+            Git(path.Value, "add", "code.cs");
+            var staged = await git.GitAsync(project, item, GitAction.Inspect, null, default);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Apply(GitAction.RestoreSelected, staged with { SelectedPaths = ["code.cs"] }));
+            Assert.Equal("changed", File.ReadAllText(file));
+            Assert.Equal("original", File.ReadAllText(Path.Combine(root, "code.cs")));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task StreamsLargeChangesAndTruncatesOnlyTheSelectedPatch()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-wide-");

@@ -183,9 +183,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                     throw new InvalidOperationException("Select pending files from the current review.");
                 if ((await Git(path, token, "ls-files", "-u")).Length != 0)
                     throw new InvalidOperationException("Resolve conflicts before committing.");
-                await Git(path, token, ["--literal-pathspecs", "add", "-A", "--", .. selected]);
-                await Git(path, token,
-                    ["--literal-pathspecs", "commit", "--only", "-m", item.Title, "--", .. selected]);
+                await CommitPathsAsync(path, item.Title, selected, token);
                 break;
             case GitAction.Cleanup:
                 if (!snapshot.CanCleanup || expected?.CanCleanup != true ||
@@ -332,6 +330,22 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             throw new InvalidOperationException("The saved worktree or branch no longer matches this task.");
     }
 
+    private static async Task CommitPathsAsync(string path, string title, string[] paths, CancellationToken token)
+    {
+        // Keep the entire selection in one commit, even above the Windows command-line limit.
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, string.Join('\0', paths) + '\0', token);
+            var selection = $"--pathspec-from-file={file}";
+            const string nul = "--pathspec-file-nul";
+            const string literal = "--literal-pathspecs";
+            await Git(path, token, literal, "add", "-A", selection, nul);
+            await Git(path, token, literal, "commit", "--only", "-m", title, selection, nul);
+        }
+        finally { File.Delete(file); }
+    }
+
     private static async Task<string> Git(string directory, CancellationToken token, params string[] arguments)
     {
         var result = await RunGit(directory, token, arguments);
@@ -349,15 +363,23 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment);
         var output = ReadBounded(process.StandardOutput, token);
         var errors = process.StandardError.ReadToEndAsync(token);
+        await WaitForCommandAsync(process, $"{executable} {arguments.FirstOrDefault()}", _timeout, token);
+        return (process.ExitCode, await output, await errors);
+    }
+
+    internal static async Task WaitForCommandAsync(Process process, string command, TimeSpan limit,
+        CancellationToken token)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(_timeout);
+        timeout.CancelAfter(limit);
         try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error)
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
-            throw;
+            await process.WaitForExitAsync();
+            token.ThrowIfCancellationRequested();
+            throw new TimeoutException($"{command} timed out after {limit:g}. Check Git status before retrying.", error);
         }
-        return (process.ExitCode, await output, await errors);
     }
 
     private static Process StartProcess(string executable, string directory, string[] arguments, bool cleanGitEnvironment)

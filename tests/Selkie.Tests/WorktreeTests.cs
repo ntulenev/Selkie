@@ -15,6 +15,64 @@ namespace Selkie.Tests;
 public sealed class WorktreeTests
 {
     [Fact]
+    public async Task CommitsLongLiteralSelectionsWithoutIncludingOtherStagedFiles()
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-paths-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            var names = Enumerable.Range(1, 390).Select(i => $"[file] {new string('a', 90)} {i}.cs").ToArray();
+            const string other = "unselected.cs";
+            foreach (var name in names.Append(other)) File.WriteAllText(Path.Combine(root, name), "before");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            var task = new WorkItem(project.Id, "One large selection").Start(isolated: true);
+            var git = new GitWorkspace();
+            var (path, revision) = await git.PrepareAsync(project, task, default);
+            task = task.RecordBase(revision).Complete("done");
+            foreach (var name in names.Append(other)) File.WriteAllText(Path.Combine(path.Value, name), "after");
+            Git(path.Value, "add", other);
+            var review = await git.GitAsync(project, task, GitAction.Inspect, null, default);
+            var result = await git.GitAsync(project, task, GitAction.CommitSelected,
+                review with { SelectedPaths = names }, default);
+            Assert.NotEqual(revision, result.Commit);
+            Assert.Equal(names.Length, result.Files.Count(f => !f.Pending));
+            Assert.Equal(other, Assert.Single(result.Files, f => f.Pending).Path);
+            Git(path.Value, "diff", "--quiet");
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CommandTimeoutIsDistinctFromUserCancellation(bool cancel)
+    {
+        using var stop = new CancellationTokenSource();
+        using var process = Process.Start(new ProcessStartInfo("git", "hash-object --stdin")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true
+        })!;
+        if (cancel) stop.Cancel();
+        var wait = GitWorkspace.WaitForCommandAsync(process, "git push", TimeSpan.FromMilliseconds(100), stop.Token);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+        else
+        {
+            var error = await Assert.ThrowsAsync<TimeoutException>(() => wait);
+            Assert.Contains("git push timed out", error.Message);
+        }
+        Assert.True(process.HasExited);
+    }
+
+    [Fact]
     public async Task RejectsStaleReviewsAndInvalidPartialOperationsWithoutChangingEitherCheckout()
     {
         var folder = Directory.CreateTempSubdirectory("selkie-review-");

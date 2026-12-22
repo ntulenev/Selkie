@@ -216,8 +216,31 @@ public sealed partial class DesktopTests
     {
         Pump(() => studio.Collection.SelectedIndex == 0);
         prompts.Answer = MessageBoxResult.No;
+        var originalSize = studio.RenderSize;
+        studio.Width = 960;
+        studio.Height = 600;
+        studio.UpdateLayout();
+        Assert.True(studio.RequestBody.ActualHeight >= 130);
+        Assert.True(studio.RequestBody.TranslatePoint(new Point(), studio.RequestFields).Y + 100 <=
+            studio.RequestFields.ActualHeight);
+        Render(studio, "compact-inspector");
+        studio.RequestFields.ScrollToEnd();
+        studio.UpdateLayout();
+        Assert.True(studio.Expected.ActualHeight >= 30);
+        Assert.True(studio.Expected.TranslatePoint(new Point(), studio.RequestFields).Y +
+            studio.Expected.ActualHeight <= studio.RequestFields.ActualHeight + 1);
+        studio.RequestFields.ScrollToTop();
+        studio.RequestBody.Text = studio.RequestBody.Text.Replace("GBP", "EUR");
+        studio.Bearer.Password = "temporary-test-token";
         Click(studio, "Send");
         Assert.Contains("MCP call", prompts.LastPrompt);
+        Assert.Contains("EUR", prompts.LastPrompt);
+        Assert.DoesNotContain(studio.Bearer.Password, prompts.LastPrompt);
+        studio.Bearer.Clear();
+        studio.Width = originalSize.Width;
+        studio.Height = originalSize.Height;
+        studio.TestSettings.IsExpanded = true;
+        studio.UpdateLayout();
         studio.WatchRuntime.IsChecked = true;
         Click(studio, "Arm for project tests");
         Assert.Contains("Start services", studio.RequestResult.Text);
@@ -231,6 +254,7 @@ public sealed partial class DesktopTests
         Assert.Equal("Off", studio.SuiteState.Text);
         prompts.Answer = MessageBoxResult.No;
         studio.RequestMethod.SelectedValue = "GET";
+        studio.RequestBody.Clear();
         studio.RequestUrl.Text = "invalid";
         Click(studio, "Send");
         Pump(() => studio.SendButton.IsEnabled);

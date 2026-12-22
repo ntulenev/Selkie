@@ -35,28 +35,29 @@ internal sealed class SmoothScroll
 
     private static void Wheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Delta == 0 || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return;
-        var horizontal = Keyboard.Modifiers == ModifierKeys.Shift;
-        var lines = SystemParameters.WheelScrollLines;
         var animated = SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
-        var node = e.OriginalSource as DependencyObject;
+        if (Route(e.OriginalSource as DependencyObject, e.Delta, Keyboard.Modifiers, animated,
+            SystemParameters.WheelScrollLines)) e.Handled = true;
+    }
+
+    internal static bool Route(DependencyObject? node, int delta, ModifierKeys modifiers, bool animated, int lines)
+    {
+        if (delta == 0 || modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return false;
+        var horizontal = modifiers == ModifierKeys.Shift;
         ScrollViewer? last = null;
         while (node != null)
         {
-            if (node is ComboBox { IsDropDownOpen: true }) return;
+            if (node is ComboBox { IsDropDownOpen: true }) return false;
             var view = node as ScrollViewer;
             if (node is TextBox box) view = box.Template?.FindName("PART_ContentHost", box) as ScrollViewer;
             if (view != null && view != last)
             {
-                if (Move(view, e.Delta, horizontal, animated, lines))
-                {
-                    e.Handled = true;
-                    return;
-                }
+                if (Move(view, delta, horizontal, animated, lines)) return true;
                 last = view;
             }
             node = node is Visual or Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
         }
+        return false;
     }
 
     internal static bool Move(ScrollViewer view, int delta, bool horizontal, bool animated, int lines)

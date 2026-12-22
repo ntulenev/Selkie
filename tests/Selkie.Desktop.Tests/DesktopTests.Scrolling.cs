@@ -145,7 +145,39 @@ public sealed partial class DesktopTests
             () => $"{host.Name} remained at {scroll.VerticalOffset} after a wheel step.");
     }
 
-    private static void CheckScrolling(Window win)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NestedWheelReachesParentAtBoundary(bool animated)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var win = new Window
+                {
+                    Top = -30000, Left = -30000, Width = 342, Height = 560,
+                    ShowInTaskbar = false, ShowActivated = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual
+                };
+                try
+                {
+                    win.Show();
+                    CheckScrolling(win, animated);
+                }
+                finally { win.Close(); }
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+            finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
+    }
+
+    private static void CheckScrolling(Window win, bool animated)
     {
         var content = new TextBox
         {
@@ -167,18 +199,21 @@ public sealed partial class DesktopTests
         Assert.True(SmoothScroll.Move(inner, 120, false, false, 3));
         Pump(() => inner.VerticalOffset == 0);
         CheckDirectWheel(win, inner, outer);
-        if (SystemParameters.WheelScrollLines != 0)
-        {
-            Wheel();
-            Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset > 0);
-            Assert.Equal(0, outer.VerticalOffset);
-            content.ScrollToEnd();
-            Pump(() => inner.VerticalOffset >= inner.ScrollableHeight);
-            Wheel();
-            Pump(() => !SmoothScroll.IsMoving && outer.VerticalOffset > 0);
-        }
-        Assert.True(SmoothScroll.Move(outer, -120, true, false, 3));
-        Pump(() => outer.HorizontalOffset == 48);
+        Assert.False(SmoothScroll.Route(inner, -120, ModifierKeys.Control, animated, 3));
+        Assert.False(SmoothScroll.Route(inner, 0, ModifierKeys.None, animated, 3));
+        Assert.True(SmoothScroll.Route(inner, -120, ModifierKeys.None, animated, 0));
+        Assert.Equal(0, inner.VerticalOffset);
+        Wheel(ModifierKeys.None);
+        Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset > 0, Diagnostics);
+        Assert.Equal(0, outer.VerticalOffset);
+        content.ScrollToEnd();
+        Pump(() => inner.VerticalOffset >= inner.ScrollableHeight, Diagnostics);
+        Wheel(ModifierKeys.None);
+        Pump(() => !SmoothScroll.IsMoving && outer.VerticalOffset > 0, Diagnostics);
+        Wheel(ModifierKeys.Shift);
+        Pump(() => !SmoothScroll.IsMoving && outer.HorizontalOffset == 48, Diagnostics);
+        Assert.True(SmoothScroll.Route(inner, 120, ModifierKeys.None, animated, 3));
+        Pump(() => !SmoothScroll.IsMoving && inner.VerticalOffset < inner.ScrollableHeight, Diagnostics);
         content.ScrollToEnd();
         Pump(() => inner.VerticalOffset >= inner.ScrollableHeight);
         LiveOutput.Update(content, content.Text + "\r\nend");
@@ -198,15 +233,13 @@ public sealed partial class DesktopTests
         CheckRollover(win, content, false);
         CheckRollover(win, content, true);
 
-        void Wheel()
-        {
-            var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
-            {
-                RoutedEvent = Mouse.PreviewMouseWheelEvent
-            };
-            inner.RaiseEvent(args);
-            Assert.True(args.Handled);
-        }
+        void Wheel(ModifierKeys keys) =>
+            Assert.True(SmoothScroll.Route(inner, -120, keys, animated, 3), Diagnostics());
+
+        string Diagnostics() =>
+            $"Animated={animated}, moving={SmoothScroll.IsMoving}, actual keys={Keyboard.Modifiers}, " +
+            $"system lines={SystemParameters.WheelScrollLines}, inner={inner.VerticalOffset}/{inner.ScrollableHeight}, " +
+            $"outer={outer.VerticalOffset}/{outer.ScrollableHeight}, horizontal={outer.HorizontalOffset}.";
     }
 
     private static void CheckDirectWheel(Window win, ScrollViewer inner, ScrollViewer outer)
@@ -370,7 +403,6 @@ public sealed partial class DesktopTests
                 scroll.ScrollToTop();
                 Pump(() => Cards().Contains(lane.Cards[0]));
             }
-            CheckScrolling(win);
             var directory = Environment.GetEnvironmentVariable("SELKIE_SCREENSHOTS");
             if (!string.IsNullOrEmpty(directory))
             {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.4.2
+
+- Read wheel modifiers once per event. Verify nested scrolling independently with direct and animated input, including horizontal movement and reversal.
+
 ## 10.4.1
 
 - Reject obsolete task edits and preserve newer changes or deletions.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.4.0
+
+- See why a queued task is waiting on the card and in its summary.
+- Use F8 or Next item to visit outstanding approvals, questions, failures and reviews across projects.
+- Read formatted replies, tables and code on the board. Web links show a confirmation before opening.
+- Ctrl+K prioritizes recent commands, projects and tasks and accepts abbreviated searches.
+- Open Quick task with Ctrl+Alt+N. Expand to the full editor at any time without losing text.
+
 ## 10.3.0
 
 - Press Escape to dismiss an open picker in Ideas or Studio while keeping your work open.

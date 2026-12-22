@@ -56,7 +56,7 @@ public partial class MainWindow : Window
             var count = _services.Running;
             var armed = _services.ArmedCount;
             StopAll.Visibility = armed > 0 || _services.NeedsStop ? Visibility.Visible : Visibility.Collapsed;
-            StudioButton.Content = armed > 0 ? $"Auto · {armed}" : count > 0 ? $"▷  Run · {count}" : "▷  Run";
+            StudioButton.Content = armed > 0 ? $"Auto · {armed}" : count > 0 ? $"▷  Run app · {count}" : "▷  Run app";
             if (_services.Notice.Length > 0) StudioButton.ToolTip = _services.Notice;
         };
         Closing += async (_, args) =>
@@ -278,7 +278,7 @@ public partial class MainWindow : Window
             Dialogs.Open(new PlanMonitor(this, board));
     }
 
-    private void Ideas(object sender, RoutedEventArgs e)
+    internal void Ideas(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BoardViewModel { Project: not null, Editing: false, Planning: false } board) return;
         OpenDiscussion(board.EditIdeas());

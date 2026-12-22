@@ -83,13 +83,15 @@
                 </ItemsControl>
                 <StackPanel Margin="12,14,12,0" Visibility="{Binding HasProject, Converter={StaticResource Visible}}">
                     <Border Height="1" Background="{DynamicResource Line}" Margin="6,0,6,12"/>
-                    <Button Content="Plan" Tag="&#xE9D5;" Click="Planning"
+                    <Button Content="New idea" Tag="&#xEA80;" Click="NewIdea"
+                            ToolTip="Discuss an idea and draft tasks (Ctrl+I)" Style="{StaticResource Navigation}"/>
+                    <Button Content="Run plan" Tag="&#xE9D5;" Click="Planning"
                             ToolTip="Run plan (Ctrl+Shift+R)" Style="{StaticResource Navigation}"/>
-                    <Button Content="Develop" Tag="&#xE8A1;" Command="{Binding SelectCommand}"
+                    <Button Content="Board" Tag="&#xE8A1;" Command="{Binding SelectCommand}"
                             ToolTip="Show the full board" Style="{StaticResource Navigation}" Background="{DynamicResource SelectedProject}" Foreground="{DynamicResource Accent}"/>
-                    <Button Content="Run" Tag="&#xE768;" Click="RunProject"
+                    <Button Content="Run &amp; preview" Tag="&#xE768;" Click="RunProject"
                             ToolTip="Services, preview and checks (F5)" Style="{StaticResource Navigation}"/>
-                    <Button Content="Review" Tag="&#xE81C;" Click="History"
+                    <Button Content="Git history" Tag="&#xE81C;" Click="History"
                             ToolTip="Git history (Ctrl+Shift+G)" Style="{StaticResource Navigation}"/>
                     <Border Height="1" Background="{DynamicResource Line}" Margin="6,8"/>
                     <Button Content="Activity" Tag="&#xE823;" Click="Activity"

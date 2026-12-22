@@ -339,6 +339,10 @@ public sealed partial class DesktopTests
             Pump(() => studio.Pages.IsEnabled);
             Show(studio.LaunchTab);
             Pump(() => studio.Output.Text.Contains("fixture"));
+            Assert.False(studio.StartButton.IsVisible);
+            Assert.True(studio.StopButton.IsVisible);
+            Assert.True(studio.RestartButton.IsVisible);
+            Assert.True(studio.Diagnostics.IsVisible);
             Click(studio, "Next exception");
             Assert.Contains("error", studio.Output.SelectedText);
             Click(studio, "Explain error");

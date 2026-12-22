@@ -798,6 +798,11 @@ public sealed partial class DesktopTests
             studio.Label.Text = "Northwind API";
             studio.Command.Text = "dotnet run --project src/Northwind.Api";
             studio.Endpoint.Text = "http://localhost:5060/";
+            studio.UpdateLayout();
+            Assert.True(studio.StartButton.IsVisible);
+            Assert.False(studio.StopButton.IsVisible);
+            Assert.False(studio.RestartButton.IsVisible);
+            Assert.False(studio.Diagnostics.IsVisible);
             Render(studio, "run");
             studio.InspectorTab.IsSelected = true;
             studio.RequestMethod.SelectedValue = "MCP call";

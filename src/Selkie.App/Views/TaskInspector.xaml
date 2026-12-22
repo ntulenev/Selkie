@@ -45,7 +45,7 @@
                         Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,8,0" Style="{StaticResource Primary}"/>
                 <Button Content="Decline" Command="{Binding DeclineCommand}"
                         Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,8,0"/>
-                <Button Content="Start" Command="{Binding RunCommand}"
+                <Button Content="Start task" Command="{Binding RunCommand}"
                         Visibility="{Binding Queued, Converter={StaticResource Visible}}" Margin="0,0,8,0" Style="{StaticResource Primary}"/>
                 <Button Content="Retry" Command="{Binding RunCommand}"
                         Visibility="{Binding Retryable, Converter={StaticResource Visible}}" Margin="0,0,8,0" Style="{StaticResource Primary}"/>

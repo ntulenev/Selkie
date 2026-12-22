@@ -128,17 +128,23 @@
                     <DockPanel Grid.Column="1" Margin="14,0,0,0">
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                             <Button Content="▷  Run" Click="Run" Style="{StaticResource Primary}" x:Name="StartButton"/>
-                            <Button Content="Restart" Click="Run" Margin="6,0"/>
-                            <Button Content="Run + check" Click="RunChecked" x:Name="Combined" Margin="0,0,6,0"
+                            <Button Content="Restart" Click="Run" x:Name="RestartButton" Visibility="Collapsed"/>
+                            <Button Content="Run + check" Click="RunChecked" x:Name="Combined" Margin="6,0"
                                     ToolTip="Restart with an explicit URL, then run the reviewed scenario"/>
-                            <Button Content="Stop" Click="Stop"/>
+                            <Button Content="Stop" Click="Stop" x:Name="StopButton" Visibility="Collapsed"/>
                             <TextBlock x:Name="State" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}"/>
                         </WrapPanel>
-                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                            <Button Content="Explain error" Click="Diagnose"/>
-                            <Button Content="Create fix task" Click="Diagnose" Margin="6,0"/>
-                            <Button Content="Copy diagnostics" Click="CopyReport"/>
-                            <Button Content="Next exception" Click="FindError" Margin="6,0"/>
+                        <WrapPanel x:Name="Diagnostics" Visibility="Collapsed" DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button Content="Next exception" Click="FindError"/>
+                            <Button Content="Explain error" Click="Diagnose" Margin="6,0"/>
+                            <Button Content="More ▾" Click="WorkspaceTools" AutomationProperties.Name="More diagnostics">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Create fix task" Click="DraftFix"/>
+                                        <MenuItem Header="Copy diagnostics" Click="CopyReport"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </WrapPanel>
                         <TextBox x:Name="Output" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" Padding="12" Text="Start a configuration to see its output here."/>

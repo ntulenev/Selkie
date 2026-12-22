@@ -80,6 +80,67 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ProjectCreationAcceptsOnlyAnUnsentIdeaForThatProject()
+    {
+        var path = RepositoryPath.NewChild(_folder.FullName, "Prototype");
+        var project = new Project("Prototype", path);
+        var architect = new AgentProfile { Name = "Architect", Instructions = "Ask questions" };
+        var original = Idea.Start(project.Id, architect);
+        var draft = original.Draft with { Input = "Build a dashboard" };
+        foreach (var invalid in new[]
+        {
+            Idea.Start(_project.Id, architect), original.Next(), original,
+            original with { Draft = draft with { ThreadId = "prior" } },
+            original with { Draft = draft with { TaskIds = [NewTask("Prior").Id] } },
+            original with { Draft = draft with { Messages = [new IdeaMessage { Speaker = "You", Text = "Hi" }] } },
+            original with { Draft = draft with { Proposal = [new IdeaTask { Title = "Prototype" }] } }
+        })
+        {
+            var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+                _board.CreateProjectAsync(project, invalid, default));
+            Assert.Contains("unsent idea", error.Message);
+            Assert.False(Directory.Exists(path.Value));
+        }
+    }
+
+    [Fact]
+    public async Task InvalidPlanInputsAndMovesLeaveSavedTasksUntouched()
+    {
+        var first = NewTask("First");
+        var second = NewTask("Second");
+        var foreign = new Project("Other", new RepositoryPath(_folder.CreateSubdirectory("other").FullName));
+        var external = new WorkItem(foreign.Id, "Other");
+        Assert.Throws<ArgumentException>(() => _board.Save(external));
+        foreach (WorkItem[] batch in new WorkItem[][]
+        {
+            [], [external], [first, external], [first.Start()], [first.WithFullAccess(true)]
+        })
+            Assert.Throws<ArgumentException>(() => _board.EnqueuePlan(batch));
+        Assert.Empty(_store.Tasks());
+        _board.EnqueuePlan([first, second]);
+        Assert.Throws<ArgumentException>(() => _board.EnqueuePlan([first]));
+        _board.Machine(new MachineLimits { Pressure = true }, "Busy");
+        _board.Schedule(true);
+        Assert.Throws<InvalidOperationException>(() => _board.EnqueuePlan([NewTask("Extra")], true));
+        _board.Schedule(false);
+        _board.Machine(new MachineLimits(), "");
+        _board.MoveTo(first.Id, first.Id);
+        _board.Move(first.Id, true);
+        _board.Move(second.Id, false);
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        _board.Start(first.Id);
+        var review = await WaitFor(t => t.Stage == Stage.Review);
+        Assert.Throws<InvalidOperationException>(() => _board.Move(review.Id, false));
+        Assert.Throws<InvalidOperationException>(() => _board.MoveTo(first.Id, second.Id));
+        Assert.Throws<InvalidOperationException>(() => _board.MoveTo(second.Id, first.Id));
+        Assert.Throws<InvalidOperationException>(() => _board.PlanTasks([review], "", Priority.High));
+        Assert.Throws<InvalidOperationException>(() =>
+            _board.PlanTasks([Items().Single(i => i.Id == second.Id), external], "", Priority.High));
+        Assert.Equal(2, _store.Tasks().Count);
+        Assert.All(_store.Tasks(), task => Assert.Equal(Priority.Normal, task.Priority));
+    }
+
+    [Fact]
     public async Task DependentWaitsForEveryHoldToClearAndStartsExactlyOnce()
     {
         var first = NewTask("Build");

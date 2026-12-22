@@ -1615,12 +1615,12 @@ public sealed partial class DesktopTests
         Assert.True(menu.IsOpen);
         menu.IsOpen = false;
         var previous = screen.Selected;
-        var task = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "task"));
+        var taskReference = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "task"));
         screen.Selected = null;
-        task.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        taskReference.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Contains("Select a card", editor.Status);
         screen.Selected = previous ?? new WorkItem(screen.Project!.Id, "Context example");
-        task.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        taskReference.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Contains(screen.Selected.Title, editor.Input);
         screen.Selected = previous;
         editor.Input = "";

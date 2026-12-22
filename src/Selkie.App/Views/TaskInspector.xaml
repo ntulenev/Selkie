@@ -136,6 +136,7 @@
                         <TextBlock Text="{Binding Access.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"
                                    Foreground="{DynamicResource Muted}"
                                    Visibility="{Binding Access.ShowHint, Converter={StaticResource Visible}}"/>
+                        <TextBlock Text="{Binding QueueExplanation}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Prerequisites}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Muted}" Margin="0,0,6,10"/>

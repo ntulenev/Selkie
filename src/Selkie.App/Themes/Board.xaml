@@ -22,7 +22,7 @@
     <DataTemplate x:Key="Card">
         <Button Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding Task}" HorizontalContentAlignment="Stretch"
-                Margin="0,0,0,9" Padding="12" ToolTip="{Binding Task.Description}">
+                Margin="0,0,0,9" Padding="12" ToolTip="{Binding Hint}" AutomationProperties.HelpText="{Binding Hint}">
             <AutomationProperties.Name>
                 <MultiBinding StringFormat="{}{0}, {1}, {2}">
                     <Binding Path="Task.Title"/>
@@ -65,7 +65,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="Normal"/>
+                    <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="Normal"/>
                 </WrapPanel>
             </StackPanel>
         </Button>

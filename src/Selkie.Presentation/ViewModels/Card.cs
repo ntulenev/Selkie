@@ -37,6 +37,17 @@ public sealed class Card : ObservableObject
             OnPropertyChanged(nameof(Access));
     }
 
+    internal void Explain(string reason)
+    {
+        if (_wait == reason) return;
+        _wait = reason;
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(Hint));
+    }
+
+    internal string Hold => _wait.Length == 0 ? "" : $"Automatic start · {_wait}";
+    public string Hint => _wait.Length == 0 ? Task.Description : Hold;
+
     public WorkItem Task { get; }
     public ExecutionPolicy Policy { get; private set; }
     public bool Selected { get => _selected; internal set => SetProperty(ref _selected, value); }
@@ -45,12 +56,13 @@ public sealed class Card : ObservableObject
 
     public string Status => Task.Stage switch
     {
-        Stage.Todo => "Queued",
+        Stage.Todo => _wait.Length == 0 ? "Queued" : _wait,
         Stage.InProgress => "Running",
         Stage.Blocked => Task.Block.ToString(),
         Stage.Review => "Ready",
         _ => "Accepted"
     };
 
+    private string _wait = "";
     private bool _selected;
 }

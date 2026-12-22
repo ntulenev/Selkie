@@ -26,6 +26,14 @@ public interface IScheduling
     /// </summary>
     string UsageReport();
 
+    /// <summary>
+    /// Samples scheduling holds without making the desktop wait for a board write.
+    /// </summary>
+    /// <param name="id">
+    /// Project whose queue is visible.
+    /// </param>
+    DispatchStatus? ReadDispatchStatus(ProjectId id);
+
     string DispatchError { get; }
     string HoldReason { get; }
 

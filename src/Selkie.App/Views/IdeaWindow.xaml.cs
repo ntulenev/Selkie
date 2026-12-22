@@ -133,9 +133,16 @@ public partial class IdeaWindow : Window
         Close();
     }
 
+    private void DismissOnEscape(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || e.IsRepeat || e.Handled) return;
+        e.Handled = true;
+        if (ArchitectSettings.IsExpanded) ArchitectSettings.IsExpanded = false;
+        else Close();
+    }
+
     private void Shortcut(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
         if (_editor.Busy || _editor.Tab != DISCUSSION) return;
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
         {

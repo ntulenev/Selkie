@@ -4,7 +4,7 @@
         Title="Prototype workspace" Width="1220" Height="800" WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI"
-        FontSize="14" PreviewKeyDown="Shortcut">
+        FontSize="14" PreviewKeyDown="Shortcut" KeyDown="DismissOnEscape">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>

@@ -347,9 +347,15 @@ public partial class StudioWindow : Window
     private void Maximize(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Normal ? WindowState.Maximized : WindowState.Normal;
 
+    private void DismissOnEscape(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && !e.Handled && !e.IsRepeat)
+            e.Handled = HandleStudioKey(e.Key, Keyboard.Modifiers);
+    }
+
     private void Shortcut(object sender, KeyEventArgs e)
     {
-        if (e.Handled || e.IsRepeat || Checkout.IsDropDownOpen) return;
+        if (e.Handled || e.IsRepeat || e.Key == Key.Escape || Checkout.IsDropDownOpen) return;
         e.Handled = HandleStudioKey(e.Key, Keyboard.Modifiers);
     }
 

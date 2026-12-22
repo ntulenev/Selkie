@@ -679,8 +679,9 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             {
                 RequireCurrent(id, session);
                 var current = _projects[sourceProject.Id];
-                if (WithRuntimeState(sourceProject, current) != current || !_gitBusy.Add(sourceProject.Id))
-                    throw new InvalidOperationException("Delivery settings changed or Git is busy.");
+                var expected = WithRuntimeState(sourceProject, current) with { Name = current.Name };
+                if (expected != current) throw new InvalidOperationException("Delivery settings changed.");
+                if (!_gitBusy.Add(sourceProject.Id)) throw new InvalidOperationException("Git is busy.");
                 reserved = true;
             }
         }

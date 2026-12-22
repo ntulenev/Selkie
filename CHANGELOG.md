@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.9.5
+
+- Detect staged edits during review, show both diffs and protect partially staged files from replacement.
+- Recheck delivery settings before committing. Keep finished results in Review when Git is busy or a merge check fails.
+- Let a project rename or queue pause leave active delivery unchanged.
+
 ## 10.9.4
 
 - Keep timeout details visible on the Git panel and preserve verified results if cleanup times out.

@@ -1349,18 +1349,26 @@ public sealed partial class DesktopTests
         Assert.InRange(position.Y, 0, ideas.PlanScroll.ActualHeight - grant.ActualHeight);
         grant.IsChecked = true;
         Assert.True(((IdeaPlanRow)grant.DataContext).FullAccess);
-        Assert.Equal(0, ideas.RunScope.SelectedIndex);
+        void CheckScopeLabel(string expected)
+        {
+            ideas.UpdateLayout();
+            Assert.Contains(Descendants(ideas.RunScope).OfType<TextBlock>(), b => b.IsVisible && b.Text == expected);
+        }
+
+        CheckScopeLabel("Prepare selected run");
+        Render(ideas, "idea-plan");
         Click(ideas, "Create tasks…");
         Assert.Contains("scoped run", confirmation.LastPrompt);
-        ideas.Global.IsSelected = true;
+        ideas.RunScope.SelectedValue = "Global";
+        CheckScopeLabel("Enable global scheduler");
         Click(ideas, "Create tasks…");
         Assert.Contains("Other eligible tasks", confirmation.LastPrompt);
-        ideas.Hold.IsSelected = true;
+        ideas.RunScope.SelectedValue = "Hold";
+        CheckScopeLabel("Create and hold");
         Click(ideas, "Create tasks…");
         Assert.Contains("pauses automatic starts", confirmation.LastPrompt);
         Assert.Contains("Full access for task", confirmation.LastPrompt);
         Assert.Empty(board.Tasks(screen.Project.Id));
-        Render(ideas, "idea-plan");
         grant.IsChecked = false;
         Assert.Empty(editor.AccessWarning);
         var approval = editor.ApproveAsync(false);

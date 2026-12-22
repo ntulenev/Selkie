@@ -18,6 +18,13 @@ public partial class IdeaWindow : Window
     internal IdeaWindow(Window owner, IdeaEditor editor)
     {
         InitializeComponent();
+        RunScope.ItemsSource = new Choice[]
+        {
+            new(SelectedRun, "Prepare selected run"),
+            new(Hold, "Create and hold"),
+            new(Global, "Enable global scheduler")
+        };
+        RunScope.SelectedValue = SelectedRun;
         Owner = owner;
         _editor = editor;
         DataContext = editor;
@@ -94,7 +101,7 @@ public partial class IdeaWindow : Window
     {
         if (args.PropertyName == nameof(IdeaEditor.Messages) && Chat.VerticalOffset >= Chat.ScrollableHeight)
             Dispatcher.InvokeAsync(Chat.ScrollToEnd, DispatcherPriority.Background);
-        if (args.PropertyName == nameof(IdeaEditor.Tab) && _editor.Tab == DISCUSSION) RunScope.SelectedIndex = 0;
+        if (args.PropertyName == nameof(IdeaEditor.Tab) && _editor.Tab == DISCUSSION) RunScope.SelectedValue = SelectedRun;
         if (args.PropertyName == nameof(IdeaEditor.Tab)) PlanScroll.ScrollToTop();
     }
 
@@ -159,9 +166,10 @@ public partial class IdeaWindow : Window
 
     private async void CommitPlan(object sender, RoutedEventArgs e)
     {
-        if (Hold.IsSelected || Global.IsSelected)
+        if (RunScope.SelectedValue is not string scope) return;
+        if (scope is Hold or Global)
         {
-            await ConfirmAsync(Global.IsSelected);
+            await ConfirmAsync(scope == Global);
             return;
         }
         if (Owner.DataContext is not BoardViewModel board) return;
@@ -190,6 +198,9 @@ public partial class IdeaWindow : Window
 
     internal WorkItem? LinkedTask { get; private set; }
 
+    private const string SelectedRun = "SelectedRun";
+    private const string Hold = "Hold";
+    private const string Global = "Global";
     private const int DISCUSSION = 0;
     private const int MIN_WIDTH = 930;
     private const int MIN_HEIGHT = 650;

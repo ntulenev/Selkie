@@ -274,6 +274,38 @@ public sealed class TaskDraftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CloseKeepsRestoredTextAndOnlyConfirmedDiscardRemovesIt()
+    {
+        var screen = await OpenAsync("New");
+        var description = new string('x', 500);
+        screen.Editor.Description = description;
+        screen.PasteScreenshot([1, 2, 3], false);
+        var file = Assert.Single(screen.Editor.Attachments);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        screen.EditCommand.Execute("New");
+        screen.CancelCommand.Execute(null);
+        await screen.KeepDraftCommand.ExecutionTask!;
+        screen.EditCommand.Execute("New");
+        Assert.Equal(description, screen.Editor.Description);
+        Assert.Equal(file, Assert.Single(screen.Editor.Attachments));
+        var config = Path.ChangeExtension(_options.Value.FilePath, ".workspace.json");
+        using (File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+            Assert.True(screen.Editing);
+            Assert.Equal(description, screen.Editor.Description);
+            Assert.True(File.Exists(file.Path));
+            await screen.KeepDraftCommand.ExecuteAsync(null);
+            Assert.True(screen.Editing);
+        }
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        await screen.FlushDraftAsync();
+        Assert.False(screen.Editing);
+        Assert.Empty(WorkspaceLibrary.ReadValidated(config).Drafts);
+        Assert.False(File.Exists(file.Path));
+    }
+
+    [Fact]
     public async Task FailedSettingsSaveDoesNotSurviveCancelOrClose()
     {
         var screen = await OpenAsync("Defaults");
@@ -322,7 +354,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         _board.Save(new WorkItem(_project.Id, "First"));
         _board.Save(new WorkItem(_project.Id, "Second"));
         var screen = await OpenAsync("New");
-        screen.CancelCommand.Execute(null);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
         var lanes = screen.Lanes;
         var cards = lanes.SelectMany(lane => lane.Cards).ToArray();
         screen.SelectCommand.Execute(cards[0].Task);

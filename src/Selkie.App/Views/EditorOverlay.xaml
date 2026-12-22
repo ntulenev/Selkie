@@ -37,13 +37,33 @@
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" FontSize="24"/>
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" MaxHeight="62"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-                        <TextBlock Text="{Binding DraftStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                        <Button Content="Keep draft" Margin="0,0,10,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"
-                                Command="{Binding DataContext.KeepDraftCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <Button ToolTip="Cancel and discard this draft" Content="Cancel" Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,10,0"/>
-                        <Button Content="{Binding SaveLabel}" Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource Primary}"/>
-                    </StackPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <Button Content="Discard draft…" Click="Discard" Margin="0,0,16,0"
+                                Style="{StaticResource Quiet}" Foreground="{DynamicResource ErrorText}"
+                                Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"/>
+                        <Button Content="{Binding SaveLabel}" DockPanel.Dock="Right" Style="{StaticResource Primary}"
+                                Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button DockPanel.Dock="Right" Margin="0,0,10,0"
+                                Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Content" Value="Cancel"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EditingTask}" Value="True">
+                                            <Setter Property="Content" Value="Close and keep draft"/>
+                                            <Setter Property="ToolTip" Value="Keep this draft and close (Esc)"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,0"
+                                    Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
+                            <TextBlock Text="{Binding DraftStatus}" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding DataContext.TaskSaveHint, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DockPanel>
                 </StackPanel>
                 <Grid>
                     <Grid.ColumnDefinitions>

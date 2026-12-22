@@ -270,6 +270,9 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             Running && _board.ActivePlan != null ? (MonitoredPlan == null ? "Other plan active" : "Plan active") :
             Project?.WaitForReview == true && tasks.Any(t => t.Stage == Stage.Review) ? "Waiting for review" : "";
         Summary = $"{tasks.Length} tasks   /   {tasks.Count(t => t.Stage == Stage.Todo)} queued";
+        TaskSaveHint = Running && Project?.QueuePaused == false
+            ? "Eligible tasks can start automatically when saved."
+            : "Automatic starts are paused.";
     }
 
     private async Task ReadPageAsync(long? cursor, bool forward)
@@ -649,11 +652,26 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     }
 
     [RelayCommand]
-    private void Cancel() => Guard(() =>
+    private void Cancel()
     {
-        Editing = false;
-        _drafts.Discard();
-    });
+        if (!Editor.EditingTask) Editing = false;
+        else KeepDraftCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task DiscardTaskDraft()
+    {
+        if (!Editing || !Available || !Editor.EditingTask) return;
+        Available = false;
+        try
+        {
+            await _drafts.DiscardConfirmedAsync();
+            Editing = false;
+            CollectScreenshots();
+        }
+        catch (Exception error) { Editor.Error = error.GetBaseException().Message; }
+        finally { Available = true; }
+    }
 
     /// <summary>
     /// Persists the latest open task draft before the window closes.
@@ -668,7 +686,13 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [RelayCommand]
     private async Task KeepDraft()
     {
-        if (await _drafts.SaveAsync(true)) Editing = false;
+        if (!Editing || !Available || !Editor.EditingTask) return;
+        Available = false;
+        try
+        {
+            if (await _drafts.SaveAsync(true)) Editing = false;
+        }
+        finally { Available = true; }
     }
 
     [RelayCommand]
@@ -760,6 +784,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
     [ObservableProperty] public partial string Activity { get; set; } = "";
     [ObservableProperty] public partial string ProjectAction { get; set; } = "";
+    [ObservableProperty] public partial string TaskSaveHint { get; set; } = "";
     [ObservableProperty] public partial string QueueStatus { get; set; } = "";
     [ObservableProperty] public partial string Execution { get; set; } = "";
     [ObservableProperty] public partial Project? Project { get; set; }

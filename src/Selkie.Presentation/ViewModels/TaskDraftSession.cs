@@ -42,6 +42,18 @@ internal sealed class TaskDraftSession
         return editor;
     }
 
+    internal async Task DiscardConfirmedAsync()
+    {
+        _lastDraft = null;
+        if (!_library.Data.Drafts.Remove(_draftKey, out var saved)) return;
+        try { await _library.SaveAsync(); }
+        catch
+        {
+            _library.Data.Drafts[_draftKey] = saved;
+            throw;
+        }
+    }
+
     internal void Discard()
     {
         _lastDraft = null;

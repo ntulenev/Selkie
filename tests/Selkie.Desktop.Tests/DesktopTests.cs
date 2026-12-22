@@ -580,7 +580,7 @@ public sealed partial class DesktopTests
             access.IsChecked = true;
             Assert.True(screen.Editor.FullAccess);
             access.IsChecked = false;
-            Click(window, "Save");
+            Click(window, "Create task");
             Pump(() => !screen.Editing);
             window.UpdateLayout();
             CheckPrompts(window, screen.Access!);
@@ -746,7 +746,16 @@ public sealed partial class DesktopTests
             screen.EditCommand.Execute("Duplicate");
             Assert.False(screen.Editor.FullAccess);
             Assert.EndsWith("(copy)", screen.Editor.Title);
-            screen.CancelCommand.Execute(null);
+            window.UpdateLayout();
+            var discard = Assert.IsType<TestDialogs>(window.Dialogs);
+            discard.Answer = MessageBoxResult.No;
+            Click(window, "Discard draft…");
+            Assert.True(screen.Editing);
+            Assert.Equal("Discard draft", discard.LastAction);
+            discard.Answer = MessageBoxResult.Yes;
+            Click(window, "Discard draft…");
+            Pump(() => !screen.Editing);
+            discard.Answer = MessageBoxResult.No;
             screen.EditCommand.Execute("Defaults");
             screen.Editor.LargeText = true;
             CompleteOnDispatcher(screen.SaveCommand.ExecuteAsync(null));
@@ -1411,7 +1420,8 @@ public sealed partial class DesktopTests
             box.SetCurrentValue(TextBox.TextProperty, text);
             box.ScrollToHome();
         }
-        var save = Assert.Single(Descendants(window).OfType<Button>(), b => b.IsVisible && Equals(b.Content, "Save"));
+        var save = Assert.Single(Descendants(window).OfType<Button>(),
+            b => b.IsVisible && Equals(b.Content, "Create task"));
         Assert.True(save.TranslatePoint(new Point(0, save.ActualHeight), window).Y <= window.ActualHeight);
         window.Width = original.Width;
         window.Height = original.Height;

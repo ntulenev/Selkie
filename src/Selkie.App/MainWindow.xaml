@@ -216,45 +216,49 @@
                                TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
                 <DockPanel Grid.Row="1">
-                    <ListBox x:Name="StagePicker" DockPanel.Dock="Top" Visibility="Collapsed" Margin="5,0,0,8"
-                             Background="Transparent" BorderThickness="0" ItemsSource="{Binding Lanes}"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             AutomationProperties.Name="Visible task stage" SelectionChanged="ChangeStage">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem">
-                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="StageTab" CornerRadius="6" Margin="0,0,5,0" Padding="4,7"
-                                                    Background="{DynamicResource OptionSurface}" BorderThickness="1" BorderBrush="Transparent">
-                                                <TextBlock HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                                    <Run Text="{Binding Name, Mode=OneWay}"/>  <Run Text="{Binding Cards.Count, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                </TextBlock>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Muted}"/>
-                                                </Trigger>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="StageTab" Property="Background" Value="{DynamicResource SelectedCard}"/>
-                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-                                                </Trigger>
-                                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                                    <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Ink}"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                    </ListBox>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button x:Name="RevealCard" DockPanel.Dock="Right" Visibility="Collapsed" Margin="4,0,5,8"
+                                Click="ShowSelectedCard" ToolTip="Return to the selected task" Padding="9,5"/>
+                        <ListBox x:Name="StagePicker" Visibility="Collapsed" Margin="5,0,0,8"
+                                 Background="Transparent" BorderThickness="0" ItemsSource="{Binding Lanes}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="Visible task stage" SelectionChanged="ChangeStage">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="StageTab" CornerRadius="6" Margin="0,0,5,0" Padding="4,7"
+                                                        Background="{DynamicResource OptionSurface}" BorderThickness="1" BorderBrush="Transparent">
+                                                    <TextBlock HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <Run Text="{Binding Name, Mode=OneWay}"/>  <Run Text="{Binding Cards.Count, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                    </TextBlock>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Muted}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="StageTab" Property="Background" Value="{DynamicResource SelectedCard}"/>
+                                                        <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="StageTab" Property="BorderBrush" Value="{DynamicResource Ink}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </DockPanel>
                     <ItemsControl x:Name="BoardLanes" PreviewMouseLeftButtonDown="StartDrag" PreviewMouseMove="DragCard" AllowDrop="True"
                                   Drop="DropCard" ItemsSource="{Binding Lanes}" ItemTemplate="{StaticResource Lane}"
                                   Tag="{Binding Visibility, ElementName=StagePicker}">

@@ -41,9 +41,25 @@ public sealed partial class DesktopTests
             window.UpdateLayout();
             Assert.Equal(1, VisibleLanes());
             Assert.Same(selected, board.Selected);
-            window.StagePicker.SelectedIndex = (int)selected.Stage;
+            Assert.True(window.RevealCard.IsVisible);
+            board.RefreshIfChanged();
+            Assert.Equal((int)Stage.Todo, window.StagePicker.SelectedIndex);
+            window.RevealCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal((int)selected.Stage, window.StagePicker.SelectedIndex);
+            window.StagePicker.SelectedIndex = (int)Stage.InProgress;
+            board.PickMatchCommand.Execute(new Selkie.Presentation.TaskAlert(board.Project!, selected));
             window.UpdateLayout();
+            Assert.Equal((int)selected.Stage, window.StagePicker.SelectedIndex);
+            Assert.False(window.RevealCard.IsVisible);
         }
+        var last = board.Lanes[(int)Stage.Todo].Cards.Last().Task;
+        board.PickMatchCommand.Execute(new Selkie.Presentation.TaskAlert(board.Project!, last));
+        Pump(() => Descendants(window.BoardLanes).OfType<Button>().Any(b =>
+            b.IsVisible && b.DataContext is Card { Selected: true } card && card.Task.Id == last.Id &&
+            b.TranslatePoint(new Point(), window.BoardLanes).Y >= 0 &&
+            b.TranslatePoint(new Point(0, b.ActualHeight), window.BoardLanes).Y <= window.BoardLanes.ActualHeight + 1));
+        board.PickMatchCommand.Execute(new Selkie.Presentation.TaskAlert(board.Project!, selected));
+        window.UpdateLayout();
         Render(window, "compact-board");
         var themes = Application.Current.Resources.MergedDictionaries;
         var dark = themes[0];

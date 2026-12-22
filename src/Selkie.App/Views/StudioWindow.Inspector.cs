@@ -60,8 +60,10 @@ public partial class StudioWindow
     private async void SendRequest(object sender, RoutedEventArgs e)
     {
         var spec = RequestSpec();
-        if (spec.Method is not ("GET" or "OpenAPI" or "MCP list") &&
-            Dialogs.Confirm(this, $"Send {spec.Method} {spec.Tool} to {spec.Address}? This may change data.",
+        var sendsBody = spec.Method is not ("OpenAPI" or "MCP list") && spec.Body.Length > 0;
+        var body = sendsBody ? $"\n\nRequest body or tool arguments\n{spec.Body}" : "";
+        if ((sendsBody || spec.Method is not ("GET" or "OpenAPI" or "MCP list")) &&
+            Dialogs.Confirm(this, $"Send {spec.Method} {spec.Tool} to {spec.Address}? This may change data.{body}",
                 "Confirm local request", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             != MessageBoxResult.Yes) return;
         SendButton.IsEnabled = false;

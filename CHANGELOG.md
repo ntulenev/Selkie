@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.9.6
+
+- Reuse completed workflow stages after the developer changes indexed symbols. Keep checking Git state, project guidance and task inputs.
+- Validate coordinator assignments before saving or reusing them. Retry can request a corrected response without starting a new thread.
+
 ## 10.9.5
 
 - Detect staged edits during review, show both diffs and protect partially staged files from replacement.

@@ -24,11 +24,8 @@ internal sealed partial class WorkflowRunner
             Allowed roles are Architecture, Testing, Security and Documentation.
             Return only a JSON object mapping role names to short questions.
             {Tail(plan)}
-            """, token);
-        var tasks = responses.ReadAssignments(answer);
-        if (tasks == null || tasks.Count < 1 || tasks.Count > limit ||
-            tasks.Any(t => !_roles.Contains(t.Key) || string.IsNullOrWhiteSpace(t.Value) ||
-                t.Value.Length > MAX_QUESTION))
+            """, token, validCheckpoint: text => Assignments(text, limit) != null);
+        var tasks = Assignments(answer, limit) ??
             throw new TurnFailedException("Coordinator returned an invalid assignment list.");
         var results = await Task.WhenAll(tasks.Select(async pair =>
         {
@@ -41,6 +38,15 @@ internal sealed partial class WorkflowRunner
         var synthesis = await RoleAsync(lead, "Identify disagreements, reconcile recommendations and list " +
             "unresolved risks. Do not grant permissions.\n" + Tail(shared), token);
         return "\nSpecialist recommendations\n" + Tail(synthesis);
+    }
+
+    private IReadOnlyDictionary<string, string>? Assignments(string answer, int limit)
+    {
+        var tasks = responses.ReadAssignments(answer);
+        if (tasks == null || tasks.Count < 1 || tasks.Count > limit ||
+            tasks.Any(t => !_roles.Contains(t.Key) || string.IsNullOrWhiteSpace(t.Value) ||
+                t.Value.Length > MAX_QUESTION)) return null;
+        return tasks;
     }
 
     private static readonly string[] _roles = ["Architecture", "Testing", "Security", "Documentation"];

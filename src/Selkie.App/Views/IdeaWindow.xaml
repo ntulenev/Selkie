@@ -110,7 +110,7 @@
                                           AutomationProperties.Name="Architect settings">
                                     <Expander.Header>
                                         <TextBlock TextTrimming="CharacterEllipsis">
-                                            <Run Text="Architect settings" FontWeight="SemiBold"/>
+                                            <Run Text="Architect settings · " FontWeight="SemiBold"/>
                                             <Run Text="{Binding ProfileName, Mode=OneWay}" Foreground="{DynamicResource Muted}"/>
                                             <Run Text=" · "/><Run Text="{Binding Picker.Model.Label, Mode=OneWay}"/>
                                             <Run Text=" · "/><Run Text="{Binding Picker.Effort.Label, Mode=OneWay}"/>

@@ -1682,7 +1682,7 @@ public sealed partial class DesktopTests
             Assert.True(trial.Passed, trial.Evidence);
             Assert.Single(Directory.GetFiles(root, "check-*.png"));
             Render(studio, "checks");
-            studio.Footer.Visibility = Visibility.Collapsed;
+            studio.Header.Visibility = studio.Footer.Visibility = Visibility.Collapsed;
             var cancelled = studio.RunChecks();
             Assert.True(studio.CancelChecks.IsVisible);
             Assert.False(studio.Pages.IsEnabled);
@@ -1695,7 +1695,7 @@ public sealed partial class DesktopTests
             Assert.False(studio.CheckProgress.Busy);
             Assert.False(studio.CancelChecks.IsVisible);
             Assert.Equal(Visibility.Collapsed, studio.Footer.Visibility);
-            studio.Footer.Visibility = Visibility.Visible;
+            studio.Header.Visibility = studio.Footer.Visibility = Visibility.Visible;
             Assert.Contains("cancelled", studio.Notice.Text);
             Assert.True(services.Find(root, profile.Name)!.Running);
             studio.Scenario.Text = "text Missing value\nclick button";

@@ -101,7 +101,8 @@ public partial class StudioWindow
     private void Full(object sender, RoutedEventArgs e)
     {
         var expand = Header.IsVisible;
-        Header.Visibility = Footer.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
+        Header.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
+        if (_check == null) Footer.Visibility = Header.Visibility;
         if (expand) _prior = WindowState;
         WindowState = expand ? WindowState.Maximized : _prior;
     }

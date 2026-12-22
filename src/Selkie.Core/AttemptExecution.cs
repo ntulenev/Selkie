@@ -114,7 +114,8 @@ public sealed class AttemptExecution(IBoardStore store, ICodingAgent agent, IVer
             await workflow.EnableCheckpointsAsync(() => git.FingerprintAsync(project.Path, token), previous);
         }
         session.Watch(project.Policy.IdleLimit);
-        return await workflow.ExecuteAsync(token);
+        try { return await workflow.ExecuteAsync(token); }
+        finally { session.Watch(0); }
     }
 
     private const int DETAILED_TASK = 800;

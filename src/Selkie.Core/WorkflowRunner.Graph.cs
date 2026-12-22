@@ -71,7 +71,7 @@ internal sealed partial class WorkflowRunner
                         var log = "";
                         try
                         {
-                            await verifier.VerifyAsync(checks, (source, text) =>
+                            await RunChecksAsync(checks, (source, text) =>
                             {
                                 attempt.Log(source, text);
                                 log += text + Environment.NewLine;
@@ -100,7 +100,7 @@ internal sealed partial class WorkflowRunner
                         if (!implemented) throw new TurnFailedException("Workflow skipped implementation.");
                         if (project.VerifyBuild && !built || project.VerifyTests && !tested ||
                             project.Policy.CheckPreset > 0 && !checkedPlugin)
-                            await verifier.VerifyAsync(project with
+                            await RunChecksAsync(project with
                             {
                                 Policy = checkedPlugin ? project.Policy with { CheckPreset = 0 } : project.Policy,
                                 VerifyBuild = project.VerifyBuild && !built,

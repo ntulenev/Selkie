@@ -9,14 +9,17 @@ namespace Selkie.Core;
 internal sealed class Session : IDisposable, IExecutionSession
 {
     /// <inheritdoc/>
-    public void Watch(int option)
+    public void Watch(int option) =>
+        Watch(option == 0 ? Timeout.InfiniteTimeSpan : TimeSpan.FromMinutes(_minutes[option]));
+
+    internal void Watch(TimeSpan delay)
     {
-        if (option == 0) return;
-        _delay = TimeSpan.FromMinutes(_minutes[option]);
-        Touch();
+        _delay = delay;
+        _stop.CancelAfter(Waiting ? Timeout.InfiniteTimeSpan : delay);
     }
 
-    internal void Touch()
+    /// <inheritdoc/>
+    public void Touch()
     {
         if (_delay != Timeout.InfiniteTimeSpan && !Waiting) _stop.CancelAfter(_delay);
     }
@@ -37,7 +40,12 @@ internal sealed class Session : IDisposable, IExecutionSession
         Touch();
     }
 
-    internal void Cancel() => _stop.Cancel();
+    internal void Cancel()
+    {
+        if (Token.IsCancellationRequested) return;
+        _stopRequested = true;
+        _stop.Cancel();
+    }
 
     /// <inheritdoc/>
     public void Dispose()
@@ -46,6 +54,7 @@ internal sealed class Session : IDisposable, IExecutionSession
         _stop.Dispose();
     }
 
+    internal bool IdleExpired => Token.IsCancellationRequested && !_stopRequested;
     internal bool BudgetReached { get; set; }
     public bool Resume { get; init; }
     public string? LastMessage { get; internal set; }
@@ -54,6 +63,7 @@ internal sealed class Session : IDisposable, IExecutionSession
     public bool Waiting => _pending != null && !Token.IsCancellationRequested;
 
     private static readonly int[] _minutes = [0, 10, 30, 60];
+    private bool _stopRequested;
     private TimeSpan _delay = Timeout.InfiniteTimeSpan;
     private readonly CancellationTokenSource _stop = new();
     private TaskCompletionSource<HumanReply>? _pending;

@@ -717,7 +717,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 UpdateRun(_planExecution.Current.Note($"{item.Title} · attempt {item.Attempt} · " +
                     (token.IsCancellationRequested ? "stopped" : failure != null ? "failed" : "finished")));
             var completion = AttemptCompletion.Decide(_items[id], delivery, result, failure,
-                token.IsCancellationRequested, budgetReached);
+                token.IsCancellationRequested, budgetReached, session.IdleExpired);
             if (failure != null && !token.IsCancellationRequested)
                 _logger.LogWarning(failure, "Attempt failed for {TaskId}", id);
             if (completion.Pause)

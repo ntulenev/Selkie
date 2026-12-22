@@ -31,7 +31,11 @@ public sealed partial class BoardViewModel
         _library.Data.Screenshots.Add(id, file.Digest);
         files.Add(file);
         if (feedback) CaptureFeedback(saveNow: true);
-        else _ = _drafts.SaveAsync(true);
+        else
+        {
+            Editor.QuickTask = false;
+            _ = _drafts.SaveAsync(true);
+        }
     }
 
     [RelayCommand]

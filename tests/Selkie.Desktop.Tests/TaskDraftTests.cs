@@ -486,6 +486,26 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal(second.Id, screen.Selected.Id);
     }
 
+    [Fact]
+    public async Task QuickTaskUsesNormalValidationAndProjectDefaults()
+    {
+        var screen = await OpenAsync("Quick");
+        Assert.True(screen.Editor.QuickTask);
+        await screen.SaveCommand.ExecuteAsync(null);
+        Assert.True(screen.Editing);
+        Assert.Contains("required", screen.Editor.Error);
+        screen.Editor.Title = "Add a health endpoint";
+        screen.Editor.Description = "Include a basic liveness check";
+        await screen.SaveCommand.ExecuteAsync(null);
+        Assert.False(screen.Editing);
+        var item = Assert.Single(_board.Snapshot());
+        Assert.False(item.FullAccess);
+        Assert.Equal(Priority.Normal, item.Priority);
+        Assert.Equal(_project.Policy.DefaultWorkflow, item.Workflow);
+        Assert.Equal(screen.Editor.Description, item.Description);
+        Assert.Equal(Stage.Todo, item.Stage);
+    }
+
     private async Task<BoardViewModel> OpenAsync(string mode)
     {
         // Match application shutdown before reopening the same workspace with a new writer.

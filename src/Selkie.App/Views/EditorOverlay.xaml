@@ -1,4 +1,5 @@
-<UserControl x:Class="Selkie.App.Views.EditorOverlay"
+<UserControl x:Class="Selkie.App.Views.EditorOverlay" KeyboardNavigation.TabNavigation="Cycle"
+    KeyboardNavigation.ControlTabNavigation="Cycle"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:views="clr-namespace:Selkie.App.Views"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
@@ -35,16 +36,16 @@
             </Border.Style>
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" FontSize="24"/>
-                <StackPanel DockPanel.Dock="Bottom">
+                <StackPanel DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
                     <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" MaxHeight="62"/>
                     <DockPanel Margin="0,14,0,0">
-                        <Button Content="Discard draft…" Click="Discard" Margin="0,0,16,0"
+                        <Button TabIndex="1002" Content="Discard draft…" Click="Discard" Margin="0,0,16,0"
                                 Style="{StaticResource Quiet}" Foreground="{DynamicResource ErrorText}"
                                 Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"/>
                         <views:WorkIndicator DockPanel.Dock="Right" Busy="{Binding DataContext.SaveCommand.IsRunning, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <Button Content="{Binding SaveLabel}" DockPanel.Dock="Right" Style="{StaticResource Primary}"
+                        <Button TabIndex="1000" Content="{Binding SaveLabel}" DockPanel.Dock="Right" Style="{StaticResource Primary}"
                                 Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <Button DockPanel.Dock="Right" Margin="0,0,10,0"
+                        <Button TabIndex="1001" DockPanel.Dock="Right" Margin="0,0,10,0"
                                 Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -66,7 +67,7 @@
                         </StackPanel>
                     </DockPanel>
                 </StackPanel>
-                <Grid>
+                <Grid KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Local">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition/>
                         <ColumnDefinition Width="346"/>
@@ -90,7 +91,7 @@
                     </StackPanel>
                     <DockPanel Margin="0,0,26,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                        <TextBox DockPanel.Dock="Top" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox x:Name="TaskTitle" TabIndex="0" AutomationProperties.Name="Task title" DockPanel.Dock="Top" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
                         <UniformGrid Columns="1">
                             <DockPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock DockPanel.Dock="Top" Text="Description" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
@@ -135,7 +136,7 @@
                                 </ListBox>
                             </StackPanel>
                             <TextBlock Text="Project name" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
-                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Project name"/>
+                            <TextBox x:Name="ProjectTitle" TabIndex="0" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Project name"/>
                             <Border Background="{DynamicResource CanvasBrush}" CornerRadius="7" Padding="12" Margin="0,10,0,0"
                                     Visibility="{Binding Creating, Converter={StaticResource Visible}}">
                                 <StackPanel>
@@ -373,7 +374,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,3">
-                                                <Button DockPanel.Dock="Right" Content="Remove" Padding="6,3" FontSize="12"
+                                                <Button DockPanel.Dock="Right" Content="Remove" AutomationProperties.Name="{Binding Name, StringFormat=Remove attachment {0}}" Padding="6,3" FontSize="12"
                                                         Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"/>
                                                 <views:AttachmentPreview Width="78" Height="50" Margin="0,0,6,0"/>
@@ -412,7 +413,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,3">
-                                                <Button DockPanel.Dock="Right" Content="Remove" Padding="6,4" Margin="6,0,0,0" FontSize="12"
+                                                <Button DockPanel.Dock="Right" Content="Remove" AutomationProperties.Name="{Binding StringFormat=Remove template {0}}" Padding="6,4" Margin="6,0,0,0" FontSize="12"
                                                         Command="{Binding DataContext.RemoveTemplateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"/>
                                                 <Button Padding="8,4" FontSize="13" HorizontalContentAlignment="Left"

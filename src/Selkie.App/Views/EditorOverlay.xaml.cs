@@ -57,6 +57,20 @@ public partial class EditorOverlay : UserControl
     public EditorOverlay()
     {
         InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && DataContext is BoardViewModel board)
+            {
+                var editor = board.Editor;
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (!IsVisible || board.Editor != editor) return;
+                    if (editor.EditingTask) TaskTitle.Focus();
+                    else if (editor.EditingProject) ProjectTitle.Focus();
+                    else MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }, System.Windows.Threading.DispatcherPriority.Input);
+            }
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (DataContext is BoardViewModel { Editing: true, Editor.EditingTask: true } board)

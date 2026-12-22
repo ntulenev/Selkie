@@ -655,7 +655,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains("Use task settings", screen.Editor.AccessHelp);
         var item = Assert.Single(Items());
         Assert.Throws<InvalidOperationException>(() => _board.SetFullAccess(item, true));
-        Assert.Throws<InvalidOperationException>(() => _board.Save(item.WithFullAccess(true)));
+        Assert.Throws<InvalidOperationException>(() => _board.EditTask(item, item.WithFullAccess(true)));
         Assert.False(Assert.Single(_store.Tasks()).FullAccess);
     }
 
@@ -891,7 +891,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => _board.Save(new Project("Duplicate", _project.Path)));
         var task = NewTask("Draft");
         _board.Save(task);
-        _board.Save(task.Edit("Edited", "", Priority.High));
+        _board.EditTask(Items().Single(), task.Edit("Edited", "", Priority.High));
         Assert.Equal("Edited", Assert.Single(Items()).Title);
         _board.Delete(task.Id);
         Assert.Empty(Items());
@@ -962,7 +962,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(attachment, saved);
         Assert.Throws<InvalidDataException>(() => saved.Verify("changed"u8.ToArray()));
         Assert.Throws<ArgumentException>(() => item.WithAttachments([saved, saved]));
-        _board.Save(item.WithAttachments([]));
+        _board.EditTask(Items().Single(), item.WithAttachments([]));
         Assert.Empty(Assert.Single(_store.Tasks()).Attachments);
     }
 
@@ -976,7 +976,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Throws<ArgumentException>(() => _board.EnqueuePlan([cycle, second]));
         Assert.Empty(_store.Tasks());
         _board.EnqueuePlan([second, first]);
-        Assert.Throws<ArgumentException>(() => _board.Save(cycle));
+        Assert.Throws<ArgumentException>(() => _board.EditTask(Items().Single(t => t.Id == first.Id), cycle));
         Assert.Throws<InvalidOperationException>(() => _board.Delete(first.Id));
         Assert.Throws<InvalidOperationException>(() => _board.Start(second.Id));
         _board.Schedule(true);
@@ -1263,7 +1263,7 @@ public sealed class SchedulerTests : IAsyncLifetime
             _board.RunPlan(_project.Id, new PlanRun { Cards = [next.Id] }));
         _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
         Assert.Equal(first.Id, (await WaitFor(t => t.Stage == Stage.Review)).Id);
-        Assert.Throws<InvalidOperationException>(() => _board.Save(next.Edit("Changed", "", Priority.High)));
+        Assert.Throws<InvalidOperationException>(() => _board.EditTask(Items().Single(t => t.Id == next.Id), next.Edit("Changed", "", Priority.High)));
         Assert.Throws<InvalidOperationException>(() => _board.Delete(next.Id));
         Assert.Throws<InvalidOperationException>(() => _board.Start(other.Id));
         _board.Accept(first.Id);
@@ -1445,7 +1445,7 @@ public sealed class SchedulerTests : IAsyncLifetime
         _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, next.Id] });
         await WaitFor(t => t.Stage == Stage.Review);
         var selected = Items().Single(t => t.Stage == Stage.Todo);
-        Assert.Throws<InvalidOperationException>(() => _board.Save(selected.Edit("Edit", "", Priority.High)));
+        Assert.Throws<InvalidOperationException>(() => _board.EditTask(Items().Single(t => t.Id == selected.Id), selected.Edit("Edit", "", Priority.High)));
         Assert.Throws<InvalidOperationException>(() => _board.PlanTasks([selected], "Changed", Priority.High));
     }
 
@@ -1563,6 +1563,112 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(Stage.Todo, Items().Single(t => t.Id == b.Id).Stage);
         _board.Schedule(true);
         await WaitFor(t => t.Id == b.Id && t.Stage == Stage.Review);
+    }
+
+    [Fact]
+    public void StalePriorityEditPreservesNewerDescription()
+    {
+        _board.Save(NewTask("First"));
+        var original = Items().Single();
+        _board.EditTask(original, original.Edit(original.Title, "New description", original.Priority));
+        Assert.Equal("New description", Items().Single().Description);
+        var stale = original.Edit(original.Title, original.Description, Priority.High);
+        Assert.Throws<InvalidOperationException>(() => _board.EditTask(original, stale));
+        Assert.Throws<InvalidOperationException>(() => _board.Save(stale));
+        Assert.Equal("New description", _store.Tasks().Single().Description);
+    }
+
+    [Fact]
+    public async Task ManualStartRemainsAvailableDuringSupervisedReview()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Done");
+        var first = NewTask("First");
+        var second = NewTask("Second");
+        _board.EnqueuePlan([first, second]);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id, second.Id], Mode = PlanMode.Supervised });
+        await WaitFor(t => t.Stage == Stage.Review);
+        var next = Items().Single(t => t.Stage == Stage.Todo);
+        _board.Start(next.Id);
+        await WaitFor(t => t.Id == next.Id && t.Stage == Stage.Review);
+        Assert.All(Items(), t => Assert.Equal(Stage.Review, t.Stage));
+    }
+
+    [Fact]
+    public async Task PlanStopLeavesManualWorkerUnderTaskControl()
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _agent.Run = async (_, token) =>
+        {
+            started.TrySetResult(token);
+            await Task.Delay(Timeout.Infinite, token);
+            return "";
+        };
+        var first = NewTask("Manual");
+        _board.Save(first);
+        _board.Machine(new MachineLimits { Pressure = true }, "Waiting");
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id] });
+        _board.PausePlan(false);
+        _board.Machine(new MachineLimits(), "");
+        _board.Start(first.Id);
+        var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, _board.PlanWorkerCount);
+        Assert.Equal(0, _board.PausePlan(true));
+        Assert.False(token.IsCancellationRequested);
+        _board.Stop(first.Id);
+        await WaitFor(t => t.Stage == Stage.Blocked);
+        Assert.True(token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ReopenedExternalDependencyResumesAfterAcceptance()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Done");
+        var first = NewTask("Dependency");
+        _board.Save(first);
+        _board.Start(first.Id);
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(first.Id);
+        var second = NewTask("Dependent").WithDependencies([first.Id]);
+        _board.Save(second);
+        _board.Machine(new MachineLimits { Pressure = true }, "Waiting");
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [second.Id] });
+        _board.Reopen(first.Id);
+        _board.Machine(new MachineLimits(), "");
+        Assert.True(_board.Running);
+        Assert.Equal(Stage.Todo, Items().Single(t => t.Id == second.Id).Stage);
+        _board.Accept(first.Id);
+        await WaitFor(t => t.Id == second.Id && t.Stage == Stage.Review);
+    }
+
+    [Fact]
+    public void StaleEditCannotRecreateDeletedTask()
+    {
+        var task = NewTask("First");
+        _board.Save(task);
+        var original = Items().Single();
+        var draft = original.Edit("Stale", "", Priority.Normal);
+        _board.Delete(task.Id);
+        _board.Schedule(true);
+        Assert.Throws<InvalidOperationException>(() => _board.EditTask(original, draft));
+        Assert.Throws<InvalidOperationException>(() => _board.Save(draft));
+        Assert.Empty(Items());
+        Assert.Empty(_store.Tasks());
+    }
+
+    [Fact]
+    public async Task CompletedRunLeavesSchedulerIdle()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Done");
+        var first = NewTask("Only");
+        var other = NewTask("Next");
+        _board.EnqueuePlan([first, other]);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id] });
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Accept(first.Id);
+        Assert.False(_board.Running);
+        Assert.Null(_board.ActivePlan);
+        Assert.Contains("Completed", _board.Projects().Single().Policy.LastPlan!.Timeline.Last());
+        Assert.Equal("Scheduler paused", _board.ReadDispatchStatus(_project.Id)!.Hold);
     }
 
     private WorkItem NewTask(string title) => new(_project.Id, title);

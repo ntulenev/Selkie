@@ -60,8 +60,7 @@ public partial class PlanMonitor : Window
         var locked = active || _changing;
         Cards.IsEnabled = Mode.IsEnabled = Limit.IsEnabled = !locked;
         var last = _board.Project!.Policy.LastPlan;
-        var pending = plan != null && _items.Any(item => plan.Cards.Contains(item.Id) &&
-            (item.Stage == Stage.InProgress || item.AwaitingInput));
+        var pending = plan != null && _board.HasPlanWorkers;
         PauseRun.IsEnabled = active && !_changing;
         StopRun.IsEnabled = (active || pending) && !_changing;
         CopyReport.IsEnabled = selected.Length > 0;
@@ -188,9 +187,11 @@ public partial class PlanMonitor : Window
         try
         {
             if (_board.MonitoredPlan == null) return;
-            await _board.HaltBatchAsync(stop);
-            Notice.Text = stop ? "Cancellation requested. Retry interrupted cards on the board." :
-                "Paused. Active tasks finish. Resume keeps the budget. Run selected starts a new session.";
+            var cancelled = await _board.HaltBatchAsync(stop);
+            Notice.Text = !stop ?
+                "Paused. Active tasks finish. Resume keeps the budget. Run selected starts a new session." :
+                cancelled > 0 ? $"Cancellation requested for {cancelled} plan worker(s)." :
+                "No plan workers to cancel. Stop manually started tasks on the board.";
         }
         catch (Exception ex) { Notice.Text = ex.GetBaseException().Message; }
         finally

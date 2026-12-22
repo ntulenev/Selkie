@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.4.1
+
+- Reject obsolete task edits and preserve newer changes or deletions.
+- Keep completed plans in history without reporting a pause. Plan Stop counts only workers started by the plan.
+
 ## 10.4.0
 
 - See why a queued task is waiting on the card and in its summary.

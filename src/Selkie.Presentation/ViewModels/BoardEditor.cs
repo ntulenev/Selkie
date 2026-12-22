@@ -124,6 +124,7 @@ public sealed partial class BoardEditor : ObservableObject
         Skills = standards.Skills;
     }
 
+    internal WorkItem? OriginalTask => _draftTask;
     internal Project? OriginalProject => _draftProject;
 
     internal Project ProjectDraft()

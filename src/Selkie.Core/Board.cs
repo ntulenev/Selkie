@@ -144,7 +144,16 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public void Save(WorkItem draft)
+    public void Save(WorkItem draft) => SaveTask(null, draft);
+
+    /// <inheritdoc/>
+    public void EditTask(WorkItem original, WorkItem draft)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        SaveTask(original, draft);
+    }
+
+    private void SaveTask(WorkItem? original, WorkItem draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
         lock (_gate)
@@ -152,8 +161,10 @@ public sealed partial class Board : IBoard, IAsyncDisposable
             using var batch = GroupChanges();
             if (!_projects.TryGetValue(draft.ProjectId, out var owner))
                 throw new ArgumentException("Select a project.");
-            TaskDependencies.Validate([draft], _items);
             var current = _items.GetValueOrDefault(draft.Id);
+            if (!ReferenceEquals(current, original) || original == null && draft.Position != 0)
+                throw new InvalidOperationException("The task changed or was deleted. Reopen it before saving.");
+            TaskDependencies.Validate([draft], _items);
             if (draft.FullAccess && (current?.FullAccess != true || current.Workflow != draft.Workflow) &&
                 owner.Policy.FullAccessRestriction(draft.Workflow) is { } reason)
                 throw new InvalidOperationException(reason);

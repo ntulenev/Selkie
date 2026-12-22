@@ -36,12 +36,23 @@ public interface ITaskCommands
     void PlanTasks(IReadOnlyList<WorkItem> items, string route, Priority priority);
 
     /// <summary>
-    /// Adds a queued task or edits only the user-owned fields of an inactive task.
+    /// Adds a new, unplaced task to the queue.
     /// </summary>
     /// <param name="draft">
     /// Task identity and editable values.
     /// </param>
     void Save(WorkItem draft);
+
+    /// <summary>
+    /// Updates an inactive task only if its original snapshot is still current.
+    /// </summary>
+    /// <param name="original">
+    /// Snapshot from the start of editing.
+    /// </param>
+    /// <param name="draft">
+    /// New values for the same task.
+    /// </param>
+    void EditTask(WorkItem original, WorkItem draft);
 
     /// <summary>
     /// Updates the access grant alone after checking the current task and project limits.

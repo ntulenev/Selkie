@@ -35,6 +35,29 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChatTitleStopsBeforeAnEmojiAtTheStorageBoundary()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var prefix = new string('a', 89);
+        var text = prefix + "\U0001F680 launch";
+        var started = _board.StartSession(_project.Id, text);
+        await WaitFor(t => t.Stage == Stage.Review);
+        var persisted = _store.Tasks().Single();
+        Assert.Equal(text, persisted.Description);
+        Assert.Equal(prefix, started.Title);
+        Assert.Equal(prefix, persisted.Title);
+    }
+
+    [Fact]
+    public void TextPreviewsRespectCompletePairsAndEmptyBounds()
+    {
+        Assert.Equal("🚀", TextPreview.Prefix("🚀x", 2));
+        Assert.Empty(TextPreview.Prefix("🚀", 1));
+        Assert.Empty(TextPreview.Prefix("text", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextPreview.Prefix("text", -1));
+    }
+
+    [Fact]
     public async Task CompletedPlanAllowsNextPlanToWaitForCapacity()
     {
         _agent.Run = (_, _) => Task.FromResult("Built");

@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using Microsoft.CodeAnalysis;
 using System.Text;
 using System.Xml.Linq;
@@ -96,7 +97,7 @@ internal static class ProjectSurvey
         void Section(string title, SortedSet<string> rows)
         {
             result.AppendLine($"\n## {title} ({rows.Count})");
-            foreach (var row in rows.Take(MaxRows)) result.AppendLine("- " + row[..Math.Min(row.Length, MaxLine)]);
+            foreach (var row in rows.Take(MaxRows)) result.AppendLine("- " + TextPreview.Prefix(row, MaxLine));
         }
     }
 

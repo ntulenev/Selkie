@@ -1,3 +1,4 @@
+using Selkie.Models.Board;
 using System.Diagnostics;
 using Selkie.Abstractions;
 using Selkie.Models.Projects;
@@ -149,7 +150,7 @@ public sealed class StackVerifier : IVerifier
                         {
                             var message = System.Xml.Linq.XElement.Load(subtree).Descendants()
                                 .FirstOrDefault(n => n.Name.LocalName == "Message")?.Value ?? "Unsuccessful";
-                            log("Tests", $"{name} · {message[..Math.Min(message.Length, MAX_DETAIL)]}");
+                            log("Tests", $"{name} · {TextPreview.Prefix(message, MAX_DETAIL)}");
                         }
                         break;
                 }

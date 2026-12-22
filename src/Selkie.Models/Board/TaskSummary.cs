@@ -32,9 +32,7 @@ public static class TaskSummary
         }
         var result = lines.Count == 0 ? item.Title : string.Join(" ", lines);
         if (result.Length <= MAX_LENGTH) return result;
-        var end = MAX_LENGTH - 1;
-        if (char.IsHighSurrogate(result[end - 1])) end--;
-        return result[..end].TrimEnd() + "…";
+        return TextPreview.Prefix(result, MAX_LENGTH - 1).TrimEnd() + "…";
     }
 
     public const int MAX_LENGTH = 480;

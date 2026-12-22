@@ -72,6 +72,7 @@ public sealed partial class BoardViewModel
         return report.ToString();
     });
 
+    public bool CanStartPlan => _board.CanStartPlan;
     public PlanRun? MonitoredPlan => Project?.Policy.LastPlan?.Started == _board.ActivePlan?.Started ? _board.ActivePlan : null;
     public long ReportedTokens => _board.PlanTokens;
     private const int ReportLines = 12;

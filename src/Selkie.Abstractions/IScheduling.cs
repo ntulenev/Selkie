@@ -48,6 +48,11 @@ public interface IScheduling
     /// </param>
     void PausePlan(bool stop);
 
+    /// <summary>
+    /// Indicates whether the scheduler is idle across all projects and available for a plan.
+    /// </summary>
+    bool CanStartPlan { get; }
+
     PlanRun? ActivePlan { get; }
     long PlanTokens { get; }
 

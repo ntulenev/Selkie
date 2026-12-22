@@ -65,13 +65,14 @@ public partial class PlanMonitor : Window
         PauseRun.IsEnabled = active && !_changing;
         StopRun.IsEnabled = (active || pending) && !_changing;
         CopyReport.IsEnabled = selected.Length > 0;
-        var reason = StartRestriction(selected);
+        var available = _board.CanStartPlan;
+        var reason = StartRestriction(selected, available);
         StartRun.IsEnabled = !_changing && reason.Length == 0;
         var grants = selected.Count(item => item.FullAccess);
         var access = grants == 1 ? "1 full access grant" : $"{grants} full access grants";
         SelectionStatus.Text = $"{selected.Length} selected · {access}" +
             (reason.Length == 0 ? "" : $"   ·   {reason}");
-        ContinueRun.IsEnabled = !_changing && !_board.Running && !pending && last != null &&
+        ContinueRun.IsEnabled = !_changing && available && !pending && last != null &&
             (last.Tokens == 0 || last.Used < last.Tokens) && CanResume(last);
         var history = string.Join(Environment.NewLine, (last?.Timeline.Reverse() ?? [])
             .Concat(_board.Project.Policy.PreviousRuns.Reverse()));
@@ -81,7 +82,7 @@ public partial class PlanMonitor : Window
         ProgressText.Text = $"{_board.Project!.Name}   /   {Bar.Value} of {selected.Length} done{stats}";
     }
 
-    private string StartRestriction(WorkItem[] selected)
+    private string StartRestriction(WorkItem[] selected, bool available)
     {
         if (_board.Running) return _board.MonitoredPlan != null ? "Run active" : "Pause the scheduler first.";
         if (selected.Length == 0) return "Select tasks to start a run.";
@@ -89,8 +90,7 @@ public partial class PlanMonitor : Window
         if (selected.All(item => item.Stage == Stage.Done)) return "All selected tasks are complete.";
         if (!long.TryParse(Limit.Text, out var budget) || budget < 0 || budget > PlanRun.MaxBudget)
             return $"Enter a token limit from 0 to {PlanRun.MaxBudget:N0}.";
-        if (_items.Any(item => item.Stage == Stage.InProgress || item.AwaitingInput))
-            return "Finish active tasks first.";
+        if (!available) return "Wait for active tasks and Git operations across all projects to finish.";
         if (HasMissingDependencies(selected)) return "Include unfinished prerequisites.";
         return "";
     }
@@ -100,7 +100,6 @@ public partial class PlanMonitor : Window
         var ids = run.Cards.ToHashSet();
         var saved = _items.Where(item => ids.Contains(item.Id)).ToArray();
         return saved.Length == ids.Count && saved.Any(item => item.Stage != Stage.Done) &&
-            !_items.Any(item => item.Stage == Stage.InProgress || item.AwaitingInput) &&
             !HasMissingDependencies(saved);
     }
 

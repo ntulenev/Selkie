@@ -15,7 +15,7 @@ public sealed partial class Board
         lock (_gate)
         {
             using var batch = GroupChanges();
-            if (_closing || _running || _active.Count != 0 || _gitBusy.Count != 0)
+            if (!IdleForPlan)
                 throw new InvalidOperationException("Pause scheduling and finish active work first.");
             var project = _projects[id];
             var selection = run.Cards.ToHashSet();
@@ -155,6 +155,18 @@ public sealed partial class Board
 
     private ProjectId? _runProject;
     private readonly HashSet<WorkItemId> _recover = [];
+    /// <inheritdoc/>
+    public bool CanStartPlan
+    {
+        get
+        {
+            if (!_gate.TryEnter()) return false;
+            try { return IdleForPlan; }
+            finally { _gate.Exit(); }
+        }
+    }
+
+    private bool IdleForPlan => !_closing && !_running && _active.Count == 0 && _gitBusy.Count == 0;
     public PlanRun? ActivePlan => _plan;
     public long PlanTokens => Interlocked.Read(ref _planTokens);
     private volatile PlanRun? _plan;

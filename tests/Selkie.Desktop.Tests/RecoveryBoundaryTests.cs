@@ -62,7 +62,7 @@ public sealed class RecoveryBoundaryTests
             node with { X = GraphNode.MAX_POSITION + 1 }, node with { Y = GraphNode.MAX_POSITION + 1 }
         })
         {
-            var changed = workflow with { Graph = graph with { Nodes = graph.Nodes.SetItem(0, invalid) } };
+            var changed = new WorkflowGraph { Nodes = graph.Nodes.SetItem(0, invalid), Links = graph.Links };
             Assert.Throws<ArgumentException>(changed.Validate);
         }
     }

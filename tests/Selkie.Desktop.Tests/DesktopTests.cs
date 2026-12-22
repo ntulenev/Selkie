@@ -275,6 +275,7 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckPromptShortcuts(window);
             CheckDesktopLifetime(screen, directory.FullName);
             ExerciseReviewActions(window);
             CheckPlanControls(window, directory.FullName);
@@ -835,6 +836,9 @@ public sealed partial class DesktopTests
             var serviceRuns = new RunSession(new LocalRunFactory(new WindowsCredentials()));
             var studio = new StudioWindow(window, screen, serviceRuns) { ShowActivated = false, Dialogs = prompts };
             studio.Show();
+            Preview(studio, Key.Space);
+            Assert.True(studio.HandleStudioKey(Key.J, ModifierKeys.Control));
+            Assert.True(studio.HandleStudioKey(Key.Escape, ModifierKeys.None));
             var initialWidth = studio.Width;
             studio.Width = 960;
             studio.UpdateLayout();
@@ -1511,6 +1515,36 @@ public sealed partial class DesktopTests
         Assert.Equal(editor.Architecture, board.EditMemory().Architecture);
     }
 
+    private static void Preview(Window target, Key key) =>
+        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target),
+            Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+    private static void CheckPromptShortcuts(Window owner)
+    {
+        foreach (var key in new[] { Key.N, Key.Y, Key.Escape })
+        {
+            var prompt = new PromptWindow(owner, "Review changes", "", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No, null) { ShowActivated = false };
+            prompt.Loaded += (_, _) =>
+            {
+                Preview(prompt, Key.PageDown);
+                Preview(prompt, Key.PageUp);
+                Preview(prompt, Key.A);
+                Preview(prompt, key);
+                if (prompt.IsVisible) prompt.Close();
+            };
+            Assert.Equal(key == Key.Y, prompt.ShowDialog() == true);
+        }
+        var warning = new PromptWindow(owner, "Remove this item?", "Remove", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No, "Remove") { ShowActivated = false };
+        warning.Show();
+        Preview(warning, Key.Y);
+        Preview(warning, Key.N);
+        Assert.True(warning.IsVisible);
+        warning.Decline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(warning.IsVisible);
+    }
+
     private static void CheckHistory(Window owner)
     {
         var folder = Directory.CreateTempSubdirectory("selkie-timeline-");
@@ -1549,7 +1583,32 @@ public sealed partial class DesktopTests
             Pump(() => history.Selected?.Commit.Subject == "Seed the order catalog" &&
                 history.Patch.Contains("# Northwind", StringComparison.Ordinal), () => history.Patch);
             Assert.Same(history.Selected, window.History.SelectedItem);
-            window.Close();
+            Click(window, "□");
+            Click(window, "□");
+            Preview(window, Key.Enter);
+            Preview(window, Key.F);
+            Preview(window, Key.F5);
+            Pump(() => !history.Loading);
+            Preview(window, Key.Escape);
+            Assert.False(window.IsVisible);
+            var main = (MainWindow)owner;
+            var board = (BoardViewModel)main.DataContext;
+            var saved = board.Project!;
+            board.Project = saved with { Path = project.Path };
+            var activity = new ActivityWindow(main, board, new GitWorkspace()) { ShowActivated = false };
+            try
+            {
+                activity.Show();
+                activity.Kind.SelectedIndex = 4;
+                Pump(() => activity.Reload.IsEnabled && activity.Entries.Items.Count > 0, () => activity.Status.Text);
+                Assert.Contains("Git history", activity.Details.Text);
+                Assert.Equal(12, activity.Entries.Items.Count);
+            }
+            finally
+            {
+                activity.Close();
+                board.Project = saved;
+            }
         }
         finally
         {

@@ -9,6 +9,7 @@ public class CancelledCleanupGit : DispatchProxy
     {
         if (method?.Name != nameof(IGitWorkspace.GitAsync)) throw new NotSupportedException();
         var action = (GitAction)args![2]!;
+        if (action == FailOn) throw new IOException("Git failed");
         if (action == GitAction.Cleanup)
         {
             Stop.Cancel();
@@ -22,6 +23,7 @@ public class CancelledCleanupGit : DispatchProxy
         return Task.FromResult(_merged ? commit with { CanCleanup = true, TargetCommit = "bbbb" } : before);
     }
 
+    public GitAction? FailOn { get; set; }
     public CancellationTokenSource Stop { get; set; } = null!;
     private bool _merged;
 }

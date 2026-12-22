@@ -218,24 +218,35 @@ public sealed partial class Board : IBoard, IAsyncDisposable
     }
 
     private async Task<string> ContextAsync(Project project, string goal, CancellationToken token,
-        IReadOnlyList<WorkItem>? tasks = null)
+        IReadOnlyList<WorkItem>? tasks = null) =>
+        (await ComposeContextAsync(project, goal, token, tasks).ConfigureAwait(false)).Prompt;
+
+    private async Task<(string Prompt, string Stable)> ComposeContextAsync(Project project, string goal,
+        CancellationToken token, IReadOnlyList<WorkItem>? tasks = null)
     {
         token.ThrowIfCancellationRequested();
+        var policy = project.Policy;
         string[] paths = [];
-        if (project.Policy.IncludeMap || project.Policy.IncludeSymbols)
+        if (policy.IncludeMap || policy.IncludeSymbols)
             paths = await _git.IndexAsync(project.Path, token).ConfigureAwait(false);
-        var context = ProjectContext.Compose(project, goal, paths);
-        if (project.Policy.Knowledge.ShareSummaries)
-            context += ProjectContext.Outcomes(tasks ??= Tasks(project.Id), goal);
-        if (project.Policy.IncludeSymbols)
-            context += await Task.Run(() => SourceMap.Describe(project.Path.Value, paths, goal, token), token);
-        if (project.Policy.LearnCorrections)
+        var outcomes = policy.Knowledge.ShareSummaries
+            ? ProjectContext.Outcomes(tasks ??= Tasks(project.Id), goal) : "";
+        var examples = "";
+        if (policy.LearnCorrections)
         {
-            var examples = (tasks ?? Tasks(project.Id)).Where(t => t.Stage == Stage.Done && t.FollowUp != null)
+            var corrections = (tasks ?? Tasks(project.Id)).Where(t => t.Stage == Stage.Done && t.FollowUp != null)
                 .OrderByDescending(t => t.CompletedAt).Select(t => (t.Title, t.FollowUp!));
-            context += ProjectContext.Examples(examples, goal);
+            examples = ProjectContext.Examples(corrections, goal);
         }
-        return context.Trim();
+        var symbols = policy.IncludeSymbols
+            ? await Task.Run(() => SourceMap.Describe(project.Path.Value, paths, goal, token), token)
+            : "";
+        var context = ProjectContext.Compose(project, goal, paths);
+        var prompt = (context + outcomes + symbols + examples).Trim();
+        // The post-stage Git fingerprint already covers changes to tracked paths and declarations.
+        var stable = policy.IncludeMap || policy.IncludeSymbols
+            ? (ProjectContext.Compose(project, goal, []) + outcomes + examples).Trim() : prompt;
+        return (prompt, stable);
     }
 
     /// <inheritdoc/>
@@ -628,9 +639,10 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 Interlocked.Increment(ref _revision);
             }
 
-            var notes = await ContextAsync(project, item.Title + " " + item.Description, token);
-            if (notes.Length > 0)
-                project = project with { Instructions = (project.Instructions + "\n\n" + notes).Trim() };
+            var (notes, stable) = await ComposeContextAsync(project, item.Title + " " + item.Description, token);
+            var instructions = project.Instructions;
+            string WithNotes(string text) => text.Length == 0 ? instructions : (instructions + "\n\n" + text).Trim();
+            project = project with { Instructions = WithNotes(notes) };
             var attempt = new Attempt(project, item, thread =>
             {
                 lock (_gate)
@@ -649,6 +661,7 @@ public sealed partial class Board : IBoard, IAsyncDisposable
                 }
             })
             {
+                CheckpointInstructions = WithNotes(stable),
                 Progress = Record,
                 Limits = windows =>
                 {

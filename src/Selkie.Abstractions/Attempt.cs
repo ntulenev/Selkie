@@ -43,6 +43,10 @@ public sealed record Attempt(Project Project, WorkItem Item, Action<string> Thre
 
     public Action<IReadOnlyList<RateWindow>>? Limits { get; init; }
 
+    /// <summary>
+    /// Stable project guidance used for workflow recovery, excluding hints derived from the checkout.
+    /// </summary>
+    public string? CheckpointInstructions { get; init; }
     public bool AnalysisOnly { get; private init; }
     public AgentProfile? Profile { get; init; }
     public string StagePrompt { get; init; } = "";

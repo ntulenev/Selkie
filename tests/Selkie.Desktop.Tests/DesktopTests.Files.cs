@@ -120,6 +120,13 @@ public sealed partial class DesktopTests
                 > *Note* **important** `var x`
                 > [guide](docs/readme.md) [site](https://example.invalid) [local](#ref)
 
+                [unsupported](javascript:alert) [credentials](https://user@example.invalid)
+                ![image](https://example.invalid/picture.png)
+
+                | Code | Rate |
+                | ---- | ---- |
+                | EUR | **1** |
+
                 1. First
                 2. Second
 
@@ -142,7 +149,17 @@ public sealed partial class DesktopTests
         Assert.Equal(3, diagram.Children.OfType<Border>().Count());
         Assert.Equal(2, blocks.OfType<BlockUIContainer>().Count(b => b.Child is Button));
         var links = blocks.OfType<Paragraph>().SelectMany(p => p.Inlines.Cast<Inline>()).OfType<Hyperlink>();
-        Assert.Equal("docs/readme.md", Assert.Single(links).ToolTip);
+        Assert.Collection(links,
+            file => Assert.Equal("docs/readme.md", file.ToolTip),
+            web => Assert.Equal("https://example.invalid", web.ToolTip));
+        var table = Assert.Single(blocks.OfType<Table>());
+        Assert.Equal(2, table.RowGroups[0].Rows.Count);
+        Assert.Equal(2, table.RowGroups[0].Rows[1].Cells.Count);
+        Assert.Equal(FontWeights.SemiBold, table.RowGroups[0].Rows[0].FontWeight);
+        Assert.True(((Paragraph)blocks[0]).FontSize > rich.FontSize);
+        var large = new string('x', 150_000);
+        rich.SourceText = large;
+        Assert.Equal(large, ((Run)((Paragraph)rich.Document.Blocks.FirstBlock!).Inlines.FirstInline!).Text);
     }
 
     private static void CheckCanvas(DesignerWindow window)

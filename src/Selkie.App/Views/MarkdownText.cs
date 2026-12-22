@@ -36,7 +36,8 @@ public sealed class MarkdownText : RichTextBox
     {
         _preview?.Cancel();
         var document = new FlowDocument { PagePadding = new Thickness(0) };
-        AddBlocks(document.Blocks, Markdown.Parse(source, _pipeline));
+        if (source.Length > MaxFormattedLength) document.Blocks.Add(new Paragraph(new Run(source)));
+        else AddBlocks(document.Blocks, Markdown.Parse(source, _pipeline));
         Document = document;
     }
 
@@ -47,6 +48,9 @@ public sealed class MarkdownText : RichTextBox
             var paragraph = new Paragraph { Margin = new Thickness(0, 0, 0, PARAGRAPH_GAP) };
             switch (block)
             {
+                case Markdig.Extensions.Tables.Table table:
+                    blocks.Add(RenderTable(table));
+                    continue;
                 case CodeBlock code:
                     paragraph.FontFamily = _mono;
                     paragraph.Background = (Brush)FindResource("ConsoleSurface");
@@ -99,7 +103,11 @@ public sealed class MarkdownText : RichTextBox
                     AddBlocks(blocks, nested);
                     continue;
                 case LeafBlock { Inline: { } inline }:
-                    if (block is HeadingBlock) paragraph.FontWeight = FontWeights.Bold;
+                    if (block is HeadingBlock heading)
+                    {
+                        paragraph.FontWeight = FontWeights.Bold;
+                        paragraph.FontSize = FontSize * (heading.Level == 1 ? TitleScale : HeadingScale);
+                    }
                     AddInlines(paragraph.Inlines, inline);
                     break;
                 default:
@@ -107,6 +115,35 @@ public sealed class MarkdownText : RichTextBox
             }
             blocks.Add(paragraph);
         }
+    }
+
+    private Table RenderTable(Markdig.Extensions.Tables.Table source)
+    {
+        var table = new Table { CellSpacing = 0, Margin = new Thickness(0, 0, 0, PARAGRAPH_GAP) };
+        var rows = new TableRowGroup();
+        table.RowGroups.Add(rows);
+        foreach (var item in source.OfType<Markdig.Extensions.Tables.TableRow>())
+        {
+            var row = new TableRow();
+            if (item.IsHeader)
+            {
+                row.FontWeight = FontWeights.SemiBold;
+                row.Background = (Brush)FindResource("SelectedProject");
+            }
+            rows.Rows.Add(row);
+            foreach (var part in item.OfType<Markdig.Extensions.Tables.TableCell>())
+            {
+                var cell = new TableCell
+                {
+                    BorderBrush = (Brush)FindResource("Line"),
+                    BorderThickness = new Thickness(0, 0, 0, 1),
+                    Padding = new Thickness(CellPadding)
+                };
+                AddBlocks(cell.Blocks, part);
+                row.Cells.Add(cell);
+            }
+        }
+        return table;
     }
 
     private void AddInlines(InlineCollection target, ContainerInline container)
@@ -163,10 +200,37 @@ public sealed class MarkdownText : RichTextBox
         if (offset < text.Length) target.Add(new Run(text[offset..]));
     }
 
+    private void OpenWebsite(Uri address)
+    {
+        var owner = Window.GetWindow(this);
+        if (owner == null || !owner.IsVisible) return;
+        var dialogs = owner is MainWindow main ? main.Dialogs : new DesktopDialogs();
+        if (dialogs.Confirm(owner, $"Open this address in your default browser?\n\n{address.AbsoluteUri}",
+            "Open web link", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No,
+            "Open in browser") != MessageBoxResult.Yes) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address.AbsoluteUri)
+                { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            DesktopDialogs.Notify(error.Message, "Open web link", owner);
+        }
+    }
+
     private Span FileReference(string path)
     {
-        if (path.Length == 0 || path.StartsWith('#') || path.Contains("://", StringComparison.Ordinal))
-            return new Underline();
+        if (path.Length == 0 || path.StartsWith('#')) return new Underline();
+        if (Uri.TryCreate(path, UriKind.Absolute, out var address))
+        {
+            if ((address.Scheme != Uri.UriSchemeHttps && address.Scheme != Uri.UriSchemeHttp) ||
+                address.UserInfo.Length != 0 || address.Host.Length == 0) return new Underline();
+            var web = new Hyperlink { Foreground = (Brush)FindResource("Accent") };
+            web.Click += (_, _) => OpenWebsite(address);
+            return web;
+        }
+        if (path.Contains(':') || path.StartsWith('/') || path.StartsWith('\\')) return new Underline();
         var link = new Hyperlink
         {
             Cursor = System.Windows.Input.Cursors.Hand, Foreground = (Brush)FindResource("Accent"), ToolTip = path
@@ -220,6 +284,10 @@ public sealed class MarkdownText : RichTextBox
         set => SetValue(SourceTextProperty, value);
     }
 
+    private const int MaxFormattedLength = 128 * 1024;
+    private const double TitleScale = 1.3;
+    private const double HeadingScale = 1.12;
+    private const int CellPadding = 5;
     private const int EDGE_ENDPOINTS = 2;
     private const int NODE_PADDING = 6;
     private const int NODE_RADIUS = 4;
@@ -235,7 +303,7 @@ public sealed class MarkdownText : RichTextBox
         RegexOptions.NonBacktracking);
     private const int PARAGRAPH_GAP = 6;
     private static readonly FontFamily _mono = new("Consolas");
-    private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
+    private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().UsePipeTables().DisableHtml().Build();
     public static readonly DependencyProperty SourceTextProperty = DependencyProperty.Register(nameof(SourceText),
         typeof(string), typeof(MarkdownText), new PropertyMetadata("", (view, e) =>
             ((MarkdownText)view).Render(e.NewValue as string ?? "")));

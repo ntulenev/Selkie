@@ -165,7 +165,7 @@
                         <TextBlock Text="{Binding Prerequisites}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Muted}" Margin="0,0,6,10"/>
-                        <TextBlock Text="{Binding Selected.Result}" TextWrapping="Wrap"/>
+                        <views:MarkdownText SourceText="{Binding Selected.Result, Mode=OneWay}"/>
                         <TextBlock Text="{Binding Selected.ThreadId}" Style="{StaticResource Caption}"
                                    Margin="0,10,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -195,8 +195,8 @@
                                 <DataTemplate>
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBlock Text="{Binding Source}" Foreground="{DynamicResource Accent}"/>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
-                                                   Visibility="{Binding Message, Converter={StaticResource Visible}}"/>
+                                        <views:MarkdownText SourceText="{Binding Markdown, Mode=OneWay}"
+                                                            Visibility="{Binding Message, Converter={StaticResource Visible}}"/>
                                         <Expander Header="{Binding Heading}" Visibility="{Binding Tool, Converter={StaticResource Visible}}">
                                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontFamily="Consolas"/>
                                         </Expander>

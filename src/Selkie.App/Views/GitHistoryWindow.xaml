@@ -73,7 +73,8 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
                             <Button Content="Load older" DockPanel.Dock="Right" Command="{Binding OlderCommand}" IsEnabled="{Binding More}" Padding="12,5"/>
-                            <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource Hint}"
+                            <views:WorkIndicator BackgroundWork="True" Busy="{Binding Loading}"/>
+                            <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource Hint}"
                                        TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                         </DockPanel>
                         <Expander DockPanel.Dock="Bottom" Header="Working tree changes" Foreground="{DynamicResource Ink}" Margin="14,8,8,2">

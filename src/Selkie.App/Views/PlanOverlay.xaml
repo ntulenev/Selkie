@@ -1,6 +1,7 @@
 <UserControl x:Class="Selkie.App.Views.PlanOverlay"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
+    xmlns:views="clr-namespace:Selkie.App.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}" FontSize="14">
     <Grid Background="#B0060C16">
         <Border Background="{StaticResource EditorSurface}" CornerRadius="14" Padding="24" Margin="24" MaxWidth="1140" MaxHeight="900">
             <DockPanel>
@@ -13,7 +14,8 @@
                     <Button Content="Import Markdown" Click="Import" Margin="0,0,8,0"/>
                     <Button Content="Refine proposal" Click="Refine" Margin="0,0,8,0"/>
                     <Button Content="Generate tasks" Command="{Binding GenerateCommand}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding PlanStatus}" TextWrapping="Wrap" MaxHeight="54" Margin="14,0,0,0"
+                    <views:WorkIndicator BackgroundWork="True" Margin="10,0,0,0" Busy="{Binding GenerateCommand.IsRunning}"/>
+                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding PlanStatus}" TextWrapping="Wrap" MaxHeight="54" Margin="14,0,0,0"
                                VerticalAlignment="Center" Foreground="{StaticResource Accent}"/>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">

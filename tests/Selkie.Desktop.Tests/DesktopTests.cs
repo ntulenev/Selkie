@@ -273,6 +273,7 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckWorkIndicator(window);
             CheckVirtualBoard(window);
             Assert.Equal(1024, Assert.IsAssignableFrom<BitmapSource>(window.HeaderLogo.Source).PixelWidth);
             Assert.Contains("selkie.png", window.HeaderLogo.Source.ToString());
@@ -613,6 +614,7 @@ public sealed partial class DesktopTests
             Pump(() => board.History(screen.Selected!.Id).Any(e => e.Source == "Output"));
             screen.RefreshIfChanged();
             Render(window, "board");
+            Assert.True(screen.TaskWorking);
             Assert.False(window.Inspector.AccessAction.IsEnabled);
             sample.Request.SetResult();
             Pump(() => board.Tasks(project.Id).Any(t => t.Block == Block.Approval));
@@ -621,6 +623,7 @@ public sealed partial class DesktopTests
             var promptPosition = screen.History.IndexOf("Apply the index", StringComparison.Ordinal);
             Assert.True(outputPosition >= 0 && outputPosition < promptPosition);
             Render(window, "approval");
+            Assert.False(screen.TaskWorking);
             screen.ShowOverviewCommand.Execute(null);
             var approval = Assert.Single(screen.Requests, r => r.Approval);
             Assert.Equal(2, screen.Dashboard.Projects.Length);

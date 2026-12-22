@@ -47,7 +47,7 @@ public partial class App : Application
             var archive = _provider.GetRequiredService<IWorkspaceArchive>();
             if (archive.Pending)
             {
-                try { await Task.Run(archive.ApplyPending); }
+                try { await StartupProgress.WaitAsync(Task.Run(archive.ApplyPending), "Restoring workspace…"); }
                 catch (Exception error)
                 {
                     if (archive.Pending) throw;
@@ -56,7 +56,7 @@ public partial class App : Application
             }
             var boardReady = Task.Run(() => _provider.GetRequiredService<Selkie.Abstractions.IBoard>());
             var workspaceReady = Task.Run(() => _provider.GetRequiredService<IWorkspaceLibrary>());
-            await Task.WhenAll(boardReady, workspaceReady);
+            await StartupProgress.WaitAsync(Task.WhenAll(boardReady, workspaceReady), "Opening workspace…");
             var library = await workspaceReady;
             if (library.Data.Light)
                 Resources.MergedDictionaries[0] = new ResourceDictionary

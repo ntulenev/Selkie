@@ -22,9 +22,13 @@ public partial class ProjectTools
             var remote = operation is RepositoryOperation.PushRelease or RepositoryOperation.DraftRelease;
             if (remote)
             {
+                ReleaseWork.Busy = true;
+                ReleaseStatus.Text = "Checking release destination…";
                 var destination = await _board.RepositoryAsync(_project,
                     request with { Operation = RepositoryOperation.InspectTag }, _lifetime.Token);
                 request = request with { Destination = destination };
+                ReleaseWork.Busy = false;
+                ReleaseStatus.Text = destination;
             }
             var detail = operation switch
             {
@@ -36,11 +40,18 @@ public partial class ProjectTools
             if (Dialogs.Confirm(this, $"{detail}\n\n{plan.Branch} · {plan.Tag}\n{plan.Revision}",
                 "Review release action", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
                 != MessageBoxResult.Yes) return;
-            ReleaseStatus.Text = "Working…";
+            ReleaseWork.Busy = true;
+            ReleaseStatus.Text = operation switch
+            {
+                RepositoryOperation.PushRelease => "Pushing branch and tag…",
+                RepositoryOperation.DraftRelease => "Creating release draft…",
+                RepositoryOperation.ReleaseBranch => "Creating local release branch…",
+                _ => "Running release checks…"
+            };
             ReleaseStatus.Text = await _board.RepositoryAsync(_project, request, _lifetime.Token);
         }
         catch (Exception ex) { ReleaseStatus.Text = ex.GetBaseException().Message; }
-        finally { Actions.IsEnabled = true; }
+        finally { ReleaseWork.Busy = false; Actions.IsEnabled = true; }
     }
 
     private async void LoadTag(object sender, RoutedEventArgs e)

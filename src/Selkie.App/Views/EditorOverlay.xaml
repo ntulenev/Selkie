@@ -41,6 +41,7 @@
                         <Button Content="Discard draft…" Click="Discard" Margin="0,0,16,0"
                                 Style="{StaticResource Quiet}" Foreground="{DynamicResource ErrorText}"
                                 Visibility="{Binding EditingTask, Converter={StaticResource Visible}}"/>
+                        <views:WorkIndicator DockPanel.Dock="Right" Busy="{Binding DataContext.SaveCommand.IsRunning, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         <Button Content="{Binding SaveLabel}" DockPanel.Dock="Right" Style="{StaticResource Primary}"
                                 Command="{Binding DataContext.SaveCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         <Button DockPanel.Dock="Right" Margin="0,0,10,0"
@@ -259,7 +260,8 @@
                             <DockPanel Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Button Content="Refresh models" DockPanel.Dock="Right" Command="{Binding RefreshModelsCommand}"
                                         FontSize="12" Foreground="{StaticResource Accent}" Background="Transparent" Padding="4,2"/>
-                                <TextBlock Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
+                                <views:WorkIndicator ShowElapsed="False" Busy="{Binding RefreshModelsCommand.IsRunning}"/>
+                                <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
                                            ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </DockPanel>
                             <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}">

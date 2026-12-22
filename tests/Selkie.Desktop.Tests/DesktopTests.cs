@@ -942,6 +942,8 @@ public sealed partial class DesktopTests
             Assert.Contains($"{ids.Length} selected", monitor.SelectionStatus.Text);
             var grants = screen.Roadmap.Take(ids.Length).Count(item => item.FullAccess);
             Assert.Contains($"{grants} full access", monitor.SelectionStatus.Text);
+            Assert.False(monitor.StartRun.IsEnabled);
+            Assert.Contains("all projects", monitor.SelectionStatus.Text);
             Assert.False(monitor.PauseRun.IsEnabled);
             Assert.False(monitor.StopRun.IsEnabled);
             monitor.Cards.UnselectAll();

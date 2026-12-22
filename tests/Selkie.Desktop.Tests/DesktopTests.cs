@@ -584,6 +584,15 @@ public sealed partial class DesktopTests
             access.IsChecked = true;
             Assert.True(screen.Editor.FullAccess);
             access.IsChecked = false;
+            var title = screen.Editor.Title;
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+                0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent };
+            window.TaskEditor.TaskTitle.RaiseEvent(escape);
+            Assert.True(escape.Handled);
+            Pump(() => !screen.Editing && screen.Available);
+            screen.EditCommand.Execute("New");
+            window.UpdateLayout();
+            Assert.Equal(title, screen.Editor.Title);
             Click(window, "Create task");
             Pump(() => !screen.Editing);
             window.UpdateLayout();
@@ -627,6 +636,8 @@ public sealed partial class DesktopTests
             Assert.True(outputPosition >= 0 && outputPosition < promptPosition);
             Render(window, "approval");
             Assert.False(screen.TaskWorking);
+            Assert.False(screen.TaskQuiet);
+            Assert.Contains("Waiting for approval", screen.Activity);
             screen.ShowOverviewCommand.Execute(null);
             var approval = Assert.Single(screen.Requests, r => r.Approval);
             Assert.Equal(2, screen.Dashboard.Projects.Length);

@@ -418,16 +418,17 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
         {
             Activity = "";
             TaskWorking = false;
+            TaskQuiet = false;
             return;
         }
         var now = DateTime.UtcNow;
         var duration = (Selected.CompletedAt ?? now) - start;
         var elapsed = $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}";
-        var state = Selected.AwaitingInput ? "Waiting for you" : _transcript.Activity;
+        var state = Approval ? "Waiting for approval" : Asking ? "Waiting for your answer" : _transcript.Activity;
         var silence = now - (_transcript.LastActivity ?? start);
         TaskWorking = Selected.Stage == Stage.InProgress && !Selected.AwaitingInput && silence < _quietThreshold;
-        if (Selected.Stage == Stage.InProgress && !Selected.AwaitingInput && silence >= _quietThreshold)
-            state = $"No output for {(int)silence.TotalMinutes} min · Open log";
+        TaskQuiet = Selected.Stage == Stage.InProgress && !Selected.AwaitingInput && silence >= _quietThreshold;
+        if (TaskQuiet) state = $"No output for {(int)silence.TotalMinutes} min";
         else if (TaskWorking && state.Length == 0) state = "Starting task…";
         Activity = Active ? $"{state}   {elapsed}" : elapsed;
     }
@@ -786,6 +787,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial BoardEditor Editor { get; set; } = new("Add", null, null, new());
     private IReadOnlyList<Project> Projects { get; set; }
     [ObservableProperty] public partial ProjectLink[] Sidebar { get; set; } = [];
+    [ObservableProperty] public partial bool TaskQuiet { get; set; }
     [ObservableProperty] public partial bool TaskWorking { get; set; }
     [ObservableProperty] public partial string Activity { get; set; } = "";
     [ObservableProperty] public partial string ProjectAction { get; set; } = "";

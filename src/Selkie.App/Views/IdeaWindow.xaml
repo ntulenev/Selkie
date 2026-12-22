@@ -251,7 +251,7 @@
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-                                                <Setter Property="Text" Value="Select only these tasks in Run plan. Pause global scheduling before starting them."/>
+                                                <Setter Property="Text" Value="Select these tasks in Run plan. If scheduling is on, this project pauses. Pause global scheduling before starting the run."/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected, ElementName=Hold}" Value="True">
                                                         <Setter Property="Text" Value="If scheduling is on, pause automatic starts for this project. Active tasks continue."/>

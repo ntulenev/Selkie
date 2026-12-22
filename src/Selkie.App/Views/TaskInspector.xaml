@@ -85,6 +85,8 @@
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,12,0"
                         Visibility="{Binding Active, Converter={StaticResource Visible}}">
+                <Button Content="Open log" Click="ExpandLog" Style="{StaticResource Quiet}" Margin="0,0,6,0"
+                        Visibility="{Binding TaskQuiet, Converter={StaticResource Visible}}"/>
                 <views:WorkIndicator Busy="{Binding TaskWorking}" BackgroundWork="True" ShowElapsed="False"/>
                 <TextBlock Text="{Binding Activity}" FontSize="13" Foreground="{DynamicResource Accent}"
                            MaxWidth="225" TextTrimming="CharacterEllipsis" ToolTip="{Binding Activity}" VerticalAlignment="Center"/>

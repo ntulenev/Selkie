@@ -20,4 +20,12 @@ public interface IAgentResponses
     /// Raw review response.
     /// </param>
     ReviewVerdict? ReadVerdict(string answer);
+
+    /// <summary>
+    /// Reads a single coordinator assignment object, optionally inside a Markdown code fence.
+    /// </summary>
+    /// <param name="answer">
+    /// Raw coordinator response.
+    /// </param>
+    IReadOnlyDictionary<string, string>? ReadAssignments(string answer);
 }

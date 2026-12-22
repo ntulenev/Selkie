@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Selkie.Abstractions;
 using Selkie.Models.Workflows;
 
@@ -26,7 +25,7 @@ internal sealed partial class WorkflowRunner
             Return only a JSON object mapping role names to short questions.
             {Tail(plan)}
             """, token);
-        var tasks = JsonSerializer.Deserialize<Dictionary<string, string>>(answer);
+        var tasks = responses.ReadAssignments(answer);
         if (tasks == null || tasks.Count < 1 || tasks.Count > limit ||
             tasks.Any(t => !_roles.Contains(t.Key) || string.IsNullOrWhiteSpace(t.Value) ||
                 t.Value.Length > MAX_QUESTION))

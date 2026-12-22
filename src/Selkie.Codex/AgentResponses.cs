@@ -19,7 +19,7 @@ public sealed class AgentResponses : IAgentResponses
         if (start < 0 || end <= start) throw new InvalidDataException("No task array returned. Try generating again.");
         try
         {
-            var rows = JsonSerializer.Deserialize<ImmutableArray<ProposedTask>>(answer[start..(end + 1)], _plan);
+            var rows = JsonSerializer.Deserialize<ImmutableArray<ProposedTask>>(answer[start..(end + 1)], _structured);
             if (rows.IsDefaultOrEmpty || rows.Length > IdeaDraft.MAX_TASKS)
                 throw new InvalidDataException($"Generate between 1 and {IdeaDraft.MAX_TASKS} tasks.");
             if (rows.Any(row => row == null || string.IsNullOrWhiteSpace(row.Title) || row.DependsOn.IsDefault))
@@ -49,8 +49,26 @@ public sealed class AgentResponses : IAgentResponses
         catch (JsonException) { return null; }
     }
 
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<string, string>? ReadAssignments(string answer)
+    {
+        const string fence = "```";
+        var text = answer.Trim();
+        if (text.StartsWith(fence, StringComparison.Ordinal))
+        {
+            var first = text.IndexOf('\n');
+            var last = text.LastIndexOf('\n');
+            if (first < 0 || last <= first || text[(last + 1)..].Trim() != fence) return null;
+            var language = text[fence.Length..first].Trim();
+            if (language.Length != 0 && !language.Equals("json", StringComparison.OrdinalIgnoreCase)) return null;
+            text = text[(first + 1)..last];
+        }
+        try { return JsonSerializer.Deserialize<Dictionary<string, string>>(text, _structured); }
+        catch (JsonException) { return null; }
+    }
+
     private const int VERDICT_FIELDS = 2;
-    private static readonly JsonSerializerOptions _plan = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _structured = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false, RespectNullableAnnotations = true,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict

@@ -670,8 +670,10 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal(130, usage.Total);
     }
 
-    [Fact]
-    public async Task DelegationSharesOnlyBoundedReadOnlyAdvice()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DelegationSharesOnlyBoundedReadOnlyAdvice(bool fenced)
     {
         _board.Save(_project with { Policy = new ExecutionPolicy { DelegateReviews = true } });
         var item = NewTask("Work").WithWorkflow(new Workflow
@@ -689,9 +691,10 @@ public sealed class SchedulerTests : IAsyncLifetime
                 return Task.FromResult("Ready");
             }
             Assert.True(stage.ReadOnly);
+            const string assignments = """{"Architecture":"Which service?","Testing":"Which fixture?"}""";
             return Task.FromResult(stage.Profile.Name != "Coordinator" ? "Needs fixture" :
                 stage.StagePrompt.Contains("Needs fixture") ? "Use the fixture" :
-                """{"Architecture":"Which service?","Testing":"Which fixture?"}""");
+                fenced ? $"```json\r\n{assignments}\r\n```" : assignments);
         };
         _board.Save(item);
         _board.Start(item.Id);
@@ -1721,6 +1724,36 @@ public sealed class SchedulerTests : IAsyncLifetime
         var report = await vm.AnalyticsAsync(default);
         Assert.Contains("Done 2/2", report);
         Assert.Contains("Delivered automatically 2", report);
+    }
+
+    [Fact]
+    public async Task StartingAnIdeaClearsPriorDispatchFailure()
+    {
+        var architect = new AgentProfile { Name = "Architect", Instructions = "Design", Access = ProfileAccess.Task };
+        var idea = Idea.Start(_project.Id, architect);
+        _agent.Run = (attempt, _) => Task.FromResult(attempt.AnalysisOnly
+            ? """[{"title":"Cache","description":"Save rates","criteria":"Rates are available"}]""" : "Ready");
+        var saved = _board.SaveIdea(idea with { Draft = idea.Draft with { Input = "Rates" } });
+        var plan = await _board.DiscussAsync(saved, new Dictionary<string, Workflow>(), default);
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+            { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER reject_start BEFORE INSERT ON Entry WHEN NEW.Text='Started'
+            BEGIN SELECT RAISE(ABORT,'dispatch write failure'); END;
+            """;
+        command.ExecuteNonQuery();
+        _board.Schedule(true);
+        _board.Save(NewTask("First"));
+        Assert.NotEmpty(_board.DispatchError);
+        command.CommandText = "DROP TRIGGER reject_start";
+        command.ExecuteNonQuery();
+        _board.ApproveIdea(plan, true);
+        await WaitFor(t => t.Stage == Stage.Review);
+        Assert.True(_board.Running);
+        Assert.Empty(_board.DispatchError);
     }
 
     [Fact]

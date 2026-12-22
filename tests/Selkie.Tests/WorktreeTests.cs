@@ -662,6 +662,12 @@ public sealed class WorktreeTests
             var time = File.GetLastWriteTimeUtc(file);
             File.WriteAllText(file, File.ReadAllText(file).Replace("Refresh", "Replace"));
             File.SetLastWriteTimeUtc(file, time);
+            using (var locked = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var partial = await board.PreviewContextAsync(project.Id, "Invoice", default);
+                Assert.DoesNotContain("InvoiceProcessor", partial);
+                Assert.Contains("Indexed 1 files", partial);
+            }
             var revised = await board.PreviewContextAsync(project.Id, "Invoice", default);
             Assert.Contains("Replace", revised);
             Assert.DoesNotContain("Refresh", revised);

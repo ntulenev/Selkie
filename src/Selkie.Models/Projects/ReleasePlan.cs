@@ -31,7 +31,7 @@ public sealed record ReleasePlan(ProjectId ProjectId, string Branch, string Revi
     {
         var subjects = Notes.Split('\n').Select(line => line[(line.IndexOf(' ') + 1)..]).ToArray();
         if (subjects.Any(s => s.Contains("BREAKING CHANGE", StringComparison.OrdinalIgnoreCase) ||
-            s.Split(':')[0].EndsWith('!'))) return ReleaseBump.Major;
+            System.Text.RegularExpressions.Regex.IsMatch(s, @"^[\w-]+(?:\([^)]+\))?!:"))) return ReleaseBump.Major;
         return subjects.Any(s => s.StartsWith("feat:", StringComparison.OrdinalIgnoreCase) ||
             s.StartsWith("feat(", StringComparison.OrdinalIgnoreCase) ||
             s.StartsWith("Merge feature/", StringComparison.OrdinalIgnoreCase))

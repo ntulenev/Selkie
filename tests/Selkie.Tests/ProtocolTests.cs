@@ -1,6 +1,7 @@
 using Selkie.Abstractions;
 using Selkie.Codex;
 using Selkie.Models.Board;
+using Selkie.Models.Workflows;
 using Selkie.Models.Projects;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -9,6 +10,132 @@ namespace Selkie.Tests;
 
 public sealed class ProtocolTests
 {
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"data":[]}""")]
+    [InlineData("""{"data":[null,{},{"name":"rates","tools":{"fetch":{},"list":{}}}]}""")]
+    public async Task ReportsAvailableMcpToolsAndKeepsOnlyTheCurrentTurn(string inventory)
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()))
+        {
+            Policy = new ExecutionPolicy { ListMcp = true }
+        };
+        var events = new List<(string Source, string Text)>();
+        var attempt = new Attempt(project, new WorkItem(project.Id, "Sample").Start(), _ => { },
+            (source, text) => events.Add((source, text)), (_, _) => throw new InvalidOperationException());
+        using var reader = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":INVENTORY}
+            {"id":3,"result":{"thread":{"id":"t"}}}
+            {"id":4,"result":{"turn":{"id":"u"}}}
+            {"method":"account/rateLimits/updated"}
+            {"method":"turn/completed","params":{"threadId":"t","turn":{"id":"other"}}}
+            {"method":"turn/completed","params":{"threadId":"t"}}
+            {"method":"item/started","params":{"item":{"type":"commandExecution","id":"cmd","command":"dotnet build"}}}
+            {"method":"item/commandExecution/outputDelta","params":{"itemId":"cmd","delta":"building"}}
+            {"method":"item/completed","params":{"item":{"type":"commandExecution","id":"cmd","exitCode":0}}}
+            {"method":"item/completed","params":{"item":{"type":"fileChange"}}}
+            {"method":"item/completed","params":{"item":{"type":"fileChange","changes":[{"kind":{"type":"add"},"path":"a"}]}}}
+            {"method":"error","params":{"error":{"message":"retry"}}}
+            {"method":"error","params":{"detail":"other"}}
+            {"method":"thread/tokenUsage/updated","params":{}}
+            {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"done"}}}
+            {"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"completed"}}}
+            """.Replace("INVENTORY", inventory));
+        using var writer = new StringWriter();
+        var session = new Protocol(attempt, reader, writer);
+        await session.InterruptAsync(default);
+        Assert.Equal("done", await session.RunAsync(default));
+        Assert.Contains("mcpServerStatus/list", writer.ToString());
+        Assert.Contains(events, e => e.Text.Contains("building"));
+        Assert.Contains(("Files", "add a"), events);
+        Assert.Contains(("Error", "retry"), events);
+        if (inventory.Contains("rates")) Assert.Contains(("MCP", "rates · fetch, list"), events);
+        else Assert.DoesNotContain(events, row => row.Source == "MCP");
+    }
+
+    [Theory]
+    [InlineData("readOnly", "on-request")]
+    [InlineData("readOnly", null)]
+    [InlineData(null, "never")]
+    [InlineData("workspaceWrite", "never")]
+    [InlineData("workspaceWrite", null)]
+    public async Task RejectsIncompleteRoleConfirmation(string? sandbox, string? approval)
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var attempt = sandbox == "workspaceWrite"
+            ? new Attempt(project, new WorkItem(project.Id, "Sample").Start(), _ => { }, (_, _) => { },
+                (_, _) => throw new InvalidOperationException())
+                { Profile = new AgentProfile { Name = "Builder", Instructions = "Implement",
+                    Access = ProfileAccess.Workspace } }
+            : Attempt.Analysis(project, "requirements");
+        var thread = new
+        {
+            id = 2,
+            result = new { thread = new { id = "a" }, sandbox = new { type = sandbox }, approvalPolicy = approval }
+        };
+        using var reader = new StringReader("{\"id\":1,\"result\":{}}\n" +
+            System.Text.Json.JsonSerializer.Serialize(thread));
+        using var writer = new StringWriter();
+        var session = new Protocol(attempt, reader, writer);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.RunAsync(default));
+        Assert.DoesNotContain("turn/start", writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("{}", "Turn ")]
+    [InlineData("""{"status":"failed","error":{"message":"out of time"}}""", "out of time")]
+    [InlineData("""{"status":"cancelled"}""", "Turn cancelled")]
+    [InlineData("""{"status":"completed"}""", "returned no final answer")]
+    public async Task RoleRequiresSuccessfulTurnAndFinalAnswer(string result, string reason)
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var attempt = new Attempt(project, new WorkItem(project.Id, "Sample").Start(), _ => { },
+            (_, _) => { }, (_, _) => throw new InvalidOperationException())
+        {
+            Profile = new AgentProfile { Name = "Planner", Instructions = "Review" }
+        };
+        var turn = JsonNode.Parse(result)!;
+        turn["id"] = "run";
+        using var reader = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"thread":{"id":"a"},"sandbox":{"type":"readOnly"},"approvalPolicy":"never"}}
+            {"id":3,"result":{"turn":{"id":"run"}}}
+            {"method":"turn/completed","params":{"threadId":"a","turn":TURN}}
+            """.Replace("TURN", turn.ToJsonString()));
+        using var writer = new StringWriter();
+        var session = new Protocol(attempt, reader, writer);
+        var failure = await Assert.ThrowsAsync<TurnFailedException>(() => session.RunAsync(default));
+        Assert.Contains(reason, failure.Message);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"name":"other"}""")]
+    [InlineData("""{"name":"review"}""")]
+    [InlineData("""{"name":"review","enabled":false}""")]
+    [InlineData("""{"name":"review","enabled":true}""")]
+    [InlineData("""{"name":"review","enabled":true,"path":" "}""")]
+    [InlineData("""{"name":"review","enabled":true},{"name":"review","enabled":true}""")]
+    public async Task UnavailableOrAmbiguousSkillStopsBeforeThreadCreation(string candidates)
+    {
+        var project = new Project("Local", new RepositoryPath(Path.GetTempPath()));
+        var attempt = new Attempt(project, new WorkItem(project.Id, "Sample").Start(), _ => { },
+            (_, _) => { }, (_, _) => throw new InvalidOperationException())
+        {
+            Profile = new AgentProfile { Name = "Planner", Instructions = "Review", Skills = "review" }
+        };
+        using var reader = new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"data":[{"skills":[CANDIDATES]}]}}
+            """.Replace("CANDIDATES", candidates));
+        using var writer = new StringWriter();
+        var session = new Protocol(attempt, reader, writer);
+        var failure = await Assert.ThrowsAsync<TurnFailedException>(() => session.RunAsync(default));
+        Assert.Contains("review", failure.Message);
+        Assert.DoesNotContain("thread/start", writer.ToString());
+    }
+
     [Fact]
     public async Task IsolatesInterleavedItemsAndDeduplicatesUsage()
     {

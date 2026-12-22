@@ -13,6 +13,40 @@ namespace Selkie.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    private static void CheckWorkIndicator(Window owner)
+    {
+        var indicator = new WorkIndicator();
+        var window = new Window
+        {
+            Owner = owner, Top = -30000, Left = -30000, Width = 260, Height = 140,
+            ShowInTaskbar = false, ShowActivated = false, Content = indicator,
+            WindowStartupLocation = WindowStartupLocation.Manual
+        };
+        try
+        {
+            window.Show();
+            indicator.Busy = true;
+            Assert.False(indicator.Display.IsVisible);
+            indicator.Busy = false;
+            Assert.False(indicator.Display.IsVisible);
+            indicator.Busy = true;
+            Pump(() => indicator.Display.IsVisible);
+            Assert.True(indicator.Ring.IsVisible);
+            var motion = SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+            Assert.Equal(motion, indicator.Ring.RenderTransform.HasAnimatedProperties);
+            indicator.Busy = false;
+            Assert.False(indicator.Ring.RenderTransform.HasAnimatedProperties);
+            indicator.BackgroundWork = true;
+            indicator.Busy = true;
+            Pump(() => indicator.Display.IsVisible);
+            Assert.Equal(motion, indicator.Track.IsVisible);
+            Assert.Equal(motion, indicator.Segment.RenderTransform.HasAnimatedProperties);
+            indicator.Visibility = Visibility.Collapsed;
+            Assert.False(indicator.Segment.RenderTransform.HasAnimatedProperties);
+        }
+        finally { window.Close(); }
+    }
+
     private static void CheckWheelUp(FrameworkElement host)
     {
         if (SystemParameters.WheelScrollLines == 0) return;

@@ -83,6 +83,12 @@
                 <Button x:Name="ExpandTask" Style="{StaticResource Expand}" ToolTip="Open task details fullscreen" Click="ExpandDetails"/>
                 <Button Command="{Binding SelectCommand}" Content="✕" Style="{StaticResource Quiet}" ToolTip="Close details"/>
             </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,12,0"
+                        Visibility="{Binding Active, Converter={StaticResource Visible}}">
+                <views:WorkIndicator Busy="{Binding TaskWorking}" BackgroundWork="True" ShowElapsed="False"/>
+                <TextBlock Text="{Binding Activity}" FontSize="13" Foreground="{DynamicResource Accent}"
+                           MaxWidth="225" TextTrimming="CharacterEllipsis" ToolTip="{Binding Activity}" VerticalAlignment="Center"/>
+            </StackPanel>
             <TextBlock Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                        FontSize="18" VerticalAlignment="Center" ToolTip="{Binding Selected.Title}"/>
         </DockPanel>

@@ -156,11 +156,17 @@ public partial class IdeaWindow : Window
         Close();
     }
 
-    private async void StagePlan(object sender, RoutedEventArgs e)
+    private async void CommitPlan(object sender, RoutedEventArgs e)
     {
+        if (Hold.IsSelected || Global.IsSelected)
+        {
+            await ConfirmAsync(Global.IsSelected);
+            return;
+        }
         if (Owner.DataContext is not BoardViewModel board) return;
         var count = _editor.Rows.Count;
         if (Dialogs.Confirm(this, $"Create {count} tasks and select them for a scoped run? " +
+            "If scheduling is active, automatic starts for this project will pause. " +
             "Pause global scheduling before running." + _editor.AccessWarning, "Stage plan",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
@@ -168,10 +174,6 @@ public partial class IdeaWindow : Window
         board.RefreshIfChanged();
         new PlanMonitor(this, board, _editor.Linked.TakeLast(count).Select(t => t.Id).ToArray()).ShowDialog();
     }
-
-    private async void Create(object sender, RoutedEventArgs e) => await ConfirmAsync(false);
-
-    private async void Start(object sender, RoutedEventArgs e) => await ConfirmAsync(true);
 
     private async Task ConfirmAsync(bool start)
     {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.3.0
+
+- Press Escape to dismiss an open picker in Ideas or Studio while keeping your work open.
+- Follow browser checks from the Studio footer. Cancel a check during launch, preview or replay while keeping local services running.
+- See selected tasks and full access grants before a plan starts. Unavailable actions are disabled and the monitor explains what prevents a new run.
+- Added Windows accessibility names to project setup, Ideas, planning and Studio fields. Repeated plan fields identify their task number.
+
 ## 10.2.1
 
 - Keep MCP arguments readable at 960 × 600. Review request bodies before sending, with bearer credentials kept separate.

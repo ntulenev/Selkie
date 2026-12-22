@@ -6,6 +6,15 @@ namespace Selkie.Tests;
 public sealed class AgentResponsesTests
 {
     [Theory]
+    [InlineData("```json\n{bad}\n```")]
+    [InlineData("```json\n{}")]
+    [InlineData("```text\n{}\n```")]
+    [InlineData("```json\n{}\n```\nextra")]
+    [InlineData("{\"Testing\":\"A\",\"Testing\":\"B\"}")]
+    public void RejectsMalformedOrAmbiguousAssignments(string answer) =>
+        Assert.Null(_responses.ReadAssignments(answer));
+
+    [Theory]
     [InlineData("[null]")]
     [InlineData("[]")]
     [InlineData("""[{"title":"Test","dependsOn":null}]""")]

@@ -144,6 +144,7 @@ public sealed partial class Board
             Publish();
             if (start)
             {
+                DispatchError = "";
                 _running = true;
                 Dispatch();
             }

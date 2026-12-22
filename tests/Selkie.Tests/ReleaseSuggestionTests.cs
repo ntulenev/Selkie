@@ -6,6 +6,9 @@ namespace Selkie.Tests;
 public sealed class ReleaseSuggestionTests
 {
     [Theory]
+    [InlineData("123 Ship it!", ReleaseBump.Patch)]
+    [InlineData("123 Ship it!: release", ReleaseBump.Patch)]
+    [InlineData("123 feat!: remove old API", ReleaseBump.Major)]
     [InlineData("123 fix: correct export", ReleaseBump.Patch)]
     [InlineData("123 feat(ui): inspect HTTP", ReleaseBump.Minor)]
     [InlineData("123 Merge feature/inspector", ReleaseBump.Minor)]

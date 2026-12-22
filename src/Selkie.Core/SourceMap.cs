@@ -22,8 +22,17 @@ internal static class SourceMap
         {
             token.ThrowIfCancellationRequested();
             var file = new FileInfo(Path.Combine(root, path));
-            if (!file.Exists || file.Length > MAX_BYTES || !Safe(root, path)) continue;
-            var bytes = File.ReadAllBytes(file.FullName);
+            byte[] bytes;
+            try
+            {
+                if (!file.Exists || file.Length > MAX_BYTES || !Safe(root, path)) continue;
+                bytes = File.ReadAllBytes(file.FullName);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A tracked source may have moved or be held exclusively by another tool.
+                continue;
+            }
             if (bytes.Length > MAX_BYTES) continue;
             var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
             if (!_index.TryGetValue(file.FullName, out var item) || item.Digest != digest || item.Path != path)

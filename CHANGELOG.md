@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.9.3
+
+- Accept fenced JSON assignments and reject malformed or duplicate specialist requests.
+- Skip unreadable source files during indexing and clear stale scheduler errors after starting an idea.
+- Recognize breaking commit prefixes without treating ordinary punctuation as a major change.
+
 ## 10.9.2
 
 - Commit long file selections in one Git operation without including unrelated staged changes.

@@ -50,8 +50,8 @@ public sealed class DesktopLifetimeTests : IDisposable
         }
         await lifetime.MaintainAsync(new WorkspaceData());
         await lifetime.MaintainAsync(new WorkspaceData { BackupCount = 1, RetentionDays = 1 });
-        Assert.Single(_root.GetFiles("*.zip", SearchOption.AllDirectories)
-            .Where(file => file.Directory!.Name == "Daily"));
+        Assert.Single(_root.GetFiles("*.zip", SearchOption.AllDirectories),
+            file => file.Directory!.Name == "Daily");
     }
 
     [Fact]
@@ -98,19 +98,6 @@ public sealed class DesktopLifetimeTests : IDisposable
     }
 
     public void Dispose() => _root.Delete(true);
-
-    private sealed class SlowRetention : ILogRetention
-    {
-        public int Prune(DateTime before)
-        {
-            Started.SetResult();
-            Release.Wait(TimeSpan.FromSeconds(15));
-            throw new IOException("Store unavailable");
-        }
-
-        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal ManualResetEventSlim Release { get; } = new();
-    }
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 }

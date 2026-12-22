@@ -60,6 +60,12 @@ public sealed partial class DesktopTests
             b.TranslatePoint(new Point(0, b.ActualHeight), window.BoardLanes).Y <= window.BoardLanes.ActualHeight + 1));
         board.PickMatchCommand.Execute(new Selkie.Presentation.TaskAlert(board.Project!, selected));
         window.UpdateLayout();
+        Assert.False(window.Inspector.QueueExplanationNote.IsVisible);
+        Assert.False(window.Inspector.PrerequisitesNote.IsVisible);
+        var reply = window.Inspector.Reply;
+        var summary = window.Inspector.SummaryPanel;
+        Assert.Equal(selected.Result, reply.SourceText);
+        Assert.InRange(reply.TranslatePoint(new Point(), summary).Y, 0, summary.ViewportHeight - reply.FontSize);
         Render(window, "compact-board");
         var themes = Application.Current.Resources.MergedDictionaries;
         var dark = themes[0];

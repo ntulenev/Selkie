@@ -68,7 +68,8 @@ public partial class PlanMonitor : Window
         var reason = StartRestriction(selected);
         StartRun.IsEnabled = !_changing && reason.Length == 0;
         var grants = selected.Count(item => item.FullAccess);
-        SelectionStatus.Text = $"{selected.Length} selected · {grants} full access grants" +
+        var access = grants == 1 ? "1 full access grant" : $"{grants} full access grants";
+        SelectionStatus.Text = $"{selected.Length} selected · {access}" +
             (reason.Length == 0 ? "" : $"   ·   {reason}");
         ContinueRun.IsEnabled = !_changing && !_board.Running && !pending && last != null &&
             (last.Tokens == 0 || last.Used < last.Tokens) && CanResume(last);

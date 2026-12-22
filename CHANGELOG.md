@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.3
+
+- Keep task drafts on close or Escape and ask before discarding. Retain the editor and its attachments if writing fails.
+- Label task creation and editing separately and show whether automatic starts are enabled.
+
 ## 10.0.2
 
 - Report completion of queued workspace saves as soon as the writer finishes the batch, including during shutdown.

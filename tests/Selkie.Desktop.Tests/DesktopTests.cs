@@ -528,6 +528,10 @@ public sealed partial class DesktopTests
             screen.Editor.Title = "Display the last update time";
             screen.Editor.Description = "Show when we fetched the rates and flag stale quotes.";
             window.UpdateLayout();
+            var preview = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+                Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            window.TaskEditor.TaskTitle.RaiseEvent(preview);
+            Assert.True(screen.Editing);
             Assert.True(window.TaskEditor.Advanced.IsVisible);
             Assert.False(window.TaskEditor.Options.IsVisible);
             Assert.False(screen.Editor.FullAccess);
@@ -674,6 +678,15 @@ public sealed partial class DesktopTests
             Assert.Contains(palette.Results.Items.OfType<PaletteEntry>(), row => row.Label == "New idea");
             palette.Query.Text = screen.Selected!.Title;
             Assert.Contains(palette.Results.Items.OfType<PaletteEntry>(), row => row.Label == screen.Selected.Title);
+            palette.Query.Text = "Float selected task log";
+            var floatLog = Assert.Single(palette.Results.Items.OfType<PaletteEntry>(),
+                row => row.Label == "Float selected task log");
+            floatLog.Invoke();
+            floatLog.Invoke();
+            var floating = Assert.Single(window.OwnedWindows.Cast<Window>(),
+                view => view.Title.StartsWith("Selkie · selected"));
+            Assert.True(Assert.IsType<TextBox>(floating.Content).IsReadOnly);
+            floating.Close();
             palette.Query.Clear();
             Render(window, "search");
             Press(palette, Key.Down);
@@ -956,7 +969,17 @@ public sealed partial class DesktopTests
             Assert.Single(activityView.Entries.Items.Cast<object>());
             activityView.Query.Text = "unmatched-activity";
             Assert.Empty(activityView.Entries.Items.Cast<object>());
-            activityView.Close();
+            activityView.Query.Clear();
+            activityView.Kind.SelectedIndex = 0;
+            foreach (var row in activityView.Entries.Items.Cast<ActivityEntry>())
+            {
+                activityView.Entries.SelectedItem = row;
+                Assert.Equal(row.Title, activityView.NameLabel.Text);
+                Assert.True(activityView.Open.IsEnabled);
+                Assert.NotNull(activityView.Details.Text);
+            }
+            activityView.Open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.NotNull(activityView.OpenSelected);
             var ids = screen.Roadmap.Take(7).Select(t => t.Id).ToArray();
             var monitor = new PlanMonitor(window, screen, ids) { ShowActivated = false };
             monitor.Show();
@@ -1856,6 +1879,14 @@ public sealed partial class DesktopTests
             checks.GetAwaiter().GetResult();
             Assert.Contains("PASS   text Selkie", studio.Results.Text);
             Assert.True(studio.EvidenceReady, studio.Results.Text);
+            studio.UpdateLayout();
+            Click(studio, "Review with AI");
+            Assert.Contains("PASS   text Selkie", studio.Message.Text);
+            studio.UpdateLayout();
+            Click(studio, "Remove image");
+            studio.Message.Clear();
+            studio.QaTab.IsSelected = true;
+            studio.UpdateLayout();
             var screenshot = StudioWindow.BrowserTrial(profile.Url, studio.Scenario.Text, root, default);
             PumpPreview(() => screenshot.IsCompleted);
             var trial = screenshot.GetAwaiter().GetResult();

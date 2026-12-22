@@ -116,7 +116,7 @@ public partial class StudioWindow
             var document = await Task.Run(() => new SourceDocument(root, file));
             if (_closed || root != _root || Files.SelectedItem is not TreeViewItem { Tag: string selected } ||
                 selected != file) return;
-            new SourceWindow(this, root, document).ShowDialog();
+            Dialogs.Open(new SourceWindow(this, root, document));
             var text = await Task.Run(() => ReadSource(root, file));
             if (_closed || root != _root || Files.SelectedItem is not TreeViewItem { Tag: string current } ||
                 current != file) return;

@@ -1348,6 +1348,7 @@ public sealed partial class DesktopTests
 
     private static void CheckPickerEscape(Window window, ComboBox picker)
     {
+        Pump(() => picker.IsLoaded && picker.IsVisible);
         var original = picker.SelectedItem;
         picker.IsDropDownOpen = true;
         Assert.True(picker.IsDropDownOpen);

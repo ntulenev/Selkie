@@ -1187,27 +1187,104 @@ public sealed partial class DesktopTests
         draft.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("CustomerStore.cs:22", screen.Feedback);
         screen.RemoveNoteCommand.Execute(Assert.Single(screen.Notes));
+        CheckReaderActions(reader, screen, Path.GetDirectoryName(settings.Value.FilePath)!);
         CompleteOnDispatcher(screen.SaveLayoutAsync());
         Assert.Empty(new WorkspaceLibrary(settings, new AttachmentStore(settings)).Data.ReviewNotes);
         screen.Selected = original;
         screen.Changes = null;
     }
 
+    private static void CheckReaderActions(TaskReader reader, BoardViewModel screen, string root)
+    {
+        var dialogs = Assert.IsType<TestDialogs>(reader.Dialogs);
+        root = Directory.CreateDirectory(Path.Combine(root, "review-fixture")).FullName;
+        var original = screen.Changes!;
+        var editor = screen.Workspace.EditorPath;
+        reader.ChangesTab.IsChecked = true;
+        reader.UpdateLayout();
+        void Press(string label) => Descendants(reader).OfType<Button>().Single(b => Equals(b.Content, label))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        try
+        {
+            Press("Draft feedback");
+            Assert.Contains("add a comment", screen.GitStatus);
+            Press("sample/Northwind");
+            Assert.Equal(original.PullUrl, dialogs.ExternalTarget);
+            dialogs.FailOpen = true;
+            Press("sample/Northwind");
+            Assert.Contains("Unable to open", screen.GitStatus);
+            screen.Changes = original with { Directory = root, PullUrl = null, Conflicts = "Both changed Store.cs" };
+            reader.UpdateLayout();
+            Press("Open folder");
+            Assert.Contains("Unable to open", dialogs.LastPrompt);
+            dialogs.FailOpen = false;
+            Press("Open folder");
+            Assert.Equal(root, dialogs.ExternalTarget);
+            Press("sample/Northwind");
+            Assert.Contains("Check PR status", screen.GitStatus);
+            screen.Workspace.EditorPath = "";
+            dialogs.Path = null;
+            Press("Open in editor");
+            Assert.Empty(screen.Workspace.EditorPath);
+            dialogs.Path = Path.Combine(root, "unknown.exe");
+            Press("Choose editor…");
+            Assert.Contains("Choose Zed", screen.GitStatus);
+            dialogs.Path = Path.Combine(root, "Code.exe");
+            File.WriteAllText(dialogs.Path, "");
+            Press("Choose editor…");
+            Assert.Equal(dialogs.Path, screen.Workspace.EditorPath);
+            Press("Open in editor");
+            Assert.DoesNotContain("Editor selected", screen.GitStatus);
+            Press("Draft resolution request");
+            Assert.Contains("Both changed Store.cs", screen.Feedback);
+            Assert.True(reader.ChatTab.IsChecked);
+        }
+        finally
+        {
+            screen.Workspace.EditorPath = editor;
+            dialogs.Path = null;
+            dialogs.ExternalTarget = null;
+            dialogs.FailOpen = false;
+            screen.Changes = original;
+        }
+    }
+
     private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project)
     {
         var before = board.Tasks(project.Id).Count;
         screen.OpenPlanCommand.Execute(null);
-        screen.Goal = "Support filtering orders by date range and document the new query.";
+        window.UpdateLayout();
+        var overlay = Descendants(window).OfType<PlanOverlay>().Single();
+        var dialogs = new TestDialogs();
+        overlay.Dialogs = dialogs;
+        Click(window, "Import Markdown");
+        var file = Path.Combine(project.Path.Value, "goal.md");
+        dialogs.Path = file;
+        File.WriteAllText(file, new string('x', 128 * 1024 + 1));
+        Click(window, "Import Markdown");
+        Assert.Contains("128 KiB", screen.PlanStatus);
+        const string goal = "Support filtering orders by date range and document the new query.";
+        File.WriteAllText(file, goal);
+        Click(window, "Import Markdown");
+        Pump(() => screen.Goal == goal);
+        File.Delete(file);
         screen.GenerateCommand.Execute(null);
         Render(window, "planner");
         Assert.Equal(2, screen.Proposal.Length);
         Assert.Equal(before, board.Tasks(project.Id).Count);
+        Click(window, "Refine proposal");
+        Assert.Contains(screen.Proposal[0].Title, screen.Goal);
         screen.Proposal[1].Prerequisites = "9";
+        Click(window, "Stage and run plan…");
+        Assert.Null(dialogs.LastView);
+        Assert.True(screen.Planning);
         screen.AddPlanCommand.Execute(null);
         Assert.True(screen.Planning);
         Assert.Equal(before, board.Tasks(project.Id).Count);
         screen.Proposal[1].Prerequisites = "1";
-        screen.AddPlanCommand.Execute(null);
+        Click(window, "Stage and run plan…");
+        Pump(() => dialogs.LastView == typeof(PlanMonitor));
+        Assert.False(board.Running);
         Assert.False(screen.Planning);
         Assert.Equal(before + 2, board.Tasks(project.Id).Count);
     }
@@ -1697,6 +1774,38 @@ public sealed partial class DesktopTests
         }
     }
 
+    private static void CheckBrowserFeedback(StudioWindow studio)
+    {
+        studio.UpdateLayout();
+        var web = Assert.IsType<Microsoft.Web.WebView2.Wpf.WebView2>(studio.Surface.Children[0]);
+        studio.Viewport.SelectedIndex = 1;
+        Assert.Equal(768, web.Width);
+        studio.Viewport.SelectedIndex = 2;
+        Assert.Equal(390, web.Width);
+        studio.Viewport.SelectedIndex = 0;
+        Assert.True(double.IsNaN(web.Width));
+        Click(studio, "Layout");
+        PumpPreview(() => studio.Notice.Text.StartsWith("No likely clipping"));
+        Click(studio, "Pick element");
+        PumpPreview(() => studio.Notice.Text.StartsWith("Click an element"));
+        CompleteOnDispatcher(web.ExecuteScriptAsync("document.querySelector('button').click()"));
+        PumpPreview(() => studio.FeedbackTab.IsSelected);
+        Assert.Contains("Selected element", studio.Message.Text);
+        Assert.Contains("button", studio.Message.Text);
+        Click(studio, "Remove image");
+        studio.Message.Clear();
+        studio.BrowserTab.IsSelected = true;
+        studio.UpdateLayout();
+        CompleteOnDispatcher(web.ExecuteScriptAsync("document.querySelector('button').style.width='150vw'"));
+        Click(studio, "Layout");
+        PumpPreview(() => studio.FeedbackTab.IsSelected);
+        Assert.Contains("Possible clipping", studio.Message.Text);
+        Click(studio, "Remove image");
+        studio.Message.Clear();
+        studio.BrowserTab.IsSelected = true;
+        studio.UpdateLayout();
+    }
+
     private static void ExerciseBrowser(StudioWindow studio, RunSession services, string root)
     {
         using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
@@ -1731,6 +1840,7 @@ public sealed partial class DesktopTests
             var active = services.Find(root, profile.Name);
             Assert.NotNull(active);
             Assert.True(active.Running);
+            CheckBrowserFeedback(studio);
             var bad = profile with { Name = "Bad", Command = "exit 1", Url = $"http://127.0.0.1:{ServiceGroup.Available(0)}/" };
             var failure = studio.LaunchPrototype([profile, bad], []);
             PumpPreview(() => failure.IsCompleted);

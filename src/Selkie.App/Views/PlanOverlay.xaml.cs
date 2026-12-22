@@ -12,13 +12,15 @@ public partial class PlanOverlay : UserControl
     /// </summary>
     public PlanOverlay() => InitializeComponent();
 
+    internal DesktopDialogs Dialogs { get; set; } = new();
+
     private async void Stage(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is not Presentation.ViewModels.BoardViewModel board) return;
         try
         {
             var ids = await board.StagePlanAsync();
-            new PlanMonitor(System.Windows.Window.GetWindow(this), board, ids).ShowDialog();
+            Dialogs.Open(new PlanMonitor(System.Windows.Window.GetWindow(this), board, ids));
         }
         catch (Exception ex) { board.PlanStatus = ex.GetBaseException().Message; }
     }
@@ -27,12 +29,21 @@ public partial class PlanOverlay : UserControl
     {
         if (DataContext is not Presentation.ViewModels.BoardViewModel board) return;
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Markdown|*.md;*.markdown" };
-        if (dialog.ShowDialog() != true) return;
+        if (!Dialogs.Pick(System.Windows.Window.GetWindow(this), dialog)) return;
         try
         {
             var file = new System.IO.FileInfo(dialog.FileName);
             if (file.Length > MAX_SPEC) throw new ArgumentException("Choose a Markdown file up to 128 KiB.");
-            board.Goal = await System.IO.File.ReadAllTextAsync(file.FullName);
+            var prior = board.Goal;
+            var project = board.Project?.Id;
+            var content = await System.IO.File.ReadAllTextAsync(file.FullName);
+            if (!board.Planning || board.Project?.Id != project) return;
+            if (board.Goal != prior)
+            {
+                board.PlanStatus = "Import skipped because the goal changed. Choose the file again to replace it.";
+                return;
+            }
+            board.Goal = content;
             board.PlanStatus = "Review imported text before sending it to Codex.";
         }
         catch (Exception error) { board.PlanStatus = error.Message; }

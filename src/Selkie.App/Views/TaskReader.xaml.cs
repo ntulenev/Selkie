@@ -81,8 +81,7 @@ public partial class TaskReader : Window
         {
             if (Uri.TryCreate(changes.PullUrl, UriKind.Absolute, out var url) &&
                 url.Scheme == Uri.UriSchemeHttps && url.Host == "github.com")
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.AbsoluteUri)
-                    { UseShellExecute = true })?.Dispose();
+                Dialogs.OpenExternal(url.AbsoluteUri);
         }
         catch (System.ComponentModel.Win32Exception error) { board.GitStatus = error.Message; }
     }
@@ -120,7 +119,7 @@ public partial class TaskReader : Window
         if (DataContext is not BoardViewModel board) return;
         try
         {
-            var choice = ExternalEditor.Choose();
+            var choice = ExternalEditor.Choose(this, Dialogs);
             if (choice.Length == 0) return;
             board.Workspace.EditorPath = choice;
             board.SaveLayout();
@@ -145,8 +144,7 @@ public partial class TaskReader : Window
             return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(changes.Directory)
-                { UseShellExecute = true })?.Dispose();
+            Dialogs.OpenExternal(changes.Directory);
         }
         catch (System.ComponentModel.Win32Exception error)
         {

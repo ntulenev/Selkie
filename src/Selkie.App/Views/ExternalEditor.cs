@@ -9,14 +9,14 @@ namespace Selkie.App.Views;
 /// </summary>
 internal static class ExternalEditor
 {
-    internal static string Choose()
+    internal static string Choose(System.Windows.Window owner, DesktopDialogs dialogs)
     {
         var dialog = new OpenFileDialog
         {
             Title = "Choose Zed, Rider, Visual Studio or VS Code",
             Filter = "Editors|zed.exe;rider64.exe;rider.exe;devenv.exe;Code.exe;Code - Insiders.exe"
         };
-        if (dialog.ShowDialog() != true) return "";
+        if (!dialogs.Pick(owner, dialog)) return "";
         Validate(dialog.FileName);
         return dialog.FileName;
     }

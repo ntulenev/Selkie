@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Selkie.Presentation.ViewModels;
 
 namespace Selkie.App.Views;
@@ -8,6 +10,27 @@ namespace Selkie.App.Views;
 /// </summary>
 public partial class EditorOverlay : UserControl
 {
+    private void Discard(object sender, RoutedEventArgs args)
+    {
+        if (Window.GetWindow(this) is not MainWindow owner ||
+            DataContext is not BoardViewModel { Editing: true, Available: true, Editor.EditingTask: true } board) return;
+        var editor = board.Editor;
+        if (owner.Dialogs.Confirm(owner, "Remove this draft, including its text and attachments? " +
+            "This cannot be undone. Saved tasks stay unchanged.", "Discard draft", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No, "Discard draft") == MessageBoxResult.Yes &&
+            board.Editor == editor)
+            board.DiscardTaskDraftCommand.Execute(null);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None ||
+            DataContext is not BoardViewModel { Editing: true, Available: true } board) return;
+        e.Handled = true;
+        board.CancelCommand.Execute(null);
+    }
+
     private void SetupProject(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is BoardViewModel board)

@@ -21,6 +21,7 @@ public sealed partial class DesktopTests
         Click(window, "Create backup");
         Assert.Contains("existing archive", window.Status.Text);
         Click(window, "Restore on next launch");
+        Pump(() => window.Panel.IsEnabled && window.Status.Text.StartsWith("No change"), () => window.Status.Text);
         Assert.False(window.CancelRestore.IsEnabled);
         prompts.Answer = MessageBoxResult.Yes;
         Click(window, "Restore on next launch");
@@ -42,7 +43,7 @@ public sealed partial class DesktopTests
         Assert.DoesNotContain("Limits saved", window.Status.Text);
         window.Budget.Text = original;
         Click(window, "Apply limits");
-        Pump(() => window.Status.Text.StartsWith("Limits saved"));
+        Pump(() => window.Status.Text.StartsWith("Limits saved"), () => window.Status.Text);
         prompts.Answer = MessageBoxResult.No;
         prompts.Path = null;
     }

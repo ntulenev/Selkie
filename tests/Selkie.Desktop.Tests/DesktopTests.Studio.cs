@@ -57,7 +57,7 @@ public sealed partial class DesktopTests
         Assert.True(owner.TryShortcut(Key.N, ModifierKeys.Control, false));
         Assert.True(board.Editing);
         Assert.False(owner.TryShortcut(Key.K, ModifierKeys.Control, true));
-        board.CancelCommand.Execute(null);
+        CompleteOnDispatcher(board.KeepDraftCommand.ExecuteAsync(null));
         Assert.True(owner.TryShortcut(Key.N, command, false));
         Assert.True(board.Editing);
         board.CancelCommand.Execute(null);

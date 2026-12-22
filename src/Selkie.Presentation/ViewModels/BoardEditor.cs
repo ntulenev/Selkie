@@ -282,7 +282,8 @@ public sealed partial class BoardEditor : ObservableObject
     public bool Creating => AddingProject && Source != EXISTING;
     public bool FromIdea => Creating && Source == IDEA;
     public string FolderLabel => Creating ? "Parent folder" : "Git repository";
-    public string SaveLabel => FromIdea ? "Create and discuss" : Creating ? "Create project" : "Save";
+    public string SaveLabel => EditingTask ? (_draftTask == null ? "Create task" : "Save changes") :
+        FromIdea ? "Create and discuss" : Creating ? "Create project" : "Save";
     public string[] Sources { get; } = [EXISTING, "New repository", IDEA];
     [ObservableProperty] public partial string Source { get; set; } = EXISTING;
     [ObservableProperty] public partial string IdeaText { get; set; } = "";

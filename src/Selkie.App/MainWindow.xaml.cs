@@ -1,5 +1,7 @@
 using Selkie.App.Hosting;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Controls.Primitives;
 using Selkie.App.Views;
@@ -41,6 +43,8 @@ public partial class MainWindow : Window
         if (screen is BoardViewModel model)
         {
             _timer.Tick += async (_, _) => await Sample(model);
+            model.TaskNavigationRequested += RevealSelection;
+            Closed += (_, _) => model.TaskNavigationRequested -= RevealSelection;
             model.PropertyChanged += FollowSelection;
             Closed += (_, _) => model.PropertyChanged -= FollowSelection;
             model.DiscussionRequested += OpenDiscussion;
@@ -221,11 +225,56 @@ public partial class MainWindow : Window
     private void FollowSelection(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         if (!_compact || sender is not BoardViewModel board) return;
-        if (args.PropertyName == nameof(BoardViewModel.Selected) && board.Selected is { } task &&
-            (_followedTask != task.Id || _followedStage != task.Stage))
-            SelectStage(board);
+        if (args.PropertyName == nameof(BoardViewModel.Selected))
+        {
+            if (board.Selected is { } task && _followedTask == task.Id &&
+                _followedStage != task.Stage && StagePicker.SelectedIndex == (int?)_followedStage)
+                SelectStage(board);
+            UpdateReturnAction();
+        }
         if (args.PropertyName == nameof(BoardViewModel.Lanes))
             Dispatcher.InvokeAsync(() => { if (_compact) SelectStage(board); }, DispatcherPriority.DataBind);
+    }
+
+    private void ShowSelectedCard(object sender, RoutedEventArgs e) => RevealSelection();
+
+    private void RevealSelection()
+    {
+        if (DataContext is not BoardViewModel { Selected: { } task } board) return;
+        if (_compact) SelectStage(board);
+        var stage = (int)task.Stage;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsLoaded || board.Selected?.Id != task.Id || board.Selected.Stage != task.Stage ||
+                _compact && StagePicker.SelectedIndex != stage || stage >= board.Lanes.Length) return;
+            if (BoardLanes.ItemContainerGenerator.ContainerFromIndex(stage) is not FrameworkElement container ||
+                !container.IsVisible || FindPanel(container) is not { } panel) return;
+            var cards = board.Lanes[stage].Cards;
+            var selected = cards.FirstOrDefault(card => card.Selected);
+            if (selected != null) panel.BringIndexIntoViewPublic(cards.IndexOf(selected));
+        }, DispatcherPriority.Loaded);
+    }
+
+    private static VirtualizingStackPanel? FindPanel(DependencyObject owner)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(owner); i++)
+        {
+            var child = VisualTreeHelper.GetChild(owner, i);
+            if (child is VirtualizingStackPanel panel) return panel;
+            if (FindPanel(child) is { } nested) return nested;
+        }
+        return null;
+    }
+
+    private void UpdateReturnAction()
+    {
+        if (_compact && DataContext is BoardViewModel { Selected: { } task } board &&
+            (int)task.Stage != StagePicker.SelectedIndex && (int)task.Stage < board.Lanes.Length)
+        {
+            RevealCard.Content = $"Show card · {board.Lanes[(int)task.Stage].Name}";
+            RevealCard.Visibility = Visibility.Visible;
+        }
+        else RevealCard.Visibility = Visibility.Collapsed;
     }
 
     private void SelectStage(BoardViewModel board)
@@ -244,6 +293,7 @@ public partial class MainWindow : Window
 
     private void UpdateLaneVisibility()
     {
+        UpdateReturnAction();
         var index = Math.Max(0, StagePicker.SelectedIndex);
         for (var i = 0; i < BoardLanes.Items.Count; i++)
             if (BoardLanes.ItemContainerGenerator.ContainerFromIndex(i) is UIElement container)

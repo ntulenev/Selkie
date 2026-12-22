@@ -470,6 +470,7 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
             else Workspace.LastTasks[Project.Id.Value] = task.Id.Value;
         }
         Refresh();
+        if (task != null && Selected != null) TaskNavigationRequested?.Invoke();
     }
 
     /// <summary>
@@ -897,6 +898,10 @@ public sealed partial class BoardViewModel : ObservableObject, IBoardScreen, ITa
     [ObservableProperty] public partial string ModelError { get; set; } = "";
 
     public event Action<IReadOnlyList<Project>, WorkItem[]>? BoardChanged;
+    /// <summary>
+    /// Requests that the view reveal a card after explicit navigation, including a repeated selection.
+    /// </summary>
+    public event Action? TaskNavigationRequested;
     public event Action<IdeaEditor>? DiscussionRequested;
     public event Action<TaskAlert>? Attention;
 

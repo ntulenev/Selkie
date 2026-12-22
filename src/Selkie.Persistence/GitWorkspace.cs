@@ -181,6 +181,9 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                 var selected = action == GitAction.Commit ? dirty.ToArray() : expected!.SelectedPaths.ToArray();
                 if (selected.Length == 0 || selected.Any(p => !dirty.Contains(p)))
                     throw new InvalidOperationException("Select pending files from the current review.");
+                if (snapshot.Files.Any(f => f.PartiallyStaged && selected.Contains(f.Path, StringComparer.Ordinal)))
+                    throw new InvalidOperationException(
+                        "Review partially staged files in Git. Commit or unstage those changes before continuing.");
                 if ((await Git(path, token, "ls-files", "-u")).Length != 0)
                     throw new InvalidOperationException("Resolve conflicts before committing.");
                 await CommitPathsAsync(path, item.Title, selected, token);

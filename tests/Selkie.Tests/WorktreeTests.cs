@@ -14,6 +14,58 @@ namespace Selkie.Tests;
 
 public sealed class WorktreeTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IndexEditsInvalidateReviewsAndProtectPartialStaging(bool matchesHead)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-index-review-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            const string name = "Demo.cs";
+            File.WriteAllText(Path.Combine(root, name), "original");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root)) { UseWorktrees = true };
+            var task = new WorkItem(project.Id, "Review index").Start(isolated: true);
+            var git = new GitWorkspace();
+            var (path, revision) = await git.PrepareAsync(project, task, default);
+            task = task.RecordBase(revision).Complete("done");
+            var file = Path.Combine(path.Value, name);
+
+            async Task<GitReview> StageAsync(string text)
+            {
+                File.WriteAllText(file, text);
+                Git(path.Value, "add", name);
+                File.WriteAllText(file, matchesHead ? "original" : "working");
+                return await git.GitAsync(project, task, GitAction.Inspect, null, default);
+            }
+
+            var before = await StageAsync("first");
+            var current = await StageAsync("second");
+            Assert.False(current.Matches(before));
+            var change = Assert.Single(current.Files);
+            Assert.True(change.PartiallyStaged);
+            Assert.Contains("+second", change.Patch);
+            Assert.Contains(matchesHead ? "+original" : "+working", change.Patch);
+            Assert.False(change.CanAutoCommit);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                git.GitAsync(project, task, GitAction.CommitSelected, before with { SelectedPaths = [name] }, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                git.GitAsync(project, task, GitAction.Commit, current, default));
+            Assert.True(current.Matches(await git.GitAsync(project, task, GitAction.Inspect, null, default)));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task CommitsLongLiteralSelectionsWithoutIncludingOtherStagedFiles()
     {

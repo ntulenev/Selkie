@@ -444,6 +444,7 @@ public sealed class TaskDraftTests : IAsyncLifetime
         Assert.Equal("Scheduler paused", first.Status);
         screen.SelectCommand.Execute(deferred);
         Assert.Contains("prerequisites", screen.QueueExplanation);
+        Assert.Contains(prerequisite.Title, screen.QueueExplanation);
         Assert.Contains(prerequisite.Title, screen.Prerequisites);
         _board.SetQueuePaused(_project.Id, true);
         _board.Schedule(true);

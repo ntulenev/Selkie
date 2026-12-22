@@ -22,7 +22,7 @@ public partial class PlanMonitor : Window
         Mode.ItemsSource = Enum.GetValues<PlanMode>().Select(value => new { Value = value, Label = value.ToString() });
         Mode.SelectionChanged += (_, _) => Hint.Text = Mode.SelectedValue switch
         {
-            PlanMode.Supervised => "One card at a time. Review every result manually. Automatic delivery is off.",
+            PlanMode.Supervised => "Automatic starts wait for review. You can still start a card manually. Automatic delivery is off.",
             PlanMode.Assisted => "One card at a time. Continue after acceptance or policy-approved automatic merge.",
             _ => "Run eligible cards in parallel within project limits. Project checks and permissions still apply."
         };

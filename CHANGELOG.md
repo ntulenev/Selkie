@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.5.0
+
+- Centralize plan scope, worker tracking and recovery. Share automatic scheduling rules with the board's waiting explanations.
+- Explain manual starts in supervised mode and identify unfinished prerequisites on the board.
+
 ## 10.4.2
 
 - Read wheel modifiers once per event. Verify nested scrolling independently with direct and animated input, including horizontal movement and reversal.

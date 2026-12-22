@@ -47,6 +47,46 @@ public static class QueuePolicy
     }
 
     /// <summary>
+    /// Evaluates shared project and plan rules once per scheduling pass.
+    /// </summary>
+    /// <param name="project">
+    /// Owner of the queue.
+    /// </param>
+    /// <param name="tasks">
+    /// Board or project snapshot.
+    /// </param>
+    /// <param name="active">
+    /// Number of active workers.
+    /// </param>
+    /// <param name="mode">
+    /// Optional run policy.
+    /// </param>
+    /// <param name="selection">
+    /// Approved tasks in this run.
+    /// </param>
+    /// <param name="recovering">
+    /// Recoverable cards permitted during the retry pass only.
+    /// </param>
+    public static QueueHold Evaluate(Project project, IEnumerable<WorkItem> tasks, int active,
+        PlanMode? mode = null, IReadOnlySet<WorkItemId>? selection = null,
+        IReadOnlySet<WorkItemId>? recovering = null)
+    {
+        if (project.QueuePaused) return QueueHold.Paused;
+        var serial = mode is PlanMode.Supervised or PlanMode.Assisted;
+        if (serial && active != 0) return QueueHold.PriorStep;
+        if (active >= project.MaxConcurrency) return QueueHold.WorkerLimit;
+        foreach (var task in tasks)
+        {
+            if (task.ProjectId != project.Id) continue;
+            if (project.WaitForReview && task.Stage == Stage.Review) return QueueHold.Review;
+            if (!serial || selection?.Contains(task.Id) != true) continue;
+            if (task.Stage == Stage.Review || task.Stage == Stage.Blocked &&
+                (recovering?.Contains(task.Id) != true || !task.CanRecover)) return QueueHold.PlanAttention;
+        }
+        return QueueHold.None;
+    }
+
+    /// <summary>
     /// Reserves capacity within one ordered batch before launching its tasks.
     /// </summary>
     /// <param name="project">
@@ -64,11 +104,9 @@ public static class QueuePolicy
     public static IReadOnlyList<WorkItem> Select(Project project, IReadOnlyDictionary<WorkItemId, WorkItem> items,
         IEnumerable<WorkItemId> workers, IReadOnlySet<WorkItemId>? selection = null)
     {
-        if (project.QueuePaused) return [];
         var active = workers.Select(id => items[id]).Where(t => t.ProjectId == project.Id).ToList();
-        if (active.Count >= project.MaxConcurrency) return [];
         var tasks = items.Values.Where(item => item.ProjectId == project.Id).ToArray();
-        if (project.WaitForReview && tasks.Any(t => t.Stage == Stage.Review)) return [];
+        if (Evaluate(project, tasks, active.Count) != QueueHold.None) return [];
         var batch = new List<WorkItem>();
         foreach (var task in tasks.Where(t => t.Stage == Stage.Todo && (selection == null || selection.Contains(t.Id)))
             .OrderByDescending(t => t.Priority).ThenBy(t => t.Position))
@@ -92,8 +130,20 @@ public static class QueuePolicy
     /// Board tasks indexed by identifier.
     /// </param>
     public static bool Ready(WorkItem task, IReadOnlyDictionary<WorkItemId, WorkItem> items) =>
-        task.Dependencies.All(id => items.TryGetValue(id, out var other) &&
-            other.ProjectId == task.ProjectId && other.Stage == Stage.Done);
+        UnfinishedPrerequisite(task, items) == null;
+
+    /// <summary>
+    /// Finds the first prerequisite that prevents both manual and automatic starts.
+    /// </summary>
+    /// <param name="task">
+    /// Candidate task.
+    /// </param>
+    /// <param name="items">
+    /// Board snapshot.
+    /// </param>
+    public static WorkItemId? UnfinishedPrerequisite(WorkItem task, IReadOnlyDictionary<WorkItemId, WorkItem> items) =>
+        task.Dependencies.FirstOrDefault(id => !items.TryGetValue(id, out var other) ||
+            other.ProjectId != task.ProjectId || other.Stage != Stage.Done);
 
     private static readonly System.Text.RegularExpressions.Regex _source =
         new(@"\b[\w.-]{1,140}\.(?:cs|xaml|csproj|slnx|json|razor|js|ts|tsx|py|rs|go|sql)\b",

@@ -1671,6 +1671,32 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Equal("Scheduler paused", _board.ReadDispatchStatus(_project.Id)!.Hold);
     }
 
+    [Fact]
+    public void SchedulingDecisionAgreesWithReviewAndConcurrencyRules()
+    {
+        var card = NewTask("First").Start(isolated: true).Complete("Ready");
+        var selection = new HashSet<WorkItemId> { card.Id };
+        var project = _project with { WaitForReview = false };
+        Assert.Equal(QueueHold.None, QueuePolicy.Evaluate(project, [card], 0, PlanMode.Autonomous, selection));
+        Assert.Equal(QueueHold.PlanAttention, QueuePolicy.Evaluate(project, [card], 0, PlanMode.Supervised, selection));
+        Assert.Equal(QueueHold.PriorStep, QueuePolicy.Evaluate(project, [card], 1, PlanMode.Assisted, selection));
+        Assert.Equal(QueueHold.Review, QueuePolicy.Evaluate(project with { WaitForReview = true }, [card], 0));
+        Assert.Equal(QueueHold.WorkerLimit, QueuePolicy.Evaluate(project, [], project.MaxConcurrency));
+    }
+
+    [Fact]
+    public void PreviousMonitorCannotStopNewPlan()
+    {
+        var card = NewTask("First");
+        _board.Save(card);
+        _board.Machine(new MachineLimits { Pressure = true }, "Waiting");
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [card.Id] });
+        Assert.Throws<InvalidOperationException>(() => _board.PausePlan(true, DateTimeOffset.MinValue));
+        Assert.True(_board.Running);
+        Assert.Equal(0, _board.PausePlan(false, _board.ActivePlan!.Started));
+        Assert.False(_board.Running);
+    }
+
     private WorkItem NewTask(string title) => new(_project.Id, title);
     private IReadOnlyList<WorkItem> Items() => _board.Tasks(_project.Id);
 

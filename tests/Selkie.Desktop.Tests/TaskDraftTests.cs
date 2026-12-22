@@ -35,6 +35,76 @@ public sealed class TaskDraftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EmptyBoardAndClosedEditorsIgnoreUnavailableCommands()
+    {
+        var screen = await OpenAsync(EditorMode.New);
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        screen.Project = null;
+        Assert.Empty(screen.Roadmap);
+        await screen.ToggleProjectCommand.ExecuteAsync(null);
+        screen.OpenPlanCommand.Execute(null);
+        await screen.GenerateCommand.ExecuteAsync(null);
+        await screen.AddPlanCommand.ExecuteAsync(null);
+        Assert.False(screen.Planning);
+        Assert.Empty(screen.Proposal);
+        Assert.Empty(_store.Tasks());
+    }
+
+    [Fact]
+    public async Task ProjectActionsRespectAnOpenDraftAndIgnoreStaleAlerts()
+    {
+        var first = new WorkItem(_project.Id, "One");
+        var second = new WorkItem(_project.Id, "Two");
+        _board.EnqueuePlan([first, second]);
+        var screen = await OpenAsync(EditorMode.New);
+        var alert = new TaskAlert(_project, first);
+        var before = screen.Selected;
+        screen.OpenAlert(alert);
+        Assert.Same(before, screen.Selected);
+        screen.Available = false;
+        screen.RefreshIfChanged();
+        await screen.KeepDraftCommand.ExecuteAsync(null);
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        Assert.True(screen.Editing);
+        screen.Available = true;
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        screen.OpenPlanCommand.Execute(null);
+        screen.OpenAlert(alert);
+        Assert.Same(before, screen.Selected);
+        screen.ClosePlanCommand.Execute(null);
+        screen.OpenAlert(new TaskAlert(new Project("Missing", _project.Path), first));
+        screen.OpenAlert(new TaskAlert(_project, new WorkItem(_project.Id, "Gone")));
+        Assert.Same(before, screen.Selected);
+        await screen.ToggleProjectCommand.ExecuteAsync(null);
+        Assert.True(_board.Projects().Single().QueuePaused);
+        await screen.DropCardAsync(second, first);
+        Assert.Equal(second.Id, _board.Tasks(_project.Id).First().Id);
+        screen.OpenAlert(alert);
+        Assert.Equal(first.Id, screen.Selected!.Id);
+    }
+
+    [Fact]
+    public async Task AddPlanRetriesAfterValidationErrorWithoutStartingWork()
+    {
+        var screen = await OpenAsync(EditorMode.New);
+        await screen.DiscardTaskDraftCommand.ExecuteAsync(null);
+        screen.OpenPlanCommand.Execute(null);
+        screen.Goal = " ";
+        await screen.GenerateCommand.ExecuteAsync(null);
+        Assert.Empty(screen.Proposal);
+        Assert.NotEmpty(screen.PlanStatus);
+        screen.Goal = "Implement cached exchange rates";
+        await screen.GenerateCommand.ExecuteAsync(null);
+        Assert.Equal(2, screen.Proposal.Length);
+        await screen.AddPlanCommand.ExecuteAsync(null);
+        Assert.False(screen.Planning);
+        Assert.All(_store.Tasks(), task => Assert.Equal(Stage.Todo, task.Stage));
+        Assert.Equal(2, _store.Tasks().Count);
+    }
+
+    [Fact]
     public async Task LegacyDraftRequiresReviewAndCanBeDiscardedWithoutChangingTheTask()
     {
         _board.Save(new WorkItem(_project.Id, "Original"));

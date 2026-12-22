@@ -16,6 +16,37 @@ namespace Selkie.Desktop.Tests;
 public sealed class BoardRestoreTests
 {
     [Theory]
+    [InlineData("")]
+    [InlineData("board.db")]
+    [InlineData("board.workspace.json")]
+    [InlineData("board.db,board.db")]
+    [InlineData("board.workspace.json,board.workspace.json")]
+    public void IncompleteOrDuplicateArchiveIsRejectedBeforeConfirmation(string files)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new StorageOptions { FilePath = Path.Combine(folder.FullName, "board.db") });
+            using var journal = new DiagnosticJournal(options);
+            var archive = new WorkspaceArchive(options, journal);
+            archive.Rotate(0);
+            archive.Rotate(int.MaxValue);
+            archive.Rotate(1);
+            Assert.Empty(folder.GetDirectories("Daily"));
+            var backup = Path.Combine(folder.FullName, "incomplete.zip");
+            using (var zip = ZipFile.Open(backup, ZipArchiveMode.Create))
+                foreach (var name in files.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    zip.CreateEntry(name);
+            Assert.Throws<IOException>(() => archive.Backup(backup));
+            Assert.Throws<InvalidDataException>(() =>
+                archive.Stage(backup, _ => throw new InvalidOperationException("Unexpected confirmation")));
+            Assert.False(archive.Pending);
+            Assert.False(File.Exists(options.Value.FilePath));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Theory]
     [InlineData("missing")]
     [InlineData("cycle")]
     [InlineData("foreign")]

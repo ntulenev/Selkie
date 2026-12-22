@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.8.0
+
+- Finish pending restores before opening workspace files. Wait for in-flight backups and retention work at exit.
+- Preserve edits made during Markdown import and use owned file pickers in planning and review.
+- Exercise recovery, plan staging, Git review and local preview feedback through desktop tests.
+
 ## 10.7.1
 
 - Require confirmation before a restored edit can replace newer task fields. Legacy drafts also get this check.

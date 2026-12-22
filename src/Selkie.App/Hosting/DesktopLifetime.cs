@@ -8,6 +8,9 @@ namespace Selkie.App.Hosting;
 /// <summary>
 /// Opens the workspace after pending restores and drains maintenance before releasing desktop services.
 /// </summary>
+/// <param name="services">
+/// Desktop service provider owned by this application instance.
+/// </param>
 internal sealed class DesktopLifetime(ServiceProvider services) : IAsyncDisposable
 {
     internal async Task<IWorkspaceLibrary> OpenAsync(Func<Task, string, Task> progress, Action<string> warn)

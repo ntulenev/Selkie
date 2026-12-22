@@ -996,7 +996,7 @@ public sealed partial class DesktopTests
             screen.ArchiveCommand.Execute(null);
             screen.Search.Query = "";
             screen.SelectCommand.Execute(accepted);
-            CheckPlanning(window, screen, board, project);
+            CheckPlanning(window, screen, board, project, directory.FullName);
             screen.SelectCommand.Execute(accepted);
             CheckBoardEdges(window, screen);
             var graphTask = new WorkItem(project.Id, "Review order validation")
@@ -1249,7 +1249,8 @@ public sealed partial class DesktopTests
         }
     }
 
-    private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project)
+    private static void CheckPlanning(Window window, BoardViewModel screen, Board board, Project project,
+        string root)
     {
         var before = board.Tasks(project.Id).Count;
         screen.OpenPlanCommand.Execute(null);
@@ -1258,7 +1259,7 @@ public sealed partial class DesktopTests
         var dialogs = new TestDialogs();
         overlay.Dialogs = dialogs;
         Click(window, "Import Markdown");
-        var file = Path.Combine(project.Path.Value, "goal.md");
+        var file = Path.Combine(root, "goal.md");
         dialogs.Path = file;
         File.WriteAllText(file, new string('x', 128 * 1024 + 1));
         Click(window, "Import Markdown");

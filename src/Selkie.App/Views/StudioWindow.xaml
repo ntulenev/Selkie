@@ -51,7 +51,8 @@
                     <Button DockPanel.Dock="Right" Click="ToggleCoding" Content="✕" AutomationProperties.Name="Close coding sessions"/>
                     <TextBlock Text="Coding sessions" FontSize="18" FontWeight="SemiBold"/>
                 </DockPanel>
-                <ComboBox DockPanel.Dock="Top" Name="Sessions" SelectionChanged="PickSession" Margin="0,10"/>
+                <ComboBox AutomationProperties.Name="Coding session"
+                         DockPanel.Dock="Top" Name="Sessions" SelectionChanged="PickSession" Margin="0,10"/>
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock Name="SessionStatus" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,8"/>
                     <TextBox AutomationProperties.Name="Coding request" Name="Prompt" Height="106" AcceptsReturn="True" TextWrapping="Wrap"
@@ -69,7 +70,8 @@
                 <TabControl Name="SessionTabs" BorderThickness="0" Background="Transparent" Padding="0,6,0,0"
                             ItemContainerStyle="{StaticResource SectionTab}">
                     <TabItem Header="Live log">
-                        <TextBox Name="Stream" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBox AutomationProperties.Name="Session transcript"
+                                Name="Stream" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                     </TabItem>
                     <TabItem Header="Changes">
                         <DockPanel>
@@ -78,8 +80,10 @@
                                 <Button Content="Commit file" Click="ReviewFile" Tag="CommitSelected" Margin="6,0"/>
                                 <Button Content="Revert file" Click="ReviewFile" Tag="RestoreSelected"/>
                             </WrapPanel>
-                            <ComboBox Name="Patches" DockPanel.Dock="Top" SelectionChanged="PickPatch" Margin="0,5"/>
-                            <TextBox Name="Patch" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                            <ComboBox AutomationProperties.Name="Changed files"
+                                     Name="Patches" DockPanel.Dock="Top" SelectionChanged="PickPatch" Margin="0,5"/>
+                            <TextBox AutomationProperties.Name="Selected file changes"
+                                    Name="Patch" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                         </DockPanel>
                     </TabItem>
                 </TabControl>
@@ -93,32 +97,36 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
                         <StackPanel>
                             <TextBlock Text="Run configuration" FontWeight="SemiBold" FontSize="17" Margin="0,0,0,10"/>
-                            <ComboBox x:Name="Profiles" SelectionChanged="PickProfile"/>
+                            <ComboBox AutomationProperties.Name="Run configuration"
+                                     x:Name="Profiles" SelectionChanged="PickProfile"/>
                             <TextBlock Text="Name" Margin="0,12,0,4"/>
-                            <TextBox x:Name="Label"/>
+                            <TextBox AutomationProperties.Name="Configuration name" x:Name="Label"/>
                             <TextBlock Text="Working directory" Margin="0,10,0,4"/>
-                            <TextBox x:Name="Folder"/>
+                            <TextBox AutomationProperties.Name="Working directory" x:Name="Folder"/>
                             <TextBlock Text="PowerShell command" Margin="0,10,0,4"/>
-                            <TextBox x:Name="Command" AcceptsReturn="True" Height="64" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                            <TextBox AutomationProperties.Name="Run command"
+                                    x:Name="Command" AcceptsReturn="True" Height="64" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                             <TextBlock Text="Preview URL   ·   leave blank to detect" Margin="0,10,0,4"/>
-                            <TextBox x:Name="Endpoint"/>
+                            <TextBox AutomationProperties.Name="Preview URL" x:Name="Endpoint"/>
                             <Expander Header="Environment and stop command" Margin="0,10,0,8">
                                 <StackPanel>
                                     <CheckBox x:Name="Grouped" Content="Include in environment"/>
                                     <TextBlock Text="Start after · comma-separated profile names"/>
-                                    <TextBox Name="Depends"/>
+                                    <TextBox AutomationProperties.Name="Service dependencies" Name="Depends"/>
                                     <Button Content="Choose free port" Click="FreePort" Margin="0,6"/>
                                     <TextBlock Text="Secret variable · Windows Credential Manager"/>
-                                    <TextBox Name="SecretKey"/>
-                                    <PasswordBox Name="SecretValue" Margin="0,4"/>
+                                    <TextBox AutomationProperties.Name="Secret variable name" Name="SecretKey"/>
+                                    <PasswordBox AutomationProperties.Name="Secret value"
+                                                Name="SecretValue" Margin="0,4"/>
                                     <WrapPanel>
                                         <Button Content="Store secret" Click="Credential"/>
                                         <Button Content="Forget secret" Click="Credential" Tag="remove" Margin="6,0"/>
                                     </WrapPanel>
                                     <TextBlock Text="NAME=value per line. Saved as plain text." TextWrapping="Wrap" Margin="0,6"/>
-                                    <TextBox x:Name="Variables" Height="70" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                                    <TextBox AutomationProperties.Name="Environment variables"
+                                            x:Name="Variables" Height="70" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
                                     <TextBlock Text="Optional stop command" Margin="0,6"/>
-                                    <TextBox x:Name="StopCommand"/>
+                                    <TextBox AutomationProperties.Name="Stop command" x:Name="StopCommand"/>
                                 </StackPanel>
                             </Expander>
                             <CheckBox x:Name="PreviewOnRun" Content="Open preview when ready" Margin="0,6"/>
@@ -151,7 +159,8 @@
                                 </Button.ContextMenu>
                             </Button>
                         </WrapPanel>
-                        <TextBox x:Name="Output" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
+                        <TextBox AutomationProperties.Name="Service output"
+                                x:Name="Output" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" Padding="12" Text="Start a configuration to see its output here."/>
                     </DockPanel>
                 </Grid>
@@ -159,16 +168,20 @@
             <TabItem Header="HTTP &amp; MCP" x:Name="InspectorTab">
                 <DockPanel>
                     <WrapPanel DockPanel.Dock="Top">
-                        <ComboBox Name="Collection" Width="200" SelectionChanged="PickRequest" ToolTip="Saved requests"/>
-                        <TextBox Name="RequestName" Width="176" Margin="8,0" ToolTip="Request name"/>
+                        <ComboBox AutomationProperties.Name="Saved requests"
+                                 Name="Collection" Width="200" SelectionChanged="PickRequest" ToolTip="Saved requests"/>
+                        <TextBox AutomationProperties.Name="Request name"
+                                Name="RequestName" Width="176" Margin="8,0" ToolTip="Request name"/>
                         <Button Name="StoreRequest" Content="Save by name" Click="SaveRequest"/>
                         <Button Content="Remove" Click="SaveRequest" Margin="8,0"/>
                         <Button Content="Fix with Codex…" Click="FixRequest"/>
                     </WrapPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,10">
-                        <ComboBox Name="RequestMethod" SelectedValuePath="Value" Width="140"/>
+                        <ComboBox AutomationProperties.Name="Request method"
+                                 Name="RequestMethod" SelectedValuePath="Value" Width="140"/>
                         <Button DockPanel.Dock="Right" Name="SendButton" Content="Send" Click="SendRequest" Style="{StaticResource Primary}"/>
-                        <TextBox Name="RequestUrl" Margin="8,0" ToolTip="Local endpoint, OpenAPI document URL or MCP URL"/>
+                        <TextBox AutomationProperties.Name="Request URL"
+                                Name="RequestUrl" Margin="8,0" ToolTip="Local endpoint, OpenAPI document URL or MCP URL"/>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"
                                Text="Use a loopback URL. OpenAPI reads the document at that URL. Saved URLs and bodies are plain text in backups. Bearer tokens are used once."/>
@@ -200,21 +213,26 @@
                                 </Grid.RowDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="MCP tool name"/>
-                                    <TextBox Name="ToolName" Margin="0,5,0,10"/>
+                                    <TextBox AutomationProperties.Name="MCP tool name"
+                                            Name="ToolName" Margin="0,5,0,10"/>
                                     <TextBlock Text="JSON body or tool arguments" Margin="0,0,0,6"/>
                                 </StackPanel>
-                                <TextBox Grid.Row="1" Name="RequestBody" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas"
+                                <TextBox AutomationProperties.Name="JSON body or tool arguments"
+                                        Grid.Row="1" Name="RequestBody" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas"
                                          VerticalScrollBarVisibility="Auto" MinHeight="130" MaxHeight="420"/>
                                 <StackPanel Grid.Row="2" Margin="0,10,0,0">
                                     <TextBlock Text="Bearer token (optional)"/>
-                                    <PasswordBox Name="Bearer" Margin="0,5,0,10" Padding="8" Background="{DynamicResource CanvasBrush}"
+                                    <PasswordBox AutomationProperties.Name="Bearer token"
+                                                Name="Bearer" Margin="0,5,0,10" Padding="8" Background="{DynamicResource CanvasBrush}"
                                                  Foreground="{DynamicResource Ink}"/>
                                     <TextBlock Text="Test assertion · response contains"/>
-                                    <TextBox Name="Expected" Margin="0,5,0,0"/>
+                                    <TextBox AutomationProperties.Name="Expected response text"
+                                            Name="Expected" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </ScrollViewer>
-                        <TextBox Grid.Column="1" Name="RequestResult" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas"
+                        <TextBox AutomationProperties.Name="Request result"
+                                Grid.Column="1" Name="RequestResult" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas"
                                  VerticalScrollBarVisibility="Auto" Text="Send a request or list tools to see the response."/>
                     </Grid>
                 </DockPanel>
@@ -230,7 +248,8 @@
                         <Button DockPanel.Dock="Right" Content="Capture" Click="Capture" Style="{StaticResource Primary}"/>
                         <Button DockPanel.Dock="Right" Content="⛶" Click="Full" Margin="5,0" ToolTip="Toggle fullscreen"/>
                         <Button DockPanel.Dock="Right" Content="External" Click="External"/>
-                        <ComboBox DockPanel.Dock="Right" x:Name="Viewport" SelectedIndex="0" SelectionChanged="ResizeBrowser" Width="116" Margin="5,0">
+                        <ComboBox AutomationProperties.Name="Preview viewport"
+                                 DockPanel.Dock="Right" x:Name="Viewport" SelectedIndex="0" SelectionChanged="ResizeBrowser" Width="116" Margin="5,0">
                         </ComboBox>
                         <Button DockPanel.Dock="Right" Content="Go" Click="Go"/>
                         <TextBox AutomationProperties.Name="Preview address" x:Name="Address" Margin="6,0" KeyDown="NavigateKey"/>
@@ -249,7 +268,8 @@
                         <Button Name="RememberImage" Content="Set baseline" Click="Compare" Margin="8,0"/>
                         <Button Content="Compare" Click="Compare"/>
                     </WrapPanel>
-                    <TextBox x:Name="Message" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="150" AcceptsReturn="True"
+                    <TextBox AutomationProperties.Name="Message to coding agent"
+                            x:Name="Message" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="150" AcceptsReturn="True"
                              TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                     <Viewbox Stretch="Uniform">
                         <Canvas x:Name="Sheet" MouseLeftButtonDown="BeginMark" MouseMove="Draw" MouseLeftButtonUp="EndMark"/>
@@ -263,7 +283,8 @@
                         <TextBlock DockPanel.Dock="Bottom" x:Name="FileCount" Foreground="{DynamicResource Muted}" Margin="0,6"/>
                         <Button Content="Refresh files" DockPanel.Dock="Bottom" Click="RefreshFiles" Margin="0,10,0,0"/>
                         <TextBox DockPanel.Dock="Top" AutomationProperties.Name="Filter project files" x:Name="FilterPath" TextChanged="FilterFiles" ToolTip="Filter by relative path" Margin="0,0,0,10"/>
-                        <TreeView VirtualizingPanel.ScrollUnit="Pixel" x:Name="Files" Background="{DynamicResource Sidebar}" Foreground="{DynamicResource Ink}"
+                        <TreeView AutomationProperties.Name="Project files"
+                                 VirtualizingPanel.ScrollUnit="Pixel" x:Name="Files" Background="{DynamicResource Sidebar}" Foreground="{DynamicResource Ink}"
                                   Padding="8" BorderThickness="0" SelectedItemChanged="ReadFile"/>
                     </DockPanel>
                     <DockPanel Grid.Column="1">
@@ -274,7 +295,8 @@
                             <Button Content="Modify selection" Click="CodeDraft" Margin="8,0" Style="{StaticResource Primary}"/>
                             <TextBlock VerticalAlignment="Center" x:Name="SelectionInfo" Foreground="{DynamicResource Muted}"/>
                         </WrapPanel>
-                        <TextBox x:Name="SourceCode" IsReadOnly="True" FontFamily="Consolas" SelectionChanged="TraceSelection"
+                        <TextBox AutomationProperties.Name="Source preview"
+                                x:Name="SourceCode" IsReadOnly="True" FontFamily="Consolas" SelectionChanged="TraceSelection"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12"/>
                     </DockPanel>
                 </Grid>
@@ -284,15 +306,18 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <ScrollViewer Padding="0,0,14,0" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <ComboBox x:Name="Kits" SelectionChanged="LoadKit"/>
+                            <ComboBox AutomationProperties.Name="Project template"
+                                     x:Name="Kits" SelectionChanged="LoadKit"/>
                             <TextBlock Text="Template name" Margin="0,12,0,4"/>
-                            <TextBox x:Name="KitName"/>
+                            <TextBox AutomationProperties.Name="Template name" x:Name="KitName"/>
                             <TextBlock Text="Technology stack" Margin="0,12,0,4"/>
-                            <TextBox x:Name="KitStack"/>
+                            <TextBox AutomationProperties.Name="Template technology stack" x:Name="KitStack"/>
                             <TextBlock Text="Architecture" Margin="0,12,0,4"/>
-                            <TextBox x:Name="KitArchitecture" AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto"/>
+                            <TextBox AutomationProperties.Name="Template architecture"
+                                    x:Name="KitArchitecture" AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto"/>
                             <TextBlock Text="Conventions" Margin="0,12,0,4"/>
-                            <TextBox x:Name="KitRules" AcceptsReturn="True" TextWrapping="Wrap" Height="100" VerticalScrollBarVisibility="Auto"/>
+                            <TextBox AutomationProperties.Name="Template rules"
+                                    x:Name="KitRules" AcceptsReturn="True" TextWrapping="Wrap" Height="100" VerticalScrollBarVisibility="Auto"/>
                             <WrapPanel Margin="0,14,0,0">
                                 <Button Content="Save template" Click="StoreKit"/>
                                 <Button Content="Remove saved" Click="DeleteKit" Margin="6,0"/>
@@ -303,14 +328,17 @@
                     <DockPanel Grid.Column="1" Margin="12,0,0,0">
                         <TextBlock DockPanel.Dock="Top" Text="Create a starter in a new subfolder" FontWeight="SemiBold" FontSize="18"/>
                         <TextBlock DockPanel.Dock="Top" Text="New folder name" Margin="0,12,0,4"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="KitFolder" Text="Prototype"/>
+                        <TextBox AutomationProperties.Name="Destination folder"
+                                DockPanel.Dock="Top" x:Name="KitFolder" Text="Prototype"/>
                         <TextBlock DockPanel.Dock="Top" Text="File name" Margin="0,12,0,4"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="KitFile"/>
+                        <TextBox AutomationProperties.Name="Template file path" DockPanel.Dock="Top" x:Name="KitFile"/>
                         <TextBlock DockPanel.Dock="Top" Text="Run command" Margin="0,12,0,4"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="KitCommand"/>
+                        <TextBox AutomationProperties.Name="Template run command"
+                                DockPanel.Dock="Top" x:Name="KitCommand"/>
                         <Button DockPanel.Dock="Bottom" Content="Create files and prepare run" HorizontalAlignment="Right"
                                 Click="CreateStarter" Margin="0,12,0,0" Style="{StaticResource Primary}"/>
-                        <TextBox x:Name="KitSource" FontFamily="Consolas" Margin="0,12,0,0" AcceptsReturn="True" AcceptsTab="True"
+                        <TextBox AutomationProperties.Name="Template source code"
+                                x:Name="KitSource" FontFamily="Consolas" Margin="0,12,0,0" AcceptsReturn="True" AcceptsTab="True"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                     </DockPanel>
                 </Grid>
@@ -330,12 +358,15 @@
                                    Text="Examples&#10;exists main&#10;fill #search|Northwind&#10;click #submit&#10;text Results"/>
                         <Expander DockPanel.Dock="Top" Header="Windows UI Automation · read-only" Margin="0,0,0,10">
                             <WrapPanel>
-                                <TextBox Name="ProcessNumber" Width="78" ToolTip="Process ID"/>
-                                <TextBox Name="AutomationKey" Width="150" Margin="6,0" ToolTip="Expected AutomationId"/>
+                                <TextBox AutomationProperties.Name="Process ID"
+                                        Name="ProcessNumber" Width="78" ToolTip="Process ID"/>
+                                <TextBox AutomationProperties.Name="Expected automation ID"
+                                        Name="AutomationKey" Width="150" Margin="6,0" ToolTip="Expected AutomationId"/>
                                 <Button Content="Check control" Click="ProbeControl"/>
                             </WrapPanel>
                         </Expander>
-                        <TextBox x:Name="Scenario" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                        <TextBox AutomationProperties.Name="Acceptance steps"
+                                x:Name="Scenario" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                     </DockPanel>
                     <DockPanel Grid.Column="1" Margin="12,0,0,0">
                         <TextBlock DockPanel.Dock="Top" Text="Results" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
@@ -345,7 +376,8 @@
                             <Button Content="Review with AI" Click="ReviewChecks"/>
                             <Button Content="Draft scenario with AI" Click="Propose" Margin="8,0"/>
                         </WrapPanel>
-                        <TextBox x:Name="Results" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                        <TextBox AutomationProperties.Name="Check results"
+                                x:Name="Results" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                     </DockPanel>
                 </Grid>
             </TabItem>
@@ -358,13 +390,16 @@
                                    Text="Build first. Choose a dedicated output folder such as dist or publish. Check the file list and contents for secrets."/>
                         <Button Content="Prepare package profile…" Click="PublishProfile" DockPanel.Dock="Top" Margin="0,0,0,10"/>
                         <TextBlock DockPanel.Dock="Top" Text="Relative output folder" Margin="0,0,0,4"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="Distribution" Text="dist"/>
+                        <TextBox AutomationProperties.Name="Distribution folder"
+                                DockPanel.Dock="Top" x:Name="Distribution" Text="dist"/>
                         <Button DockPanel.Dock="Top" Content="Scan files" Click="ScanDistribution" Margin="0,12"/>
-                        <TextBox x:Name="Manifest" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                        <TextBox AutomationProperties.Name="Package manifest"
+                                x:Name="Manifest" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                     </DockPanel>
                     <DockPanel Grid.Column="1" Margin="12,0,0,0">
                         <TextBlock DockPanel.Dock="Top" Text="Version" Margin="0,0,0,4"/>
-                        <TextBox DockPanel.Dock="Top" x:Name="ReleaseVersion" Text="1.0.0"/>
+                        <TextBox AutomationProperties.Name="Release version"
+                                DockPanel.Dock="Top" x:Name="ReleaseVersion" Text="1.0.0"/>
                         <DockPanel DockPanel.Dock="Top" Margin="0,16,0,8">
                             <Button DockPanel.Dock="Right" Content="Generate notes" Click="GenerateNotes"/>
                             <TextBlock Text="README.md" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -374,7 +409,8 @@
                             <Button Content="Cancel" Click="CancelPackage" Margin="6,0"/>
                             <Button Content="Open folder" Click="Reveal"/>
                         </WrapPanel>
-                        <TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBox AutomationProperties.Name="Release notes"
+                                x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                     </DockPanel>
                 </Grid>
             </TabItem>
@@ -392,7 +428,8 @@
                         <Button Content="Restart failed" Click="GroupAction" Tag="retry" Margin="8,0"/>
                         <Button Content="Stop environment" Click="GroupAction" Tag="stop"/>
                     </WrapPanel>
-                    <TextBox Name="GroupLog" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
+                    <TextBox AutomationProperties.Name="Service group log"
+                            Name="GroupLog" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"/>
                 </DockPanel>
             </TabItem>

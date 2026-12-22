@@ -179,10 +179,12 @@
                             <Expander Header="Reusable standards and skills" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel>
                                     <TextBlock Text="Development standards" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
-                                    <TextBox Text="{Binding Guidelines, UpdateSourceTrigger=PropertyChanged}" Height="120"
+                                    <TextBox AutomationProperties.Name="Coding standards"
+                                            Text="{Binding Guidelines, UpdateSourceTrigger=PropertyChanged}" Height="120"
                                              AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
                                     <TextBlock Text="Enabled Codex skill names, separated by commas" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
-                                    <TextBox Text="{Binding Skills, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBox AutomationProperties.Name="Skills"
+                                            Text="{Binding Skills, UpdateSourceTrigger=PropertyChanged}"/>
                                     <TextBlock Text="Save the stack, standards and skills for other projects. Select a saved name to load those three fields."
                                                TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8"/>
                                     <DockPanel>
@@ -209,10 +211,12 @@
                                 <TextBlock Text="{Binding FolderLabel}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                                 <DockPanel>
                                     <Button Content="Browse…" Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=Window}}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
-                                    <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBox AutomationProperties.Name="{Binding FolderLabel}"
+                                            Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}"/>
                                 </DockPanel>
                                 <TextBlock Text="Concurrent tasks (1–8 with worktrees)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                                <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox AutomationProperties.Name="Concurrent tasks"
+                                        Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
                                 <CheckBox Content="Isolate new tasks in Git worktrees" Foreground="{DynamicResource Ink}"
                                           IsChecked="{Binding UseWorktrees}" Margin="0,10,0,0"/>
                                 <StackPanel Visibility="{Binding UseWorktrees, Converter={StaticResource Visible}}">
@@ -225,7 +229,8 @@
                             </StackPanel>
                             <StackPanel Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Priority" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
-                                <ListBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
+                                <ListBox AutomationProperties.Name="Priority"
+                                        ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" Background="Transparent"
                                          BorderThickness="0" Foreground="{DynamicResource Ink}">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
@@ -333,13 +338,15 @@
                                            TextWrapping="Wrap" Foreground="{DynamicResource RequestText}" FontSize="12" Margin="0,6"
                                            Visibility="{Binding AutoMerge, Converter={StaticResource Visible}}"/>
                                 <TextBlock Text="Required merge and release branch (optional)" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
-                                <TextBox Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBox AutomationProperties.Name="Target branch"
+                                        Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
                                 <CheckBox Content="Keep a Git checkpoint of committed files before each attempt" IsChecked="{Binding SaveCheckpoints}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 </StackPanel>
                                 </Expander>
                                 <Expander Header="Project notes and context" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel Margin="0,8,0,0">
-                                <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                                <TextBox AutomationProperties.Name="Project memory"
+                                        Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>
                                 <CheckBox Content="Include relevant tracked paths" IsChecked="{Binding IncludeMap}"
                                           Foreground="{DynamicResource Ink}" Margin="0,10,0,0"/>

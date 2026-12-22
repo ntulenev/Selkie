@@ -24,10 +24,12 @@
                    TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,0,0,6"/>
         <TextBlock DockPanel.Dock="Top" Name="Hint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10"/>
         <Expander DockPanel.Dock="Bottom" Header="Dependencies and shared files" Margin="0,6" Expanded="Diagram">
-            <TextBox Name="Edges" IsReadOnly="True" MaxHeight="180" VerticalScrollBarVisibility="Auto"/>
+            <TextBox AutomationProperties.Name="Dependencies and shared files"
+                    Name="Edges" IsReadOnly="True" MaxHeight="180" VerticalScrollBarVisibility="Auto"/>
         </Expander>
         <Expander DockPanel.Dock="Bottom" Header="Session history" Margin="0,8">
-            <TextBox Name="History" IsReadOnly="True" MaxHeight="145" VerticalScrollBarVisibility="Auto"/>
+            <TextBox AutomationProperties.Name="Session history"
+                    Name="History" IsReadOnly="True" MaxHeight="145" VerticalScrollBarVisibility="Auto"/>
         </Expander>
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button Name="ContinueRun" Content="Resume last run" Click="Resume" Margin="0,0,8,0"/>

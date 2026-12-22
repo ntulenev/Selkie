@@ -449,6 +449,7 @@ public sealed partial class DesktopTests
             setup.Auth.SelectedIndex = 1;
             setup.Docker.IsChecked = true;
             setup.Client.IsChecked = true;
+            CheckInputNames(setup);
             Render(setup, "setup");
             CheckWindowCaption(setup);
             setup.Goal.Text = "Build a customer lookup";
@@ -461,6 +462,7 @@ public sealed partial class DesktopTests
             source.SelectedIndex = 0;
             screen.Editor.Path = checkout;
             screen.Editor.Stack = "";
+            CheckInputNames(window.TaskEditor);
             Render(window, "project");
             screen.Editor.UseWorktrees = false;
             Click(window, "Save");
@@ -815,6 +817,7 @@ public sealed partial class DesktopTests
             Assert.False(studio.StopButton.IsVisible);
             Assert.False(studio.RestartButton.IsVisible);
             Assert.False(studio.Diagnostics.IsVisible);
+            CheckInputNames(studio.Pages);
             CheckPickerEscape(studio, studio.Profiles);
             Render(studio, "run");
             studio.InspectorTab.IsSelected = true;
@@ -826,6 +829,7 @@ public sealed partial class DesktopTests
             studio.RequestResult.Text = "Example response\n\n{\n  \"rate\": 0.781465,\n  \"source\": \"ECB\",\n" +
                 "  \"publicationDate\": \"2026-12-18\"\n}";
             studio.Expected.Text = "publicationDate";
+            CheckInputNames(studio.Pages);
             Render(studio, "inspector");
             Assert.Contains(Descendants(studio.RequestMethod).OfType<TextBlock>(), b => b.Text == "MCP call");
             Assert.True(studio.SendButton.IsVisible);
@@ -930,6 +934,7 @@ public sealed partial class DesktopTests
             var ids = screen.Roadmap.Take(7).Select(t => t.Id).ToArray();
             var monitor = new PlanMonitor(window, screen, ids) { ShowActivated = false };
             monitor.Show();
+            CheckInputNames(monitor);
             Render(monitor, "run-plan");
             Assert.Contains(Descendants(monitor.Mode).OfType<TextBlock>(), b => b.Text == "Supervised");
             Assert.Equal(ids.Length, monitor.Cards.SelectedItems.Count);
@@ -1325,6 +1330,22 @@ public sealed partial class DesktopTests
         }
     }
 
+    private static void CheckInputNames(FrameworkElement host)
+    {
+        host.UpdateLayout();
+        var fields = Descendants(host).OfType<FrameworkElement>()
+            .Where(item => item.IsVisible && item is TextBox or PasswordBox or ComboBox)
+            .Where(item => item.TemplatedParent is not ComboBox).ToArray();
+        Assert.NotEmpty(fields);
+        foreach (var field in fields)
+        {
+            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(field);
+            var name = peer?.GetName();
+            Assert.True(!string.IsNullOrWhiteSpace(name), $"Unnamed {field.GetType().Name} '{field.Name}' in {host.Name}");
+            if (field.DataContext is IdeaPlanRow task) Assert.Contains($"task {task.Number}", name);
+        }
+    }
+
     private static void CheckPickerEscape(Window window, ComboBox picker)
     {
         var original = picker.SelectedItem;
@@ -1391,6 +1412,7 @@ public sealed partial class DesktopTests
         ideas.ArchitectSettings.IsExpanded = true;
         ideas.UpdateLayout();
         var profile = Descendants(ideas.ArchitectSettings).OfType<ComboBox>().First();
+        CheckInputNames(ideas.ArchitectSettings);
         CheckPickerEscape(ideas, profile);
         Assert.True(ideas.ArchitectSettings.IsExpanded);
         ideas.ArchitectSettings.IsExpanded = false;
@@ -1401,6 +1423,7 @@ public sealed partial class DesktopTests
         Assert.True(editor.HasPlan, editor.Status);
         Assert.Empty(board.Tasks(screen.Project!.Id));
         ideas.UpdateLayout();
+        CheckInputNames(ideas.PlanScroll);
         var boxes = Descendants(ideas).OfType<CheckBox>().Where(box => box.DataContext is IdeaPlanRow).ToList();
         Assert.Equal(editor.Rows.Count, boxes.Count);
         var grant = boxes.First(box => box.IsEnabled);

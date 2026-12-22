@@ -81,7 +81,7 @@
                     </Button.ContextMenu>
                 </views:ActionButton>
                 <Button x:Name="ExpandTask" Style="{StaticResource Expand}" ToolTip="Open task details fullscreen" Click="ExpandDetails"/>
-                <Button Command="{Binding SelectCommand}" Content="✕" Style="{StaticResource Quiet}" ToolTip="Close details"/>
+                <Button Command="{Binding SelectCommand}" Content="✕" Style="{StaticResource Quiet}" ToolTip="Close details" AutomationProperties.Name="Close details"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,12,0"
                         Visibility="{Binding Active, Converter={StaticResource Visible}}">

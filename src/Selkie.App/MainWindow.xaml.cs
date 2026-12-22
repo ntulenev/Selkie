@@ -75,6 +75,24 @@ public partial class MainWindow : Window
             ApplyLayout();
             _timer.Start();
         };
+        AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, args) =>
+        {
+            if (screen is BoardViewModel { Editing: false } && args.NewFocus is UIElement element &&
+                element != this && !Palette.IsVisible)
+                _lastBoardFocus = new WeakReference<UIElement>(element);
+        }), true);
+        TaskEditor.IsVisibleChanged += (_, _) =>
+        {
+            if (TaskEditor.IsVisible || !IsVisible) return;
+            var previous = _lastBoardFocus;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (TaskEditor.IsVisible || !IsActive || Palette.IsVisible) return;
+                if (previous != null && previous.TryGetTarget(out var control) &&
+                    control.IsVisible && control.IsEnabled && control.Focus()) return;
+                SearchButton.Focus();
+            }, System.Windows.Threading.DispatcherPriority.Input);
+        };
         SizeChanged += (_, _) => ApplyLayout();
         Closing += async (_, args) =>
         {
@@ -490,6 +508,7 @@ public partial class MainWindow : Window
     private readonly IRunSession _services;
     private const double COMPACT_HEADER = 1360;
     private const double BRAND_WIDTH = 190;
+    private WeakReference<UIElement>? _lastBoardFocus;
     private const double MIN_SIDE = 186;
     private const double MIN_BOARD = 754;
     private const double MIN_INSPECTOR = 236;

@@ -47,7 +47,7 @@
                     ToolTip="Overview (Ctrl+1)" Style="{StaticResource Navigation}" Visibility="{Binding Connected, Converter={StaticResource Visible}}"/>
         </StackPanel>
         <DockPanel DockPanel.Dock="Top" Margin="20,20,14,14">
-            <Button DockPanel.Dock="Right" Content="＋" Style="{StaticResource Quiet}" Padding="7,2" ToolTip="New project (Ctrl+Shift+N)"
+            <Button DockPanel.Dock="Right" Content="＋" Style="{StaticResource Quiet}" Padding="7,2" ToolTip="New project (Ctrl+Shift+N)" AutomationProperties.Name="New project"
                     Command="{Binding EditCommand}" CommandParameter="Add"/>
             <TextBlock Text="PROJECTS" VerticalAlignment="Center" Style="{StaticResource Caption}"/>
         </DockPanel>
@@ -56,7 +56,7 @@
                 <ItemsControl ItemsSource="{Binding Sidebar}" Margin="12,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button HorizontalContentAlignment="Stretch" ToolTip="{Binding Project.Path}"
+                            <Button HorizontalContentAlignment="Stretch" ToolTip="{Binding Project.Path}" AutomationProperties.Name="{Binding Project.Name}"
                                     Margin="0,0,0,6" CommandParameter="{Binding Project}"
                                     Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Button.Style>

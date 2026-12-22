@@ -233,7 +233,7 @@
             </Grid>
         </Grid>
         <views:PlanOverlay Grid.Row="1" Visibility="{Binding Planning, Converter={StaticResource Visible}}"/>
-        <views:EditorOverlay Grid.Row="1" Visibility="{Binding Editing, Converter={StaticResource Visible}}"/>
+        <views:EditorOverlay x:Name="TaskEditor" Grid.Row="1" Visibility="{Binding Editing, Converter={StaticResource Visible}}"/>
         <views:CommandPalette Grid.RowSpan="2" WindowChrome.IsHitTestVisibleInChrome="True" x:Name="Palette" Visibility="Collapsed"/>
     </Grid>
 </Window>

@@ -232,6 +232,10 @@ public sealed partial class DesktopTests
                 var scroll = Assert.Single(Descendants(win).OfType<ScrollViewer>());
                 var visible = Cards();
                 Assert.InRange(visible.Length, 1, 32);
+                var firstButton = Descendants(win).OfType<Button>().First(b => b.DataContext is Card);
+                var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(firstButton);
+                Assert.Contains(((Card)firstButton.DataContext).Task.Title, peer.GetName());
+                Assert.Contains("Full access", peer.GetName());
                 Assert.Contains(lane.Cards[0], visible);
                 measurements.Add(
                     $"{size} cards, {visible.Length} controls, initial layout {timer.ElapsedMilliseconds}ms");

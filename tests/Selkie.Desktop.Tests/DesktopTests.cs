@@ -553,6 +553,9 @@ public sealed partial class DesktopTests
             screen.Editor.Priority = Priority.Urgent;
             screen.Editor.Instructions = "Use the local test database only. Ask before applying the migration.\n\n" +
                 "Run the customer lookup tests and include the query plan in the execution log.";
+            Assert.Equal(KeyboardNavigationMode.Cycle, KeyboardNavigation.GetTabNavigation(window.TaskEditor));
+            Assert.Equal("Task title", System.Windows.Automation.AutomationProperties.GetName(
+                window.TaskEditor.TaskTitle));
             Render(window, "editor");
             var dependencies = Descendants(window).OfType<Expander>()
                 .Single(e => Equals(e.Header, "Prerequisite tasks") && e.IsVisible);

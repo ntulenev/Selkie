@@ -23,6 +23,13 @@
         <Button Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding Task}" HorizontalContentAlignment="Stretch"
                 Margin="0,0,0,9" Padding="12" ToolTip="{Binding Task.Description}">
+            <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}, {1}, {2}">
+                    <Binding Path="Task.Title"/>
+                    <Binding Path="Task.Stage"/>
+                    <Binding Path="Access.Label"/>
+                </MultiBinding>
+            </AutomationProperties.Name>
             <Button.Style>
                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                     <Setter Property="Background" Value="{DynamicResource CardSurface}"/>

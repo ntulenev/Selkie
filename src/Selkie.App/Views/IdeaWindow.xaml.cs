@@ -94,6 +94,7 @@ public partial class IdeaWindow : Window
     {
         if (args.PropertyName == nameof(IdeaEditor.Messages) && Chat.VerticalOffset >= Chat.ScrollableHeight)
             Dispatcher.InvokeAsync(Chat.ScrollToEnd, DispatcherPriority.Background);
+        if (args.PropertyName == nameof(IdeaEditor.Tab) && _editor.Tab == DISCUSSION) RunScope.SelectedIndex = 0;
         if (args.PropertyName == nameof(IdeaEditor.Tab)) PlanScroll.ScrollToTop();
     }
 

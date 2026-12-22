@@ -631,7 +631,7 @@ public sealed partial class DesktopTests
             screen.OpenAlert(approval.Alert);
             window.UpdateLayout();
             screen.ToggleCommand.Execute(null);
-            Click(window, "Approve");
+            Click(window, "Approve once");
             Pump(() => board.Tasks(project.Id).Single(t => t.Id == screen.Selected!.Id).Stage == Stage.Review);
             screen.RefreshIfChanged();
             window.SearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1329,7 +1329,15 @@ public sealed partial class DesktopTests
         Assert.InRange(position.Y, 0, ideas.PlanScroll.ActualHeight - grant.ActualHeight);
         grant.IsChecked = true;
         Assert.True(((IdeaPlanRow)grant.DataContext).FullAccess);
-        Click(ideas, "Create tasks");
+        Assert.Equal(0, ideas.RunScope.SelectedIndex);
+        Click(ideas, "Create tasks…");
+        Assert.Contains("scoped run", confirmation.LastPrompt);
+        ideas.Global.IsSelected = true;
+        Click(ideas, "Create tasks…");
+        Assert.Contains("Other eligible tasks", confirmation.LastPrompt);
+        ideas.Hold.IsSelected = true;
+        Click(ideas, "Create tasks…");
+        Assert.Contains("pauses automatic starts", confirmation.LastPrompt);
         Assert.Contains("Full access for task", confirmation.LastPrompt);
         Assert.Empty(board.Tasks(screen.Project.Id));
         Render(ideas, "idea-plan");

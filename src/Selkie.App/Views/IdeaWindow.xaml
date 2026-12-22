@@ -234,13 +234,37 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
-                                <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" HorizontalAlignment="Right">
-                                    <Button Content="Continue discussion" Click="Discuss"/>
-                                    <Button Content="Create tasks" Click="Create" IsEnabled="{Binding HasPlan}" Margin="8,0"/>
-                                    <Button Content="Stage and run plan…" Click="StagePlan" IsEnabled="{Binding HasPlan}" Margin="0,0,8,0"/>
-                                    <Button Content="Create tasks and start" Click="Start" IsEnabled="{Binding HasPlan}"
-                                            Style="{StaticResource Primary}"/>
-                                </WrapPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Create tasks…" Click="CommitPlan"
+                                                IsEnabled="{Binding HasPlan}" Style="{StaticResource Primary}"/>
+                                        <Button Content="Continue discussion" Click="Discuss"/>
+                                        <ComboBox x:Name="RunScope" AutomationProperties.Name="Scheduling after creation"
+                                                  SelectedIndex="0" Margin="10,0" HorizontalAlignment="Right" Width="244">
+                                            <ComboBoxItem Content="Prepare selected run"/>
+                                            <ComboBoxItem x:Name="Hold" Content="Create and hold"/>
+                                            <ComboBoxItem x:Name="Global" Content="Enable global scheduler"/>
+                                        </ComboBox>
+                                    </DockPanel>
+                                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+                                               AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Right">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                                <Setter Property="Text" Value="Select only these tasks in Run plan. Pause global scheduling before starting them."/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected, ElementName=Hold}" Value="True">
+                                                        <Setter Property="Text" Value="If scheduling is on, pause automatic starts for this project. Active tasks continue."/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsSelected, ElementName=Global}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource RequestText}"/>
+                                                        <Setter Property="Text" Value="Resume this project and start scheduling across all projects. Other queued tasks can start too."/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
                                 <ScrollViewer x:Name="PlanScroll" VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding Rows}">
                                         <ItemsControl.ItemTemplate>

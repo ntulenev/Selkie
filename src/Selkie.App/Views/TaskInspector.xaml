@@ -41,7 +41,7 @@
                TargetUpdated="SelectTask">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Approve" Command="{Binding ApproveCommand}"
+                <Button Content="Approve once" Command="{Binding ApproveCommand}"
                         Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,8,0" Style="{StaticResource Primary}"/>
                 <Button Content="Decline" Command="{Binding DeclineCommand}"
                         Visibility="{Binding Approval, Converter={StaticResource Visible}}" Margin="0,0,8,0"/>

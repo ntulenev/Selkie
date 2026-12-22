@@ -58,6 +58,8 @@ public sealed partial class Board
             _planExecution.End();
             return;
         }
+        // Holds restrict new workers, never the completion of previously accepted work.
+        if (AdmissionBlocked()) return;
         var project = _projects[items[0]!.ProjectId];
         if (_gitBusy.Contains(project.Id)) return;
         if (_planExecution.Recovering.Count != 0 && _active.Count == 0 &&

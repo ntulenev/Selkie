@@ -98,16 +98,18 @@ public sealed partial class Board
     private bool RateLimited() =>
         _limits.Any(w => w.UsedPercent >= EXHAUSTED && w.Resets > DateTimeOffset.UtcNow);
 
+    private bool AdmissionBlocked() => Hold().Length != 0 || RateLimited();
+
     private void DispatchReady()
     {
         using var batch = GroupChanges();
-        if (!_running || _closing || Hold().Length != 0) return;
-        if (RateLimited()) return;
+        if (!_running || _closing) return;
         if (_planExecution.Current is { } plan)
         {
             DispatchPlan(plan);
             return;
         }
+        if (AdmissionBlocked()) return;
         foreach (var project in _projects.Values)
         {
             if (_gitBusy.Contains(project.Id)) continue;

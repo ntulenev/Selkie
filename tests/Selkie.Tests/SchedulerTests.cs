@@ -35,6 +35,38 @@ public sealed class SchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CompletedPlanAllowsNextPlanToWaitForCapacity()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var first = NewTask("First");
+        var next = NewTask("Second");
+        _board.Save(first);
+        _board.Save(next);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id] });
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Machine(new MachineLimits { Pressure = true }, "Waiting for disk space");
+        _board.Accept(first.Id);
+        Assert.Equal(Stage.Done, Items().Single(i => i.Id == first.Id).Stage);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [next.Id] });
+        Assert.Equal(Stage.Todo, Items().Single(i => i.Id == next.Id).Stage);
+    }
+
+    [Fact]
+    public async Task FinalAcceptanceClosesRunDuringMachinePressure()
+    {
+        _agent.Run = (_, _) => Task.FromResult("Built");
+        var first = NewTask("First");
+        _board.Save(first);
+        _board.RunPlan(_project.Id, new PlanRun { Cards = [first.Id] });
+        await WaitFor(t => t.Stage == Stage.Review);
+        _board.Machine(new MachineLimits { Pressure = true }, "Waiting for disk space");
+        _board.Accept(first.Id);
+        Assert.Equal(Stage.Done, Items().Single().Stage);
+        Assert.False(_board.Running);
+        Assert.EndsWith("Completed", _store.Projects().Single().Policy.LastPlan!.Timeline.Last());
+    }
+
+    [Fact]
     public void RejectsInvalidInputsAcrossTasksAndSavedIdeas()
     {
         var file = TaskAttachment.Create(Path.Combine(_folder.FullName, "note.txt"), "hello"u8.ToArray());

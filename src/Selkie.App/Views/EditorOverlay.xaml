@@ -81,7 +81,7 @@
                     <StackPanel Margin="0,14,30,0" Visibility="{Binding IsDefaults, Converter={StaticResource Visible}}">
                         <StackPanel.Resources>
                             <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                                 <Setter Property="Margin" Value="0,0,0,16"/>
                             </Style>
                         </StackPanel.Resources>
@@ -93,7 +93,7 @@
                         <CheckBox Content="Download stable updates for the next launch" IsChecked="{Binding AutomaticUpdates}"/>
                         <Button Content="Data &amp; diagnostics" HorizontalAlignment="Left" Margin="0,10,0,10"
                                 Click="OpenData"/>
-                        <TextBlock Text="Model and effort defaults apply when you add a project." Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        <TextBlock Text="Model and effort defaults apply when you add a project." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <DockPanel Margin="0,0,26,0" Visibility="{Binding EditingTask, Converter={StaticResource Visible}}">
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
@@ -150,9 +150,9 @@
                                         <Button DockPanel.Dock="Right" Content="Set up project…" Click="SetupProject"/>
                                         <TextBlock Text="{Binding StarterLabel}" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Destination}" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Destination}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
                                     <TextBlock Text="Creates a folder and an initial commit on main. Nothing is pushed."
-                                               TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,5,0,0"/>
+                                               TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </Border>
                             <StackPanel Visibility="{Binding FromIdea, Converter={StaticResource Visible}}">
@@ -176,7 +176,7 @@
                             <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" Height="112"
                                      AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Project instructions"/>
-                            <Expander Header="Reusable standards and skills" Margin="0,14,0,0" Foreground="{StaticResource Ink}">
+                            <Expander Header="Reusable standards and skills" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel>
                                     <TextBlock Text="Development standards" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
                                     <TextBox Text="{Binding Guidelines, UpdateSourceTrigger=PropertyChanged}" Height="120"
@@ -184,7 +184,7 @@
                                     <TextBlock Text="Enabled Codex skill names, separated by commas" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
                                     <TextBox Text="{Binding Skills, UpdateSourceTrigger=PropertyChanged}"/>
                                     <TextBlock Text="Save the stack, standards and skills for other projects. Select a saved name to load those three fields."
-                                               TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8"/>
+                                               TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8"/>
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Content="Save standards" Margin="8,0,0,0"
                                                 Command="{Binding DataContext.SaveStandardsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -213,7 +213,7 @@
                                 </DockPanel>
                                 <TextBlock Text="Concurrent tasks (1–8 with worktrees)" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                                 <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" />
-                                <CheckBox Content="Isolate new tasks in Git worktrees" Foreground="{StaticResource Ink}"
+                                <CheckBox Content="Isolate new tasks in Git worktrees" Foreground="{DynamicResource Ink}"
                                           IsChecked="{Binding UseWorktrees}" Margin="0,10,0,0"/>
                                 <StackPanel Visibility="{Binding UseWorktrees, Converter={StaticResource Visible}}">
                                     <TextBlock Text="Task branch template" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
@@ -261,10 +261,10 @@
                                                Text="{Binding AccessHelp}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding FullAccess}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource RequestText}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource RequestText}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -272,7 +272,7 @@
                                     </TextBlock>
                                     <TextBlock Margin="20,4,0,0" TextWrapping="Wrap" FontSize="12"
                                                Visibility="{Binding WasPrivileged, Converter={StaticResource Visible}}"
-                                               Foreground="{StaticResource Muted}"
+                                               Foreground="{DynamicResource Muted}"
                                                Text="Turning this off starts a fresh thread on the next retry."/>
                                 </StackPanel>
                             </Border>
@@ -281,7 +281,7 @@
                                 <ComboBox ItemsSource="{Binding Workflows}" SelectedItem="{Binding Workflow}"
                                           AutomationProperties.Name="Workflow or agent"/>
                                 <TextBlock Text="{Binding Workflow.Summary}" TextWrapping="Wrap" FontSize="12"
-                                           Foreground="{StaticResource Accent}" Margin="0,4,0,0"/>
+                                           Foreground="{DynamicResource Accent}" Margin="0,4,0,0"/>
                             </StackPanel>
                             <TextBlock Text="Model" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
                             <ComboBox ItemsSource="{Binding Picker.Models}" SelectedItem="{Binding Picker.Model}"
@@ -291,9 +291,9 @@
                                       AutomationProperties.Name="Reasoning effort"/>
                             <DockPanel Margin="0,6,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Button Content="Refresh models" DockPanel.Dock="Right" Command="{Binding RefreshModelsCommand}"
-                                        FontSize="12" Foreground="{StaticResource Accent}" Background="Transparent" Padding="4,2"/>
+                                        FontSize="12" Foreground="{DynamicResource Accent}" Background="Transparent" Padding="4,2"/>
                                 <views:WorkIndicator ShowElapsed="False" Busy="{Binding RefreshModelsCommand.IsRunning}"/>
-                                <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding ModelStatus}" Foreground="{StaticResource Muted}" FontSize="12"
+                                <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding ModelStatus}" Foreground="{DynamicResource Muted}" FontSize="12"
                                            ToolTip="{Binding ModelError}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </DockPanel>
                             <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}">
@@ -305,59 +305,59 @@
                             </StackPanel>
                             <CheckBox Content="Wait for review before the next task" Margin="0,14,0,0"
                                       ToolTip="Hold automatic starts while any task in this project is in Review."
-                                      Foreground="{StaticResource Ink}" IsChecked="{Binding WaitForReview}"
+                                      Foreground="{DynamicResource Ink}" IsChecked="{Binding WaitForReview}"
                                       Visibility="{Binding EditingProject, Converter={StaticResource Visible}}"/>
                             <StackPanel Visibility="{Binding EditingProject, Converter={StaticResource Visible}}" Margin="0,14,0,0">
                                 <TextBlock Text="Before review" Style="{StaticResource Caption}"/>
                                 <TextBlock Text="Builds and tests run directly on your PC outside the Codex sandbox. Enable only for trusted projects."
-                                           TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
+                                           TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource RequestText}" Margin="0,4,0,8"/>
                                 <WrapPanel>
-                                    <CheckBox Content="Build" IsChecked="{Binding VerifyBuild}" Foreground="{StaticResource Ink}" Margin="0,0,14,8"/>
-                                    <CheckBox Content="Test" IsChecked="{Binding VerifyTests}" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
+                                    <CheckBox Content="Build" IsChecked="{Binding VerifyBuild}" Foreground="{DynamicResource Ink}" Margin="0,0,14,8"/>
+                                    <CheckBox Content="Test" IsChecked="{Binding VerifyTests}" Foreground="{DynamicResource Ink}" Margin="0,0,0,8"/>
                                 </WrapPanel>
-                                <CheckBox Content="Block verification when no executed tests are reported" IsChecked="{Binding RequireTests}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Block verification when no executed tests are reported" IsChecked="{Binding RequireTests}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Independent read-only Codex review" IsChecked="{Binding ReviewWithCodex}"
-                                          ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{StaticResource Ink}"/>
-                                <Expander Header="Git delivery and checkpoints" Margin="0,14,0,0" Foreground="{StaticResource Ink}">
+                                          ToolTip="Uses an extra Codex turn. Findings appear in Conversation." Foreground="{DynamicResource Ink}"/>
+                                <Expander Header="Git delivery and checkpoints" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel Margin="0,8,0,0">
                                 <CheckBox Content="Auto-commit tracked source edits" IsChecked="{Binding AutoCommit}"
-                                          Foreground="{StaticResource Ink}"/>
+                                          Foreground="{DynamicResource Ink}"/>
                                 <TextBlock Text="First attempt in an isolated worktree after build and test. Git hooks can run. Review is the default."
-                                           TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource RequestText}" Margin="0,4,0,8"/>
+                                           TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource RequestText}" Margin="0,4,0,8"/>
                                 <CheckBox Content="Fast-forward merges only" IsChecked="{Binding FastForwardOnly}"
-                                          Foreground="{StaticResource Ink}"/>
-                                <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                          Foreground="{DynamicResource Ink}"/>
+                                <CheckBox Content="Include new regular source files under src/ in automatic commits" IsChecked="{Binding AllowNewSource}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Automatically merge small src/ edits locally after verification" IsChecked="{Binding AutoMerge}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Remove clean worktrees after successful automatic delivery" IsChecked="{Binding CleanMerged}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Automatic merge accepts eligible changes without review and starts dependent work. Use a trusted branch. Failure after merging pauses the project."
-                                           TextWrapping="Wrap" Foreground="{StaticResource RequestText}" FontSize="12" Margin="0,6"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource RequestText}" FontSize="12" Margin="0,6"
                                            Visibility="{Binding AutoMerge, Converter={StaticResource Visible}}"/>
                                 <TextBlock Text="Required merge and release branch (optional)" Style="{StaticResource Caption}" Margin="0,8,0,4"/>
                                 <TextBox Text="{Binding TargetBranch, UpdateSourceTrigger=PropertyChanged}"/>
-                                <CheckBox Content="Keep a Git checkpoint of committed files before each attempt" IsChecked="{Binding SaveCheckpoints}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Keep a Git checkpoint of committed files before each attempt" IsChecked="{Binding SaveCheckpoints}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 </StackPanel>
                                 </Expander>
-                                <Expander Header="Project notes and context" Margin="0,14,0,0" Foreground="{StaticResource Ink}">
+                                <Expander Header="Project notes and context" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel Margin="0,8,0,0">
                                 <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
                                          TextWrapping="Wrap" Height="136" VerticalScrollBarVisibility="Auto" MaxLength="4000"/>
                                 <CheckBox Content="Include relevant tracked paths" IsChecked="{Binding IncludeMap}"
-                                          Foreground="{StaticResource Ink}" Margin="0,10,0,0"/>
-                                <CheckBox Content="Include ranked symbols and C# constructor dependencies" IsChecked="{Binding IncludeSymbols}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                          Foreground="{DynamicResource Ink}" Margin="0,10,0,0"/>
+                                <CheckBox Content="Include ranked symbols and C# constructor dependencies" IsChecked="{Binding IncludeSymbols}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Include accepted follow-up instructions in related tasks" IsChecked="{Binding LearnCorrections}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Enabled context and prior feedback go to Codex. Keep secrets out. Preview in Project tools."
-                                           TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+                                           TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
                                 </StackPanel>
                                 </Expander>
-                                <Expander Header="Agents, limits and integrations" Margin="0,14,0,0" Foreground="{StaticResource Ink}">
+                                <Expander Header="Agents, limits and integrations" Margin="0,14,0,0" Foreground="{DynamicResource Ink}">
                                 <StackPanel Margin="0,8,0,0">
-                                <CheckBox Content="Delegate planning to read-only specialists in ordered workflows" IsChecked="{Binding DelegateReviews}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Choose model and effort when no override is set" IsChecked="{Binding RouteModels}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Delegate planning to read-only specialists in ordered workflows" IsChecked="{Binding DelegateReviews}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Choose model and effort when no override is set" IsChecked="{Binding RouteModels}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 <CheckBox Content="Require a working sandbox" Margin="0,10,0,0"
-                                          IsChecked="{Binding RequireSandbox}" Foreground="{StaticResource Ink}"/>
+                                          IsChecked="{Binding RequireSandbox}" Foreground="{DynamicResource Ink}"/>
                                 <TextBlock Text="Local integrations" Style="{StaticResource Caption}" Margin="0,14,0,4"/>
-                                <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
-                                <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{StaticResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Share card titles and status with the read-only local bridge" IsChecked="{Binding ExposeBoard}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
+                                <CheckBox Content="Log configured MCP server and tool names before each Codex turn" IsChecked="{Binding ListMcp}" Foreground="{DynamicResource Ink}" Margin="0,8,0,0"/>
                                 <TextBlock Text="Extra verification on the host for trusted projects" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
                                 <ComboBox ItemsSource="{Binding CheckPresetChoices}" SelectedIndex="{Binding CheckPreset}" AutomationProperties.Name="Verification preset"/>
                                 <TextBlock Text="Reported token budget per attempt (0 disables)" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
@@ -367,7 +367,7 @@
                                 <TextBlock Text="Automatic fixes for standard tasks" Style="{StaticResource Caption}" Margin="0,14,0,5"/>
                                 <ComboBox ItemsSource="{Binding CorrectionsChoices}" SelectedIndex="{Binding Corrections}" AutomationProperties.Name="Automatic fixes"/>
                                 <TextBlock Text="Failed build or test output is sent back to Codex. Extra turns use quota. Workflows keep their own budgets."
-                                           TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,6,0,8"/>
+                                           TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,6,0,8"/>
                                 </StackPanel>
                                 </Expander>
                             </StackPanel>
@@ -396,11 +396,11 @@
                                     <Button Content="Remove missing links" Command="{Binding RemoveMissingPrerequisitesCommand}"
                                             HorizontalAlignment="Left" Margin="0,6,0,0"/>
                                 </StackPanel>
-                                <Expander Header="Prerequisite tasks" Foreground="{StaticResource Ink}" Margin="0,6">
+                                <Expander Header="Prerequisite tasks" Foreground="{DynamicResource Ink}" Margin="0,6">
                                     <ItemsControl ItemsSource="{Binding Candidates}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <CheckBox Margin="4,4" IsChecked="{Binding Required}" Foreground="{StaticResource Ink}">
+                                                <CheckBox Margin="4,4" IsChecked="{Binding Required}" Foreground="{DynamicResource Ink}">
                                                     <TextBlock Text="{Binding Item.Title}" TextWrapping="Wrap"/>
                                                 </CheckBox>
                                             </DataTemplate>

@@ -9,12 +9,12 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="Padding" Value="8,5"/>
-            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
         </Style>
         <Style TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Template">
@@ -25,11 +25,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource LaneSurface}"/>
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource LaneSurface}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
-                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -136,7 +136,7 @@
                         <TextBlock Text="{Binding Access.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"
                                    Foreground="{DynamicResource Muted}"
                                    Visibility="{Binding Access.ShowHint, Converter={StaticResource Visible}}"/>
-                        <TextBlock Text="{Binding Prerequisites}" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Prerequisites}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Muted}" Margin="0,0,6,10"/>
                         <TextBlock Text="{Binding Selected.Result}" TextWrapping="Wrap"/>
@@ -183,7 +183,7 @@
             </Grid>
             <GridSplitter x:Name="Divider" Visibility="Collapsed" ToolTip="Resize details and log" DragCompleted="RememberSplit"
                           Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,6,6,6"
-                          Background="{StaticResource Line}" ResizeDirection="Columns" ResizeBehavior="CurrentAndNext"/>
+                          Background="{DynamicResource Line}" ResizeDirection="Columns" ResizeBehavior="CurrentAndNext"/>
             <DockPanel x:Name="LogPanel" Grid.Column="1" Visibility="Collapsed">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
                     <Button DockPanel.Dock="Right" Style="{StaticResource Expand}"
@@ -191,7 +191,7 @@
                     <Button DockPanel.Dock="Right" Content="Pages" Padding="6,2" Margin="0,0,6,0"
                             Click="ExpandLog" Visibility="{Binding Paged, Converter={StaticResource Visible}}"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Activity}" VerticalAlignment="Center"
-                               Margin="0,0,8,0" FontSize="12" Foreground="{StaticResource Accent}"/>
+                               Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource Accent}"/>
                     <TextBlock Text="EXECUTION LOG   /   UTC" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <TextBox x:Name="Output" views:LiveOutput.Transcript="{Binding LogSnapshot, Mode=OneWay}" FontFamily="Consolas" FontSize="13"

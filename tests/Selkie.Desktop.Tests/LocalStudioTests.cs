@@ -98,6 +98,7 @@ public sealed class LocalStudioTests
 
     [Theory]
     [InlineData(1.0, 1920, 1080)]
+    [InlineData(1.25, 1536, 864)]
     [InlineData(1.5, 1280, 720)]
     [InlineData(2.0, 960, 540)]
     public void FitsDisplayAtDifferentScales(double scale, int width, int height)

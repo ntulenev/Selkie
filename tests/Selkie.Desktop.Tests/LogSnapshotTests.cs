@@ -7,6 +7,74 @@ namespace Selkie.Desktop.Tests;
 public sealed class LogSnapshotTests
 {
     [Theory]
+    [InlineData("other", "turn", "1")]
+    [InlineData("thread", "other", "1")]
+    [InlineData("thread", "turn", "2")]
+    public void ParallelStreamsCompleteIndependentlyAndReplayInOrder(string thread, string turn, string item)
+    {
+        var task = WorkItemId.New();
+        var transcript = new Transcript();
+        var first = new EventContext { ThreadId = "thread", TurnId = "turn", ItemId = "1" };
+        var second = new EventContext { ThreadId = thread, TurnId = turn, ItemId = item };
+        var rows = new List<Entry>();
+        Add(first, "Text", "draft A", EventKind.MessageDelta);
+        Add(second, "Text", "draft B", EventKind.MessageDelta);
+        Add(first, "Command", "run A", EventKind.CommandStart);
+        Add(second, "Command", "run B", EventKind.CommandStart);
+        Add(first, "Output", "output A", EventKind.CommandOutput);
+        Add(second, "Output", "output B", EventKind.CommandOutput);
+        var live = Read();
+        Assert.Equal(["draft A", "draft B", "output A", "output B"], transcript.Conversation.Select(m => m.Text));
+        Add(second, "Command", "done B\n", EventKind.CommandEnd);
+        Add(second, "Agent", "final B", EventKind.Message);
+        var half = Read();
+        Assert.Contains("draft A", half.Text);
+        Assert.Contains("output A", half.Text);
+        Assert.Contains("done B\noutput B", half.Text);
+        Assert.DoesNotContain("draft B", half.Text);
+        foreach (var text in new[] { "draft A", "output A", "output B" })
+            Assert.Equal(half.Text.IndexOf(text, StringComparison.Ordinal),
+                half.Translate(live, live.Text.IndexOf(text, StringComparison.Ordinal)));
+        Add(first, "Output", " more", EventKind.CommandOutput);
+        Add(first, "Command", "done A\naggregate A\n", EventKind.CommandEnd);
+        Add(first, "Agent", "final A", EventKind.Message);
+        var complete = Read();
+        Assert.DoesNotContain("draft", complete.Text);
+        Assert.DoesNotContain("output A", complete.Text);
+        Assert.Contains("done B\noutput B", complete.Text);
+        Assert.Contains("done A\naggregate A\n", complete.Text);
+        string[] expected = ["final A", "final B", "done A\naggregate A\n", "done B\noutput B"];
+        Assert.Equal(expected, transcript.Conversation.Select(m => m.Text));
+        transcript.Read(new HistoryPage([rows[^1]], true, false), task);
+        Assert.Equal(complete.Text, Read().Text);
+        Assert.Equal(expected, transcript.Conversation.Select(m => m.Text));
+
+        LogSnapshot Read() => transcript.Read(new HistoryPage(rows.ToArray(), false, false), task);
+
+        void Add(EventContext context, string source, string text, EventKind kind) => rows.Add(new Entry
+        {
+            Id = rows.Count + 1, WorkItemId = task, Source = source, Text = text, Context = context with { Kind = kind }
+        });
+    }
+
+    [Fact]
+    public void AttemptsAndLegacyCommandsPreserveUnfinishedStreams()
+    {
+        var task = WorkItemId.New();
+        var transcript = new Transcript();
+        var log = transcript.Read(new HistoryPage([
+            new Entry { Id = 1, WorkItemId = task, Source = "Command", Text = "build" },
+            new Entry { Id = 2, WorkItemId = task, Source = "Output", Text = "partial" },
+            new Entry { Id = 3, WorkItemId = task, Source = "Command", Text = "test" },
+            new Entry { Id = 4, WorkItemId = task, Source = "Text", Text = "previous" },
+            new Entry { Id = 5, WorkItemId = task, Source = "Agent", Text = "new", Attempt = 1 }
+        ], false, false), task);
+        Assert.Contains("partial", log.Text);
+        Assert.Contains("previous", log.Text);
+        Assert.Equal(["buildpartial", "test", "previous", "new"], transcript.Conversation.Select(m => m.Text));
+    }
+
+    [Theory]
     [InlineData("", "ok\n")]
     [InlineData("ok\n", "ok\n")]
     [InlineData("ok\r\n", "ok\r\n")]

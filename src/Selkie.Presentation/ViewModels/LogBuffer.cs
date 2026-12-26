@@ -37,12 +37,19 @@ internal sealed class LogBuffer
         stream.Clear();
     }
 
-    internal LogSnapshot Snapshot(WorkItemId? owner, LogBuffer message, LogBuffer output)
+    internal LogSnapshot Snapshot(WorkItemId? owner, IEnumerable<LogBuffer> streams)
     {
         var events = new List<(long, int)>(_events);
-        message.CopyEvents(events, Length);
-        output.CopyEvents(events, Length + message.Length);
-        return new LogSnapshot(string.Concat(_text, message._text, output._text), owner, [.. events]);
+        StringBuilder? text = null;
+        foreach (var stream in streams)
+        {
+            if (stream.Length == 0) continue;
+            if (text == null) text = new StringBuilder().Append(_text);
+            else if (text[^1] != '\n') text.AppendLine();
+            stream.CopyEvents(events, text.Length);
+            text.Append(stream._text);
+        }
+        return new LogSnapshot((text ?? _text).ToString(), owner, [.. events]);
     }
 
     internal void Clear()

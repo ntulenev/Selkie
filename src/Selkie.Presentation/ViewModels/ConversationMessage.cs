@@ -25,8 +25,11 @@ public sealed partial class ConversationMessage : ObservableObject
     }
 
     // The first newline separates the status from the aggregate. Later newlines belong to the payload.
-    internal static bool NeedsOutput(Entry entry) => entry.Context?.Kind == EventKind.CommandEnd &&
-        (entry.Text.IndexOf('\n') is var separator && (separator < 0 || separator == entry.Text.Length - 1));
+    internal static bool NeedsOutput(Entry entry)
+    {
+        var separator = entry.Text.IndexOf('\n');
+        return entry.Context?.Kind == EventKind.CommandEnd && (separator < 0 || separator == entry.Text.Length - 1);
+    }
 
     internal static string StatusLine(Entry entry) => entry.Text.EndsWith('\n') ? entry.Text : entry.Text + "\n";
 

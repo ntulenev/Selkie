@@ -28,8 +28,7 @@ internal sealed class Transcript
             LastActivity = null;
             Activity = "";
             _committed.Clear();
-            _message.Clear();
-            _output.Clear();
+            _attempt = null;
             _snapshot = new LogSnapshot("", id);
         }
         if (entries.Count == 0 || entries[^1].Id == _cursor) return _snapshot;
@@ -42,19 +41,13 @@ internal sealed class Transcript
                 _cursor = entry.Id;
                 continue;
             }
-            UpdateConversation(entry);
-            switch (entry.Source)
+            if (_attempt != entry.Attempt || entry.Source == "Board")
             {
-                case "Text": _message.Append(entry); break;
-                case "Output": _output.Append(entry); break;
-                default:
-                    if (entry.Source == "Agent") _message.Clear();
-                    if (entry.Source != "Command") _committed.Flush(_output);
-                    if (entry.Source == "Board") _committed.Flush(_message);
-                    _committed.Commit(entry, _output);
-                    if (entry.Source == "Command") _output.Clear();
-                    break;
+                foreach (var stream in _live.Values) _committed.Flush(stream.Log);
+                _live.Clear();
+                _attempt = entry.Attempt;
             }
+            Append(entry);
             LastActivity = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc);
             Activity = entry.Source switch
             {
@@ -69,34 +62,48 @@ internal sealed class Transcript
             };
             _cursor = entry.Id;
         }
-        _snapshot = _committed.Snapshot(id, _message, _output);
+        _snapshot = _committed.Snapshot(id, _live.Values.Select(stream => stream.Log));
         return _snapshot;
     }
 
-    private void UpdateConversation(Entry entry)
+    private void Append(Entry entry)
     {
-        if (entry.Source is not ("Text" or "Agent" or "Request" or "You" or "Follow-up" or "Reviewer"
-            or "Command" or "Output" or "Files" or "Verification" or "Workflow")) return;
         var tool = entry.Source is "Command" or "Output";
-        var key = (entry.Attempt, entry.Context?.ItemId, tool);
-        var streamed = tool || entry.Source is "Text" or "Agent";
-        if (!streamed || !_live.TryGetValue(key, out var item) || entry.Source == "Command" && entry.Context == null)
+        if (!tool && entry.Source is not ("Text" or "Agent"))
         {
-            item = new ConversationMessage(entry);
-            Conversation.Add(item);
+            if (entry.Source is "Request" or "You" or "Follow-up" or "Reviewer" or "Files" or "Verification" or "Workflow")
+            {
+                var item = new ConversationMessage(entry);
+                item.Update(entry);
+                Conversation.Add(item);
+            }
+            _committed.Commit(entry);
+            return;
         }
-        item.Update(entry);
-        if (!streamed) return;
-        if (entry.Source == "Agent" || entry.Context?.Kind == EventKind.CommandEnd)
+
+        var context = entry.Context;
+        var key = (entry.Attempt, context?.ThreadId, context?.TurnId, context?.ItemId, tool);
+        if (entry.Source == "Command" && context == null && _live.Remove(key, out var legacy))
+            _committed.Flush(legacy.Log);
+        if (!_live.TryGetValue(key, out var stream))
+        {
+            stream = (new ConversationMessage(entry), new LogBuffer());
+            Conversation.Add(stream.Message);
+        }
+        stream.Message.Update(entry);
+        var complete = entry.Source == "Agent" || context?.Kind == EventKind.CommandEnd;
+        if (entry.Source is "Text" or "Output") stream.Log.Append(entry);
+        else _committed.Commit(entry, complete && tool ? stream.Log : null);
+        if (complete)
             _live.Remove(key);
-        else _live[key] = item;
+        else _live[key] = stream;
     }
 
-    private readonly Dictionary<(int Attempt, string? Item, bool Tool), ConversationMessage> _live = [];
+    private readonly Dictionary<(int Attempt, string? Thread, string? Turn, string? Item, bool Tool),
+        (ConversationMessage Message, LogBuffer Log)> _live = [];
+    private int? _attempt;
     private long? _first;
     private readonly LogBuffer _committed = new();
-    private readonly LogBuffer _message = new();
-    private readonly LogBuffer _output = new();
     private WorkItemId? _current;
     private long _cursor;
     private LogSnapshot _snapshot = new("");

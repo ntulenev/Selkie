@@ -382,7 +382,8 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             // After publication only synchronize selected entries. Never discard concurrent staging.
             if (staged != await ReadIndex(CancellationToken.None))
                 throw new IOException("Commit created, but the index changed. Check staged changes in Git.");
-            await Git(path, CancellationToken.None, literal, "reset", "--quiet", "--no-refresh", "HEAD", selection, nul);
+            // Refresh stat data before parallel inspection. A stale entry can produce a raw header with no patch.
+            await Git(path, CancellationToken.None, literal, "reset", "--quiet", "--refresh", "HEAD", selection, nul);
         }
         finally { temporary.Delete(true); }
 

@@ -530,7 +530,8 @@ public sealed class WorktreeTests
             while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
             var result = board.Tasks(project.Id).Single(t => t.Id == first.Id);
             var interrupted = change != "ignored";
-            Assert.Equal(interrupted ? Stage.Review : Stage.Done, result.Stage);
+            Assert.True(result.Stage == (interrupted ? Stage.Review : Stage.Done),
+                string.Join(" / ", board.History(first.Id).Select(e => e.Text)));
             Assert.Equal(interrupted, board.Projects().Single().QueuePaused);
             Assert.Equal(interrupted, Directory.Exists(GitWorkspace.Location(project, result)));
             if (interrupted)
@@ -551,6 +552,7 @@ public sealed class WorktreeTests
     [InlineData(true, "normal")]
     [InlineData(false, "normal")]
     [InlineData(true, "pause")]
+    [InlineData(true, "no-refresh")]
     [InlineData(true, "rename")]
     [InlineData(true, "disable")]
     [InlineData(true, "dirty")]
@@ -562,6 +564,7 @@ public sealed class WorktreeTests
         {
             var root = folder.CreateSubdirectory("project").FullName;
             Git(root, "init", "-b", "main");
+            if (scenario == "no-refresh") Git(root, "config", "diff.autoRefreshIndex", "false");
             Git(root, "config", "user.name", "Selkie Test");
             Git(root, "config", "user.email", "test@example.invalid");
             Git(root, "commit", "--allow-empty", "-m", "base");
@@ -605,16 +608,17 @@ public sealed class WorktreeTests
             board.Save(project);
             var task = new WorkItem(project.Id, "Add demo").Plan("Release / Demo / Setup / File");
             var next = new WorkItem(project.Id, "Extend demo").WithDependencies([task.Id]);
-            if (scenario == "rename") board.Save(task);
+            if (scenario is "rename" or "no-refresh") board.Save(task);
             else board.EnqueuePlan([task, next]);
             board.Schedule(true);
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
             var result = board.Tasks(project.Id).Single(t => t.Id == task.Id);
-            if (scenario == "rename")
+            string DeliveryLog() => string.Join(" / ", board.History(task.Id).Select(e => e.Text));
+            if (scenario is "rename" or "no-refresh")
             {
-                Assert.Equal(Stage.Done, result.Stage);
-                Assert.Equal("Renamed", board.Projects().Single().Name);
+                Assert.True(result.Stage == Stage.Done, DeliveryLog());
+                Assert.Equal(scenario == "rename" ? "Renamed" : "Local", board.Projects().Single().Name);
                 return;
             }
             var nextStage = board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage;
@@ -624,7 +628,7 @@ public sealed class WorktreeTests
                 Assert.Equal("Done", result.Result);
                 if (scenario == "pause")
                 {
-                    Assert.Equal(Stage.Done, result.Stage);
+                    Assert.True(result.Stage == Stage.Done, DeliveryLog());
                     Assert.True(board.Projects().Single().QueuePaused);
                 }
                 else
@@ -643,7 +647,8 @@ public sealed class WorktreeTests
                 }
                 return;
             }
-            Assert.Equal(success ? Stage.Done : Stage.Todo, nextStage);
+            Assert.True(nextStage == (success ? Stage.Done : Stage.Todo),
+                DeliveryLog() + " / " + string.Join(" / ", board.History(next.Id).Select(e => e.Text)));
             if (success)
             {
                 Assert.Equal("// original and verified", File.ReadAllText(Path.Combine(root, "src", "Demo.cs")));
@@ -651,8 +656,7 @@ public sealed class WorktreeTests
                 var preview = await board.ReleaseAsync(project.Id, ReleaseBump.Major, null, timeout.Token);
                 Assert.Contains("Extend demo", preview.Notes);
             }
-            Assert.True(result.Stage == (success ? Stage.Done : Stage.Review),
-                string.Join(" / ", board.History(task.Id).Select(e => e.Text)));
+            Assert.True(result.Stage == (success ? Stage.Done : Stage.Review), DeliveryLog());
             Assert.True(File.Exists(Path.Combine(root, "src", "Demo.cs")));
             Assert.Equal(!success, board.Projects().Single().QueuePaused);
         }

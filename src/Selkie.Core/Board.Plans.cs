@@ -84,7 +84,7 @@ public sealed partial class Board
     private void CountPlanUsage(WorkItemId id, long delta, Entry entry)
     {
         if (_planExecution.Current is not { } plan || !_planExecution.Owns(id)) return;
-        var used = _planExecution.AddUsage(delta);
+        var used = checked(plan.Used + delta);
         var exceeded = plan.Tokens != 0 && used >= plan.Tokens;
         var updated = plan with { Used = used };
         try { UpdateRun(exceeded ? updated.Note("Budget exhausted") : updated, entry); }

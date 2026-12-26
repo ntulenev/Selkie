@@ -40,8 +40,7 @@ internal sealed class PlanExecution
         Selection = approved.Cards.ToHashSet();
         _recover.Clear();
         if (resume) _recover.UnionWith(Selection.Where(k => items[k].CanRecover));
-        Interlocked.Exchange(ref _tokens, approved.Used);
-        _current = approved;
+        Record(approved);
     }
 
     internal void End()
@@ -58,9 +57,11 @@ internal sealed class PlanExecution
         return retry;
     }
 
-    internal void Record(PlanRun run) => _current = run;
-
-    internal long AddUsage(long delta) => _tokens = checked(_tokens + delta);
+    internal void Record(PlanRun run)
+    {
+        Interlocked.Exchange(ref _tokens, run.Used);
+        _current = run;
+    }
 
     internal void Attach(WorkItemId id) => _workers.Add(id);
     internal void Detach(WorkItemId id) => _workers.Remove(id);

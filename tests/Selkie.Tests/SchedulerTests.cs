@@ -1924,13 +1924,19 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.False(_board.Running);
     }
 
-    [Fact]
-    public async Task FailedUsageWritePausesOwnedWorkersAndPreservesLastBudget()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public async Task FailedUsageWritePausesOwnedWorkersAndPreservesLastBudget(long previous)
     {
         var signal = new TaskCompletionSource<(Exception? Error, bool Cancelled)>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         _agent.Run = (attempt, token) =>
         {
+            if (previous > 0) attempt.Progress!("Usage", "counts", new EventContext
+            {
+                ThreadId = "test", TurnId = "first", Total = new TokenCounts { Total = previous }
+            });
             using var db = new Microsoft.Data.Sqlite.SqliteConnection(
                 new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
                 { DataSource = Path.Combine(_folder.FullName, "db"), Pooling = false }.ToString());
@@ -1959,7 +1965,18 @@ public sealed class SchedulerTests : IAsyncLifetime
         await WaitFor(t => t.Id == first.Id && t.Stage == Stage.Blocked);
         Assert.False(_board.Running);
         Assert.Equal(Stage.Todo, Items().Single(t => t.Id == second.Id).Stage);
-        Assert.Equal(0, _store.Projects().Single().Policy.LastPlan!.Used);
+        CheckUsage();
+        _board.Machine(new MachineLimits { Pressure = true }, "Hold");
+        _board.RunPlan(_project.Id, _board.ActivePlan!);
+        CheckUsage();
+
+        void CheckUsage()
+        {
+            Assert.Equal(previous, _store.Projects().Single().Policy.LastPlan!.Used);
+            Assert.Equal(previous, _board.ActivePlan!.Used);
+            Assert.Equal(previous, _board.PlanTokens);
+            Assert.Equal(previous, _store.UsageSince(DateTime.MinValue).Sum(e => e.Context!.Delta));
+        }
     }
 
     [Theory]

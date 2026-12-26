@@ -63,7 +63,7 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
             DatabaseSnapshot.Copy(_board, database);
             var settings = Path.Combine(temp.FullName, SETTINGS);
             File.Copy(_settings, settings);
-            var images = ReadManifest(temp.FullName, out _);
+            var images = ReadManifest(temp.FullName, out _, recovery: incoming != null);
             var zipped = Path.Combine(temp.FullName, "backup.zip");
             var size = new FileInfo(database).Length + new FileInfo(settings).Length;
             // Staging checks the same snapshot and image bytes without compressing a second archive.
@@ -231,14 +231,15 @@ internal sealed class WorkspaceArchive : IWorkspaceArchive
         }
         if (!names.Contains(DATABASE) || !names.Contains(SETTINGS))
             throw new InvalidDataException("Backup must include the database and workspace settings.");
-        var images = ReadManifest(directory, out preview);
+        var images = ReadManifest(directory, out preview, recovery: source == _rollback);
         foreach (var image in images) ReadImage(directory, image);
         return images;
     }
 
-    private IReadOnlyCollection<TaskAttachment> ReadManifest(string directory, out RestorePreview preview)
+    private IReadOnlyCollection<TaskAttachment> ReadManifest(string directory, out RestorePreview preview, bool recovery)
     {
-        var (tasks, ideas) = DatabaseSnapshot.Validate(Path.Combine(directory, DATABASE));
+        var path = Path.Combine(directory, DATABASE);
+        var (tasks, ideas) = recovery ? DatabaseSnapshot.ReadForRecovery(path) : DatabaseSnapshot.Validate(path);
         WorkspaceData workspace;
         try { workspace = WorkspaceLibrary.ReadValidated(Path.Combine(directory, SETTINGS)); }
         catch (Exception error) when (error is System.Text.Json.JsonException or ArgumentException)

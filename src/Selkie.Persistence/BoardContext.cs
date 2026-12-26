@@ -58,13 +58,16 @@ internal sealed class BoardContext(DbContextOptions<BoardContext> options) : DbC
             .HasConversion(id => id.Value, value => new ProjectId(value));
         builder.Entity<Entry>().Property(e => e.Context).HasConversion(
             value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
-            json => JsonSerializer.Deserialize<EventContext>(json, JsonSerializerOptions.Default));
+            json => ReadEventContext(json));
         builder.Entity<Entry>().Property(e => e.WorkItemId)
             .HasConversion(id => id.Value, value => new WorkItemId(value));
         builder.Entity<Project>().HasIndex(p => p.Path).IsUnique();
         builder.Entity<WorkItem>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId);
         builder.Entity<Entry>().HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId);
     }
+    internal static EventContext? ReadEventContext(string json) =>
+        JsonSerializer.Deserialize<EventContext>(json, JsonSerializerOptions.Default);
+
     private static IdeaDraft MissingDraft() => throw new JsonException("Invalid idea draft.");
     private static ExecutionPolicy MissingPolicy() => throw new JsonException("Invalid project policy.");
     private static Workflow MissingWorkflow() => throw new JsonException("Invalid stored workflow.");

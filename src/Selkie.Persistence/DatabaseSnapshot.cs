@@ -32,9 +32,21 @@ public static class DatabaseSnapshot
     /// <param name="path">
     /// Path of the extracted candidate.
     /// </param>
-    public static (IReadOnlyList<WorkItem> Tasks, IReadOnlyList<Idea> Ideas) Validate(string path)
+    public static (IReadOnlyList<WorkItem> Tasks, IReadOnlyList<Idea> Ideas) Validate(string path) =>
+        Read(path, checkHistory: true);
+
+    /// <summary>
+    /// Reads the local rollback copy even when damaged history prompted the restore.
+    /// </summary>
+    /// <param name="path">
+    /// Isolated snapshot of the workspace being replaced.
+    /// </param>
+    public static (IReadOnlyList<WorkItem> Tasks, IReadOnlyList<Idea> Ideas) ReadForRecovery(string path) =>
+        Read(path, checkHistory: false);
+
+    private static (IReadOnlyList<WorkItem>, IReadOnlyList<Idea>) Read(string path, bool checkHistory)
     {
-        try { return ReadValidated(path); }
+        try { return ReadValidated(path, checkHistory); }
         catch (Exception error) when (error is ArgumentException or System.Text.Json.JsonException or
             InvalidOperationException or FormatException or SqliteException)
         {
@@ -42,7 +54,7 @@ public static class DatabaseSnapshot
         }
     }
 
-    private static (IReadOnlyList<WorkItem>, IReadOnlyList<Idea>) ReadValidated(string path)
+    private static (IReadOnlyList<WorkItem>, IReadOnlyList<Idea>) ReadValidated(string path, bool checkHistory)
     {
         using (var input = Open(path, SqliteOpenMode.ReadOnly))
         {
@@ -58,6 +70,7 @@ public static class DatabaseSnapshot
                 throw new InvalidDataException("Not a Selkie board.");
         }
         var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+        if (checkHistory) ValidateHistory(path);
         store.ValidateCharges();
         var projects = store.Projects();
         foreach (var project in projects) project.ValidateScheduling();
@@ -82,6 +95,27 @@ public static class DatabaseSnapshot
             idea.Draft.Validate();
         }
         return (tasks, ideas);
+    }
+
+    private static void ValidateHistory(string path)
+    {
+        // Read after migration so boards predating Context have the same nullable column.
+        using var input = Open(path, SqliteOpenMode.ReadOnly);
+        using var query = input.CreateCommand();
+        query.CommandText = "SELECT Id, Context FROM Entry WHERE Context IS NOT NULL";
+        using var rows = query.ExecuteReader();
+        while (rows.Read())
+        {
+            try
+            {
+                if (BoardContext.ReadEventContext(rows.GetString(1)) == null)
+                    throw new System.Text.Json.JsonException("Missing event context.");
+            }
+            catch (System.Text.Json.JsonException error)
+            {
+                throw new InvalidDataException($"Invalid history context for entry {rows.GetInt64(0)}.", error);
+            }
+        }
     }
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)

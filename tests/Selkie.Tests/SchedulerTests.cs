@@ -14,6 +14,55 @@ namespace Selkie.Tests;
 
 public sealed class SchedulerTests : IAsyncLifetime
 {
+    [Theory]
+    [InlineData("simple", 799, "Mini", "low")]
+    [InlineData("complex", 800, "standard", "high")]
+    [InlineData("no mini", 0, "standard", "low")]
+    [InlineData("limited", 0, "Mini", "medium")]
+    [InlineData("empty", 0, "", "")]
+    [InlineData("task model", 0, "", "")]
+    [InlineData("task effort", 0, "", "")]
+    [InlineData("project model", 0, "custom", "")]
+    [InlineData("project effort", 0, "", "high")]
+    public async Task RoutesOnlyUnpinnedAttemptsUsingAvailableModelsAndEfforts(
+        string scenario, int length, string model, string effort)
+    {
+        var standard = new AgentModel("standard", "Full", ["low", "high"], "high", true);
+        var mini = new AgentModel("Mini", "Small", scenario == "limited" ? ["medium"] : ["low"], "medium", false);
+        var pinned = scenario.StartsWith("task") || scenario.StartsWith("project");
+        var catalog = new TestDesktop
+        {
+            Folder = _folder.FullName, Offline = pinned,
+            Models = scenario switch { "empty" => [], "no mini" => [standard], _ => [standard, mini] }
+        };
+        var project = _project with
+        {
+            Policy = _project.Policy with { RouteModels = true },
+            Model = scenario == "project model" ? "custom" : "",
+            Effort = scenario == "project effort" ? "high" : ""
+        };
+        var item = NewTask("Route").Edit("Route", new string('a', length), Priority.Normal,
+            scenario == "task model" ? "custom" : "", scenario == "task effort" ? "low" : "").Start();
+        var routing = new List<string>();
+        var attempt = new Attempt(project, item, _ => { },
+            (area, message) => { if (area == "Routing") routing.Add(message); },
+            (_, _) => throw new InvalidOperationException());
+        _agent.Run = (turn, _) =>
+        {
+            Assert.Equal(model, turn.Project.Model);
+            Assert.Equal(effort, turn.Project.Effort);
+            Assert.Equal(item.Model, turn.Item.Model);
+            Assert.Equal(item.Effort, turn.Item.Effort);
+            return Task.FromResult("done");
+        };
+        var execution = new AttemptExecution(_store, _agent, new StackVerifier(), new GitWorkspace(),
+            new GitRepositoryProbe(), new Codex.AgentResponses(), catalog: catalog);
+        using var session = new Session();
+        Assert.Equal("done", await execution.ExecuteAsync(attempt, session, default));
+        if (pinned || scenario == "empty") Assert.Empty(routing);
+        else Assert.Equal(model + " · " + effort, Assert.Single(routing));
+    }
+
     public Task InitializeAsync()
     {
         File.WriteAllText(Path.Combine(_folder.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/main");

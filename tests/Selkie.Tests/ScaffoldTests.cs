@@ -1,11 +1,65 @@
+using Selkie.Abstractions;
 using Selkie.Models.Projects;
 using Selkie.Persistence;
 using Xunit;
 
 namespace Selkie.Tests;
 
-public sealed class ScaffoldTests
+public sealed class ScaffoldTests : IVerifier
 {
+    [Theory]
+    [InlineData("fail")]
+    [InlineData("cancel")]
+    [InlineData("pass")]
+    public async Task OnlyVerifiedStartersArePublishedAndSiblingFilesSurvive(string result)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            var sibling = Path.Combine(root.FullName, "existing.txt");
+            File.WriteAllText(sibling, "unchanged");
+            var destination = RepositoryPath.NewChild(root.FullName, "new-project");
+            var setup = new ProjectSetup { Verify = true };
+            _verify = (project, log, token) =>
+            {
+                Assert.Equal(cancellation.Token, token);
+                Assert.True(project.VerifyBuild && project.VerifyTests && project.Policy.RequireTests);
+                Assert.Equal(setup.Profile(), project.Policy.Languages.Main);
+                Assert.True(File.Exists(Path.Combine(project.Path.Value, "AGENTS.md")));
+                Assert.False(Path.Exists(destination.Value));
+                if (result == "cancel") cancellation.Cancel();
+                if (result != "fail") return;
+                log("Build", "discarded prefix" + new string('.', 500) + "last error");
+                throw new TurnFailedException("failed build");
+            };
+            var initialize = GitWorkspace.InitializeAsync(destination, cancellation.Token, setup, this);
+            if (result == "cancel") await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialize);
+            else if (result == "fail")
+            {
+                var error = await Assert.ThrowsAsync<IOException>(() => initialize);
+                Assert.IsType<TurnFailedException>(error.InnerException);
+                Assert.Contains("last error", error.Message);
+                Assert.DoesNotContain("discarded prefix", error.Message);
+            }
+            else await initialize;
+            Assert.Equal(result == "pass", Directory.Exists(destination.Value));
+            Assert.Empty(root.EnumerateDirectories(".selkie-init-*"));
+            Assert.Equal("unchanged", File.ReadAllText(sibling));
+        }
+        finally
+        {
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            root.Delete(true);
+        }
+    }
+
+    Task ICheckProvider.VerifyAsync(Project project, Action<string, string> log, CancellationToken token)
+    {
+        _verify(project, log, token);
+        return Task.CompletedTask;
+    }
+
     [Fact]
     public async Task GeneratesRunnableProjectsWithoutOverwritingExistingFiles()
     {
@@ -41,4 +95,6 @@ public sealed class ScaffoldTests
             root.Delete(true);
         }
     }
+
+    private Action<Project, Action<string, string>, CancellationToken> _verify = null!;
 }

@@ -61,12 +61,16 @@ public sealed class ScaffoldTests : IVerifier
     }
 
     [Fact]
-    public async Task GeneratesRunnableProjectsWithoutOverwritingExistingFiles()
+    public Task GeneratesRunnableProjectsWithoutOverwritingExistingFiles() => GenerateAsync(false);
+
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task BuildsAndTestsGeneratedStarters() => GenerateAsync(true);
+
+    private static async Task GenerateAsync(bool live)
     {
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            var live = Environment.GetEnvironmentVariable("SELKIE_PROFILE_SMOKE") == "1";
             foreach (var template in ProjectSetup.Templates)
             {
                 var setup = new ProjectSetup { Template = template, Database = "PostgreSQL", Docker = true, Verify = live };

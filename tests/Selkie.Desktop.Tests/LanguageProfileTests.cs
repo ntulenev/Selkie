@@ -88,10 +88,9 @@ public sealed class LanguageProfileTests(ITestOutputHelper output)
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [OptionalCheck("SELKIE_TREE_SITTER_TEST")]
     public async Task UsesConfiguredTreeSitterGrammarWhenEnabled()
     {
-        if (Environment.GetEnvironmentVariable("SELKIE_TREE_SITTER_TEST") != "1") return;
         var root = Directory.CreateTempSubdirectory();
         try
         {
@@ -104,15 +103,23 @@ public sealed class LanguageProfileTests(ITestOutputHelper output)
         finally { root.Delete(true); }
     }
 
-    [Theory]
-    [InlineData("pytest")]
-    [InlineData("npm")]
-    [InlineData("Go modules")]
-    [InlineData("Maven")]
-    [InlineData("Cargo")]
-    public async Task RunsRealProjectChecksWhenEnabled(string preset)
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task RunsRealPytestChecks() => RunProfileAsync("pytest");
+
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task RunsRealNpmChecks() => RunProfileAsync("npm");
+
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task RunsRealGoChecks() => RunProfileAsync("Go modules");
+
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task RunsRealMavenChecks() => RunProfileAsync("Maven");
+
+    [OptionalCheck("SELKIE_PROFILE_SMOKE")]
+    public Task RunsRealCargoChecks() => RunProfileAsync("Cargo");
+
+    private async Task RunProfileAsync(string preset)
     {
-        if (Environment.GetEnvironmentVariable("SELKIE_PROFILE_SMOKE") != "1") return;
         var root = Directory.CreateTempSubdirectory();
         try
         {

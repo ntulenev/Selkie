@@ -38,10 +38,9 @@ public sealed class EnvironmentTests
         foreach (var name in stops) Assert.Contains(evidence, line => line.Contains("Could not stop " + name));
     }
 
-    [Fact]
+    [OptionalCheck("SELKIE_BROWSER_TEST")]
     public async Task ReplaysAnApprovedEnvironmentAndStopsItsForegroundProcess()
     {
-        if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") != "1") return;
         var root = System.IO.Directory.CreateTempSubdirectory();
         try
         {

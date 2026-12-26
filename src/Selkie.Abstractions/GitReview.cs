@@ -40,6 +40,7 @@ public sealed record GitReview(string Directory, string Branch, string Target, s
     public string? PullUrl { get; init; }
     public bool GitHub => Repository != null;
     public bool CanCleanup { get; init; }
+    public bool TargetDirty { get; init; }
     public bool Removed { get; init; }
     public string Conflicts { get; init; } = "";
     public bool HasConflicts => Conflicts.Length > 0;

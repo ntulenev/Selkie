@@ -464,6 +464,90 @@ public sealed class WorktreeTests
     }
 
     [Theory]
+    [InlineData("staged")]
+    [InlineData("unstaged")]
+    [InlineData("untracked")]
+    [InlineData("branch")]
+    [InlineData("ignored")]
+    public async Task OnlyCleanTargetsAreAcceptedAfterVerification(string change)
+    {
+        var folder = Directory.CreateTempSubdirectory("selkie-target-");
+        try
+        {
+            var root = folder.CreateSubdirectory("project").FullName;
+            Git(root, "init", "-b", "main");
+            Git(root, "config", "user.name", "Selkie Test");
+            Git(root, "config", "user.email", "test@example.invalid");
+            Git(root, "config", "status.showUntrackedFiles", "no");
+            File.WriteAllText(Path.Combine(root, ".gitignore"), "*.ignored\n");
+            var source = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "src")).FullName, "Demo.cs");
+            File.WriteAllText(source, "original");
+            Git(root, "add", ".");
+            Git(root, "commit", "-m", "base");
+            var project = new Project("Local", new RepositoryPath(root))
+            {
+                UseWorktrees = true, VerifyBuild = true, VerifyTests = true,
+                Policy = new ExecutionPolicy
+                {
+                    AutoCommit = true, AutoMerge = true, CleanMerged = true, TargetBranch = "main",
+                    FastForwardOnly = true, RequireTests = true
+                }
+            };
+            var store = new SqliteStore(Options.Create(new StorageOptions
+                { FilePath = Path.Combine(folder.FullName, "db") }));
+            var agent = new FakeAgent
+            {
+                Run = (attempt, _) =>
+                {
+                    File.WriteAllText(Path.Combine(attempt.Project.Path.Value, "src", "Demo.cs"), "reviewed");
+                    return Task.FromResult("Done");
+                }
+            };
+            var verifier = new DeliveryVerifier(root, true)
+            {
+                OnTarget = () =>
+                {
+                    if (change == "branch") Git(root, "switch", "-c", "different");
+                    else if (change is "untracked" or "ignored")
+                        File.WriteAllText(Path.Combine(root, "new." + change), "output");
+                    else
+                    {
+                        File.WriteAllText(source, "edited");
+                        if (change == "staged") Git(root, "add", "src/Demo.cs");
+                    }
+                }
+            };
+            using var logs = new LoggerFactory();
+            await using var board = TestBoard.Create(store, agent, logs.CreateLogger<Board>(), new GitRepositoryProbe(),
+                new GitWorkspace(), verifier);
+            board.Save(project);
+            var first = new WorkItem(project.Id, "Edit source");
+            var next = new WorkItem(project.Id, "Next").WithDependencies([first.Id]);
+            if (change == "ignored") board.Save(first);
+            else board.EnqueuePlan([first, next]);
+            board.Schedule(true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            while (board.Tasks(project.Id).Any(t => t.Stage == Stage.InProgress)) await Task.Delay(20, timeout.Token);
+            var result = board.Tasks(project.Id).Single(t => t.Id == first.Id);
+            var interrupted = change != "ignored";
+            Assert.Equal(interrupted ? Stage.Review : Stage.Done, result.Stage);
+            Assert.Equal(interrupted, board.Projects().Single().QueuePaused);
+            Assert.Equal(interrupted, Directory.Exists(GitWorkspace.Location(project, result)));
+            if (interrupted)
+            {
+                Assert.Equal(Stage.Todo, board.Tasks(project.Id).Single(t => t.Id == next.Id).Stage);
+                Assert.Contains(board.History(first.Id), e => e.Text.Contains("checkout changed"));
+            }
+            Assert.Equal(change is "staged" or "unstaged" ? "edited" : "reviewed", File.ReadAllText(source));
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData(true, "normal")]
     [InlineData(false, "normal")]
     [InlineData(true, "pause")]

@@ -49,10 +49,10 @@ internal sealed class Transcript
                 case "Output": _output.Append(entry); break;
                 default:
                     if (entry.Source == "Agent") _message.Clear();
-                    if (entry.Source == "Command") _output.Clear();
-                    else _committed.Flush(_output);
+                    if (entry.Source != "Command") _committed.Flush(_output);
                     if (entry.Source == "Board") _committed.Flush(_message);
-                    _committed.Commit(entry);
+                    _committed.Commit(entry, _output);
+                    if (entry.Source == "Command") _output.Clear();
                     break;
             }
             LastActivity = DateTime.SpecifyKind(entry.At, DateTimeKind.Utc);

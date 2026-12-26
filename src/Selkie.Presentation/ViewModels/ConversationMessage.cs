@@ -19,10 +19,16 @@ public sealed partial class ConversationMessage : ObservableObject
     {
         if (entry.Context?.Kind == EventKind.CommandStart) return;
         if (entry.Source is "Text" or "Output") Text += entry.Text;
-        else if (entry.Context?.Kind == EventKind.CommandEnd && entry.Text.EndsWith('\n'))
-            Text = entry.Text + Text;
+        else if (Text.Length > 0 && NeedsOutput(entry))
+            Text = StatusLine(entry) + Text;
         else Text = entry.Text;
     }
+
+    // The first newline separates the status from the aggregate. Later newlines belong to the payload.
+    internal static bool NeedsOutput(Entry entry) => entry.Context?.Kind == EventKind.CommandEnd &&
+        (entry.Text.IndexOf('\n') is var separator && (separator < 0 || separator == entry.Text.Length - 1));
+
+    internal static string StatusLine(Entry entry) => entry.Text.EndsWith('\n') ? entry.Text : entry.Text + "\n";
 
     public DateTime At { get; }
     public string Source { get; }

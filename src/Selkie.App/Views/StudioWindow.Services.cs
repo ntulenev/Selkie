@@ -73,9 +73,8 @@ public partial class StudioWindow
             if (Dialogs.Confirm(this, list + "\n\nSave these profiles? Check port variables and remove any CLI-only " +
                 "programs before starting. Existing profiles stay unchanged.", "Prepare environment",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            _saved.AddRange(fresh);
-            _board.Workspace.Launches[_project.Id] = _saved;
-            await _board.SaveLayoutAsync();
+            await SaveProfilesAsync([.. _saved, .. fresh]);
+            if (_closed) return;
             Populate(fresh[0].Name);
             Notice.Text = "Profiles saved. Confirm each port setting and supply required credentials under Run.";
         }

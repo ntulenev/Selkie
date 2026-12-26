@@ -33,11 +33,7 @@ public partial class StudioWindow
             if (generate)
             {
                 foreach (var profile in profiles) _services.Validate(_root, profile);
-                _saved.AddRange(profiles);
-                _board.Workspace.Launches[_project.Id] = _saved;
-                Pages.IsEnabled = Checkout.IsEnabled = false;
-                try { await _board.SaveLayoutAsync(); }
-                finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
+                await SaveProfilesAsync([.. _saved, .. profiles]);
                 if (_closed) return;
             }
             await LaunchPrototype(profiles, restore);

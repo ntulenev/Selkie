@@ -275,6 +275,7 @@ public sealed partial class DesktopTests
         {
             app.MainWindow = window;
             window.Show();
+            CheckStartupNotices(app, library.RecoveryFile!);
             CheckPromptShortcuts(window);
             CheckDesktopLifetime(screen, directory.FullName);
             ExerciseReviewActions(window);
@@ -968,6 +969,7 @@ public sealed partial class DesktopTests
             if (Environment.GetEnvironmentVariable("SELKIE_BROWSER_TEST") == "1")
                 ExerciseBrowser(studio, serviceRuns, directory.FullName);
             studio.Close();
+            CheckStudioFailures(window, screen, settings.Value.FilePath);
             screen.Project = originalProject;
             screen.Workspace.LaunchHistory.Add(new Selkie.Presentation.LaunchEntry
             {

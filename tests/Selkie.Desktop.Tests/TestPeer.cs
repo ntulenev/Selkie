@@ -7,8 +7,10 @@ namespace Selkie.Desktop.Tests;
 // A real, disposable process speaking only the local test fixtures for Codex and LSP.
 internal static class TestPeer
 {
+    [STAThread]
     internal static void Main(string[] args)
     {
+        if (args is ["startup-exit"]) { DesktopLifetimeTests.RunEarlyExit(); return; }
         if (args is ["--version"] or ["login", "status"]) { Console.WriteLine("offline"); return; }
         if (args is ["sandbox", ..]) { Console.WriteLine(args.Last()); return; }
         if (args is ["symbols", var mode]) { Symbols(mode); return; }

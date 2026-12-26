@@ -154,14 +154,35 @@ public partial class StudioWindow : Window
             _services.Validate(_root, profile);
             _services.Arm(_root, profile, false);
             LaunchProfile.CheckName(_saved, profile.Name);
-            _saved.RemoveAll(p => p.Name == profile.Name);
-            _saved.Insert(0, profile);
-            _board.Workspace.Launches[_project.Id] = _saved;
-            await _board.SaveLayoutAsync();
+            await SaveProfilesAsync([profile, .. _saved.Where(p => p.Name != profile.Name)]);
+            if (_closed) return;
             Populate(profile.Name);
             Notice.Text = "Profile saved locally. Environment values are stored in plain text.";
         }
         catch (Exception ex) { Notice.Text = ex.Message; }
+    }
+
+    private async Task SaveProfilesAsync(List<LaunchProfile> next)
+    {
+        var launches = _board.Workspace.Launches;
+        var previous = launches.GetValueOrDefault(_project.Id);
+        Pages.IsEnabled = Checkout.IsEnabled = false;
+        try
+        {
+            launches[_project.Id] = next;
+            await _board.SaveLayoutAsync();
+            _saved = next;
+        }
+        catch
+        {
+            if (ReferenceEquals(launches.GetValueOrDefault(_project.Id), next))
+            {
+                if (previous == null) launches.Remove(_project.Id);
+                else launches[_project.Id] = previous;
+            }
+            throw;
+        }
+        finally { Pages.IsEnabled = Checkout.IsEnabled = true; }
     }
 
     private void Forget(object sender, RoutedEventArgs e)
@@ -426,7 +447,7 @@ public partial class StudioWindow : Window
     private readonly Project _project;
     private LaunchProfile? _variant;
     private WorkItem? _task;
-    private readonly List<LaunchProfile> _saved;
+    private List<LaunchProfile> _saved;
     private List<LaunchProfile> _detected = [];
     private string _root = "";
     private IRunHandle? _previewed;

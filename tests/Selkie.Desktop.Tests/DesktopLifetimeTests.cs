@@ -1,4 +1,6 @@
 using System.IO;
+using System.Diagnostics;
+using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Selkie.Abstractions;
@@ -11,6 +13,52 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class DesktopLifetimeTests : IDisposable
 {
+    [Fact]
+    public async Task IsolatedStartupCanExitBeforeOpeningTheMainWindow()
+    {
+        File.WriteAllText(Path.Combine(_root.FullName, "startup.db.restore.zip"), "invalid");
+        var executable = Path.ChangeExtension(typeof(TestPeer).Assembly.Location, ".exe");
+        using var peer = Process.Start(new ProcessStartInfo(executable, "startup-exit")
+        {
+            WorkingDirectory = _root.FullName, CreateNoWindow = true, UseShellExecute = false,
+            RedirectStandardError = true
+        })!;
+        var errors = peer.StandardError.ReadToEndAsync();
+        try { await peer.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45)); }
+        finally { if (!peer.HasExited) peer.Kill(entireProcessTree: true); }
+        Assert.True(peer.ExitCode == 0, await errors);
+        Assert.Single(_root.GetFiles("*.failed"));
+        Assert.True(File.Exists(Path.Combine(_root.FullName, "startup.db")));
+    }
+
+    internal static void RunEarlyExit()
+    {
+        var path = Path.GetFullPath("startup.db");
+        if (!File.Exists(path + ".restore.zip")) throw new IOException("Missing test fixture.");
+        var app = new Selkie.App.App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        // Supplying the host window bypasses the normal user workspace and single-instance mutex.
+        app.MainWindow = new Window();
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                await using var lifetime = new DesktopLifetime(Composition.Build(path));
+                var warnings = new List<string>();
+                await lifetime.OpenAsync(Selkie.App.Views.StartupProgress.WaitAsync, warnings.Add);
+                Assert.Single(warnings);
+                Assert.False(app.MainWindow.IsVisible);
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error);
+                Environment.ExitCode = 1;
+            }
+            finally { app.Shutdown(); }
+        };
+        app.Run();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

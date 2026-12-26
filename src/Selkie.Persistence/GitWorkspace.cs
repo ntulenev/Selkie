@@ -187,7 +187,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                         "Review partially staged files in Git. Commit or unstage those changes before continuing.");
                 if ((await Git(path, token, "ls-files", "-u")).Length != 0)
                     throw new InvalidOperationException("Resolve conflicts before committing.");
-                await CommitPathsAsync(path, item.Title, selected, token);
+                await CommitPathsAsync(snapshot, item.Title, selected, token);
                 break;
             case GitAction.Cleanup:
                 if (!snapshot.CanCleanup || expected?.CanCleanup != true ||
@@ -354,20 +354,47 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         }
     }
 
-    private static async Task CommitPathsAsync(string path, string title, string[] paths, CancellationToken token)
+    private static async Task CommitPathsAsync(GitReview review, string title, string[] paths, CancellationToken token)
     {
-        // Keep the entire selection in one commit, even above the Windows command-line limit.
-        var file = Path.GetTempFileName();
+        var path = review.Directory;
+        var metadata = (await Git(path, token, "rev-parse", "--absolute-git-dir")).TrimEnd();
+        string[] operations = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply", "rebase-merge"];
+        if (operations.Any(name => Path.Exists(Path.Combine(metadata, name))))
+            throw new InvalidOperationException("Finish the current Git operation before committing selected files.");
+        var staged = await ReadIndex(token);
+        var temporary = Directory.CreateTempSubdirectory("selkie-commit-");
+        var index = Path.Combine(temporary.FullName, "index");
         try
         {
-            await File.WriteAllTextAsync(file, string.Join('\0', paths) + '\0', token);
+            var file = Path.Combine(temporary.FullName, "paths");
             var selection = $"--pathspec-from-file={file}";
             const string nul = "--pathspec-file-nul";
             const string literal = "--literal-pathspecs";
-            await Git(path, token, literal, "add", "-A", selection, nul);
-            await Git(path, token, literal, "commit", "--only", "-m", title, selection, nul);
+            // Start from HEAD so a staged removal still has a path to remove, even for the last tracked file.
+            await File.WriteAllTextAsync(file, string.Join('\0', paths) + '\0', token);
+            await IndexGit("read-tree", review.Commit);
+            await IndexGit(literal, "add", "-A", selection, nul);
+            var names = await IndexGit("diff", "--cached", "--name-only", "--no-renames", "-z", review.Commit, "--");
+            if (!paths.ToHashSet(StringComparer.Ordinal).SetEquals(names.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+                || await ReadHead(path, token) != (review.Commit, review.Branch) || staged != await ReadIndex(token))
+                throw new InvalidOperationException("The selected changes moved. Refresh the review before committing.");
+            await IndexGit("commit", "-m", title);
+            // After publication only synchronize selected entries. Never discard concurrent staging.
+            if (staged != await ReadIndex(CancellationToken.None))
+                throw new IOException("Commit created, but the index changed. Check staged changes in Git.");
+            await Git(path, CancellationToken.None, literal, "reset", "--quiet", "--no-refresh", "HEAD", selection, nul);
         }
-        finally { File.Delete(file); }
+        finally { temporary.Delete(true); }
+
+        Task<string> ReadIndex(CancellationToken cancellation) =>
+            Git(path, cancellation, "diff-index", "--cached", "--raw", "-z", review.Commit, "--");
+
+        async Task<string> IndexGit(params string[] args)
+        {
+            var result = await Run("git", path, token, args, indexFile: index);
+            if (result.ExitCode != 0) throw new IOException($"Git {args[0]} failed. {result.Error}");
+            return result.Output;
+        }
     }
 
     private static async Task<string> Git(string directory, CancellationToken token, params string[] arguments)
@@ -382,10 +409,11 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         CancellationToken token, params string[] arguments) => await Run("git", directory, token, arguments);
 
     private static async Task<(int ExitCode, string Output, string Error)> Run(string executable, string directory,
-        CancellationToken token, string[] arguments, bool cleanGitEnvironment = false, DirectoryInfo? preview = null)
+        CancellationToken token, string[] arguments, bool cleanGitEnvironment = false, DirectoryInfo? preview = null,
+        string? indexFile = null)
     {
         token.ThrowIfCancellationRequested();
-        using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment, preview);
+        using var process = StartProcess(executable, directory, arguments, cleanGitEnvironment, preview, indexFile);
         var output = ReadBounded(process.StandardOutput, token);
         var errors = process.StandardError.ReadToEndAsync(token);
         await WaitForCommandAsync(process, $"{executable} {arguments.FirstOrDefault()}", _timeout, token);
@@ -408,7 +436,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
     }
 
     private static Process StartProcess(string executable, string directory, string[] arguments,
-        bool cleanGitEnvironment, DirectoryInfo? preview = null)
+        bool cleanGitEnvironment, DirectoryInfo? preview = null, string? indexFile = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -421,6 +449,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             var inherited = start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase));
             foreach (var key in inherited.ToArray()) start.Environment.Remove(key);
         }
+        if (indexFile != null) start.Environment["GIT_INDEX_FILE"] = indexFile;
         if (preview != null)
         {
             start.Environment["GIT_INDEX_FILE"] = Path.Combine(preview.FullName, "index");

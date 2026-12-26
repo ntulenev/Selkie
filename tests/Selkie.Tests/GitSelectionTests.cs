@@ -43,6 +43,61 @@ public sealed class GitSelectionTests : IDisposable
         Assert.Equal("unrelated.txt", Git(path, "diff", "--cached", "--name-only"));
     }
 
+    [Theory]
+    [InlineData(GitAction.CommitSelected, "delete")]
+    [InlineData(GitAction.CommitSelected, "rename")]
+    [InlineData(GitAction.CommitSelected, "unstaged")]
+    [InlineData(GitAction.Commit, "delete")]
+    [InlineData(GitAction.Commit, "rename")]
+    public async Task CommitsTheRemovedPathWithExactlyTheRequestedAdditions(GitAction action, string operation)
+    {
+        const string original = "before.cs";
+        const string renamed = "renamed [1].cs";
+        const string extra = "new [2].cs";
+        var (project, card, path) = await PrepareAsync(original);
+        var selection = new List<string> { original };
+        if (operation == "rename")
+        {
+            Git(path, "mv", original, renamed);
+            selection.Add(renamed);
+        }
+        else if (operation == "delete") Git(path, "rm", original);
+        else File.Delete(Path.Combine(path, original));
+        if (operation != "delete" || action == GitAction.Commit)
+        {
+            File.WriteAllText(Path.Combine(path, extra), "new");
+            selection.Add(extra);
+        }
+        var review = await _git.GitAsync(project, card, GitAction.Inspect, null, default);
+        var committed = await _git.GitAsync(project, card, action, review with { SelectedPaths = selection }, default);
+        if (action == GitAction.Commit) selection.Add("unrelated.txt");
+        Assert.Equal(selection.Order(), committed.Files.Where(f => !f.Pending).Select(f => f.Path).Order());
+        Assert.Equal(action == GitAction.Commit ? "" : "unrelated.txt", Git(path, "diff", "--cached", "--name-only"));
+        Assert.False(File.Exists(Path.Combine(path, original)));
+        Assert.Equal(review.Commit, Git(path, "rev-parse", "HEAD^"));
+        if (operation == "rename") Assert.Equal("original", Git(path, "show", "HEAD:" + renamed));
+        if (selection.Contains(extra)) Assert.Equal("new", Git(path, "show", "HEAD:" + extra));
+    }
+
+    [Fact]
+    public async Task RejectedCommitLeavesTheOriginalStagingAndWorkingFilesAlone()
+    {
+        var (project, card, path) = await PrepareAsync("before.cs");
+        var hooks = _folder.CreateSubdirectory("hooks").FullName;
+        File.WriteAllText(Path.Combine(hooks, "pre-commit"), "#!/bin/sh\necho rejected >&2\nexit 1\n");
+        Git(path, "config", "core.hooksPath", hooks.Replace('\\', '/'));
+        Git(path, "rm", "before.cs");
+        File.WriteAllText(Path.Combine(path, "after.cs"), "replacement");
+        var before = Git(path, "ls-files", "--stage");
+        var review = await _git.GitAsync(project, card, GitAction.Inspect, null, default);
+        var error = await Assert.ThrowsAsync<IOException>(() => _git.GitAsync(project, card,
+            GitAction.CommitSelected, review with { SelectedPaths = ["before.cs", "after.cs"] }, default));
+        Assert.Contains("rejected", error.Message);
+        Assert.Equal(review.Commit, Git(path, "rev-parse", "HEAD"));
+        Assert.Equal(before, Git(path, "ls-files", "--stage"));
+        Assert.Equal("replacement", File.ReadAllText(Path.Combine(path, "after.cs")));
+    }
+
     private async Task<(Project Project, WorkItem Item, string Path)> PrepareAsync(string name)
     {
         var root = _folder.CreateSubdirectory("project").FullName;

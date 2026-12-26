@@ -15,12 +15,18 @@ internal sealed class LogBuffer
         _text.Append(entry.Text);
     }
 
-    internal void Commit(Entry entry)
+    internal void Commit(Entry entry, LogBuffer? output = null)
     {
         _events.Add((entry.Id, Length));
         if (entry.Source == "Follow-up" || entry.Source == "Board" && entry.Text == "Started")
             _text.AppendLine($"── Attempt {entry.Attempt} ──");
-        _text.AppendLine($"{entry.At:HH:mm:ss}  {entry.Source}   {entry.Text}");
+        _text.Append($"{entry.At:HH:mm:ss}  {entry.Source}   ");
+        if (output is { Length: > 0 } && ConversationMessage.NeedsOutput(entry))
+        {
+            _text.Append(ConversationMessage.StatusLine(entry));
+            Flush(output);
+        }
+        else _text.AppendLine(entry.Text);
     }
 
     internal void Flush(LogBuffer stream)

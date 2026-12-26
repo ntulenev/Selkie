@@ -58,8 +58,8 @@ public sealed class AutomaticDelivery(IGitWorkspace git, IVerifier verifier) : I
                 $"git revert {commit.Commit} on {merged.Target}.");
             await verifier.VerifyAsync(project, log, token);
             var current = await git.GitAsync(project, review, GitAction.Inspect, null, token);
-            if (!current.Matches(merged))
-                return DeliveryOutcome.Interrupted("The merged revision changed during verification.");
+            if (current.TargetDirty || !current.Matches(merged))
+                return DeliveryOutcome.Interrupted("The merged checkout changed during verification.");
         }
         catch (Exception error) { return DeliveryOutcome.Interrupted(error.Message); }
 

@@ -123,7 +123,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
     }
 
     private static async Task<bool> Clean(string path, CancellationToken token) =>
-        (await Git(path, token, "status", "--porcelain")).Length == 0;
+        (await Git(path, token, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal")).Length == 0;
 
     private static async Task<bool> ContainsRevision(string path, string revision, CancellationToken token) =>
         (await Git(path, token, "merge-base", "HEAD", revision)).Trim() == revision;
@@ -206,8 +206,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                     != snapshot.TargetCommit)
                     throw new InvalidOperationException("Fast-forward required. Update the task branch and review again.");
                 if (snapshot.Target.Length == 0 ||
-                    !string.IsNullOrWhiteSpace(await Git(root, token, "status", "--porcelain"))
-                    || !string.IsNullOrWhiteSpace(await Git(path, token, "status", "--porcelain")))
+                    !await Clean(root, token) || !await Clean(path, token))
                     throw new InvalidOperationException("Commit changes and use a clean branch before merging.");
                 var check = await RunGit(root, token, "merge-tree", "--write-tree", "--name-only", "-z",
                     snapshot.TargetCommit, snapshot.Commit);
@@ -252,9 +251,10 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
         {
             var local = ReadHead(path, token);
             var parent = item.Isolated ? ReadHead(root, token) : local;
+            var targetClean = item.Isolated && project.Policy.AutoMerge ? Clean(root, token) : Task.FromResult(true);
             var state = Git(path, token, "--no-optional-locks", "status", "--short", "--untracked-files=all");
             var changes = ReadChanges(path, item.BaseRevision, token);
-            await Task.WhenAll(local, parent, state, changes);
+            await Task.WhenAll(local, parent, state, changes, targetClean);
             var (commit, branch) = await local;
             var (targetCommit, target) = await parent;
             var status = await state;
@@ -266,6 +266,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             {
                 Repository = repository,
                 Files = files,
+                TargetDirty = !await targetClean,
                 CanCleanup = item.Isolated && target.Length != 0 && item.BaseRevision != commit &&
                     status.Length == 0 && await ContainsRevision(root, commit, token)
             };

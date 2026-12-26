@@ -12,6 +12,45 @@ namespace Selkie.Tests;
 public sealed class StorageTests
 {
     [Theory]
+    [InlineData("{bad")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    public void RestoreReadsPastLegacyRowsAndReportsTheCorruptHistoryEntry(string invalid)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "candidate.db");
+            var store = new SqliteStore(Options.Create(new StorageOptions { FilePath = path }));
+            var project = new Project("Example", new RepositoryPath(folder.FullName));
+            var item = new WorkItem(project.Id, "Read history").Start().Complete("done");
+            store.Save(project);
+            store.Save([item], new Entry { WorkItemId = item.Id, Source = "Board", Text = "Legacy" });
+            store.Save([], new Entry
+            {
+                WorkItemId = item.Id, Source = "Agent", Text = "done",
+                Context = new EventContext { ThreadId = "one", TurnId = "two", Kind = EventKind.Message }
+            });
+            using var db = new SqliteConnection($"Data Source={path};Pooling=False");
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM ids WHERE n < 10000)
+                INSERT INTO Entry (WorkItemId, Attempt, At, Source, Text, Context)
+                SELECT WorkItemId, Attempt, At, Source, Text, Context FROM Entry, ids WHERE Source = 'Agent'
+                """;
+            Assert.Equal(10000, command.ExecuteNonQuery());
+            Assert.Single(DatabaseSnapshot.Validate(path).Tasks);
+            command.CommandText = "UPDATE Entry SET Context = $bad WHERE Id = (SELECT MAX(Id) FROM Entry) RETURNING Id";
+            command.Parameters.AddWithValue("$bad", invalid);
+            var last = Assert.IsType<long>(command.ExecuteScalar());
+            var error = Assert.Throws<InvalidDataException>(() => DatabaseSnapshot.Validate(path));
+            Assert.Contains($"entry {last}", error.Message);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Theory]
     [InlineData("DROP TABLE TokenCharge")]
     [InlineData("DROP TRIGGER RecordTokenCharge")]
     [InlineData("INSERT INTO TokenCharge(WorkItemId,At,Context) VALUES('00000000-0000-0000-0000-000000000001','2026-01-01','{bad')")]

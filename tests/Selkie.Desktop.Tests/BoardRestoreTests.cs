@@ -15,6 +15,66 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class BoardRestoreTests
 {
+    [Fact]
+    public void CorruptHistoryCannotReplaceAPendingRestoreOrPreventRecoveryFromAGoodCopy()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "board.db");
+            var options = Options.Create(new StorageOptions { FilePath = path });
+            using var journal = new DiagnosticJournal(options);
+            var archive = new WorkspaceArchive(options, journal);
+            var store = new SqliteStore(options);
+            var project = new Project("Original", new RepositoryPath(folder.FullName));
+            store.Save(project);
+            var task = new WorkItem(project.Id, "History").Start().Complete("done");
+            store.Save([task], new Entry
+            {
+                WorkItemId = task.Id, Source = "Agent", Text = "done",
+                Context = new EventContext { ThreadId = "saved", TurnId = "turn" }
+            });
+            File.WriteAllText(Path.ChangeExtension(path, "workspace.json"), "{}");
+            var good = Path.Combine(folder.FullName, "good.zip");
+            archive.Backup(good);
+            Assert.True(archive.Stage(good, _ => true));
+            var pending = path + ".restore.zip";
+            var previous = File.ReadAllBytes(pending);
+            var source = folder.CreateSubdirectory("candidate").FullName;
+            ZipFile.ExtractToDirectory(good, source);
+            DamageHistory(Path.Combine(source, "board.db"));
+            var bad = Path.Combine(folder.FullName, "bad.zip");
+            ZipFile.CreateFromDirectory(source, bad);
+            var previewed = false;
+            Assert.Throws<InvalidDataException>(() => archive.Stage(bad, _ => previewed = true));
+            Assert.False(previewed);
+            Assert.Equal(previous, File.ReadAllBytes(pending));
+            Assert.Equal("saved", Assert.Single(store.History(task.Id)).Context!.ThreadId);
+            File.Copy(bad, pending, true);
+            Assert.Throws<InvalidDataException>(archive.ApplyPending);
+            Assert.Equal("saved", Assert.Single(store.History(task.Id)).Context!.ThreadId);
+
+            DamageHistory(path);
+            Assert.True(archive.Stage(good, _ => true));
+            archive.ApplyPending();
+            Assert.Equal("saved", Assert.Single(store.History(task.Id)).Context!.ThreadId);
+            var safety = Assert.Single(folder.GetFiles("before-restore-*.zip"));
+            var recovery = folder.CreateSubdirectory("recovery").FullName;
+            ZipFile.ExtractToDirectory(safety.FullName, recovery);
+            Assert.Throws<InvalidDataException>(() => DatabaseSnapshot.Validate(Path.Combine(recovery, "board.db")));
+        }
+        finally { folder.Delete(true); }
+
+        static void DamageHistory(string file)
+        {
+            using var db = new SqliteConnection($"Data Source={file};Pooling=False");
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "UPDATE Entry SET Context = '{bad' WHERE Source = 'Agent'";
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("board.db")]

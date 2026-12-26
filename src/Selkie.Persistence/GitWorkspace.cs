@@ -181,6 +181,7 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
                 var selected = action == GitAction.Commit ? dirty.ToArray() : expected!.SelectedPaths.ToArray();
                 if (selected.Length == 0 || selected.Any(p => !dirty.Contains(p)))
                     throw new InvalidOperationException("Select pending files from the current review.");
+                RequireFileSelection(path, dirty, selected);
                 if (snapshot.Files.Any(f => f.PartiallyStaged && selected.Contains(f.Path, StringComparer.Ordinal)))
                     throw new InvalidOperationException(
                         "Review partially staged files in Git. Commit or unstage those changes before continuing.");
@@ -331,6 +332,25 @@ public sealed partial class GitWorkspace : IGitWorkspace, IGitHistory
             rows[reference] != $"refs/heads/{item.Branch}" ||
             new RepositoryPath((await main).Trim()) != new RepositoryPath(rows[0]))
             throw new InvalidOperationException("The saved worktree or branch no longer matches this task.");
+    }
+
+    private static void RequireFileSelection(string root, IEnumerable<string> pending, string[] selected)
+    {
+        // Even a literal directory pathspec can stage its entire subtree or replace a tracked parent.
+        var names = pending.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var chosen = selected.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        const string conflict = "Review file and directory replacements in Git before committing.";
+        foreach (var name in names)
+        {
+            if (chosen.Contains(name) && Directory.Exists(Path.Combine(root, name)))
+                throw new InvalidOperationException(conflict);
+            for (var slash = name.IndexOf('/'); slash >= 0; slash = name.IndexOf('/', slash + 1))
+            {
+                var parent = name[..slash];
+                if (chosen.Contains(parent) || chosen.Contains(name) && names.Contains(parent))
+                    throw new InvalidOperationException(conflict);
+            }
+        }
     }
 
     private static async Task CommitPathsAsync(string path, string title, string[] paths, CancellationToken token)

@@ -174,10 +174,9 @@ public sealed class LocalStudioTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [OptionalCheck("SELKIE_SESSION_STRESS")]
     public async Task LongSessionRetainsOnlyBoundedTailsOfCompletedRuns()
     {
-        if (Environment.GetEnvironmentVariable("SELKIE_SESSION_STRESS") != "1") return;
         var services = new RunSession(new LocalRunFactory(new WindowsCredentials()));
         try
         {

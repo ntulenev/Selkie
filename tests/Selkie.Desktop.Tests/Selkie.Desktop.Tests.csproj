@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Selkie.Tests/TestBoard.cs" Link="TestBoard.cs" />
+    <Compile Include="../Selkie.Tests/OptionalCheckAttribute.cs" Link="OptionalCheckAttribute.cs" />
     <ProjectReference Include="../../src/Selkie.App/Selkie.App.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

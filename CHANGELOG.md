@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.9.8
+
+- Keep unchecked paths out of selective Git commits. Staged deletions and renames now work, and ambiguous file and directory replacements require manual review in Git.
+- Pause automatic delivery and retain the worktree when verification changes the target checkout.
+- Validate event history before restoring a board. Preserve the current board and any pending restore if a candidate has unreadable events.
+- Keep the plan monitor and saved token totals in sync when a usage write fails.
+- Show command output once, preserve output from older logs and keep parallel replies and tools separate across threads and turns.
+- Restore the previous launch profiles when Studio cannot save an edit. Report disabled integration tests as skipped.
+
 ## 10.9.7
 
 - Preview multiple untracked files in a single Git diff using a disposable index. Preserve the staged selection, ignore rules and review size limits.

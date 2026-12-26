@@ -10,6 +10,65 @@ namespace Selkie.Tests;
 public sealed class GitSelectionTests : IDisposable
 {
     [Theory]
+    [InlineData("single")]
+    [InlineData("stale")]
+    [InlineData("multiple")]
+    [InlineData("conflict")]
+    public async Task RevertingAMergedTaskProtectsTheOriginalBranch(string scenario)
+    {
+        const string file = "original.cs";
+        var (project, card, path) = await PrepareAsync(file);
+        var root = project.Path.Value;
+        File.WriteAllText(Path.Combine(path, file), "task");
+        Git(path, "commit", "-am", "one");
+        if (scenario == "multiple") Git(path, "commit", "--allow-empty", "-m", "two");
+        var tip = Git(path, "rev-parse", "HEAD");
+        Git(root, "merge", "--ff-only", card.Branch);
+        if (scenario == "conflict")
+        {
+            File.WriteAllText(Path.Combine(root, file), "later change");
+            Git(root, "commit", "-am", "later");
+        }
+        var head = Git(root, "rev-parse", "HEAD");
+        var request = new RepositoryRequest
+        {
+            Operation = RepositoryOperation.RevertTask, Head = head, Branch = "main", Card = card.Accept(),
+            From = scenario == "stale" ? card.BaseRevision! : tip
+        };
+        Task<string> Revert() => _git.RepositoryAsync(project, request, default);
+        if (scenario is "multiple" or "stale")
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(Revert);
+            Assert.Contains("single-commit", error.Message);
+            Assert.Equal("main", Git(root, "branch", "--show-current"));
+        }
+        else if (scenario == "conflict")
+        {
+            var error = await Assert.ThrowsAsync<IOException>(Revert);
+            var recovery = Git(root, "branch", "--show-current");
+            Assert.StartsWith("selkie/revert-", recovery);
+            Assert.Contains(recovery, error.Message);
+            Assert.Contains("git revert --abort", error.Message);
+            Assert.Equal(file, Git(root, "diff", "--name-only", "--diff-filter=U"));
+            Git(root, "revert", "--abort");
+            Assert.Equal("later change", File.ReadAllText(Path.Combine(root, file)));
+        }
+        else
+        {
+            var result = await Revert();
+            var recovery = Git(root, "branch", "--show-current");
+            Assert.StartsWith("selkie/revert-", recovery);
+            Assert.Contains(recovery, result);
+            Assert.Equal(head, Git(root, "rev-parse", "HEAD^"));
+            Assert.Equal("original", File.ReadAllText(Path.Combine(root, file)));
+            Assert.False(File.Exists(Path.Combine(root, "unrelated.txt")));
+        }
+        Assert.Equal(head, Git(root, "rev-parse", "main"));
+        Assert.Equal(tip, Git(root, "rev-parse", card.Branch));
+        Assert.Empty(Git(root, "status", "--porcelain"));
+    }
+
+    [Theory]
     [InlineData(true, "source")]
     [InlineData(true, "source/child.txt")]
     [InlineData(false, "source")]

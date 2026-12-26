@@ -1,3 +1,4 @@
+using Selkie.Abstractions;
 using Selkie.Models.Projects;
 
 namespace Selkie.Persistence;
@@ -8,7 +9,11 @@ namespace Selkie.Persistence;
 public sealed partial class GitWorkspace
 {
     /// <inheritdoc/>
-    public async Task InitializeAsync(RepositoryPath path, CancellationToken token, ProjectSetup? starter = null)
+    public Task InitializeAsync(RepositoryPath path, CancellationToken token, ProjectSetup? starter = null) =>
+        InitializeAsync(path, token, starter, new StackVerifier());
+
+    internal static async Task InitializeAsync(RepositoryPath path, CancellationToken token, ProjectSetup? starter,
+        IVerifier verifier)
     {
         ArgumentNullException.ThrowIfNull(path);
         token.ThrowIfCancellationRequested();
@@ -39,7 +44,7 @@ public sealed partial class GitWorkspace
                     Policy = new ExecutionPolicy { RequireTests = true, Languages = new() { Main = starter.Profile() } }
                 };
                 var details = "";
-                try { await new StackVerifier().VerifyAsync(check, (_, line) => details = line, token); }
+                try { await verifier.VerifyAsync(check, (_, line) => details = line, token); }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     const int maxDetails = 400;

@@ -6,6 +6,19 @@ namespace Selkie.Desktop.Tests;
 
 public sealed class LogSnapshotTests
 {
+    [Fact]
+    public void LegacyCommandOutputPrecedesTheNextApprovalPrompt()
+    {
+        var task = WorkItemId.New();
+        var transcript = new Transcript();
+        var log = transcript.Read(new HistoryPage([
+            new Entry { Id = 1, WorkItemId = task, Source = "Output", Text = "passed" },
+            new Entry { Id = 2, WorkItemId = task, Source = "Request", Text = "continue?" }
+        ], false, false), task);
+        Assert.StartsWith("passed" + Environment.NewLine, log.Text);
+        Assert.EndsWith("continue?" + Environment.NewLine, log.Text);
+    }
+
     [Theory]
     [InlineData("other", "turn", "1")]
     [InlineData("thread", "other", "1")]

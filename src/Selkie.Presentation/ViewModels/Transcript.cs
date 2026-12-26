@@ -68,6 +68,10 @@ internal sealed class Transcript
 
     private void Append(Entry entry)
     {
+        // Legacy tool output has no completion event. Preserve its position before the next request or message.
+        if (entry.Source != "Output" &&
+            _live.Remove((entry.Attempt, null, null, null, true), out var legacy))
+            _committed.Flush(legacy.Log);
         var tool = entry.Source is "Command" or "Output";
         if (!tool && entry.Source is not ("Text" or "Agent"))
         {
@@ -83,8 +87,6 @@ internal sealed class Transcript
 
         var context = entry.Context;
         var key = (entry.Attempt, context?.ThreadId, context?.TurnId, context?.ItemId, tool);
-        if (entry.Source == "Command" && context == null && _live.Remove(key, out var legacy))
-            _committed.Flush(legacy.Log);
         if (!_live.TryGetValue(key, out var stream))
         {
             stream = (new ConversationMessage(entry), new LogBuffer());
